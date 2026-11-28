@@ -4,6 +4,15 @@ import type {Viewer} from '@photo-sphere-viewer/core';
 import {readImage,readPanorama,isSafeVideoData,VIDEO360_MAX_BYTES,type Scene} from './storage';
 import {useVisitorPrefs,setSound} from './visitorPrefs';
 
+/** Vidéos 360° trop lourdes pour être embarquées dans la visite (plus de 250 Mo) : lues directement depuis le fichier de l'ordinateur,
+ * pour la session en cours seulement (adresse temporaire du navigateur, jamais enregistrée dans le projet ni envoyée au Cloud).
+ * La scène reste une image fixe dans le projet ; l'Aperçu et la visite lancent la vidéo tant que la page n'est pas rechargée. */
+const localVideos=new Map<string,string>();
+export function registerLocalVideo(sceneId:string,file:File){
+  const old=localVideos.get(sceneId);if(old)URL.revokeObjectURL(old);
+  localVideos.set(sceneId,URL.createObjectURL(file));
+}
+export function localVideoFor(sceneId:string){return localVideos.get(sceneId)||''}
 export function isEquirectangularVideo(width:number,height:number){
   return Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0&&Math.abs(width/height-2)<=0.04;
 }
@@ -78,13 +87,14 @@ function safeSource(scene:Scene){
  * The still image remains the fallback if decoding or playback fails. */
 export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElement|null>,loadedRef:Ref<string|null>,scene:Scene,enabled:boolean,autoplay:boolean){
   const {sound}=useVisitorPrefs(),videoRef=useRef<HTMLVideoElement|null>(null);
-  const source=safeSource(scene);
+  const local=localVideoFor(scene.id),isVideo=scene.kind==='video360'||!!local;
+  const source=safeSource(scene)||local;
   const soundRef=useRef(sound);soundRef.current=sound;
   const loop=scene.video360Loop!==false;
   useEffect(()=>{if(videoRef.current)videoRef.current.muted=sound!=='on'},[sound]);
   useEffect(()=>{
     const host=hostRef.current,viewer=viewerRef.current;
-    if(!host||!viewer||!enabled||scene.kind!=='video360')return;
+    if(!host||!viewer||!enabled||!isVideo)return;
     const panel=document.createElement('div');panel.className='nv-video360-controls';
     Object.assign(panel.style,{position:'absolute',top:'64px',left:'12px',zIndex:'17',display:'flex',gap:'6px',alignItems:'center',padding:'6px',borderRadius:'10px',background:'#071925df',color:'#fff',font:'12px system-ui',maxWidth:'calc(100% - 24px)',flexWrap:'wrap'});
     const play=document.createElement('button'),mute=document.createElement('button'),replay=document.createElement('button'),label=document.createElement('span');
@@ -120,5 +130,5 @@ export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElemen
     video.onerror=()=>fail('Vidéo indisponible ou codec non pris en charge.');
     label.textContent='Chargement…';video.src=source;video.load();update();raf=requestAnimationFrame(draw);
     return ()=>{dead=true;cancelAnimationFrame(raf);video.onloadeddata=video.onerror=video.onplay=video.onpause=video.onended=video.onvolumechange=null;video.pause();restore();texture?.dispose();video.removeAttribute('src');video.load();if(videoRef.current===video)videoRef.current=null;panel.remove();try{viewer.needsUpdate()}catch{}};
-  },[scene.id,scene.kind,source,enabled,autoplay,scene.video360Autoplay,loop]);
+  },[scene.id,scene.kind,source,isVideo,enabled,autoplay,scene.video360Autoplay,loop]);
 }
