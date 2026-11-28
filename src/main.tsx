@@ -1,4 +1,4 @@
-import {readVideo360,readVideoStill,registerLocalVideo} from './video360';
+import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
 import {barUsesIconImage} from './storage';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
@@ -3625,6 +3625,10 @@ function App(){
     void manualSave();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[project.clientProfile]);
+  /** Réglages d'une scène vidéo 360° : lecture auto, boucle, son coupé (la musique reste), volume. */
+  function video360Settings(scene:Scene){
+    return <div className="nv-video360-settings" style={{display:'grid',gap:10,padding:8}}><strong>🎬 Vidéo immersive 360°</strong><label style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'flex-start',textAlign:'left',gap:10,fontSize:14,cursor:'pointer'}}><input style={{width:'auto',flex:'none'}} type="checkbox" checked={scene.video360Autoplay!==false} onChange={e=>patchScene(s=>({...s,video360Autoplay:e.target.checked}))}/> Lecture automatique</label><label style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'flex-start',textAlign:'left',gap:10,fontSize:14,cursor:'pointer'}}><input style={{width:'auto',flex:'none'}} type="checkbox" checked={scene.video360Loop!==false} onChange={e=>patchScene(s=>({...s,video360Loop:e.target.checked}))}/> Boucle</label><label style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'flex-start',textAlign:'left',gap:10,fontSize:14,cursor:'pointer'}}><input style={{width:'auto',flex:'none'}} type="checkbox" checked={scene.video360Muted===true} onChange={e=>patchScene(s=>({...s,video360Muted:e.target.checked}))}/> Couper le son de la vidéo (la musique reste)</label>{scene.video360Muted!==true&&<label>Volume de la vidéo : {scene.video360Volume??100} %<input type="range" min="0" max="100" step="5" value={scene.video360Volume??100} onChange={e=>patchScene(s=>({...s,video360Volume:Number(e.target.value)}))}/></label>}</div>;
+  }
   function selectSpace(spaceId:string|null){
     const space=spaceId?(project.spaces??[]).find(item=>item.id===spaceId):null;
     if(spaceId&&!space)return;
@@ -5123,7 +5127,7 @@ function App(){
           <Plus size={15} style={{marginRight:6,verticalAlign:'-2px'}}/> Importer photos ou vidéos 360°
         </button>
         <small>Photos : 40 Mo · MP4/WebM 360° : 250 Mo · Exporte en équirectangulaire (2:1).</small>
-        {active?.kind==='video360'&&<div className="nv-scene-discovery" style={{display:'grid',gap:8,padding:8}}><strong>🎬 Vidéo immersive 360°</strong><label><input type="checkbox" checked={active.video360Autoplay!==false} onChange={e=>patchScene(s=>({...s,video360Autoplay:e.target.checked}))}/> Lecture automatique</label><label><input type="checkbox" checked={active.video360Loop!==false} onChange={e=>patchScene(s=>({...s,video360Loop:e.target.checked}))}/> Boucle</label></div>}
+        {active&&(active.kind==='video360'||!!localVideoFor(active.id))&&<div className="nv-scene-discovery">{video360Settings(active)}</div>}
         <div className="nv-scene-discovery">
           <label className="nv-scene-search">
             <Search size={16} aria-hidden="true"/>
@@ -5523,6 +5527,7 @@ function App(){
                     onApplyTo={scope=>{const g=normalizeGrade(active.grade);const ids=new Set((scope==='space'?visibleScenes:project.scenes).map(sc=>sc.id));
                       setProject(p=>({...p,scenes:p.scenes.map(sc=>ids.has(sc.id)?{...sc,grade:g??undefined}:sc)}));
                       setStatus('Retouche appliquée à '+ids.size+' panorama'+(ids.size>1?'s':'')+'.');}}/>},
+                  ...(active&&(active.kind==='video360'||!!localVideoFor(active.id))?[{key:'video360',title:'Vidéo 360°',hint:active.video360Muted===true?'Son coupé · musique en avant':'Son, lecture, boucle',icon:<Play size={26}/>,tone:'#e4608f',content:video360Settings(active)}]:[]),
                   {key:'daynight',title:'Jour / nuit',hint:active.nightDataUrl||active.nightSourceSceneId?'✓ Configuré':'Non configuré',icon:<Moon size={26}/>,tone:'#7f8cff',content:nightSceneControls(active,true)},
                   {key:'sun',title:'Rayon de soleil',hint:active.sunFlare?'✓ Activé':'Désactivé',icon:<SunGlyph size={26}/>,tone:'#ffc53d',content:<SunFlareEditor value={active.sunFlare} defaultValue={project.sunFlareDefault} onChange={next=>patchScene(sc=>({...sc,sunFlare:next}))} onSaveDefault={()=>{if(!active.sunFlare){setStatus('Active d’abord le reflet sur ce panorama');return;}setProject(p=>({...p,sunFlareDefault:active.sunFlare}));setStatus('Réglage de soleil enregistré par défaut');}} onApplyAll={()=>{if(!active.sunFlare){setStatus('Active d’abord le reflet sur ce panorama');return;}const f=active.sunFlare;setProject(p=>({...p,sunFlareDefault:f,scenes:p.scenes.map(sc=>({...sc,sunFlare:f}))}));setStatus('Réglage de soleil appliqué à tous les panoramas');}}/>},
                   {key:'points',title:'Points interactifs',badge:active.hotspots.length,hint:'Flèches, infos, photos…',icon:<PinIcon size={26}/>,tone:'#ff8a3d',content:<>

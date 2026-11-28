@@ -10,4 +10,13 @@ describe('scènes vidéo 360°',()=>{
     expect(validateProject({...p,scenes:[scene]}).scenes[0].kind).toBe('video360');
     expect(()=>validateProject({...p,scenes:[{...scene,video360DataUrl:undefined}]})).toThrow();
   });
+  it('accepte le son coupé et le volume de la vidéo, refuse les valeurs absurdes',()=>{
+    const p=newProject();
+    const scene={id:uid(),name:'Vidéo 360',dataUrl:'data:image/jpeg;base64,AAAA',hotspots:[],kind:'video360' as const,video360DataUrl:'data:video/mp4;base64,AAAA'};
+    const ok=validateProject({...p,scenes:[{...scene,video360Muted:true,video360Volume:35}]});
+    expect(ok.scenes[0].video360Muted).toBe(true);
+    expect(ok.scenes[0].video360Volume).toBe(35);
+    expect(()=>validateProject({...p,scenes:[{...scene,video360Volume:150}]})).toThrow();
+    expect(()=>validateProject({...p,scenes:[{...scene,video360Muted:'oui' as never}]})).toThrow();
+  });
 });

@@ -173,7 +173,7 @@ export const validateFrameCorners = (corners:unknown):corners is FrameCorners =>
 export type SunFlare = {yaw:number;pitch:number;intensity:number;length:number;orientation:number;rays:number};
 export type Scene = {
   id:string;name:string;
-  kind?:'video360';video360DataUrl?:string;video360Url?:string;video360Autoplay?:boolean;video360Loop?:boolean;
+  kind?:'video360';video360DataUrl?:string;video360Url?:string;video360Autoplay?:boolean;video360Loop?:boolean;/** Son de la vidéo coupé pour laisser la musique en avant ; volume de la vidéo (0–100 %) quand le son est actif. */video360Muted?:boolean;video360Volume?:number;
   /** Superficie réelle de la pièce en m² ; ne pas déduire d'une photographie. */
   surfaceM2?:number;
   /** Rectangle avec le nom de la pièce, dans la visite immersive : true/false imposé pour ce panorama ; absent = réglage du dossier (espace), sinon affiché. */
@@ -461,7 +461,7 @@ export function validateProject(value:unknown):StudioProject {
     if (!scene || typeof scene.id !== 'string' || typeof scene.name !== 'string' || typeof scene.dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(scene.dataUrl) || !Array.isArray(scene.hotspots)) throw new Error('Scène non valide');
     if(scene.kind!==undefined&&scene.kind!=='video360')throw Error('Type de scène invalide');
     if(scene.kind==='video360'&&(!isSafeVideoData(scene.video360DataUrl)||scene.video360DataUrl.length>Math.ceil(VIDEO360_MAX_BYTES/3)*4+64))throw Error('Vidéo immersive invalide ou supérieure à 250 Mo');
-    if(scene.video360Url!==undefined||scene.video360DataUrl!==undefined&&scene.kind!=='video360'||scene.video360Autoplay!==undefined&&typeof scene.video360Autoplay!=='boolean'||scene.video360Loop!==undefined&&typeof scene.video360Loop!=='boolean')throw Error('Réglage vidéo immersive invalide');
+    if(scene.video360Url!==undefined||scene.video360DataUrl!==undefined&&scene.kind!=='video360'||scene.video360Autoplay!==undefined&&typeof scene.video360Autoplay!=='boolean'||scene.video360Loop!==undefined&&typeof scene.video360Loop!=='boolean'||scene.video360Muted!==undefined&&typeof scene.video360Muted!=='boolean'||scene.video360Volume!==undefined&&(!Number.isFinite(scene.video360Volume)||scene.video360Volume<0||scene.video360Volume>100))throw Error('Réglage vidéo immersive invalide');
     if (scene.hotspots.length > 1000) throw new Error('Trop de points dans cette scène');
     if(scene.surfaceM2!==undefined && (!Number.isFinite(scene.surfaceM2)||scene.surfaceM2<=0||scene.surfaceM2>100000))throw new Error('Superficie de la pièce invalide');
     if((scene.showRoomName!==undefined && typeof scene.showRoomName!=='boolean')||(scene.showRoomNameVr!==undefined && typeof scene.showRoomNameVr!=='boolean'))throw new Error('Réglage du nom de la pièce invalide');

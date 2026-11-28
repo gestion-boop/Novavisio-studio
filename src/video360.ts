@@ -133,8 +133,10 @@ export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElemen
   const local=localVideoFor(scene.id),isVideo=scene.kind==='video360'||!!local;
   const source=safeSource(scene)||local;
   const soundRef=useRef(sound);soundRef.current=sound;
+  const sceneMuted=scene.video360Muted===true,sceneVolume=Math.max(0,Math.min(100,scene.video360Volume??100))/100;
+  const mutedRef=useRef(sceneMuted);mutedRef.current=sceneMuted;
   const loop=scene.video360Loop!==false;
-  useEffect(()=>{if(videoRef.current)videoRef.current.muted=sound!=='on'},[sound]);
+  useEffect(()=>{const v=videoRef.current;if(v){v.muted=sceneMuted||sound!=='on';v.volume=sceneVolume}},[sound,sceneMuted,sceneVolume]);
   useEffect(()=>{
     const host=hostRef.current,viewer=viewerRef.current;
     if(!host||!viewer||!enabled||!isVideo)return;
@@ -147,7 +149,7 @@ export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElemen
     panel.append(play,mute,replay,label,diag);host.append(panel);
     for(const ev of ['pointerdown','pointerup','click','wheel'])panel.addEventListener(ev,e=>e.stopPropagation());
     if(!source){label.textContent='Vidéo introuvable dans cette visite : réimporte-la (MP4 de moins de 250 Mo pour qu’elle soit enregistrée).';play.disabled=mute.disabled=replay.disabled=true;return ()=>panel.remove()}
-    const video=document.createElement('video');videoRef.current=video;video.preload='auto';video.playsInline=true;video.muted=soundRef.current!=='on';video.loop=loop;
+    const video=document.createElement('video');videoRef.current=video;video.preload='auto';video.playsInline=true;video.muted=mutedRef.current||soundRef.current!=='on';video.volume=sceneVolume;video.loop=loop;
     let texture:VideoTexture|undefined,material:MeshBasicMaterial|undefined,original:Texture|null=null,raf=0,dead=false,failed=false,played=false,watchdog=0;   // played : la vidéo a réellement démarré ; avant, l'image fixe reste affichée (sinon écran noir en Édition)
     function restore(){if(material&&texture&&material.map===texture){material.map=original;material.needsUpdate=true}material=undefined;original=null}
     function fail(message:string){failed=true;video.pause();restore();texture?.dispose();texture=undefined;label.textContent=message;play.disabled=replay.disabled=true;try{viewer?.needsUpdate()}catch{}}
@@ -170,13 +172,13 @@ export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElemen
       const q=(video as HTMLVideoElement&{getVideoPlaybackQuality?:()=>{totalVideoFrames:number;droppedVideoFrames:number}}).getVideoPlaybackQuality?.();
       diag.textContent='état '+video.readyState+'/4 · '+(video.videoWidth?video.videoWidth+'×'+video.videoHeight:'?')+' · t='+video.currentTime.toFixed(1)+'s'+(Number.isFinite(video.duration)?'/'+video.duration.toFixed(1)+'s':'')+(video.paused?' · pause':' · lecture')+(q?' · images '+q.totalVideoFrames+' (perdues '+q.droppedVideoFrames+')':'')+(played?' · texture active':' · image fixe');
     },300);
-    const update=()=>{play.textContent=video.paused?'▶ Lire 360°':'Ⅱ Pause';mute.textContent=video.muted?'🔇 Son':'🔊 Son';mute.setAttribute('aria-pressed',String(!video.muted));};
+    const update=()=>{play.textContent=video.paused?'▶ Lire 360°':'Ⅱ Pause';mute.textContent=mutedRef.current?'🔇 Vidéo sans son':video.muted?'🔇 Son':'🔊 Son';mute.disabled=mutedRef.current;mute.setAttribute('aria-pressed',String(!video.muted));};
     // Si la vidéo « joue » mais que le temps n'avance pas, on le dit au lieu de laisser une image figée sans explication.
     function watch(){window.clearTimeout(watchdog);const t0=video.currentTime;watchdog=window.setTimeout(()=>{if(dead||failed||video.paused)return;if(video.currentTime-t0<0.05)label.textContent='La vidéo ne démarre pas : codec ou résolution non pris en charge par ce navigateur (souvent H.265 ou 8K). Exporte en MP4 H.264, 4K (3840×1920).'},3500)}
     async function start(){try{await video.play();label.textContent='Vidéo 360°';update();watch()}catch(err){label.textContent=err&&(err as {name?:string}).name==='NotAllowedError'?'Clique sur Lire pour démarrer.':videoErrorMessage(video);update()}}
     play.onclick=()=>{if(video.paused)void start();else video.pause()};
     replay.onclick=()=>{try{video.currentTime=0;void start()}catch{}};
-    mute.onclick=()=>{const choice=video.muted?'on':'off';setSound(choice);video.muted=choice!=='on';update()};
+    mute.onclick=()=>{if(mutedRef.current)return;const choice=video.muted?'on':'off';setSound(choice);video.muted=choice!=='on';update()};
     video.onplay=video.onpause=video.onended=video.onvolumechange=update;
     video.onplaying=()=>{played=true};
     video.onloadeddata=()=>{if(!isEquirectangularVideo(video.videoWidth,video.videoHeight)){fail('Format 360° invalide.');return}label.textContent='Vidéo 360° prête ('+video.videoWidth+'×'+video.videoHeight+')';if(autoplay&&scene.video360Autoplay!==false)void start();};
