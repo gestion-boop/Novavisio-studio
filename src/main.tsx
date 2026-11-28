@@ -1,4 +1,4 @@
-import {readVideo360} from './video360';
+import {readVideo360,readVideoStill} from './video360';
 import {barUsesIconImage} from './storage';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
@@ -3534,11 +3534,19 @@ function App(){
     if(!list?.length)return;
     const next:Scene[]=[];
     const errors:string[]=[];
+    const stills:string[]=[];
     let imported=0;
     for(const file of Array.from(list)){
       if(['video/mp4','video/webm'].includes(file.type)||/\.(mp4|webm)$/i.test(file.name)){
         imported++;setStatus('Préparation de la vidéo 360° '+imported+'/'+list.length+' : '+file.name+'…');
-        try{next.push({id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100),hotspots:[],...await readVideo360(file)});}catch(e){errors.push(file.name+' : '+(e instanceof Error?e.message:'lecture impossible'));}
+        try{
+          if(file.size>VIDEO_MAX_BYTES){
+            // Trop lourde pour être embarquée : image fixe extraite (devient un panorama normal), la vidéo n'est pas chargée en mémoire.
+            const still=await readVideoStill(file,1);
+            next.push({id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100),hotspots:[],dataUrl:still.dataUrl});
+            stills.push(file.name+' ('+Math.round(file.size/1048576)+' Mo)');
+          }else next.push({id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100),hotspots:[],...await readVideo360(file)});
+        }catch(e){errors.push(file.name+' : '+(e instanceof Error?e.message:'lecture impossible'));}
         continue;
       }
       if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
@@ -3560,7 +3568,7 @@ function App(){
         }:space):p.spaces
       }));
       if(!activeId)setActiveId(next[0].id);
-      setStatus(next.length+' panorama(s) importé(s)'+(errors.length?' · '+errors.length+' échec(s) : '+errors.slice(0,2).join(' ; '):''));
+      setStatus(next.length+' panorama(s) importé(s)'+(stills.length?' · image fixe extraite de '+stills.length+' vidéo(s) de plus de 250 Mo ('+stills.slice(0,2).join(', ')+') : pour garder la vidéo animée, exporte-la plus légère (4K, moins de 250 Mo)':'')+(errors.length?' · '+errors.length+' échec(s) : '+errors.slice(0,2).join(' ; '):''));
     }
     if(!next.length&&errors.length)setStatus('Import impossible : '+errors.slice(0,2).join(' ; '));
     if(upload.current)upload.current.value='';

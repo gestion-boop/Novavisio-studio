@@ -1,7 +1,7 @@
 import {useEffect,useRef} from 'react';
 import {VideoTexture, type Texture, type MeshBasicMaterial} from 'three';
 import type {Viewer} from '@photo-sphere-viewer/core';
-import {readImage,isSafeVideoData,VIDEO360_MAX_BYTES,type Scene} from './storage';
+import {readImage,readPanorama,isSafeVideoData,VIDEO360_MAX_BYTES,type Scene} from './storage';
 import {useVisitorPrefs,setSound} from './visitorPrefs';
 
 export function isEquirectangularVideo(width:number,height:number){
@@ -30,6 +30,36 @@ export async function readVideo360(file:File):Promise<Pick<Scene,'dataUrl'|'kind
   const data=await readImage(file.type===type?file:new File([file],file.name,{type}));
   if(!isSafeVideoData(data))throw Error('Vidéo incompatible.');
   return {kind:'video360',dataUrl:poster,video360DataUrl:data,video360Autoplay:true,video360Loop:true};
+}
+
+/** Vidéo 360° trop lourde pour être stockée dans la visite (250 Mo) : on en extrait une IMAGE FIXE, qui devient un panorama normal.
+ * Le fichier n'est jamais chargé en mémoire (lecture en flux par le navigateur), donc un MP4 de plusieurs Go reste utilisable. */
+export async function readVideoStill(file:File,atSeconds=1):Promise<{dataUrl:string;seconds:number}>{
+  const type=file.type||(/\.mp4$/i.test(file.name)?'video/mp4':/\.webm$/i.test(file.name)?'video/webm':'');
+  if(!['video/mp4','video/webm'].includes(type))throw Error('Exporte d’abord en MP4 360° équirectangulaire depuis Insta360 Studio.');
+  const video=document.createElement('video'),url=URL.createObjectURL(file);
+  video.muted=true;video.playsInline=true;video.preload='auto';
+  try{
+    await new Promise<void>((resolve,reject)=>{
+      const timer=window.setTimeout(()=>reject(Error('Lecture vidéo trop longue ou codec incompatible.')),45000);
+      video.onloadeddata=()=>{clearTimeout(timer);resolve()};
+      video.onerror=()=>{clearTimeout(timer);reject(Error('Vidéo illisible. Exporte en MP4 H.264 depuis Insta360 Studio.'))};
+      video.src=url;video.load();
+    });
+    if(!isEquirectangularVideo(video.videoWidth,video.videoHeight))throw Error('Le fichier doit être une vidéo équirectangulaire 360° au ratio 2:1 (exporte depuis Insta360 Studio en « 360° équirectangulaire »), pas une vidéo recadrée ou double fisheye.');
+    const seconds=Math.max(0,Math.min(atSeconds,Math.max(0,(video.duration||0)-.1)));
+    if(seconds>0)await new Promise<void>((resolve,reject)=>{
+      const timer=window.setTimeout(()=>reject(Error('Impossible de se placer dans la vidéo.')),45000);
+      video.onseeked=()=>{clearTimeout(timer);resolve()};video.currentTime=seconds;
+    });
+    const canvas=document.createElement('canvas');canvas.width=Math.min(8192,video.videoWidth);canvas.height=Math.round(canvas.width/2);
+    const ctx=canvas.getContext('2d');if(!ctx)throw Error('Impossible de créer l’image.');
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+    if(!blob)throw Error('Impossible de créer l’image.');
+    const dataUrl=await readPanorama(new File([blob],file.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'}));
+    return {dataUrl,seconds};
+  }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
 }
 
 type Ref<T>={current:T};
