@@ -47,6 +47,8 @@ function publicProject(zip:JSZip,source:StudioProject):StudioProject {
       nightDataUrl:(scene.nightDataUrl??source.scenes.find(other=>other.id===scene.nightSourceSceneId)?.dataUrl)
         ?addImage(zip,(scene.nightDataUrl??source.scenes.find(other=>other.id===scene.nightSourceSceneId)?.dataUrl)!, 'media/panoramas/nuit-'+String(i+1).padStart(3,'0')+'-'+scene.id):undefined,
       nightSourceSceneId:undefined,
+      video360DataUrl:undefined,
+      video360Url:scene.video360DataUrl?addSoundOrVideo(zip,scene.video360DataUrl,'media/videos/360-'+String(i+1).padStart(3,'0')+'-'+scene.id):undefined,
       audioDataUrl:undefined,
       audioUrl:scene.audioDataUrl?addSoundOrVideo(zip,scene.audioDataUrl,
         'media/audio/scene-'+String(i+1).padStart(3,'0')+'-'+scene.id):scene.audioUrl,
