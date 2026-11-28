@@ -28,7 +28,7 @@ async function panorama(page:Page){
 
 async function importPanoramas(page:Page,image:string){
   const data=Buffer.from(image.split(',')[1],'base64');
-  await page.locator('input[multiple][accept="image/jpeg,image/png,image/webp"]').first().setInputFiles(
+  await page.locator('input[type="file"][multiple][accept^="image/jpeg,image/png,image/webp,"][accept*="video/mp4"]').first().setInputFiles(
     ['Entrée','Salon'].map(name=>({name:name+'.jpg',mimeType:'image/jpeg',buffer:data})),
   );
   await expect(page.locator('.panorama canvas').first()).toBeVisible();
