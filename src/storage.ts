@@ -300,7 +300,7 @@ export function readImage(file:File):Promise<string> {
 }
 export function validateProject(value:unknown):StudioProject {
   if (!value || typeof value !== 'object') throw new Error('Format de projet incorrect');
-  const p = value as Partial<StudioProject>;
+  const p = {...(value as Partial<StudioProject>)};
   if (p.version !== 1 || typeof p.name !== 'string' || !Array.isArray(p.scenes) || p.scenes.length > 500) throw new Error('Projet non reconnu');
   // Vérifier TOUS les plans, sans faire dépendre les autres étages de la
   // présence du plan historique. Un panorama peut figurer sur plusieurs plans.
@@ -350,6 +350,22 @@ export function validateProject(value:unknown):StudioProject {
       !Number.isFinite(track.volume)||track.volume<0||track.volume>100||
       typeof track.loop!=='boolean') throw new Error('Piste musicale non valide');
     ids.add(track.id);
+  }
+  // Réparation : une icône absente de la bibliothèque (supprimée, ou non enregistrée dans le Cloud) ne doit pas empêcher d'ouvrir la visite.
+  // Le bouton ou le point qui y faisait référence reprend alors son pictogramme intégré.
+  {
+    const known=new Set(icons.map(icon=>icon?.id));
+    const missing=(id:unknown)=>typeof id==='string'&&!known.has(id);
+    const dropMissing=<T extends {iconId?:string;hoverIconId?:string;pressedIconId?:string;useCustomIcon?:boolean}>(o:T):T=>{
+      if(!o||typeof o!=='object'||!(missing(o.iconId)||missing(o.hoverIconId)||missing(o.pressedIconId)))return o;
+      const c={...o};
+      if(missing(c.iconId)){delete c.iconId;c.useCustomIcon=false;}
+      if(missing(c.hoverIconId))delete c.hoverIconId;
+      if(missing(c.pressedIconId))delete c.pressedIconId;
+      return c;
+    };
+    if(Array.isArray(p.bottomBar))p.bottomBar=p.bottomBar.map(dropMissing);
+    p.scenes=p.scenes.map(scene=>scene&&Array.isArray(scene.hotspots)?{...scene,hotspots:scene.hotspots.map(dropMissing)}:scene);
   }
   if(p.closeIconId!==undefined && (typeof p.closeIconId!=='string' || !icons.some(icon=>icon.id===p.closeIconId))) throw new Error('Icône de fermeture introuvable');
   for(const field of ['soundOnIconId','soundOnHoverIconId','soundOnPressedIconId','soundOffIconId','soundOffHoverIconId','soundOffPressedIconId','settingsIconId','settingsHoverIconId','settingsPressedIconId'] as const){
