@@ -1,3 +1,4 @@
+import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {barUsesIconImage} from './storage';
 import {FloorPlanDialog,PlanMiniMap} from './FloorPlan';
@@ -256,6 +257,7 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
   },[scene.id,scene.hotspots,icons,lang,night,nightTexture,occTick]);
   // Retouche de la photo du panorama (exposition, contraste, couleur…), seule : les incrustations ne sont pas touchées.
   useEffect(()=>{if(loadedScene.current===scene.id)gradeRef.current?.set(scene.grade??null);},[scene.id,scene.grade]);
+  useVideo360(viewer,container,loadedScene,scene,!night,true);
   return <div className="tour-panorama" ref={container}/>;
 }
 /**
