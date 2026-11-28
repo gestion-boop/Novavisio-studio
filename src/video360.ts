@@ -1,4 +1,4 @@
-import {useEffect,useRef} from 'react';
+import {useEffect,useRef,useSyncExternalStore} from 'react';
 import {VideoTexture, type Texture, type MeshBasicMaterial} from 'three';
 import type {Viewer} from '@photo-sphere-viewer/core';
 import {readImage,readPanorama,isSafeVideoData,VIDEO360_MAX_BYTES,type Scene} from './storage';
@@ -8,9 +8,43 @@ import {useVisitorPrefs,setSound} from './visitorPrefs';
  * pour la session en cours seulement (adresse temporaire du navigateur, jamais enregistrée dans le projet ni envoyée au Cloud).
  * La scène reste une image fixe dans le projet ; l'Aperçu et la visite lancent la vidéo tant que la page n'est pas rechargée. */
 const localVideos=new Map<string,string>();
+let localVersion=0;
+const localListeners=new Set<()=>void>();
+const notifyLocal=()=>{localVersion++;localListeners.forEach(cb=>cb())};
+const subscribeLocal=(cb:()=>void)=>{localListeners.add(cb);return ()=>{localListeners.delete(cb)}};
+const getLocalVersion=()=>localVersion;
+/* Les fichiers vidéo lourds sont aussi gardés dans le stockage du navigateur (IndexedDB) : ils survivent au rechargement de la page,
+ * sur cet ordinateur et ce navigateur uniquement. Ils ne sont jamais envoyés au Cloud ni dans la visite exportée. */
+const LOCAL_DB='nvstudio-local-video360';
+function localDb():Promise<IDBDatabase>{
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(LOCAL_DB,1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('files'))req.result.createObjectStore('files')};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  });
+}
+async function persistLocal(sceneId:string,file:Blob){
+  try{const db=await localDb();await new Promise<void>((resolve,reject)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put(file,sceneId);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});db.close()}catch{/* quota ou navigation privée : la lecture reste possible pour cette session */}
+}
+async function restoreLocal(){
+  try{
+    const db=await localDb();
+    const all=await new Promise<[string,Blob][]>((resolve,reject)=>{
+      const out:[string,Blob][]=[];const tx=db.transaction('files','readonly');const req=tx.objectStore('files').openCursor();
+      req.onsuccess=()=>{const c=req.result;if(c){out.push([String(c.key),c.value as Blob]);c.continue()}else resolve(out)};req.onerror=()=>reject(req.error);
+    });
+    db.close();
+    let added=false;
+    for(const [id,blob] of all)if(!localVideos.has(id)){localVideos.set(id,URL.createObjectURL(blob));added=true}
+    if(added)notifyLocal();
+  }catch{/* rien de sauvegardé */}
+}
+if(typeof indexedDB!=='undefined')void restoreLocal();
 export function registerLocalVideo(sceneId:string,file:File){
   const old=localVideos.get(sceneId);if(old)URL.revokeObjectURL(old);
   localVideos.set(sceneId,URL.createObjectURL(file));
+  notifyLocal();
+  void persistLocal(sceneId,file);
 }
 export function localVideoFor(sceneId:string){return localVideos.get(sceneId)||''}
 export function isEquirectangularVideo(width:number,height:number){
@@ -95,6 +129,7 @@ function safeSource(scene:Scene){
  * The still image remains the fallback if decoding or playback fails. */
 export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElement|null>,loadedRef:Ref<string|null>,scene:Scene,enabled:boolean,autoplay:boolean){
   const {sound}=useVisitorPrefs(),videoRef=useRef<HTMLVideoElement|null>(null);
+  useSyncExternalStore(subscribeLocal,getLocalVersion);   // se met à jour quand une vidéo locale est retrouvée au démarrage
   const local=localVideoFor(scene.id),isVideo=scene.kind==='video360'||!!local;
   const source=safeSource(scene)||local;
   const soundRef=useRef(sound);soundRef.current=sound;
@@ -110,7 +145,7 @@ export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElemen
     for(const b of [play,mute,replay])Object.assign(b.style,{border:'1px solid #527a89',color:'white',background:'#143341',borderRadius:'6px',padding:'6px 9px',cursor:'pointer'});
     panel.append(play,mute,replay,label);host.append(panel);
     for(const ev of ['pointerdown','pointerup','click','wheel'])panel.addEventListener(ev,e=>e.stopPropagation());
-    if(!source){label.textContent='Chargement de la vidéo 360°…';play.disabled=mute.disabled=replay.disabled=true;return ()=>panel.remove()}
+    if(!source){label.textContent='Vidéo introuvable dans cette visite : réimporte-la (MP4 de moins de 250 Mo pour qu’elle soit enregistrée).';play.disabled=mute.disabled=replay.disabled=true;return ()=>panel.remove()}
     const video=document.createElement('video');videoRef.current=video;video.preload='auto';video.playsInline=true;video.muted=soundRef.current!=='on';video.loop=loop;
     let texture:VideoTexture|undefined,material:MeshBasicMaterial|undefined,original:Texture|null=null,raf=0,dead=false,failed=false,played=false,watchdog=0;   // played : la vidéo a réellement démarré ; avant, l'image fixe reste affichée (sinon écran noir en Édition)
     function restore(){if(material&&texture&&material.map===texture){material.map=original;material.needsUpdate=true}material=undefined;original=null}
