@@ -1,3 +1,4 @@
+import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {isPopupMedia,popupMediaMarkerHtml} from './mediaDisplay';
 import {framedPhotoSource} from './photoFrame';
@@ -738,6 +739,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
     window.addEventListener('nv-occluder-ready',on);
     return ()=>window.removeEventListener('nv-occluder-ready',on);
   },[]);
+  useVideo360(viewerRef,box,loadedSceneRef,scene,!night,preview);
   return <div ref={box} className="panorama" />;
 }
 
