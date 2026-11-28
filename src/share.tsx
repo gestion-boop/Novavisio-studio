@@ -50,7 +50,7 @@ function visibleMediaOrder(project:StudioProject,scene:StudioProject['scenes'][n
 function mediaOrder(project:StudioProject,scene:StudioProject['scenes'][number]):string[]{
   return [
     ...project.audioTracks.filter(track=>track.id===scene.musicTrackId||track.id===project.defaultMusicTrackId).map(track=>track.dataUrl),
-    scene.nightDataUrl,scene.audioDataUrl,
+    scene.video360DataUrl,scene.nightDataUrl,scene.audioDataUrl,
     ...scene.hotspots.map(h=>h.videoDataUrl),
     ...[project.floorPlan,...(project.floorPlans??[])].map(plan=>plan?.imageDataUrl),
     ...project.icons.map(icon=>icon.dataUrl),
@@ -80,6 +80,7 @@ function hydrate(snapshot:StudioProject,loaded:Map<string,string>):StudioProject
     // Photo de nuit : sans ce téléchargement, le bouton Nuit affichait « The panorama cannot be loaded » (référence non résolue).
     scene.nightDataUrl=swap(scene.nightDataUrl);
     scene.audioDataUrl=swap(scene.audioDataUrl);
+    scene.video360DataUrl=swap(scene.video360DataUrl);
     scene.hotspots.forEach(h=>{h.imageDataUrl=swap(h.imageDataUrl);h.videoDataUrl=swap(h.videoDataUrl);});
   });
   return p;
