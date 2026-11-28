@@ -1,3 +1,4 @@
+import {readVideo360} from './video360';
 import {barUsesIconImage} from './storage';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
@@ -3535,8 +3536,13 @@ function App(){
     const errors:string[]=[];
     let imported=0;
     for(const file of Array.from(list)){
+      if(['video/mp4','video/webm'].includes(file.type)||/\.(mp4|webm)$/i.test(file.name)){
+        imported++;setStatus('Préparation de la vidéo 360° '+imported+'/'+list.length+' : '+file.name+'…');
+        try{next.push({id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100),hotspots:[],...await readVideo360(file)});}catch(e){errors.push(file.name+' : '+(e instanceof Error?e.message:'lecture impossible'));}
+        continue;
+      }
       if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
-        errors.push(file.name+' : utiliser JPG, PNG ou WebP.');
+        errors.push(file.name+' : utiliser JPG, PNG, WebP ou MP4 360°. INSV/LRV doivent être exportés depuis Insta360 Studio.');
         continue;
       }
       imported++;
@@ -4148,7 +4154,7 @@ function App(){
           onDragLeave={e=>e.currentTarget.classList.remove('drag-hover')}
           onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-hover');void addImages(e.dataTransfer.files,currentSpace.id);}}>
           <strong>⬆ Glisse ici tous tes panoramas 360°</strong>
-          <small>Ou clique pour choisir plusieurs fichiers · JPG, PNG, WebP · 40 Mo / fichier</small>
+          <small>Ou clique pour choisir · Photos 40 Mo · MP4/WebM 360° 250 Mo</small>
         </div>
         <p>Les panoramas déjà affectés à un autre espace restent séparés. Pour les réutiliser, utilise l'action de copie ou de transfert entre espaces.</p>
         <div className="nv-space-scene-picker">
@@ -5090,7 +5096,7 @@ function App(){
         {currentSpace&&<div className="nv-space-sidebar-context">
           <strong>{currentSpace.name}</strong>
           <small>Les originaux restent dans « Projet complet ».</small>
-          <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer plusieurs panoramas 360° (40 Mo chacun)</button>
+          <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer photos / vidéos 360° (40 / 250 Mo)</button>
           <button type="button" onClick={()=>setSpaceManagerOpen(true)}>＋ / − Choisir les panoramas existants</button>
         </div>}
         {!preview&&false&&<div className="nv-quick-link-mode nv-sidebar-quick-link">
@@ -5104,8 +5110,10 @@ function App(){
           onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag-hover');}}
           onDragLeave={e=>{e.currentTarget.classList.remove('drag-hover');}}
           onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-hover');addImages(e.dataTransfer.files);}}>
-          <Plus size={15} style={{marginRight:6,verticalAlign:'-2px'}}/> Importer ou glisser des panoramas 360°
+          <Plus size={15} style={{marginRight:6,verticalAlign:'-2px'}}/> Importer photos ou vidéos 360°
         </button>
+        <small>Photos : 40 Mo · MP4/WebM 360° : 250 Mo · Exporte en équirectangulaire (2:1).</small>
+        {active?.kind==='video360'&&<div className="nv-scene-discovery" style={{display:'grid',gap:8,padding:8}}><strong>🎬 Vidéo immersive 360°</strong><label><input type="checkbox" checked={active.video360Autoplay!==false} onChange={e=>patchScene(s=>({...s,video360Autoplay:e.target.checked}))}/> Lecture automatique</label><label><input type="checkbox" checked={active.video360Loop!==false} onChange={e=>patchScene(s=>({...s,video360Loop:e.target.checked}))}/> Boucle</label></div>}
         <div className="nv-scene-discovery">
           <label className="nv-scene-search">
             <Search size={16} aria-hidden="true"/>
@@ -5475,7 +5483,7 @@ function App(){
             <div className="scene-overview">
               <SectionHub id="scene" open={hubOpen.scene??null} onOpenChange={k=>setHubOpen(h=>({...h,scene:k}))}
                 intro={currentSpace?<div className="nv-action-rectangles" style={{display:'flex',flexDirection:'column',gap:8}}>
-                  <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer plusieurs panoramas 360° (40 Mo chacun)</button>
+                  <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer photos / vidéos 360° (40 / 250 Mo)</button>
                   <button type="button" onClick={()=>setSpaceManagerOpen(true)}>▦ Modifier l’espace « {currentSpace.name} »</button>
                 </div>:null}
                 sections={[
@@ -6303,8 +6311,8 @@ function App(){
       pendingMediaPlacement.current=null;e.currentTarget.value='';if(!placement)return;
       if(placement.type==='image')void addFrameImage(file,placement);else void addVideo(file,placement);
     }}/>
-    <input ref={upload} hidden type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>void addImages(e.target.files)}/>
-    <input ref={spacePanoramasInput} hidden type="file" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+    <input ref={upload} hidden type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm" multiple onChange={e=>void addImages(e.target.files)}/>
+    <input ref={spacePanoramasInput} hidden type="file" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm"
       aria-label="Importer plusieurs panoramas dans cet espace"
       onChange={e=>{const files=e.currentTarget.files;const spaceId=spacePanoramasTarget.current;spacePanoramasTarget.current=null;void addImages(files,spaceId);}}/>
     <input ref={stateIconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void importStateIcon(e.target.files?.[0])}/>
