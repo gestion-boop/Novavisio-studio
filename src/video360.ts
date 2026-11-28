@@ -1,0 +1,94 @@
+import {useEffect,useRef} from 'react';
+import {VideoTexture, type Texture, type MeshBasicMaterial} from 'three';
+import type {Viewer} from '@photo-sphere-viewer/core';
+import {readImage,isSafeVideoData,VIDEO360_MAX_BYTES,type Scene} from './storage';
+import {useVisitorPrefs,setSound} from './visitorPrefs';
+
+export function isEquirectangularVideo(width:number,height:number){
+  return Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0&&Math.abs(width/height-2)<=0.04;
+}
+export async function readVideo360(file:File):Promise<Pick<Scene,'dataUrl'|'kind'|'video360DataUrl'|'video360Autoplay'|'video360Loop'>>{
+  const type=file.type||(/\.mp4$/i.test(file.name)?'video/mp4':/\.webm$/i.test(file.name)?'video/webm':'');
+  if(!['video/mp4','video/webm'].includes(type))throw Error('Exporte d’abord en MP4 360° équirectangulaire depuis Insta360 Studio.');
+  if(file.size>VIDEO360_MAX_BYTES)throw Error('Vidéo 360° : 250 Mo maximum par fichier.');
+  const video=document.createElement('video'),url=URL.createObjectURL(file);
+  video.muted=true;video.playsInline=true;video.preload='auto';
+  let poster:string;
+  try{
+    await new Promise<void>((resolve,reject)=>{
+      const finish=(error?:Error)=>{clearTimeout(timer);video.onloadeddata=null;video.onerror=null;error?reject(error):resolve()};
+      const timer=window.setTimeout(()=>finish(Error('Lecture vidéo trop longue ou codec incompatible.')),25000);
+      video.onloadeddata=()=>finish();
+      video.onerror=()=>finish(Error('Vidéo illisible. Exporte en MP4 H.264 depuis Insta360 Studio.'));
+      video.src=url;video.load();
+    });
+    if(!isEquirectangularVideo(video.videoWidth,video.videoHeight))throw Error('Le fichier doit être une vidéo équirectangulaire 360° au ratio 2:1, pas une vidéo recadrée ou double fisheye.');
+    const canvas=document.createElement('canvas');canvas.width=Math.min(4096,video.videoWidth);canvas.height=Math.round(canvas.width/2);
+    const ctx=canvas.getContext('2d');if(!ctx)throw Error('Impossible de créer la vignette.');
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);poster=canvas.toDataURL('image/jpeg',.9);
+  }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
+  const data=await readImage(file.type===type?file:new File([file],file.name,{type}));
+  if(!isSafeVideoData(data))throw Error('Vidéo incompatible.');
+  return {kind:'video360',dataUrl:poster,video360DataUrl:data,video360Autoplay:true,video360Loop:true};
+}
+
+type Ref<T>={current:T};
+type Surface={material?:MeshBasicMaterial};
+function materialFor(viewer:Viewer):MeshBasicMaterial|undefined{
+  const mesh=(viewer as unknown as {renderer?:{mesh?:Surface}}).renderer?.mesh;
+  const material=mesh?.material;
+  return material?.isMeshBasicMaterial&&material.map?material:undefined;
+}
+function safeSource(scene:Scene){
+  const source=scene.video360DataUrl||scene.video360Url||'';
+  if(/^data:video\/(mp4|webm);base64,/.test(source)||source.startsWith('blob:')||/^media\/videos\/360-[a-zA-Z0-9_-]+\.(mp4|webm)$/.test(source))return source;
+  return '';
+}
+/** Preserve the existing photo sphere and its marker positions; only swap the full-sphere texture.
+ * The still image remains the fallback if decoding or playback fails. */
+export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElement|null>,loadedRef:Ref<string|null>,scene:Scene,enabled:boolean,autoplay:boolean){
+  const {sound}=useVisitorPrefs(),videoRef=useRef<HTMLVideoElement|null>(null);
+  const source=safeSource(scene);
+  const soundRef=useRef(sound);soundRef.current=sound;
+  const loop=scene.video360Loop!==false;
+  useEffect(()=>{if(videoRef.current)videoRef.current.muted=sound!=='on'},[sound]);
+  useEffect(()=>{
+    const host=hostRef.current,viewer=viewerRef.current;
+    if(!host||!viewer||!enabled||scene.kind!=='video360')return;
+    const panel=document.createElement('div');panel.className='nv-video360-controls';
+    Object.assign(panel.style,{position:'absolute',top:'64px',left:'12px',zIndex:'17',display:'flex',gap:'6px',alignItems:'center',padding:'6px',borderRadius:'10px',background:'#071925df',color:'#fff',font:'12px system-ui',maxWidth:'calc(100% - 24px)',flexWrap:'wrap'});
+    const play=document.createElement('button'),mute=document.createElement('button'),replay=document.createElement('button'),label=document.createElement('span');
+    play.type=mute.type=replay.type='button';play.textContent='▶ Lire 360°';mute.textContent='Son';replay.textContent='↺';replay.title='Rejouer la vidéo';label.setAttribute('role','status');
+    for(const b of [play,mute,replay])Object.assign(b.style,{border:'1px solid #527a89',color:'white',background:'#143341',borderRadius:'6px',padding:'6px 9px',cursor:'pointer'});
+    panel.append(play,mute,replay,label);host.append(panel);
+    for(const ev of ['pointerdown','pointerup','click','wheel'])panel.addEventListener(ev,e=>e.stopPropagation());
+    if(!source){label.textContent='Chargement de la vidéo 360°…';play.disabled=mute.disabled=replay.disabled=true;return ()=>panel.remove()}
+    const video=document.createElement('video');videoRef.current=video;video.preload='auto';video.playsInline=true;video.muted=soundRef.current!=='on';video.loop=loop;
+    let texture:VideoTexture|undefined,material:MeshBasicMaterial|undefined,original:Texture|null=null,raf=0,dead=false,failed=false;
+    function restore(){if(material&&texture&&material.map===texture){material.map=original;material.needsUpdate=true}material=undefined;original=null}
+    function fail(message:string){failed=true;video.pause();restore();texture?.dispose();texture=undefined;label.textContent=message;play.disabled=replay.disabled=true;try{viewer?.needsUpdate()}catch{}}
+    function draw(){
+      if(dead||failed)return;
+      if(loadedRef.current===scene.id&&video.readyState>=2){
+        const next=materialFor(viewer!);
+        if(next&&next.map!==texture){
+          restore();original=next.map;material=next;
+          if(!texture){texture=new VideoTexture(video);if(original){texture.colorSpace=original.colorSpace;texture.flipY=original.flipY;}}
+          next.map=texture;next.needsUpdate=true;
+        }
+        if(!video.paused||material)try{viewer?.needsUpdate()}catch{}
+      }
+      if(!dead&&!failed)raf=requestAnimationFrame(draw);
+    }
+    const update=()=>{play.textContent=video.paused?'▶ Lire 360°':'Ⅱ Pause';mute.textContent=video.muted?'🔇 Son':'🔊 Son';mute.setAttribute('aria-pressed',String(!video.muted));};
+    async function start(){try{await video.play();label.textContent='Vidéo 360°';update()}catch{label.textContent='Clique sur Lire pour démarrer.';update()}}
+    play.onclick=()=>{if(video.paused)void start();else video.pause()};
+    replay.onclick=()=>{try{video.currentTime=0;void start()}catch{}};
+    mute.onclick=()=>{const choice=video.muted?'on':'off';setSound(choice);video.muted=choice!=='on';update()};
+    video.onplay=video.onpause=video.onended=video.onvolumechange=update;
+    video.onloadeddata=()=>{if(!isEquirectangularVideo(video.videoWidth,video.videoHeight)){fail('Format 360° invalide.');return}label.textContent='Vidéo 360° prête';if(autoplay&&scene.video360Autoplay!==false)void start();};
+    video.onerror=()=>fail('Vidéo indisponible ou codec non pris en charge.');
+    label.textContent='Chargement…';video.src=source;video.load();update();raf=requestAnimationFrame(draw);
+    return ()=>{dead=true;cancelAnimationFrame(raf);video.onloadeddata=video.onerror=video.onplay=video.onpause=video.onended=video.onvolumechange=null;video.pause();restore();texture?.dispose();video.removeAttribute('src');video.load();if(videoRef.current===video)videoRef.current=null;panel.remove();try{viewer.needsUpdate()}catch{}};
+  },[scene.id,scene.kind,source,enabled,autoplay,scene.video360Autoplay,loop]);
+}
