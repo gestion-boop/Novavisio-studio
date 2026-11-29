@@ -112,6 +112,8 @@ import {mergeImportedSpaces} from './spaceTransfer';
 import {rememberMedia} from './mediaLibrary';
 import {IconLibrary,buildIconSets} from './IconLibrary';
 import {GeneralIconLibrary} from './GeneralIconLibrary';
+import {barIconOf} from './barIconTheme';
+
 import type {IconSetImages} from './IconSetCreator';
 import {ExistingIconPackPicker} from './ExistingIconPackPicker';
 import {NotesPanel} from './NotesPanel';
@@ -3041,7 +3043,7 @@ function App(){
   function generalLibraryBlock(target?:GeneralIconTarget,applyLabel?:string){
     return <details className="nv-icons-library">
       <summary>Bibliothèque générale d’icônes (thème de la barre)</summary>
-      <GeneralIconLibrary applyLabel={applyLabel??''} barTheme={project.barStyle}
+      <GeneralIconLibrary applyLabel={applyLabel??''} barTheme={project.barStyle} barIcon={barIconOf(project)}
         onAdd={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?target:undefined)}/>
     </details>;
   }
@@ -3052,7 +3054,7 @@ function App(){
         onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,apply?target:undefined)}/>
       <details className="nv-icons-library" key={target.sceneId+':'+target.pointId}>
         <summary>Bibliothèque générale d’icônes (thème de la barre)</summary>
-        <GeneralIconLibrary applyLabel="à ce popup" barTheme={project.barStyle}
+        <GeneralIconLibrary applyLabel="à ce popup" barTheme={project.barStyle} barIcon={barIconOf(project)}
           onAdd={(name,images,apply)=>createLibraryIconSet(name,images,apply?target:undefined)}/>
       </details>
     </>;
@@ -3210,7 +3212,7 @@ function App(){
           </button>
         </div>
         {openGeneral?<GeneralIconLibrary
-          barTheme={project.barStyle}
+          barTheme={project.barStyle} barIcon={barIconOf(project)}
           applyLabel={'à « '+label+' »'}
           onAdd={async(name,images,shouldApply)=>{
             const rawLabel=name.trim().replace(/[\\/]/g,' ').trim()||'Icône';
@@ -6105,7 +6107,7 @@ function App(){
           <details className="nv-icons-library" open>
             <summary>Bibliothèque générale · créer des icônes personnalisées (thème de la barre)</summary>
             <GeneralIconLibrary
-              barTheme={project.barStyle}
+              barTheme={project.barStyle} barIcon={barIconOf(project)}
               applyLabel={libraryFor?.startsWith('global-close')?'à la croix de fermeture':selectedBar?'au bouton sélectionné':active&&selected?'au point sélectionné':undefined}
               onAdd={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?(
                 libraryFor?.startsWith('global-close')?{close:true}:selectedBar?{barId:selectedBar.id}:

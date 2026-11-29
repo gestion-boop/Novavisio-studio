@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {GENERAL_ICONS,GENERAL_ICON_GROUPS} from './generalIconCatalog';
 import {DEFAULT_GENERAL_ICON,readGeneralIconDesign,renderGeneralIcon,type GeneralIconDesign} from './generalIconDesign';
 import type {IconSetImages} from './IconSetCreator';
+import {themeFromBarIcon} from './barIconTheme';
 import './generalIconLibrary.css';
 
 const STORAGE_KEY='nvstudio-general-icon-models';
@@ -19,13 +20,23 @@ function validHex(c:string|undefined,fallback:string):string{
   return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:fallback;
 }
 
-export function GeneralIconLibrary({onAdd,applyLabel,barTheme}:{
+export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIcon}:{
+  /** Image du bouton de la barre : ses couleurs réelles priment sur celles du réglage quand la barre est dessinée par des images. */
+  barIcon?:string;
   /** Couleurs de la barre du bas : bouton, contour du bouton, icône. */
   barTheme?:{button:string;buttonOutline:string;icon:string};
   onAdd:(label:string,images:IconSetImages,apply:boolean)=>Promise<void>;
   applyLabel?:string;
 }){
-  const [useBarColors,setUseBarColors]=useState(!!barTheme);
+  const [imageTheme,setImageTheme]=useState<{button:string;buttonOutline:string;icon:string}|null>(null);
+  useEffect(()=>{
+    let alive=true;
+    setImageTheme(null);
+    if(barIcon)void themeFromBarIcon(barIcon).then(t=>{if(alive)setImageTheme(t);});
+    return ()=>{alive=false;};
+  },[barIcon]);
+  const barTheme=imageTheme??barThemeProp;
+  const [useBarColors,setUseBarColors]=useState(!!barThemeProp);
   const [design,setDesign]=useState<GeneralIconDesign>(()=>barTheme?{
     ...DEFAULT_GENERAL_ICON,
     background:validHex(barTheme.button,DEFAULT_GENERAL_ICON.background),

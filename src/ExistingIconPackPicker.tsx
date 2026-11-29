@@ -3,6 +3,8 @@ import {Check,ChevronDown,Library,Search} from 'lucide-react';
 import {buildIconSets} from './IconLibrary';
 import {GENERAL_ICONS} from './generalIconCatalog';
 import {GeneralIconLibrary} from './GeneralIconLibrary';
+import {barIconOf} from './barIconTheme';
+
 import type {IconSetImages} from './IconSetCreator';
 import type {StudioProject} from './storage';
 
@@ -76,7 +78,7 @@ export function ExistingIconPackPicker({project,value,onSelect,onCreateGeneral,l
         </button>
       </div>}
       {tab==='general'&&onCreateGeneral?<GeneralIconLibrary
-        barTheme={project.barStyle}
+        barTheme={project.barStyle} barIcon={barIconOf(project)}
         applyLabel="directement ici"
         onAdd={async(name,images,apply)=>{
           await onCreateGeneral(name,images,apply);

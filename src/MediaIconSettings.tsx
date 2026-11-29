@@ -3,6 +3,8 @@ import {Image,Play} from 'lucide-react';
 import {IconStateVisual} from './media';
 import {buildIconSets} from './IconLibrary';
 import {GeneralIconLibrary} from './GeneralIconLibrary';
+import {barIconOf} from './barIconTheme';
+
 import {ExistingIconPackPicker} from './ExistingIconPackPicker';
 import type {IconSetImages} from './IconSetCreator';
 import {uid,type CustomIcon,type DefaultNavigationIcon,type StudioProject} from './storage';
@@ -59,7 +61,7 @@ export function MediaIconSelector({project,value,onChange,label,kind,onAddIcons,
     <button type="button" aria-pressed={mode==='general'} className={'nv-icon-mode-btn'+(mode==='general'?' is-on':'')} onClick={()=>setMode('general')}>Bibliothèque générale</button>
    </div>
    {mode==='general'?(
-    <GeneralIconLibrary barTheme={project.barStyle} applyLabel="à ce popup" onAdd={handleGeneralAdd}/>
+    <GeneralIconLibrary barTheme={project.barStyle} barIcon={barIconOf(project)} applyLabel="à ce popup" onAdd={handleGeneralAdd}/>
    ):<>
    <div className="nv-icon-picker-grid" role="listbox" aria-label={label}>
     <button type="button" role="option" aria-selected={!value?.iconId} className={'nv-icon-tile'+(!value?.iconId?' is-selected':'')} onClick={()=>pick({iconId:undefined,hoverIconId:undefined,pressedIconId:undefined,iconSize:42})}>
