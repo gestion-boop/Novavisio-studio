@@ -1,0 +1,49 @@
+name: Promote validated toolchain on test branch only
+on:
+  push:
+    branches: [refonte-ui-02-panoramas]
+    paths: ['.github/workflows/promote-validated-toolchain.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate-and-promote:
+    if: github.ref == 'refs/heads/refonte-ui-02-panoramas'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: toolchain-candidate
+          run-id: '46318589266'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/validated-toolchain
+      - name: Verify exact reviewed files
+        run: |
+          cd "$RUNNER_TEMP/validated-toolchain"
+          echo 'd73acb86d2e08a9bae365bf560a7fa5df23b76d106a170c871a1d285367f5a02  package.json' | sha256sum -c -
+          echo '7ee5199539b6b554297e3f75e2f976ede2c29fe72c89659cc1b686daf3882723  package-lock.json' | sha256sum -c -
+          cp package.json package-lock.json "$GITHUB_WORKSPACE/"
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --audit-level=low
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/check-export.mjs
+      - run: node scripts/check-floor-plan.mjs
+      - run: npx playwright install --with-deps --only-shell chromium webkit
+      - run: npm run test:browser
+      - name: Commit exact validated files to test branch
+        run: |
+          test "$GITHUB_REF" = refs/heads/refonte-ui-02-panoramas
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json
+          git commit -m 'Upgrade validated Vite Vitest React plugin and esbuild toolchain'
+          git push origin HEAD:refs/heads/refonte-ui-02-panoramas
