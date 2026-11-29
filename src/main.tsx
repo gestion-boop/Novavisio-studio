@@ -450,6 +450,8 @@ function App(){
   function endGalleryVerticalDrag(){galleryDragStart.current=null;}
   const [mode,setMode]=useState<EditMode>(null);
   const [pointSearch,setPointSearch]=useState('');
+  const [pointSection,setPointSection]=useState<string|null>(null);
+  const [pointDetail,setPointDetail]=useState<string|null>(null);
   const [pointFilter,setPointFilter]=useState<Hotspot['type']|'all'>('all');
   // Assistant de navigation en chaîne : état temporaire, aucun enregistrement automatique.
   const [autoNavigation,setAutoNavigation]=useState(false);
@@ -3297,6 +3299,7 @@ function App(){
     }catch{setStatus('Erreur pendant l’import de l’icône');}
   }
   function selectPointForEditing(id:string){
+    setPointDetail(null);
     if(autoNavigation)stopAutoNavigation();
     setSelectedId(id);setSelectedBarId('');setPanel('points');setMode(null);setRightHidden(false);
     setDestinationEditId(null);setClassicDestinationOpen(false);setNavigationPickerOpen(false);
@@ -3364,7 +3367,7 @@ function App(){
       if(hubOpen.bar)return ()=>setHubOpen(h=>({...h,bar:null}));
     }
     if(panel==='points'){
-      if(selected)return ()=>setSelectedId('');
+      if(selected)return ()=>{setSelectedId('');setPanel('elements');setPointSection(null);};
       if(hubOpen.scene)return ()=>setHubOpen(h=>({...h,scene:null}));
     }
     return null;
@@ -5160,7 +5163,7 @@ function App(){
           <button type="button" onClick={()=>iconInput.current?.click()}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Upload size={17} style={{flexShrink:0}}/>Importer</span></button>
         </nav>:<nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
           <button type="button" onClick={()=>{setMode(null);setLibraryFor(null);setIconSection('general');setPanel('icons');}}>Icônes</button>
-          <button type="button" className={(panel==='points'&&!!selected)||panel==='elements'?'is-active':''} disabled={!active} onClick={()=>{setMode(null);setSelectedId('');setPanel('elements');setRightHidden(false);}}>Points{active&&active.hotspots.length?<small>{active.hotspots.length}</small>:null}</button>
+          <button type="button" className={(panel==='points'&&!!selected)||panel==='elements'?'is-active':''} disabled={!active} onClick={()=>{setMode(null);setSelectedId('');setPointSection(null);setPanel('elements');setRightHidden(false);}}>Points{active&&active.hotspots.length?<small>{active.hotspots.length}</small>:null}</button>
           <button type="button" className={panel==='bar'?'is-active':''} onClick={()=>{setMode(null);setPanel('bar');if(!selectedBarId&&project.bottomBar.length)setSelectedBarId(project.bottomBar[0].id);}}>Barre<small>{project.bottomBar.length}</small></button>
           <button type="button" className={panel==='points'&&!selected?'is-active':''} onClick={()=>{setMode(null);setSelectedId('');setPanoSection('name');setPanel('panoramas');}}>Panorama</button>
           <button type="button" className={panel==='settings'?'is-active':''} onClick={()=>{setMode(null);setPanel('settings');}}>Visite</button>
@@ -5314,7 +5317,7 @@ function App(){
                   {active.hotspots.map((h,idx)=><option key={h.id} value={h.id}>{idx+1}. {h.type==='navigation'?'➜ ':h.type==='lien'?'↗ ':h.type==='image'?'▣ ':h.type==='video'?'▶ ':'ⓘ '}{h.title||'Point sans titre'}</option>)}
                 </select>:<strong>{selected.type==='navigation'?'Navigation':selected.type==='lien'?'Lien web':selected.type==='image'?'Photo':selected.type==='video'?'Vidéo':'Information'}</strong>}
                 <div className="nv-qe-tools">
-                  <button type="button" title="Liste des points" aria-label="Liste des points" onClick={()=>{setSelectedId('');setMode(null);setPanel('elements');}}>☰</button>
+                  <button type="button" title="Liste des points" aria-label="Liste des points" onClick={()=>{setSelectedId('');setMode(null);setPointSection(null);setPanel('elements');}}><LayoutGrid size={15}/></button>
                   <button type="button" title="Centrer la vue sur ce point" aria-label="Centrer la vue sur ce point" onClick={()=>setTurnRequest({n:Date.now(),yaw:selected.yaw,pitch:selected.pitch})}>◎</button>
                   <button type="button" title="Dupliquer ce point" aria-label="Dupliquer ce point" onClick={()=>duplicateInteractivePoint(selected)}>⧉</button>
                   <button type="button" className="is-danger" title="Supprimer ce point" aria-label="Supprimer ce point" onClick={()=>void deleteInteractivePoint(selected)}><Trash2 size={15}/></button>
@@ -5549,8 +5552,8 @@ function App(){
                 </>
               )}
 
-              <details className="nv-more">
-                <summary>Plus d’options <small>{['image','video'].includes(selected.type)?'animation, position':'icône, taille, animation'}</small></summary>
+              <details className="nv-more" key={selected.id+String(pointDetail)} open={pointDetail==='appearance'||pointDetail==='animation'||pointDetail==='position'?true:undefined}>
+                <summary>Apparence, position et animations</summary>
                 <div className="nv-more-body">
                   <div className="nv-qe-inline"><label>Animation<select value={selected.openAnimation??''} onChange={e=>patchPoint({openAnimation:e.target.value?e.target.value as WindowAnimation:undefined})}><option value="">Comme le réglage général</option>{WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
                     <button type="button" className="nv-test-anim" title="Tester l’animation" onClick={()=>{document.documentElement.dataset.windowAnim=selected.openAnimation??project.windowAnimation??'fade';setWindowDemo(false);window.setTimeout(()=>setWindowDemo(true),30);}}>▶ Tester</button></div>
@@ -5787,29 +5790,30 @@ function App(){
               }}/>
           </InspectorSection>
         </div>}
-        {panel==='elements' && <div className="properties">
+        {panel==='elements' && <div className="properties nv-points-module">
           <div className="section-title">POINTS INTERACTIFS <span className="counter">{active?.hotspots.length??0}</span></div>
-          <p className="hint">Choisis un type puis clique dans la vue 360° pour placer le point.</p>
           {!active?<p className="hint">Aucun panorama ouvert.</p>:<>
-            <div className="nv-points-create" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(105px,1fr))',gap:8}}>
+          <SectionHub id="points-v11" open={pointSection} onOpenChange={setPointSection} sections={[
+            {key:'existing',title:'Points existants',hint:active.hotspots.length+' point(s)',icon:<PinIcon size={26}/>,tone:'#22aaa6',content:<><label>Rechercher<input type="search" value={pointSearch} placeholder="Nom du point…" onChange={e=>setPointSearch(e.target.value)}/></label>
+            <label>Type<select value={pointFilter} onChange={e=>setPointFilter(e.target.value as Hotspot['type']|'all')}><option value="all">Tous les points</option><option value="navigation">Navigation</option><option value="information">Information</option><option value="lien">Lien web</option><option value="image">Photo / cadre</option><option value="video">Vidéo</option></select></label>
+            <div className="points-list">{active.hotspots.filter(h=>(pointFilter==='all'||pointFilter===h.type)&&(h.title||'').toLocaleLowerCase().includes(pointSearch.trim().toLocaleLowerCase())).map(h=><div key={h.id} className="nv-point-row">
+              <button type="button" className="point-item-btn"  onClick={()=>selectPointForEditing(h.id)}>
+                <span className="point-item-glyph">{project.icons.find(i=>i.id===h.iconId)?<img className="point-icon-small" src={project.icons.find(i=>i.id===h.iconId)!.dataUrl} alt=""/>:h.type==='navigation'?'➜':h.type==='lien'?'↗':h.type==='image'?'▣':h.type==='video'?'▶':'ⓘ'}</span>
+                <span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title||'Sans titre'):(h.title||'Sans titre')}</strong><small>{h.type==='navigation'?'Navigation':h.type==='information'?'Information':h.type==='lien'?'Lien web':h.type==='image'?'Photo / cadre':'Vidéo'} · {phaseOf(h)==='night'?'Nuit':phaseOf(h)==='both'?'Jour / nuit':'Jour'}</small></span>
+              </button>
+              <button type="button" title="Centrer la vue" aria-label={'Centrer '+h.title} onClick={()=>setTurnRequest({n:Date.now(),yaw:h.yaw,pitch:h.pitch})}><PinIcon size={16}/></button>
+              <button type="button" title="Dupliquer" aria-label={'Dupliquer '+h.title} disabled={preview} onClick={()=>duplicateInteractivePoint(h)}><Layers size={16}/></button>
+              <button type="button" className="is-danger" title="Supprimer" aria-label={'Supprimer '+h.title} disabled={preview} onClick={()=>void deleteInteractivePoint(h)}><Trash2 size={15}/></button>
+            </div>)}</div>
+            {!active.hotspots.some(h=>(pointFilter==='all'||pointFilter===h.type)&&(h.title||'').toLocaleLowerCase().includes(pointSearch.trim().toLocaleLowerCase()))&&<p className="hint">Aucun point correspondant.</p>}
+          </>},
+            {key:'create',title:'Créer un point',hint:'Les 5 types de points',icon:<Plus size={26}/>,tone:'#df8c38',content:<><p className="hint">Choisis un type puis clique dans la vue 360°.</p><div className="nv-points-create" >
               {([['navigation','➜','Navigation'],['information','ⓘ','Information'],['lien','↗','Lien web'],['image','▣','Photo / cadre'],['video','▶','Vidéo']] as const).map(([type,glyph,label])=><button type="button" className={'tool'+(mode===type?' is-active':'')} key={type} aria-pressed={mode===type} disabled={preview} onClick={()=>{if(autoNavigation)stopAutoNavigation();setSelectedId('');setMode(mode===type?null:type);}}><span aria-hidden="true">{glyph}</span> {label}</button>)}
               {mode&&<button type="button" onClick={()=>setMode(null)}>Annuler la pose</button>}
             </div>
-            <label>Rechercher<input type="search" value={pointSearch} placeholder="Nom du point…" onChange={e=>setPointSearch(e.target.value)}/></label>
-            <label>Type<select value={pointFilter} onChange={e=>setPointFilter(e.target.value as Hotspot['type']|'all')}><option value="all">Tous les points</option><option value="navigation">Navigation</option><option value="information">Information</option><option value="lien">Lien web</option><option value="image">Photo / cadre</option><option value="video">Vidéo</option></select></label>
-            <div className="points-list">{active.hotspots.filter(h=>(pointFilter==='all'||pointFilter===h.type)&&h.title.toLocaleLowerCase().includes(pointSearch.trim().toLocaleLowerCase())).map(h=><div key={h.id} style={{display:'flex',gap:4,alignItems:'center'}}>
-              <button type="button" className="point-item-btn" style={{flex:1,minWidth:0}} onClick={()=>selectPointForEditing(h.id)}>
-                <span className="point-item-glyph">{project.icons.find(i=>i.id===h.iconId)?<img className="point-icon-small" src={project.icons.find(i=>i.id===h.iconId)!.dataUrl} alt=""/>:h.type==='navigation'?'➜':h.type==='lien'?'↗':h.type==='image'?'▣':h.type==='video'?'▶':'ⓘ'}</span>
-                <span className="point-item-info"><strong>{h.title||'Sans titre'}</strong><small>{h.type==='navigation'?'Navigation':h.type==='information'?'Information':h.type==='lien'?'Lien web':h.type==='image'?'Photo / cadre':'Vidéo'} · {phaseOf(h)==='night'?'Nuit':phaseOf(h)==='both'?'Jour / nuit':'Jour'}</small></span>
-              </button>
-              <button type="button" title="Centrer la vue" aria-label={'Centrer '+h.title} onClick={()=>setTurnRequest({n:Date.now(),yaw:h.yaw,pitch:h.pitch})}>◎</button>
-              <button type="button" title="Dupliquer" aria-label={'Dupliquer '+h.title} disabled={preview} onClick={()=>duplicateInteractivePoint(h)}>⧉</button>
-              <button type="button" title="Supprimer" aria-label={'Supprimer '+h.title} disabled={preview} onClick={()=>void deleteInteractivePoint(h)}><Trash2 size={15}/></button>
-            </div>)}</div>
-            {!active.hotspots.some(h=>(pointFilter==='all'||pointFilter===h.type)&&h.title.toLocaleLowerCase().includes(pointSearch.trim().toLocaleLowerCase()))&&<p className="hint">Aucun point correspondant.</p>}
-          </>}
-          {generalLibraryBlock(active&&selected?{sceneId:active.id,pointId:selected.id}:undefined,active&&selected?'au point sélectionné':'')}
-          <div className="section-title">ICÔNES DISPONIBLES</div>
+            </>},
+            ...([{key:'appearance',title:'Apparence',hint:'Icônes et dimensions',icon:<Palette size={26}/>,tone:'#a16be1'},{key:'position',title:'Positionnement',hint:'Placement dans le 360°',icon:<Ruler size={26}/>,tone:'#329ac5'},{key:'animation',title:'Animations',hint:'Effets et tests',icon:<Sparkles size={26}/>,tone:'#d15d9a'}].map(section=>({...section,content:<><p className="hint">Sélectionne un point pour accéder à ses réglages.</p>{active.hotspots.map(h=><button type="button" key={h.id} className="point-item-btn" onClick={()=>{selectPointForEditing(h.id);setPointDetail(section.key);}}><span className="point-item-info"><strong>{h.title||'Sans titre'}</strong><small>Modifier les réglages</small></span><ChevronRight size={16}/></button>)}{!active.hotspots.length&&<p className="hint">Crée d’abord un point.</p>}</>}))),
+            {key:'library',title:'Bibliothèque',hint:'Glisser des icônes et packs',icon:<Layers size={26}/>,tone:'#32a780',content:<><button type="button" className="tool" onClick={()=>{setLibraryFor(null);setIconSection('general');setPanel('icons');}}>Ouvrir le module Icônes</button><details className="nv-more"><summary>Icônes à glisser dans le panorama</summary>          <div className="section-title">ICÔNES DISPONIBLES</div>
           <div className="elements-icon-grid">
             {project.icons.filter(icon=>!(project.hiddenAvailableIcons??[]).includes(icon.id)).map(icon=><div className="nv-element-icon-wrap" key={icon.id}><button type="button" draggable
               onDragStart={e=>{e.dataTransfer.setData('application/x-nv-icon',icon.id);e.dataTransfer.effectAllowed='copy';}}
@@ -5835,11 +5839,10 @@ function App(){
             {restoreHiddenLink()}
           </>}
           <button className="import" type="button" onClick={()=>iconInput.current?.click()}>＋ Importer une icône PNG</button>
-          <div className="section-title">ICÔNES DE LA BARRE DU BAS</div>
-          {project.bottomBar.map(item=><button type="button" className="elements-entry" key={item.id}
-            onClick={()=>{setSelectedBarId(item.id);setPanel('bar');}}>
-            <span><BarGlyph name={item.builtinIcon??'info'}/></span><strong>{item.title}</strong><small>Personnaliser</small>
-          </button>)}
+          </details></>}
+          ]}/>
+          {pointSection===null&&<div className="nv-points-summary"><strong>Points du panorama</strong>{active.hotspots.slice(0,5).map(h=><button type="button" className="point-item-btn" key={h.id} onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||'Sans titre'}</strong><small>{h.type==='navigation'&&h.sphere?'Sphère de navigation':h.type}</small></span><ChevronRight size={16}/></button>)}{active.hotspots.length>5&&<button type="button" className="tool" onClick={()=>setPointSection('existing')}>Voir tous les points</button>}</div>}
+          </>}
         </div>}
         {panel==='intro' && <div className="properties">
           <div className="section-title">INTRODUCTION AUTOMATIQUE <span className="counter">NovaStudio AI</span></div>
