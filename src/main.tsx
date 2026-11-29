@@ -1532,7 +1532,7 @@ function App(){
   }
   useEffect(()=>{
     if(!toolsMenuOpen)return;
-    const outside=(event:PointerEvent)=>{const t=event.target as Node;if(!toolsMenuRef.current?.contains(t)&&!fsToolsRef.current?.contains(t))setToolsMenuOpen(false);};
+    const outside=(event:PointerEvent)=>{const t=event.target as Node;if(!toolsMenuRef.current?.contains(t)&&!fsToolsRef.current?.contains(t)&&!(t instanceof Element&&t.closest('.nv-dock-tools')))setToolsMenuOpen(false);};
     const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setToolsMenuOpen(false);};
     document.addEventListener('pointerdown',outside);
     document.addEventListener('keydown',close);
@@ -5140,6 +5140,7 @@ function App(){
         </div>
         );})()}
         {active && !preview && <CreationToolbar selected={mode??(!rightHidden?(panel==='bar'?'bar':panel==='tool'?toolSettings:panel==='points'?selected?.type??null:null):null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
+          toolsOpen={toolsMenuOpen} onTools={()=>setToolsMenuOpen(open=>!open)}
           onToolSettings={tool=>{if(autoNavigation)stopAutoNavigation();setMode(null);setSelectedId('');setSelectedBarId('');setToolSettings(tool);setPanel('tool');setRightHidden(false);}}
           onTool={tool=>{
             if(autoNavigation)stopAutoNavigation();
