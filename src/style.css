@@ -6519,3 +6519,10 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-intro-premium .nv-intro-logo-preview img{max-width:100%;max-height:130px;object-fit:contain}
 .nv-intro-premium .nv-intro-test{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:#883c5c;border:1px solid #ef5b7b;color:#fff}
 .nv-intro-premium input[type=range],.nv-intro-premium input[type=checkbox]{accent-color:#ef5b7b}
+
+/* Contextual name fields: always visible before advanced actions. */
+.nv-context-rename{display:flex;flex-direction:column;gap:6px;margin:10px 0;padding:10px;border:1px solid #365867;border-radius:10px;background:#102a35;min-width:0}
+.nv-context-rename>span{display:flex;align-items:center;gap:7px;color:#bce6e5;font-weight:650}
+.nv-context-rename>input{width:100%;box-sizing:border-box;border:1px solid #416471;border-radius:7px;background:#0c202c;color:#e6f4f7;padding:9px}
+.nv-context-rename>input:focus{outline:2px solid #42c6b7;outline-offset:1px}
+.nv-context-rename>small{color:#a6c5cf;font-size:11px;line-height:1.4}
