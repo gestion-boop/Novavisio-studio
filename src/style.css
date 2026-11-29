@@ -6354,3 +6354,7 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-pano-live-preview select{width:100%;min-height:34px;color:#e1f4f6;background:#172f3c;border:1px solid #426473;border-radius:7px}
 .nv-pano-live-view{position:relative;height:clamp(240px,45vh,480px);min-height:240px;overflow:hidden;border-radius:9px;background:#061922}
 .nv-pano-live-view .nv-hover-preview-media,.nv-pano-live-view .nv-hover-preview-viewer{position:absolute;inset:0;width:100%;height:100%}
+
+.nv-wide .right.panel.nv-pano-module{display:grid!important;grid-template-columns:minmax(125px, .75fr) minmax(0,1.65fr) minmax(0,1.3fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:'top top top' 'tabs body preview';gap:10px}
+.nv-wide .nv-pano-module .nv-inspector-top{grid-area:top}.nv-wide .nv-pano-module .nv-right-tabs{grid-area:tabs;display:flex;flex-direction:column;overflow:auto}.nv-wide .nv-pano-module .nv-studio-body{grid-area:body;min-width:0;overflow:auto}
+@media(max-width:750px){.nv-wide .right.panel.nv-pano-module{grid-template-columns:1fr;grid-template-rows:auto auto minmax(180px,1fr) minmax(220px,1fr);grid-template-areas:'top' 'tabs' 'body' 'preview'}.nv-wide .nv-pano-module .nv-right-tabs{flex-direction:row;overflow-x:auto}}
