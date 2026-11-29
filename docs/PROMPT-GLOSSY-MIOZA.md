@@ -15,3 +15,6 @@ Pour les projets utilisant la palette maître, la capsule et le contour visible 
 
 ## V7.4 — Épaisseur et recette publique
 Épaisseur du contour Glossy de 0 à 4 px à taille de référence 48 px, par 0,1 px, défaut 0,8 px. La capsule possède son propre réglage. Le PNG généré porte un seul contour ; supprimer toute superposition CSS. Régénérer explicitement les packs après modification. Pour vérifier la branche de test, ouvrir /share.html?t= avec le jeton de la visite publiée sur le domaine de preview Vercel, sans changer les liens publics de production. Vérifier les trois états, 0 px, 0,8 px et 4 px. Ne pas valider le rendu public sans test visuel.
+
+## Validation V7.4.1 — 29 novembre 2026
+Recette utilisateur : 7/7 OK (confirmation au premier plan, annulation et suppression sans fermeture, rubrique conservée, épaisseur boutons et capsule, rendu public identique). Référence technique : 70a48282fec089d34c65bea40480e48ad214e473, preview Vercel READY. Confirmation native dialog/showModal : conserver le premier plan et restituer le focus. Module Icônes figé sauf régression. Les prochaines refontes doivent préserver ces comportements. Validation utilisateur, pas une suite automatisée.
