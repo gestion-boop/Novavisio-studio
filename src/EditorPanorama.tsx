@@ -1,3 +1,4 @@
+import {watchWebGL} from './webglRecovery';
 import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {isPopupMedia,popupMediaMarkerHtml} from './mediaDisplay';
@@ -299,7 +300,8 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
     resetMarkers(viewer,markersForScene(scene,icons,height,selectedId,preview,viewer.getZoomLevel(),actions.current.autoNavigation,actions.current.night));
     // Aperçu seulement : léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(viewer,()=>actions.current.scene,()=>actions.current.preview&&loadedSceneRef.current===actions.current.scene.id);
-    return ()=>{sceneTransition.destroy();transition.current=null;detachSpheres();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
+    const stopRecovery=watchWebGL(box.current,()=>viewer.needsUpdate());
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
   },[]);
   useEffect(()=>{
     const viewer=viewerRef.current;

@@ -1,3 +1,4 @@
+import {watchWebGL} from './webglRecovery';
 import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {barUsesIconImage} from './storage';
@@ -200,7 +201,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     if(container.current)observer.observe(container.current);
     // Léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
-    return ()=>{sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+    const stopRecovery=watchWebGL(container.current,()=>instance.needsUpdate());
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
   useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
   useEffect(()=>{sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
