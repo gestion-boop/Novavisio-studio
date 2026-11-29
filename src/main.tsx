@@ -5114,7 +5114,7 @@ function App(){
           <button type="button" className={iconSection==='close'?'is-active':''} onClick={()=>{setIconSection('close');setLibraryFor('global-close-icon');setSelectedId('');setSelectedBarId('');}}>Croix de fermeture</button>
           <button type="button" onClick={()=>iconInput.current?.click()}>Importer</button>
         </nav>:<nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
-          <button type="button" className={panel==='icons'?'is-active':''} onClick={()=>{setMode(null);setLibraryFor(null);setIconSection('general');setPanel('icons');}}>Icônes</button>
+          <button type="button" onClick={()=>{setMode(null);setLibraryFor(null);setIconSection('general');setPanel('icons');}}>Icônes</button>
           <button type="button" className={(panel==='points'&&!!selected)||panel==='elements'?'is-active':''} disabled={!active} onClick={()=>{setMode(null);if(active&&!selected&&active.hotspots.length){setSelectedId(active.hotspots[0].id);setPanel('points');}else if(active&&selected){setPanel('points');}else{setPanel('elements');}}}>Point{active&&active.hotspots.length?<small>{active.hotspots.length}</small>:null}</button>
           <button type="button" className={panel==='bar'?'is-active':''} onClick={()=>{setMode(null);setPanel('bar');if(!selectedBarId&&project.bottomBar.length)setSelectedBarId(project.bottomBar[0].id);}}>Barre<small>{project.bottomBar.length}</small></button>
           <button type="button" className={panel==='points'&&!selected?'is-active':''} onClick={()=>{setMode(null);setSelectedId('');setHubOpen(h=>({...h,scene:null}));setPanel('points');}}>Panorama</button>
