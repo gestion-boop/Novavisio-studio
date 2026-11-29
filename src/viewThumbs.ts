@@ -5,10 +5,22 @@
 export type ViewSource={dataUrl:string;yaw?:number;pitch?:number};
 const OUT_W=640,OUT_H=400,SRC_W=2560,SRC_H=1280,FOV=92*Math.PI/180;
 const cache=new Map<string,string>();
+const MAX_CACHED_VIEWS=32;
+const MAX_CACHE_CHARS=8*1024*1024;
+let cacheChars=0;
+function remember(key:string,url:string){
+  const old=cache.get(key);if(old){cacheChars-=old.length;cache.delete(key);}
+  if(url.length>MAX_CACHE_CHARS)return;
+  cache.set(key,url);cacheChars+=url.length;
+  while(cache.size>MAX_CACHED_VIEWS||cacheChars>MAX_CACHE_CHARS){
+    const first=cache.keys().next();if(first.done)break;
+    cacheChars-=cache.get(first.value)!.length;cache.delete(first.value);
+  }
+}
 
 export async function renderViewThumb(src:ViewSource):Promise<string>{
   const key=src.dataUrl.length+':'+src.dataUrl.slice(-48)+':'+(src.yaw??0).toFixed(2)+':'+(src.pitch??0).toFixed(2);
-  const hit=cache.get(key);if(hit)return hit;
+  const hit=cache.get(key);if(hit){cache.delete(key);cache.set(key,hit);return hit;}
   const blob=await (await fetch(src.dataUrl)).blob();
   let bitmap:ImageBitmap;
   try{bitmap=await createImageBitmap(blob,{resizeWidth:SRC_W,resizeHeight:SRC_H,resizeQuality:'high'});}
@@ -43,7 +55,7 @@ export async function renderViewThumb(src:ViewSource):Promise<string>{
     }
     octx.putImageData(img,0,0);
     const url=out.toDataURL('image/jpeg',0.86);
-    cache.set(key,url);
+    remember(key,url);
     return url;
   }finally{bitmap.close();}
 }
