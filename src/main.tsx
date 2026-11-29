@@ -38,7 +38,7 @@ import {cloudHasDefaultSkin,cloudListSkins,cloudNewProjectFromDefault} from './c
 import {applySkin} from './skins';
 import {applyImmospheraDefaults,isImmospheraProject} from './immospheraDefaults';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
-import {BarDimensions,InspectorSearch,InspectorSection} from './PreparationControls';
+import {BarDimensions,InspectorSection} from './PreparationControls';
 import './preparation.css';
 import {PhotoFramePicker} from './photoFrame';
 declare const __NV_BUILD_TIME__:string;
