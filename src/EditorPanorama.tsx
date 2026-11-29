@@ -6,6 +6,7 @@ import {useEffect,useRef,useState} from 'react';
 import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,videoMarkerHtml,type ZoomOrigin} from './media';
 import {attachSphereLayer} from './sphereLayer';
+import {setSphereNames,sphereLabelHtml} from './sphereLabel';
 import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom} from './panoramaLens';
 import {Info} from 'lucide-react';
 import {Viewer} from '@photo-sphere-viewer/core';
@@ -69,6 +70,8 @@ export type PanoramaProps = {
   /** Retouche en direct de la photo du panorama (jamais des incrustations). */
   photoGrade?:PhotoGrade|null;
   sphereImage:(sceneId:string)=>string|undefined;
+  /** Option « Libellé sous les sphères » : nom du panorama de destination par id ; absent = pas de libellé. */
+  sphereNames?:Record<string,string>;
   scene: Scene; icons: CustomIcon[]; mode: EditMode; preview: boolean; autoNavigation:boolean; night:boolean; nightTexture?:string;
   onCreate: (yaw:number,pitch:number)=>void;
   onPick: (id:string)=>void;
@@ -109,7 +112,7 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   const height=scaled?.height??sz;
   const symbol=back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i';
   const iconHtml=iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId);
-  const content=isSphere?'<span class="nv-sphere-hit"></span>':isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),width,height,h.title):
+  const content=isSphere?'<span class="nv-sphere-hit"></span>'+sphereLabelHtml(h.target):isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),width,height,h.title):
     h.type==='video'?videoMarkerHtml(h,width,height):
     iconHtml||'<span class="nv-marker" style="width:100%;height:100%" aria-label="Point interactif">'+symbol+'</span>';
   const editing=!preview&&selectedId===h.id;
@@ -182,7 +185,7 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation}:{scene
   </div>;
 }
 
-export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,nightTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
+export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
   const box = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Viewer|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
@@ -193,6 +196,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
   const lastPointer=useRef<ZoomOrigin|null>(null);
   const suppressMarkerClick=useRef<string|null>(null); // Suppress only the click belonging to a removed or dragged marker.
   maskDraftNow=maskDraft;
+  setSphereNames(sphereNames);
   const gradeNow=useRef<PhotoGrade|null|undefined>(photoGrade);gradeNow.current=photoGrade;
   const actions = useRef({onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange});
   actions.current = {onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange};
@@ -359,7 +363,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
     const v=viewerRef.current;
     if(!element||!v||loadedSceneRef.current!==scene.id)return;
     syncMarkers(v,markersForScene(scene,icons,element.clientHeight||550,selectedId,preview,v.getZoomLevel(),autoNavigation,night));
-  },[scene.id,scene.hotspots,icons,selectedId,preview,autoNavigation,night]);
+  },[scene.id,scene.hotspots,icons,selectedId,preview,autoNavigation,night,sphereNames]);
   useEffect(()=>{
     const v=viewerRef.current;
     if(!v||loadedSceneRef.current!==scene.id)return;
