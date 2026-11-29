@@ -1,7 +1,7 @@
 name: Build NovaVisio Studio
 on:
   push:
-    branches: [main, staging, preproduction]
+    branches: [main, staging, preproduction, refonte-ui-02-panoramas]
   pull_request:
     branches: [main, staging, preproduction]
 jobs:
@@ -15,6 +15,10 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
+      - name: Audit dependencies on test branch
+        if: github.ref == 'refs/heads/refonte-ui-02-panoramas'
+        continue-on-error: true
+        run: npm audit --json
       - name: Run blocking test suite
         run: npm test
       - run: npm run build
