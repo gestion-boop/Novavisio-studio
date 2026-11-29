@@ -404,7 +404,8 @@ function renderHours(d){
    if(d._title)document.title=d._title;
    [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
    if(onChange)onChange(k,d);}
-  if(list.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
+  const embedded=window.top!==window.self;/* dans la visite : pas de drapeaux (la langue vient de la visite) ; seule, la page n'en montre que si ?langs= en choisit au moins deux */
+  if(list.length>1&&!embedded&&allowed.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
   document.body.appendChild(bar);apply(cur);
  };
 })();
