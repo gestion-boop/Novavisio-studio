@@ -6538,3 +6538,23 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-settings-premium .nv-settings-panorama-row>button{flex:none}
 .nv-settings-premium input[type=checkbox],.nv-settings-premium input[type=range]{accent-color:#69b5c4}
 .nv-settings-premium input[type=color]{min-height:34px}
+
+/* Settings workspace: same tile system as panoramas, one live viewport. */
+.nv-settings-premium .nv-settings-hub{grid-column:1/-1;min-width:0;width:100%}
+.nv-settings-premium .nv-settings-search{display:flex;align-items:center;gap:10px;background:#0b1d24;border:1px solid #35606f;border-radius:10px;padding:6px 12px;margin:10px 0 18px;position:static;color:#a6c5cf}
+.nv-settings-premium .nv-settings-search input{flex:1;min-width:0;border:0;background:transparent;color:#e6f6f8;outline-offset:3px;min-height:32px}
+.nv-settings-premium .nv-settings-family-label{text-transform:uppercase}
+.nv-settings-premium .nv-hub-tiles{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+.nv-settings-premium .nv-hub-tile{min-height:112px;height:auto}
+.nv-studio-pro .right.panel.nv-settings-module .nv-inspector-top{justify-content:flex-end}
+.nv-studio-pro .right.panel.nv-settings-module .nv-inspector-top>button[aria-label="Fermer les réglages"]{position:static;translate:none;order:3;flex:none}
+.nv-studio-pro .right.panel.nv-settings-module .nv-inspector-top .nv-wide-toggle{position:static;translate:none;margin-left:auto;order:2}
+.nv-wide .right.panel.nv-settings-module{display:grid!important;grid-template-columns:minmax(120px,.65fr) minmax(0,1.6fr) minmax(0,1.35fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:'top top top' 'tabs body preview';gap:10px}
+.nv-wide .nv-settings-module .nv-inspector-top{grid-area:top}
+.nv-wide .nv-settings-module .nv-right-tabs{grid-area:tabs;display:flex;flex-direction:column;overflow:auto}
+.nv-wide .nv-settings-module .nv-studio-body{grid-area:body;min-width:0;overflow:auto}
+.nv-settings-live{grid-area:preview;min-height:0;overflow:auto}
+.nv-settings-live .nv-pano-live-view{flex-shrink:0}
+.nv-settings-room-preview{align-self:center;background:#0c202c;color:white;border-radius:9px;padding:8px 16px}
+.nv-settings-context-preview{min-width:0;padding:8px;border:1px solid #315360;border-radius:10px}
+@media(max-width:750px){.nv-wide .right.panel.nv-settings-module{grid-template-columns:1fr;grid-template-rows:auto auto minmax(180px,1fr) minmax(220px,1fr);grid-template-areas:'top' 'tabs' 'body' 'preview'}.nv-wide .nv-settings-module .nv-right-tabs{flex-direction:row;overflow-x:auto}}
