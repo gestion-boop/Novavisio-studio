@@ -10,8 +10,8 @@ export function CreationToolbar({selected,auto,onTool,onAuto,onToolSettings,onTo
   };
   return <div className="toolbar nv-dock nv-dock-creation-only" role="toolbar" aria-label="Actions de création dans le panorama"><div className="nv-dock-row">
     {render('navigation')}{render('information')}{render('lien')}
-    {onTools&&<button type="button" className={'nv-dock-btn nv-dock-tools'+(toolsOpen?' is-active':'')} aria-expanded={!!toolsOpen} aria-controls="nv-header-tools-options" title="Tous les outils de configuration" onClick={onTools}><span className="nv-dock-icon"><LayoutGrid size={22} strokeWidth={2.2}/></span><span className="nv-dock-label">Outils</span></button>}
     <button type="button" className={'nv-dock-btn nv-dock-auto'+(auto?' is-active':'')} aria-pressed={auto} title="Création automatique panorama par panorama" onClick={onAuto}><span className="nv-dock-icon"><Sparkles size={22} strokeWidth={2.2}/></span><span className="nv-dock-label">{auto?'Terminer':'Auto'}</span></button>
     {render('image')}{render('video')}
+    {onTools&&<button type="button" className={'nv-dock-btn nv-dock-tools'+(toolsOpen?' is-active':'')} aria-expanded={!!toolsOpen} aria-controls="nv-header-tools-options" title="Tous les outils de configuration" onClick={onTools}><span className="nv-dock-icon"><LayoutGrid size={22} strokeWidth={2.2}/></span><span className="nv-dock-label">Outils</span></button>}
   </div></div>;
 }
