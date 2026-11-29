@@ -4316,6 +4316,10 @@ function App(){
         {recovery.candidates.map(draft=><button key={draft.id} type="button" className="primary" disabled={savingManually}
           onClick={()=>void resumeDraft(draft)}>Reprendre « {draft.name} » · {new Date(draft.at).toLocaleString('fr-FR')}</button>)}
         <button type="button" className="quiet" onClick={recovery.hide}>Plus tard</button>
+        <button type="button" className="quiet" disabled={savingManually} title="Efface ces brouillons de cet appareil : la version du Cloud n'est pas touchée" onClick={async()=>{
+          if(!await confirmAsk('Supprimer ces brouillons de cet appareil ?\n\nLa version enregistrée dans le Cloud n’est pas modifiée. Cette action est définitive pour ces brouillons.'))return;
+          await recovery.discard();setStatus('Brouillons locaux supprimés (la version Cloud est inchangée).');
+        }}>Supprimer ces brouillons</button>
       </div>
     </section>}
     {recovery.unavailable&&hasUnsavedWork&&<div className="nv-banner" role="alert">

@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {listDrafts,recoveryScope,removeDraft,writeDraft,type DraftContext,type DraftSummary} from './recoveryDraft';
 import type {StudioProject} from './storage';
+import {fetchWorkingMeta} from './cloud';
 
 type Input={project:StudioProject;documentId:string;enabled:boolean;dirty:boolean;context:()=>DraftContext;scope:string|null;cloudVersion?:number};
 type Written={summary:DraftSummary;project:StudioProject};
@@ -13,6 +14,7 @@ export function useRecoveryDraft(input:Input){
   const timer=useRef<number|undefined>(undefined);
   const [candidates,setCandidates]=useState<DraftSummary[]>([]);
   const [unavailable,setUnavailable]=useState(false);
+  const candidatesRef=useRef<DraftSummary[]>([]);candidatesRef.current=candidates;
   const enqueue=useCallback((task:()=>Promise<void>)=>{
     const run=queue.current.then(task);
     queue.current=run.catch(()=>{});
@@ -81,8 +83,14 @@ export function useRecoveryDraft(input:Input){
   useEffect(()=>{
     let cancelled=false;
     setCandidates([]);
-    if(input.scope)void listDrafts(input.scope).then(drafts=>{
-      if(!cancelled)setCandidates(drafts.filter(draft=>draft.id!==input.documentId&&draft.id!==origin.current?.summary.id));
+    if(input.scope)void listDrafts(input.scope).then(async drafts=>{
+      // Un brouillon plus ancien que le dernier enregistrement Cloud est périmé : le proposer ferait revenir en arrière.
+      let savedAt=0;
+      try{
+        const projectId=latest.current.context().link?.projectId;
+        if(projectId){const meta=await fetchWorkingMeta(projectId);savedAt=meta.updatedAt?Date.parse(meta.updatedAt)||0:0;}
+      }catch{/* Cloud injoignable : on propose tous les brouillons, par prudence. */}
+      if(!cancelled)setCandidates(drafts.filter(draft=>draft.id!==input.documentId&&draft.id!==origin.current?.summary.id&&draft.at>savedAt));
     }).catch(()=>{/* Writes independently report if recovery storage is unavailable. */});
     return ()=>{cancelled=true;};
   },[input.scope,input.documentId]);
@@ -92,6 +100,12 @@ export function useRecoveryDraft(input:Input){
     setCandidates(drafts=>drafts.filter(draft=>draft.id!==summary.id));
   },[]);
   const hide=useCallback(()=>setCandidates([]),[]);
+  /** Supprime définitivement les brouillons proposés (action volontaire de l'utilisateur). */
+  const discard=useCallback(async()=>{
+    const list=candidatesRef.current;
+    await Promise.all(list.map(draft=>removeDraft(draft).catch(()=>{})));
+    setCandidates([]);
+  },[]);
   const isProtected=(project:StudioProject,documentId:string)=>written.current?.project===project&&written.current.summary.id===documentId;
-  return {checkpoint,confirmSaved,candidates,unavailable,adopt,hide,isProtected};
+  return {checkpoint,confirmSaved,candidates,unavailable,adopt,hide,discard,isProtected};
 }
