@@ -6388,3 +6388,23 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-studio-pro .nv-dock-module .nv-dock-icon{color:#8ed4d6;background:#204454;border:1px solid #376273}
 .nv-studio-pro .nv-dock-module.is-active{border-color:#49c9bd;background:#164d51}
 .nv-studio-pro .nv-tool-panel .nv-point-row{margin-block:7px}
+
+
+/* Interface unifiée V1.1 — compact dock and visual tool navigation */
+.nv-studio-pro .nv-dock{box-sizing:border-box;width:100%;max-width:100%;padding:4px 8px;overflow-x:auto}
+.nv-studio-pro .nv-dock-row{display:flex;justify-content:center;gap:clamp(2px,.45vw,8px);width:100%;min-width:0;max-width:1260px;margin:0 auto}
+.nv-studio-pro .nv-dock-row .nv-dock-btn{box-sizing:border-box;flex:1 1 0;min-width:0;max-width:92px;height:auto;min-height:54px;padding:4px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid transparent;border-radius:10px;background:transparent;color:#dcecf2;box-shadow:none}
+.nv-studio-pro .nv-dock-label{font-size:clamp(9px,.85vw,12px);line-height:1.15;white-space:nowrap}
+.nv-dock-navigation,.nv-tone-navigation{--nv-tone:#12a99c}.nv-dock-information,.nv-tone-information{--nv-tone:#328de0}.nv-dock-lien,.nv-tone-lien{--nv-tone:#7864d9}.nv-dock-auto{--nv-tone:#c89527}.nv-dock-image,.nv-tone-image{--nv-tone:#e88b36}.nv-dock-video,.nv-tone-video{--nv-tone:#d94e88}.nv-dock-bar{--nv-tone:#9b68e0}.nv-dock-settings{--nv-tone:#189dc0}.nv-dock-module-icons{--nv-tone:#ba64cd}.nv-dock-module-medialib{--nv-tone:#387dc3}.nv-dock-module-plan{--nv-tone:#299b71}.nv-dock-module-music{--nv-tone:#c35d8d}.nv-dock-module-settings{--nv-tone:#637e95}
+.nv-studio-pro .nv-dock-row .nv-dock-icon,.nv-tool-tab-icon{width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:9px;color:#fff;background:linear-gradient(145deg,#ffffff35,transparent 55%),var(--nv-tone,#387b93);border:1px solid #ffffff30;box-shadow:inset 0 1px 1px #ffffff32,0 2px 5px #0004;transition:filter .15s,transform .15s}
+.nv-studio-pro .nv-dock-row .nv-dock-btn:hover,.nv-right-tabs .nv-tool-tab:hover{background:#244552;border-color:var(--nv-tone,#61c5c6)}
+.nv-studio-pro .nv-dock-row .nv-dock-btn:hover .nv-dock-icon{filter:brightness(1.2);transform:translateY(-1px)}
+.nv-studio-pro .nv-dock-row .nv-dock-btn.is-active,.nv-right-tabs .nv-tool-tab.is-active{background:#20434f;border-color:var(--nv-tone,#61c5c6);box-shadow:inset 0 -2px 0 var(--nv-tone,#61c5c6)}
+.nv-studio-pro .nv-dock-row .nv-dock-btn:focus-visible,.nv-tool-tab:focus-visible{outline:2px solid #a2fff3;outline-offset:-2px}
+.nv-right-tabs .nv-tool-tab{display:flex;align-items:center;gap:9px;border:1px solid transparent;border-radius:10px;padding:7px;color:#e1eff4;text-align:left}
+.nv-right-tabs .nv-tool-tab-icon{width:34px;height:34px}
+.nv-wide .right.panel.nv-unified-tool{display:grid!important;grid-template-columns:minmax(110px, .55fr) minmax(0,1.8fr) minmax(0,1.15fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:'top top top' 'tabs preview body';gap:12px}
+.nv-wide .nv-unified-tool .nv-inspector-top{grid-area:top}.nv-wide .nv-unified-tool .nv-right-tabs{grid-area:tabs;display:flex;flex-direction:column;overflow:auto}.nv-wide .nv-unified-tool .nv-studio-body{grid-area:body;min-width:0;overflow:auto}.nv-wide .nv-unified-live{grid-area:preview;min-height:0;overflow:hidden}.nv-unified-live-view{position:relative;flex:1;min-height:220px;overflow:hidden;border-radius:12px}.nv-unified-live-view .nv-hover-preview-media{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}.nv-unified-live-view .nv-hover-preview-viewer{position:absolute;inset:0;width:100%;height:100%}
+.nv-studio-pro .right.panel.nv-unified-tool .nv-inspector-top>button[aria-label="Fermer les réglages"]{position:static;translate:none;margin-left:0;flex:none;order:3}
+.nv-studio-pro .right.panel.nv-unified-tool .nv-inspector-top .nv-wide-toggle{position:static;translate:none;margin-left:auto;order:2}
+@media(max-width:850px){.nv-studio-pro .nv-dock-row{min-width:780px;justify-content:flex-start}.nv-wide .right.panel.nv-unified-tool{grid-template-columns:1fr;grid-template-rows:auto auto minmax(200px,1fr) minmax(170px,1fr);grid-template-areas:'top' 'tabs' 'preview' 'body'}.nv-wide .nv-unified-tool .nv-right-tabs{flex-direction:row;overflow-x:auto}}
