@@ -1,3 +1,5 @@
+import {GENERAL_ICONS} from './generalIconCatalog';
+import type {GeneralIconDesign} from './generalIconDesign';
 import {useEffect,useRef,useState} from 'react';
 import {mountSpherePreview} from './sphereLayer';
 import type {Scene,StudioProject} from './storage';
@@ -9,7 +11,7 @@ import {pick} from './i18n';
  * Aperçu en direct de la grande fenêtre de réglages : vue d'ensemble du panorama (tous les points à leur place)
  * et barre du bas telle que la verra le visiteur. L'élément en cours de modification est entouré en jaune.
  */
-export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId,onSelectBar,onSelectPoint,section,sphereThumb}:{project:StudioProject;scene?:Scene;thumb?:string;selectedBarId?:string;selectedPointId?:string;onSelectBar?:(id:string)=>void;onSelectPoint?:(id:string)=>void;section?:string;sphereThumb?:string}){
+export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId,onSelectBar,onSelectPoint,section,sphereThumb,iconDraft}:{project:StudioProject;scene?:Scene;thumb?:string;selectedBarId?:string;selectedPointId?:string;onSelectBar?:(id:string)=>void;onSelectPoint?:(id:string)=>void;section?:string;sphereThumb?:string;iconDraft?:GeneralIconDesign|null}){
   const bar=project.bottomBar??[];
   const night=false;
   const points=(scene?.hotspots??[]).filter(h=>h.type!=='navigation'||true);
@@ -23,6 +25,7 @@ export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId
   const showSphere=section==='spheres'&&!!selectedPoint?.sphere;
   useEffect(()=>{if(!showSphere||!host.current)return;setWebglError(false);try{return mountSpherePreview(host.current,()=>data.current,sphereThumb);}catch{setWebglError(true);}},[showSphere,sphereThumb,selectedPoint?.id]);
   const pack=(ids:(string|undefined)[],fallback:string)=>{const id=state==='pressed'?ids[2]??ids[1]??ids[0]:state==='hover'?ids[1]??ids[0]:ids[0];const src=project.icons.find(i=>i.id===id)?.dataUrl;return src?<img src={src} alt="" style={{width:72,height:72,objectFit:'contain'}}/>:<BarGlyph name={fallback}/>;};
+  const DraftGlyph=GENERAL_ICONS.find(i=>i.label===iconDraft?.motif)?.Glyph;
   const caption=selectedBar?'Bouton « '+pick(selectedBar.title,selectedBar.titleTranslations,'fr')+' » entouré en jaune.'
     :selectedPoint?'Point « '+(selectedPoint.title||selectedPoint.type)+' » entouré en jaune.'
     :'Le bouton ou le point que tu modifies est entouré en jaune.';
@@ -41,6 +44,7 @@ export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId
         section==='sound'?<><strong>Choix du son</strong><div style={{display:'flex',gap:12}}>{pack([project.soundOnIconId,project.soundOnHoverIconId,project.soundOnPressedIconId],'volume2')}{pack([project.soundOffIconId,project.soundOffHoverIconId,project.soundOffPressedIconId],'volumeX')}</div></>:
         section==='settings'?<><strong>Paramètres</strong>{pack([project.settingsIconId,project.settingsHoverIconId,project.settingsPressedIconId],'settings')}</>:
         section==='close'?<><strong>Croix de fermeture</strong>{pack([project.closeIconId,project.closeIconHoverId,project.closeIconPressedId],'x')}</>:
+        section==='general'&&iconDraft&&DraftGlyph?<><strong>{iconDraft.motif}</strong><div className={'nv-general-icon-swatch '+iconDraft.shape+' '+iconDraft.finish+' '+state} style={{backgroundColor:iconDraft.finish==='clear'?'transparent':iconDraft.background,borderColor:iconDraft.finish==='clear'?'transparent':iconDraft.outline,color:iconDraft.foreground}}><DraftGlyph size={44}/></div></>:
         selectedBar?<><strong>{selectedBar.title}</strong>{pack([selectedBar.iconId,selectedBar.hoverIconId,selectedBar.pressedIconId],selectedBar.builtinIcon??'info')}</>:
         selectedPoint?<><strong>{selectedPoint.title}</strong>{pack([selectedPoint.iconId,selectedPoint.hoverIconId,selectedPoint.pressedIconId],'info')}</>:<small>Choisis une icône à personnaliser.</small>}
         <div style={{display:'flex',gap:4,flexWrap:'wrap',justifyContent:'center'}}>{(['normal','hover','pressed'] as const).map(k=><button key={k} type="button" aria-pressed={state===k} className={state===k?'primary':'tool'} onClick={()=>setState(k)}>{k==='normal'?'Normal':k==='hover'?'Survol':'Pressé'}</button>)}</div>
