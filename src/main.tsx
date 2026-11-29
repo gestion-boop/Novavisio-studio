@@ -99,7 +99,7 @@ import {PrivatePanel} from './PrivatePanel';
 import {ProjectUsers} from './ProjectUsers';
 import {PanoramaGallery,galleryEntries,galleryBackgroundSrc} from './gallery';
 import {useSceneThumbs} from './thumbs';
-import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound} from 'lucide-react';
+import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
@@ -562,7 +562,7 @@ function App(){
   const stateIconInput=useRef<HTMLInputElement>(null);
   const stateTarget=useRef<((id:string|undefined)=>void)|null>(null);
   const [libraryFor,setLibraryFor]=useState<string|null>(null);
-  const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'>('general');
+  const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
   const sceneThumbs=useSceneThumbs(project.scenes);
   const sortBusy=useRef(false);
@@ -5111,6 +5111,8 @@ function App(){
           <button type="button" className={iconSection==='packs'?'is-active':''} onClick={()=>{setIconSection('packs');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Star size={17} style={{flexShrink:0}}/>Mes icônes</span></button>
           <button type="button" className={iconSection==='bar'?'is-active':''} onClick={()=>{setIconSection('bar');setSelectedId('');setLibraryFor(null);if(!selectedBarId)setSelectedBarId(project.bottomBar[0]?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><PanelBottom size={17} style={{flexShrink:0}}/>Icônes de la barre</span></button>
           <button type="button" className={iconSection==='points'?'is-active':''} onClick={()=>{setIconSection('points');setSelectedBarId('');setLibraryFor(null);if(!selectedId)setSelectedId(active?.hotspots[0]?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><PinIcon size={17} style={{flexShrink:0}}/>Icônes des points</span></button>
+          <button type="button" className={iconSection==='sound'?'is-active':''} onClick={()=>{setIconSection('sound');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Volume2 size={17} style={{flexShrink:0}}/>Icônes du son</span></button>
+          <button type="button" className={iconSection==='settings'?'is-active':''} onClick={()=>{setIconSection('settings');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><SettingsIcon size={17} style={{flexShrink:0}}/>Icône paramètres</span></button>
           <button type="button" className={iconSection==='close'?'is-active':''} onClick={()=>{setIconSection('close');setLibraryFor('global-close-icon');setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><X size={17} style={{flexShrink:0}}/>Croix de fermeture</span></button>
           <button type="button" onClick={()=>iconInput.current?.click()}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Upload size={17} style={{flexShrink:0}}/>Importer</span></button>
         </nav>:<nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
@@ -6134,9 +6136,68 @@ function App(){
           <div className="section-title">ICÔNES <span className="counter">{project.icons.length}</span></div>
           <p className="hint">{libraryFor?.startsWith('global-close')?'Cible : croix de fermeture':selectedBar?'Cible : bouton « '+selectedBar.title+' »':selected?'Cible : point « '+selected.title+' »':'Bibliothèque du projet · aucune cible sélectionnée'}</p>
           {(selectedBar||selected||libraryFor)&&<button type="button" className="tool" onClick={()=>{setSelectedBarId('');setSelectedId('');setLibraryFor(null);}}>Bibliothèque sans cible</button>}
+          {iconSection==='settings'&&<div className="nv-close-config-box"><div className="section-title">ICÔNE PARAMÈTRES</div>
+          {project.settingsIconId&&<div className="nv-settings-three-previews">
+            {([['Normal',project.settingsIconId],['Survol',project.settingsHoverIconId],['Pressé',project.settingsPressedIconId]] as const).map(([label,id])=>
+              <div key={label}><span>{id&&project.icons.some(i=>i.id===id)?<img src={project.icons.find(i=>i.id===id)!.dataUrl} alt={'Paramètres '+label}/>:<i>⚙</i>}</span><small>{label}</small></div>)}
+          </div>}
+          {generalLibraryBlock({settings:true},'au bouton Paramètres')}
+          <ExistingIconPackPicker project={project}
+            value={{iconId:project.settingsIconId,hoverIconId:project.settingsHoverIconId,pressedIconId:project.settingsPressedIconId}}
+            preferred="settings" label="Choisir un pack de 3 pour Paramètres"
+            onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?{settings:true}:undefined)}
+            onSelect={pack=>{setProject(p=>({...p,settingsIconId:pack.iconId,settingsHoverIconId:pack.hoverIconId,settingsPressedIconId:pack.pressedIconId}));setStatus('Pack Paramètres appliqué : '+pack.name);}}/>
+          {iconStateEditor('settings-normal','Paramètres · Normal',project.settingsIconId,
+            id=>setProject(p=>({...p,settingsIconId:id})),'⚙')}
+          {iconStateEditor('settings-hover','Paramètres · Survol',project.settingsHoverIconId,
+            id=>setProject(p=>({...p,settingsHoverIconId:id})),'⚙')}
+          {iconStateEditor('settings-pressed','Paramètres · Clic',project.settingsPressedIconId,
+            id=>setProject(p=>({...p,settingsPressedIconId:id})),'⚙')}
+          <div className="section-title">TAILLE ET COULEURS</div>
+          <label className="nv-size-control">Taille du bouton : <b>{settingsSize(project)} px</b>
+            <input type="range" min="32" max="120" step="2" value={settingsSize(project)} onChange={e=>setProject(p=>({...p,settingsIconSize:Number(e.target.value)}))}/></label>
+          {settingsIconSrc&&<label className="nv-size-control">Zoom de l’icône : <b>{project.settingsIconZoom??100} %</b>
+            <input type="range" min="100" max="300" step="5" value={project.settingsIconZoom??100} onChange={e=>setProject(p=>({...p,settingsIconZoom:Number(e.target.value)}))}/>
+            <small className="hint-inline">Agrandit l’image dans le bouton si ton icône a des marges transparentes et paraît trop petite.</small></label>}
+          {!settingsIconSrc&&<div className="nv-vs-colors">
+            <label>Fond du bouton <input type="color" value={project.settingsColor??'#0b1826'} onChange={e=>setProject(p=>({...p,settingsColor:e.target.value}))}/></label>
+            <label>Roue crantée <input type="color" value={project.settingsIconColor??'#ffffff'} onChange={e=>setProject(p=>({...p,settingsIconColor:e.target.value}))}/></label>
+          </div>}
+          <button type="button" className="style-reset" onClick={()=>setProject(p=>({...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined}))}>Réinitialiser taille et couleurs</button>
+          </div>}
+          {iconSection==='sound'&&<div className="nv-close-config-box"><div className="section-title">ICÔNES DU SON</div>
+          <p className="hint">À la fin de l’introduction, le visiteur choisit « Avec le son » ou « Sans le son ». Les mêmes boutons sont utilisés dans les liens publics, privés et les exports. Ils peuvent être personnalisés depuis ta bibliothèque d’icônes.</p>
+          <button type="button" className="style-reset" onClick={()=>void addSoundIcons()}>＋ Ajouter les icônes Son à mes icônes (aux couleurs de la barre)</button>
+          <div className="section-title">SON ACTIVÉ — 3 ICÔNES</div>
+          {generalLibraryBlock({soundOn:true},'à Son activé')}
+          <ExistingIconPackPicker project={project}
+            value={{iconId:project.soundOnIconId,hoverIconId:project.soundOnHoverIconId,pressedIconId:project.soundOnPressedIconId}}
+            preferred="audio" label="Choisir un pack de 3 pour Son activé"
+            onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?{soundOn:true}:undefined)}
+            onSelect={pack=>{setProject(p=>({...p,soundOnIconId:pack.iconId,soundOnHoverIconId:pack.hoverIconId,soundOnPressedIconId:pack.pressedIconId}));setStatus('Pack Son activé appliqué : '+pack.name);}}/>
+          {iconStateEditor('audio-on-normal','Son activé · Normal',project.soundOnIconId,
+            id=>setProject(p=>({...p,soundOnIconId:id})),'🔊')}
+          {iconStateEditor('audio-on-hover','Son activé · Survol',project.soundOnHoverIconId,
+            id=>setProject(p=>({...p,soundOnHoverIconId:id})),'🔊')}
+          {iconStateEditor('audio-on-pressed','Son activé · Clic',project.soundOnPressedIconId,
+            id=>setProject(p=>({...p,soundOnPressedIconId:id})),'🔊')}
+          <div className="section-title">SON COUPÉ — 3 ICÔNES</div>
+          {generalLibraryBlock({soundOff:true},'à Son coupé')}
+          <ExistingIconPackPicker project={project}
+            value={{iconId:project.soundOffIconId,hoverIconId:project.soundOffHoverIconId,pressedIconId:project.soundOffPressedIconId}}
+            preferred="audio" label="Choisir un pack de 3 pour Son coupé"
+            onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?{soundOff:true}:undefined)}
+            onSelect={pack=>{setProject(p=>({...p,soundOffIconId:pack.iconId,soundOffHoverIconId:pack.hoverIconId,soundOffPressedIconId:pack.pressedIconId}));setStatus('Pack Son coupé appliqué : '+pack.name);}}/>
+          {iconStateEditor('audio-off-normal','Son coupé · Normal',project.soundOffIconId,
+            id=>setProject(p=>({...p,soundOffIconId:id})),'🔇')}
+          {iconStateEditor('audio-off-hover','Son coupé · Survol',project.soundOffHoverIconId,
+            id=>setProject(p=>({...p,soundOffHoverIconId:id})),'🔇')}
+          {iconStateEditor('audio-off-pressed','Son coupé · Clic',project.soundOffPressedIconId,
+            id=>setProject(p=>({...p,soundOffPressedIconId:id})),'🔇')}
+          </div>}
           {iconSection==='bar'&&<div><div className="nv-qe-label">Bouton à personnaliser</div><div className="nv-icon-targets">{project.bottomBar.map(b=>{const icon=barUsesIconImage(project.barStyle,b)&&project.icons.find(i=>i.id===b.iconId);return <button type="button" key={b.id} aria-pressed={selectedBarId===b.id} onClick={()=>{setSelectedBarId(b.id);setSelectedId('');}}><span className="nv-icon-target-symbol" style={{background:project.barStyle.button,color:project.barStyle.icon}}>{icon?<img src={icon.dataUrl} alt=""/>:<BarGlyph name={b.builtinIcon??'info'}/>}</span><span>{b.title}</span></button>;})}</div></div>}
           {iconSection==='points'&&<div><div className="nv-qe-label">Point à personnaliser</div><div className="nv-icon-targets">{active?.hotspots.map(h=>{const icon=project.icons.find(i=>i.id===h.iconId);return <button type="button" key={h.id} aria-pressed={selectedId===h.id} onClick={()=>{setSelectedId(h.id);setSelectedBarId('');}}><span className="nv-icon-target-symbol" style={{background:project.barStyle.button,color:project.barStyle.icon}}>{icon?<img src={icon.dataUrl} alt=""/>:h.type==='navigation'?<ChevronRight size={22}/>:h.type==='image'?<Images size={22}/>:h.type==='video'?<Play size={22}/>:h.type==='lien'?<Link2 size={22}/>:<Info size={22}/>}</span><span>{h.title||h.type}</span></button>;})}</div></div>}
-          {iconSection!=='packs'&&iconSection!=='close'&&<details className="nv-icons-library" open>
+          {(iconSection==='general'||iconSection==='bar'||iconSection==='points')&&<details className="nv-icons-library" open>
             <summary>Choisir et personnaliser un pictogramme</summary>
             <GeneralIconLibrary
               barTheme={project.barStyle} barIcon={barIconOf(project)}
@@ -6151,7 +6212,7 @@ function App(){
             <p className="hint">Harmonise les croix de fermeture avec la charte graphique de cette visite.</p>
             {closeColorControls()}
           </div>}
-          {iconSection!=='general'&&iconSection!=='close'&&<details className="nv-icons-library" open>
+          {(iconSection==='packs'||iconSection==='bar'||iconSection==='points')&&<details className="nv-icons-library" open>
             <summary>Bibliothèque d’icônes · packs Normal / Survol / Pressé</summary>
           <IconLibrary icons={project.icons} onImport={()=>iconInput.current?.click()}
             onCreateSet={createLibraryIconSet}
