@@ -562,7 +562,7 @@ function App(){
   const stateIconInput=useRef<HTMLInputElement>(null);
   const stateTarget=useRef<((id:string|undefined)=>void)|null>(null);
   const [libraryFor,setLibraryFor]=useState<string|null>(null);
-  const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'>('general');
+  const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'|'spheres'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
   const sceneThumbs=useSceneThumbs(project.scenes);
   const sortBusy=useRef(false);
@@ -5111,6 +5111,7 @@ function App(){
           <button type="button" className={iconSection==='packs'?'is-active':''} onClick={()=>{setIconSection('packs');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Star size={17} style={{flexShrink:0}}/>Mes icônes</span></button>
           <button type="button" className={iconSection==='bar'?'is-active':''} onClick={()=>{setIconSection('bar');setSelectedId('');setLibraryFor(null);if(!selectedBarId)setSelectedBarId(project.bottomBar[0]?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><PanelBottom size={17} style={{flexShrink:0}}/>Icônes de la barre</span></button>
           <button type="button" className={iconSection==='points'?'is-active':''} onClick={()=>{setIconSection('points');setSelectedBarId('');setLibraryFor(null);if(!selectedId)setSelectedId(active?.hotspots[0]?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><PinIcon size={17} style={{flexShrink:0}}/>Icônes des points</span></button>
+          <button type="button" className={iconSection==='spheres'?'is-active':''} onClick={()=>{setIconSection('spheres');setLibraryFor(null);setSelectedBarId('');setSelectedId(active?.hotspots.find(h=>h.type==='navigation'&&h.sphere)?.id??active?.hotspots.find(h=>h.type==='navigation')?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Globe size={17} style={{flexShrink:0}}/>Sphères de navigation</span></button>
           <button type="button" className={iconSection==='sound'?'is-active':''} onClick={()=>{setIconSection('sound');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Volume2 size={17} style={{flexShrink:0}}/>Icônes du son</span></button>
           <button type="button" className={iconSection==='settings'?'is-active':''} onClick={()=>{setIconSection('settings');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><SettingsIcon size={17} style={{flexShrink:0}}/>Icône paramètres</span></button>
           <button type="button" className={iconSection==='close'?'is-active':''} onClick={()=>{setIconSection('close');setLibraryFor('global-close-icon');setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><X size={17} style={{flexShrink:0}}/>Croix de fermeture</span></button>
@@ -6136,6 +6137,31 @@ function App(){
           <div className="section-title">ICÔNES <span className="counter">{project.icons.length}</span></div>
           <p className="hint">{libraryFor?.startsWith('global-close')?'Cible : croix de fermeture':selectedBar?'Cible : bouton « '+selectedBar.title+' »':selected?'Cible : point « '+selected.title+' »':'Bibliothèque du projet · aucune cible sélectionnée'}</p>
           {(selectedBar||selected||libraryFor)&&<button type="button" className="tool" onClick={()=>{setSelectedBarId('');setSelectedId('');setLibraryFor(null);}}>Bibliothèque sans cible</button>}
+          {iconSection==='spheres'&&<div className="nv-close-config-box">
+            <div className="section-title">SPHÈRES DE NAVIGATION</div>
+            <label>Panorama<select value={activeId} onChange={e=>{const id=e.target.value;setActiveId(id);setSelectedId(project.scenes.find(sc=>sc.id===id)?.hotspots.find(h=>h.type==='navigation'&&h.sphere)?.id??project.scenes.find(sc=>sc.id===id)?.hotspots.find(h=>h.type==='navigation')?.id??'');}}>{project.scenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select></label>
+            <div className="nv-icon-targets">{active?.hotspots.filter(h=>h.type==='navigation').map(h=>{const dest=project.scenes.find(sc=>sc.id===h.target);return <button type="button" key={h.id} aria-pressed={selectedId===h.id} onClick={()=>{setSelectedId(h.id);setSelectedBarId('');}}><span className="nv-icon-target-symbol">{dest&&sceneThumbs[dest.id]?<img src={sceneThumbs[dest.id]} alt=""/>:<Globe size={22}/>}</span><span>{h.title||dest?.name||'Navigation'}</span></button>;})}</div>
+            {!active?.hotspots.some(h=>h.type==='navigation')&&<p className="hint">Aucun point de navigation dans ce panorama.</p>}
+            <label className="toggle-row"><input type="checkbox" checked={!!project.sphereLabels} onChange={e=>setProject(p=>({...p,sphereLabels:e.target.checked}))}/> Afficher le nom du panorama sous les sphères</label>
+            {selected?.type==='navigation'&&<>
+              <label className="toggle-row"><input type="checkbox" checked={!!selected.sphere} onChange={e=>patchPoint({sphere:e.target.checked,iconSize:e.target.checked?Math.max(40,selected.iconSize??90):28})}/> Utiliser une sphère 3D</label>
+              {selected.sphere&&iconSizeControl()}
+      {selected.sphere&&<div style={{display:'grid',gap:8}}>
+        <span>Contour de la sphère</span>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+          {['#9fe3ff','#e6c17c','#ffffff','#ff6fa8','#7fe08a','#ff9f43'].map(c=><button key={c} type="button" aria-label={'Contour '+c} title={c} onClick={()=>patchPoint({sphereRimColor:c})} style={{width:28,height:28,borderRadius:'50%',background:c,cursor:'pointer',border:(selected.sphereRimColor??'#9fe3ff')===c?'3px solid #111':'1px solid #0004'}}/>)}
+          <input type="color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value})}/>
+        </div>
+        <label>Zoom vers nous : <b>{selected.sphereZoom??25}</b>
+          <input type="range" min="0" max="100" step="1" value={selected.sphereZoom??25} onChange={e=>patchPoint({sphereZoom:Number(e.target.value)})}/>
+          <small>La sphère grossit et s’avance vers le visiteur quand il la survole (0 = aucun effet, 100 = très fort).</small></label>
+        <label>Intensité du contour : <b>{selected.sphereRimIntensity??7}</b>
+          <input type="range" min="0" max="100" step="1" value={selected.sphereRimIntensity??7} onChange={e=>patchPoint({sphereRimIntensity:Number(e.target.value)})}/></label>
+      </div>}
+      {selected.sphere&&<button type="button" className="style-reset" onClick={async()=>{if(await confirmAsk('Transformer toutes les flèches de la visite en sphères avec ces réglages ?'))applySphereToAll();}} title="Toutes les flèches de la visite deviennent des sphères de ce diamètre, avec ce contour et cette intensité">Appliquer à toute la visite</button>}
+
+            </>}
+          </div>}
           {iconSection==='settings'&&<div className="nv-close-config-box"><div className="section-title">ICÔNE PARAMÈTRES</div>
           {project.settingsIconId&&<div className="nv-settings-three-previews">
             {([['Normal',project.settingsIconId],['Survol',project.settingsHoverIconId],['Pressé',project.settingsPressedIconId]] as const).map(([label,id])=>
@@ -6257,7 +6283,7 @@ function App(){
           </div>}
         </div>}
         </div>
-        {wideNow&&<StudioPreview project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined} onSelectBar={panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection('points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
+        {wideNow&&<StudioPreview project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined} onSelectBar={panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
       </aside>
     </div>
     {clientOpen&&<ClientsDirectory
