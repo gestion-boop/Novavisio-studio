@@ -21,13 +21,18 @@ const sameValue=(a:unknown,b:unknown):boolean=>{
   return false;
 };
 
-export function resetMarkers(viewer:Viewer,next:MarkerConfig[]){
+/** Un point sans aucun contenu (icône vide, image absente…) fait échouer toute la visite : on l'écarte plutôt que de tout bloquer. */
+const CONTENT_KEYS=['image','html','element','imageLayer','videoLayer','elementLayer','polygon','polygonPixels','polyline','polylinePixels','square','rect','circle','ellipse','path'];
+export const hasMarkerContent=(m:MarkerConfig)=>CONTENT_KEYS.some(k=>!!(m as unknown as Record<string,unknown>)[k]);
+export function resetMarkers(viewer:Viewer,all:MarkerConfig[]){
+  const next=all.filter(hasMarkerContent);
   const plugin=viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
   plugin.setMarkers(next);
   applied.set(plugin,new Map(next.map(m=>[m.id,m])));
 }
 
-export function syncMarkers(viewer:Viewer,next:MarkerConfig[]){
+export function syncMarkers(viewer:Viewer,all:MarkerConfig[]){
+  const next=all.filter(hasMarkerContent);
   const plugin=viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
   const previous=applied.get(plugin);
   if(!previous){resetMarkers(viewer,next);return;}
