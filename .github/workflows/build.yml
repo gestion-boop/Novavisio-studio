@@ -28,7 +28,7 @@ jobs:
           candidate="$(mktemp -d)"
           git archive HEAD | tar -x -C "$candidate"
           cd "$candidate"
-          npm install --save-dev --save-exact vite@8.4.0 vitest@5.1.2 @vitejs/plugin-react@latest
+          npm install --save-dev --save-exact vite@8.4.0 vitest@5.1.2 @vitejs/plugin-react@latest esbuild@latest
           npm audit --json > candidate-audit.json || true
           node -e 'const a=require("./candidate-audit.json"); if(!a.metadata?.vulnerabilities) process.exit(1); console.log("Candidate audit:",JSON.stringify(a.metadata.vulnerabilities)); if(a.metadata.vulnerabilities.total!==0) process.exit(1)'
           npm test
