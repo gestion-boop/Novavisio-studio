@@ -7,6 +7,7 @@ export function effectVars(e:InteractiveEffect,id=''):Record<string,string>{
   return {'--nv-fx-duration':e.duration+'s','--nv-fx-delay':-delay+'s','--nv-fx-color':e.color,'--nv-fx-strength':String(e.intensity/100),'--nv-fx-rise':(e.intensity*.15)+'px','--nv-fx-scale':String(1+e.intensity*.003),'--nv-fx-glow':(e.intensity*.25)+'px'};
 }
 export function fingerHtml(e:InteractiveEffect,id=''):string{
+  if(!validInteractiveEffect(e))return '';
   const vars=Object.entries({...effectVars(e,id),'--nv-finger-color':e.fingerColor??'#ffffff','--nv-finger-depth':String(1+e.intensity*.006)}).map(([k,v])=>k+':'+v).join(';');
   return '<span class="nv-poster-finger nv-finger-'+(e.fingerMotion??'depth')+'" style="'+vars+'"><svg viewBox="0 0 48 52" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M15 29V8a5 5 0 0 1 10 0v16a4.5 4.5 0 0 1 9 0v3a4.5 4.5 0 0 1 9 0v7c0 10-6 16-16 16h-4c-6 0-10-3-14-8L3 34a5 5 0 0 1 8-6l4 5z" fill="var(--nv-finger-color,#fff)" stroke="var(--nv-fx-color,#e6c17c)" stroke-width="1.2" stroke-linejoin="round"/></svg></span>';
 }
@@ -18,7 +19,7 @@ export function effectHtml(h:Hotspot,content:string):string{
 }
 export function InteractiveEffectsPanel({point,onChange,onApplyAll}:{point:Hotspot;onChange:(e:InteractiveEffect|undefined)=>void;onApplyAll:(e:InteractiveEffect)=>void}){
   const [all,setAll]=useState(false);
-  const e=point.interactiveEffect??DEFAULT_INTERACTIVE_EFFECT;
+  const e=validInteractiveEffect(point.interactiveEffect)?point.interactiveEffect:DEFAULT_INTERACTIVE_EFFECT;
   const patch=(p:Partial<InteractiveEffect>)=>onChange({...e,...p});
   const fixed=(point.type==='image'||point.type==='video')&&point.mediaDisplay!=='popup';
   return <div className="nv-fx-settings">
