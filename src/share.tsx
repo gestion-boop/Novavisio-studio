@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
 import {Tour} from './tour';
-import {BUCKET,MEDIA_PREFIX,cloudConfigured,mediaSlots,supabase,type MediaKind} from './cloud';
+import {BUCKET,MEDIA_PREFIX,cloudConfigured,cloudEndpoint,mediaSlots,supabase,type MediaKind} from './cloud';
 import {validateProject,type StudioProject} from './storage';
 
 /**
@@ -96,6 +96,7 @@ function Share(){
   const loaded=useRef(new Map<string,string>());
   const pending=useRef(new Map<string,Promise<boolean>>());
   const alive=useRef(true);
+  const requests=useRef(new Set<AbortController>());
   const snapshotRef=useRef<StudioProject|null>(null);
   const desiredScene=useRef('');
   const requestNumber=useRef(0);
@@ -111,8 +112,35 @@ function Share(){
     if(existing)return existing;
     const job=(async()=>{
       try{
-        const {data,error}=await supabase().storage.from(BUCKET).download(ref.slice(MEDIA_PREFIX.length));
-        if(error||!data||!alive.current)return false;
+        const path=ref.slice(MEDIA_PREFIX.length);
+        let data:Blob|null=null;
+        // Test backend only: never send production sharing tokens to another project.
+        const endpoint=cloudEndpoint();
+        if(endpoint.url?.replace(/\/$/,'')==='https://orusygzuxfphnfthqyzp.supabase.co'){
+          const token=new URLSearchParams(window.location.search).get('t')?.trim()??'';
+          const controller=new AbortController();
+          requests.current.add(controller);
+          const timeout=window.setTimeout(()=>controller.abort(),120000);
+          try{
+            const response=await fetch(endpoint.url.replace(/\/$/,'')+'/functions/v1/nvstudio-share-media',{
+              method:'POST',headers:{'Content-Type':'application/json',apikey:endpoint.key},
+              body:JSON.stringify({token,path}),signal:controller.signal,cache:'no-store',referrerPolicy:'no-referrer'
+            });
+            if(!response.ok)return false;
+            const signed=await response.json() as {url?:string};
+            if(typeof signed.url!=='string')return false;
+            const url=new URL(signed.url);
+            if(url.origin!==new URL(endpoint.url).origin||!url.pathname.startsWith('/storage/v1/object/sign/nvstudio-media/'))return false;
+            const media=await fetch(url.href,{signal:controller.signal,referrerPolicy:'no-referrer'});
+            if(!media.ok)return false;
+            data=await media.blob();
+          }finally{window.clearTimeout(timeout);requests.current.delete(controller);}
+        }else{
+          const result=await supabase().storage.from(BUCKET).download(path);
+          if(result.error)return false;
+          data=result.data;
+        }
+        if(!data||!alive.current)return false;
         loaded.current.set(ref,URL.createObjectURL(data));
         setVersion(previous=>previous+1);
         return true;
@@ -213,6 +241,8 @@ function Share(){
     })();
     return ()=>{
       alive.current=false;
+      requests.current.forEach(controller=>controller.abort());
+      requests.current.clear();
       loaded.current.forEach(url=>URL.revokeObjectURL(url));
       loaded.current.clear();
     };
@@ -225,6 +255,8 @@ function Share(){
     if(!Number.isFinite(ms))return;
     const timer=window.setTimeout(()=>{
       alive.current=false;
+      requests.current.forEach(controller=>controller.abort());
+      requests.current.clear();
       loaded.current.forEach(url=>URL.revokeObjectURL(url));
       loaded.current.clear();
       setPhase({kind:'expired'});
