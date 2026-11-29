@@ -12,3 +12,6 @@ Comparer les trois états aux PNG originaux Mioza ; tester deux projets aux pale
 
 ## V7.3 — Uniformité stricte de la barre
 Pour les projets utilisant la palette maître, la capsule et le contour visible de chaque bouton de la barre utilisent exactement barStyle.buttonOutline dans le Studio, l’aperçu et le lecteur public. Le contour est opaque, sans filtre ni survol bleu global. Les reflets et les trois images Glossy restent inchangés. Ne pas modifier les autres rubriques déjà validées. Vérifier visuellement les trois états et comparer la valeur CSS du contour à la palette, sur deux projets de couleurs différentes. Les projets hors palette maître gardent leurs réglages historiques.
+
+## V7.4 — Épaisseur et recette publique
+Épaisseur du contour Glossy de 0 à 4 px à taille de référence 48 px, par 0,1 px, défaut 0,8 px. La capsule possède son propre réglage. Le PNG généré porte un seul contour ; supprimer toute superposition CSS. Régénérer explicitement les packs après modification. Pour vérifier la branche de test, ouvrir /share.html?t= avec le jeton de la visite publiée sur le domaine de preview Vercel, sans changer les liens publics de production. Vérifier les trois états, 0 px, 0,8 px et 4 px. Ne pas valider le rendu public sans test visuel.
