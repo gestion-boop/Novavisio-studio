@@ -37,9 +37,8 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
     strip.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
   },[index]);
   const current=index!==null?resolved[index]:null;
-  // Toucher le fond (hors des photos) ferme la galerie, y compris sur téléphone.
-  const closeOnBackdrop=(e:React.MouseEvent<HTMLElement>)=>{if(index===null&&e.target===e.currentTarget)onClose();};
-  return <div className="nv-photo-gallery nv-pg-lux" role="dialog" aria-modal="true" aria-label={title} onClick={closeOnBackdrop}>
+  // On ne sort de la galerie et de la visionneuse que par la croix du haut (jamais en touchant le fond ou l'extérieur).
+  return <div className="nv-photo-gallery nv-pg-lux" role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <div className="nv-pg-heading">
         <small>Galerie</small>
@@ -49,14 +48,14 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
       <button type="button" className="nv-pg-exit" onClick={onClose} aria-label="Fermer la galerie"><XMark/></button>
     </header>
     {count===0?<p className="nv-pg-empty">Aucune photo dans cette galerie.</p>:
-      <div className="nv-pg-grid" onClick={closeOnBackdrop}>{resolved.map(({item,r,label},i)=>{
+      <div className="nv-pg-grid">{resolved.map(({item,r,label},i)=>{
         const src=r.thumb??r.image;
         return <button type="button" key={item.id} className="nv-pg-tile" style={{animationDelay:Math.min(i,14)*45+'ms'}} onClick={()=>setIndex(i)} aria-label={label||('Photo '+(i+1))}>
           {item.kind==='photo'?(src?<img src={src} alt={label} loading="lazy" referrerPolicy="no-referrer"/>:<span className="nv-pg-wait">…</span>):<span className="nv-pg-video">▶</span>}
           <span className="nv-pg-index">{pad(i+1)}</span>
           {label&&<em>{label}</em>}
         </button>;})}</div>}
-    {current&&<div className="nv-pg-viewer" onClick={()=>setIndex(null)}
+    {current&&<div className="nv-pg-viewer"
       onTouchStart={e=>{touch.current=e.touches[0].clientX;}}
       onTouchEnd={e=>{if(touch.current===null)return;const dx=e.changedTouches[0].clientX-touch.current;touch.current=null;if(Math.abs(dx)>50)go(dx<0?1:-1);}}>
       <div className="nv-pg-viewer-top" onClick={e=>e.stopPropagation()}>

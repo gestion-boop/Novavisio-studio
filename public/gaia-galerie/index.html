@@ -27,13 +27,14 @@ h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:clamp(1
 .p:focus-visible{outline:3px solid var(--t);outline-offset:2px}
 footer{text-align:center;color:var(--muted);font-size:.85rem;padding:0 18px 40px}
 /* visionneuse : fond = la photo floutée, flèches collées à la photo, aucune croix (on touche pour fermer) */
-.lb{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:36px 64px;background:#0c0908;overflow:hidden;cursor:zoom-out}
+.lb{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:36px 64px;background:#0c0908;overflow:hidden}
 .lb::before{content:"";position:absolute;inset:-60px;background:var(--im) center/cover;filter:blur(40px) saturate(1.3) brightness(.5)}
 .lb[hidden]{display:none}
 .lbw{position:relative;display:inline-flex;max-width:100%}
 .lb img{position:relative;display:block;max-height:88vh;max-width:min(92vw,1100px);border-radius:12px;object-fit:contain;box-shadow:0 20px 70px rgba(0,0,0,.7);cursor:default}
 .lb button{position:absolute;z-index:3;top:50%;translate:0 -50%;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,232,.25);background:rgba(12,9,8,.5);backdrop-filter:blur(6px);color:#fff;font-size:1.7rem;cursor:pointer;line-height:1}
 .lb button:hover{background:var(--t);color:#2b1a10}
+.lb-x{position:fixed!important;top:14px!important;left:50%;translate:-50% 0!important;width:44px;height:44px;font-size:1.5rem!important;z-index:5}
 .lb-p{left:-60px}.lb-n{right:-60px}
 @media(max-width:760px){.lb-p{left:8px}.lb-n{right:8px}}
 @media(max-width:600px){.lb{padding:20px 8px}}
@@ -74,6 +75,7 @@ footer{text-align:center;color:var(--muted);font-size:.85rem;padding:0 18px 40px
 </div></main>
 <footer data-i="foot">Visite virtuelle réalisée par NovaVisio</footer>
 <div class="lb" id="lb" hidden>
+  <button class="lb-x" id="lbx" aria-label="✕">✕</button>
   <div class="lbw">
     <button class="lb-p" id="lbp" aria-label="‹">‹</button>
     <img id="lbi" alt="">
@@ -86,7 +88,7 @@ footer{text-align:center;color:var(--muted);font-size:.85rem;padding:0 18px 40px
   const show=n=>{k=(n+g.length)%g.length;const im=g[k].querySelector('img');li.src=im.currentSrc||im.src;li.alt=im.alt;lb.style.setProperty('--im','url('+im.currentSrc+')');lb.hidden=false};
   g.forEach((f,i)=>{f.addEventListener('click',()=>show(i));f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i)}})});
   document.getElementById('lbp').onclick=e=>{e.stopPropagation();show(k-1)};document.getElementById('lbn').onclick=e=>{e.stopPropagation();show(k+1)};
-  lb.addEventListener('click',e=>{if(!e.target.closest('.lb-p,.lb-n'))lb.hidden=true});
+  document.getElementById('lbx').onclick=e=>{e.stopPropagation();lb.hidden=true};
   lb.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
   lb.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60){e.preventDefault();show(k+(d<0?1:-1))}});
   document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
