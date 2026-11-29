@@ -62,7 +62,7 @@ import {LiveShareDialog} from './LiveShareDialog';
 import {WriteHand} from './WriteHand';
 import {scenesInSpace,plansInSpace,updatePlansInSpace,projectForSpaceExport,stripExcluded,safeSpaceName,type StudioSpace} from './spaces';
 import {IconStateVisual,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
-import {ContinuousMusic} from './continuousMusic';
+import {ContinuousMusic,SoundChoiceAppearance} from './continuousMusic';
 import {settingsGlyphs} from './settingsGlyph';
 import {GlossyPackMaker,BAR_CHOICES} from './GlossyPackMaker';
 import {harmonizeWithBar,applyMiozaGlossy} from './glossyThemes';
@@ -5888,6 +5888,9 @@ function App(){
           {project.introDesign?.welcomeColor&&<label>Couleur du texte d’accueil
             <input type="color" value={project.introDesign.welcomeColor} onChange={e=>patchIntroDesign({welcomeColor:e.target.value})}/>
           </label>}
+          </InspectorSection>
+          <InspectorSection title="Fenêtre de choix du son" initiallyOpen>
+          <SoundChoiceAppearance project={project} theme={effectiveBar} onChange={soundChoiceStyle=>setProject(p=>({...p,soundChoiceStyle}))}/>
           </InspectorSection>
           <InspectorSection title="Logo et animation" initiallyOpen>
           {project.introDesign?.logoDataUrl&&<div className="nv-intro-logo-preview"><img src={project.introDesign.logoDataUrl} alt="Logo de l’introduction"/></div>}
