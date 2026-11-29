@@ -1518,7 +1518,8 @@ function App(){
     if(!rightHidden&&panel===next){setRightHidden(true);return;}
     setPanel(next);
     setRightHidden(false);
-    if(next==='panoramas'){setSelectedId('');setMode(null);}
+    if(next==='panoramas'){setSelectedId('');setSelectedBarId('');setMode(null);}
+    if(next==='icons'){setSelectedId('');setSelectedBarId('');setLibraryFor(null);setMode(null);}
   }
   useEffect(()=>{
     if(!toolsMenuOpen)return;
@@ -5105,13 +5106,14 @@ function App(){
         <div className="nv-inspector-resize" onPointerDown={startInspectorResize} onDoubleClick={()=>setInspectorWidth(inspectorVw<58?66:40)} role="separator" aria-orientation="vertical" aria-label="Glisser pour élargir ou réduire la colonne (double-clic : agrandir / normal)" title="Glisser pour élargir · double-clic : agrandir / normal"><i/></div>
         <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Revenir à l’ancienne colonne étroite':'Ouvrir en grande fenêtre'}>{wideSheet?'Colonne étroite':'Grande fenêtre'}</button><button type="button" onClick={()=>{setRightHidden(true);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
         <nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
+          <button type="button" className={panel==='icons'?'is-active':''} onClick={()=>{setMode(null);setLibraryFor(null);setPanel('icons');}}>Icônes</button>
           <button type="button" className={(panel==='points'&&!!selected)||panel==='elements'?'is-active':''} disabled={!active} onClick={()=>{setMode(null);if(active&&!selected&&active.hotspots.length){setSelectedId(active.hotspots[0].id);setPanel('points');}else if(active&&selected){setPanel('points');}else{setPanel('elements');}}}>Point{active&&active.hotspots.length?<small>{active.hotspots.length}</small>:null}</button>
           <button type="button" className={panel==='bar'?'is-active':''} onClick={()=>{setMode(null);setPanel('bar');if(!selectedBarId&&project.bottomBar.length)setSelectedBarId(project.bottomBar[0].id);}}>Barre<small>{project.bottomBar.length}</small></button>
           <button type="button" className={panel==='points'&&!selected?'is-active':''} onClick={()=>{setMode(null);setSelectedId('');setHubOpen(h=>({...h,scene:null}));setPanel('points');}}>Panorama</button>
           <button type="button" className={panel==='settings'?'is-active':''} onClick={()=>{setMode(null);setPanel('settings');}}>Visite</button>
         </nav>
         <div className="nv-studio-body">
-        {currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}
+        {panel!=='icons'&&currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}
         {panel==='client'&&<div className="properties nv-right-client-panel">{clientView}</div>}
         {panel==='panoramas'&&<div className="properties nv-right-panorama-gallery">
         <div className="nv-gallery-heading">
@@ -5496,7 +5498,7 @@ function App(){
                       <input type="range" min="16" max="80" step="2" value={selected.iconSize??28} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/>
                     </label>
                     <div className="nv-qe-label">Icône du point</div>
-                    {generalLibraryBlock({sceneId:activeId,pointId:selected.id},'à ce point')}
+                    <button type="button" className="tool" onClick={()=>{setSelectedBarId('');setLibraryFor(null);setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
                     {iconSetPicker({...selected,size:selected.iconSize??28},set=>patchPoint({iconId:set.iconId,hoverIconId:set.hoverIconId,pressedIconId:set.pressedIconId,iconSize:Math.max(16,Math.min(80,set.size))}))}
                     {libraryPackPicker(selected.iconId,patch=>patchPoint(patch))}
                     {iconStateEditor('pt-normal','Icône personnalisée',selected.iconId,id=>patchPoint({iconId:id}),'Icône par défaut')}
@@ -5666,7 +5668,7 @@ function App(){
                 </>}
                 <button type="button" className="style-reset" onClick={()=>{const size=barIconSize(selectedBar);setProject(p=>withBarSize(p,size));setStatus('Taille '+size+' px appliquée à tous les boutons');}}>Appliquer cette taille à tous les boutons</button>
                 <div className="nv-qe-label">Icônes : normal, survol, clic</div>
-                {generalLibraryBlock({barId:selectedBar.id},'au bouton « '+selectedBar.title+' »')}
+                <button type="button" className="tool" onClick={()=>{setSelectedId('');setLibraryFor(null);setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
                 {iconSetPicker({...selectedBar,size:barIconSize(selectedBar)},set=>patchBar({iconId:set.iconId,hoverIconId:set.hoverIconId,pressedIconId:set.pressedIconId,iconSize:set.size,useCustomIcon:true}))}
                 {libraryPackPicker(selectedBar.iconId,patch=>patchBar({...patch,useCustomIcon:true}))}
                 {iconStateEditor('bar-normal','PNG normal',selectedBar.iconId,id=>patchBar({iconId:id,useCustomIcon:!!id}),'Icône par défaut')}
@@ -6121,6 +6123,9 @@ function App(){
           </div>;
         })()}
         {panel==='icons' && <div className="properties nv-icons-panel">
+          <div className="section-title">ICÔNES <span className="counter">{project.icons.length}</span></div>
+          <p className="hint">{libraryFor?.startsWith('global-close')?'Cible : croix de fermeture':selectedBar?'Cible : bouton « '+selectedBar.title+' »':selected?'Cible : point « '+selected.title+' »':'Bibliothèque du projet · aucune cible sélectionnée'}</p>
+          {(selectedBar||selected||libraryFor)&&<button type="button" className="tool" onClick={()=>{setSelectedBarId('');setSelectedId('');setLibraryFor(null);}}>Bibliothèque sans cible</button>}
           <details className="nv-icons-library" open>
             <summary>Bibliothèque générale · créer des icônes personnalisées (thème de la barre)</summary>
             <GeneralIconLibrary
@@ -6181,7 +6186,7 @@ function App(){
           </InspectorSection>
         </div>}
         </div>
-        {wideNow&&<StudioPreview project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'?selectedBarId:undefined} selectedPointId={panel==='points'?selectedId:undefined}/>}
+        {wideNow&&<StudioPreview project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined}/>}
       </aside>
     </div>
     {clientOpen&&<ClientsDirectory
