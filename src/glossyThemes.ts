@@ -1,6 +1,7 @@
 import type {BarStyle, StudioProject, VrMenuConfig} from './storage';
 import {validateProject} from './storage';
 import {glossyIconStates} from './glossyIcon';
+import {renderIconGlyph} from './generalIconDesign';
 import {glyphPng} from './barGlossy';
 import {glyphs} from './glyphSet';
 import type {ComponentType} from 'react';
@@ -60,7 +61,7 @@ export async function applyGlossyTheme(project: StudioProject, theme: GlossyThem
   const icons: {id: string; name: string; dataUrl: string}[] = [];
   for (const key of keys) {
     const Glyph = (glyphs as unknown as Record<string, ComponentType<Record<string, unknown>>>)[key];
-    const states = await glossyIconStates({...style, glyph: await glyphPng(Glyph, theme.mioza?theme.bar.icon:'#ffffff'), size: 512, format: 'webp'});
+    const states = theme.mioza ? await renderIconGlyph(Glyph,{motif:key,shape:'round',finish:'glossy',background:theme.bar.button,outline:theme.bar.buttonOutline,foreground:theme.bar.icon}) : await glossyIconStates({...style,glyph:await glyphPng(Glyph,'#ffffff'),size:512,format:'webp'});
     const label = `${theme.name} · ${LABELS[key] ?? key}`;
     const a = {id: crypto.randomUUID(), name: label + ' · Normal', dataUrl: states.normal};
     const b = {id: crypto.randomUUID(), name: label + ' · Survol', dataUrl: states.hover};
@@ -84,6 +85,7 @@ export async function applyGlossyTheme(project: StudioProject, theme: GlossyThem
     } : {}),
     barStyle: {...project.barStyle, ...theme.bar, useBarGlyphs:false},
     glossyStyle: style,
+    ...(theme.mioza?{iconPaletteSource:'project' as const}:{}),
     ...(theme.vr ? {vrEnabled: true, vrMenu: theme.vr} : {}),
     icons: [...project.icons, ...icons],
     bottomBar,
