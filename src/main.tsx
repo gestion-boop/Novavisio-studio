@@ -5143,10 +5143,11 @@ function App(){
           onPanoramaSettings={togglePanoramaSettings} settingsOpen={!rightHidden&&panel==='panoramas'}
           activeModule={!rightHidden&&(panel==='icons'||panel==='plan'||panel==='music'||panel==='settings'||panel==='medialib')?panel:undefined}
           onModule={next=>{if(autoNavigation)stopAutoNavigation();setMode(null);setSelectedId('');setSelectedBarId('');toggleToolPanel(next);}}
+          onToolSettings={tool=>{if(autoNavigation)stopAutoNavigation();setMode(null);setSelectedId('');setSelectedBarId('');setToolSettings(tool);setPanel('tool');setRightHidden(false);}}
           onTool={tool=>{
             if(autoNavigation)stopAutoNavigation();
             if(tool==='bar'){setPanel('bar');setMode(null);setSelectedId('');setRightHidden(false);}
-            else {setToolSettings(tool);setSelectedId('');setSelectedBarId('');setPanel('tool');setRightHidden(false);setMode(null);}
+            else {setToolSettings(tool);setSelectedId('');setSelectedBarId('');setRightHidden(true);setMode(mode===tool&&!autoNavigation?null:tool);setStatus(mode===tool&&!autoNavigation?'Placement annulé':'Clique dans le panorama pour placer le point.');}
           }}/>}
 
       </main>
