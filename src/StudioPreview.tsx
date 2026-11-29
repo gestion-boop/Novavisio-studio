@@ -20,8 +20,8 @@ export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId
   const [state,setState]=useState<'normal'|'hover'|'pressed'>('normal');
   const host=useRef<HTMLDivElement>(null);
   const [webglError,setWebglError]=useState(false);
-  const data=useRef({size:90,rim:'#9fe3ff',glow:7,zoom:25,hover:false,pressed:false});
-  data.current={size:selectedPoint?.iconSize??90,rim:selectedPoint?.sphereRimColor??'#9fe3ff',glow:selectedPoint?.sphereRimIntensity??7,zoom:selectedPoint?.sphereZoom??25,hover:state!=='normal',pressed:state==='pressed'};
+  const data=useRef({size:90,rim:'#9fe3ff',fill:undefined as string|undefined,accent:undefined as string|undefined,glow:7,zoom:25,hover:false,pressed:false});
+  data.current={size:selectedPoint?.iconSize??90,rim:selectedPoint?.sphereRimColor??'#9fe3ff',fill:selectedPoint?.sphereFillColor,accent:selectedPoint?.sphereAccentColor,glow:selectedPoint?.sphereRimIntensity??7,zoom:selectedPoint?.sphereZoom??25,hover:state!=='normal',pressed:state==='pressed'};
   const showSphere=section==='spheres'&&!!selectedPoint?.sphere;
   useEffect(()=>{if(!showSphere||!host.current)return;setWebglError(false);try{return mountSpherePreview(host.current,()=>data.current,sphereThumb);}catch{setWebglError(true);}},[showSphere,sphereThumb,selectedPoint?.id]);
   const pack=(ids:(string|undefined)[],fallback:string)=>{const id=state==='pressed'?ids[2]??ids[1]??ids[0]:state==='hover'?ids[1]??ids[0]:ids[0];const src=project.icons.find(i=>i.id===id)?.dataUrl;return src?<img src={src} alt="" style={{width:72,height:72,objectFit:'contain'}}/>:<BarGlyph name={fallback}/>;};
