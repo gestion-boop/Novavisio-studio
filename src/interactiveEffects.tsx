@@ -19,7 +19,7 @@ export function InteractiveEffectsPanel({point,onChange,onApplyAll}:{point:Hotsp
   const fixed=(point.type==='image'||point.type==='video')&&point.mediaDisplay!=='popup';
   return <div className="nv-fx-settings">
     <label>Animation<select value={point.interactiveEffect?.kind??'legacy'} onChange={ev=>{const kind=ev.target.value;if(kind==='legacy')onChange(undefined);else patch({kind:kind as InteractiveEffect['kind']});}}><option value="legacy">Réglage historique</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    <div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?'PHOTO':point.sphere?'360°':'ⓘ'}</span></span></div>
+    <div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?'PHOTO':point.sphere?'360°':'ⓘ'}</span></span></div>
     <small>{fixed||point.sphere?'Aperçu du signal : ancrage 360° fixe.':'Aperçu de l’animation de l’icône.'}</small>
     <label>Durée : {e.duration} s<input type="range" min={1} max={10} step={.5} value={e.duration} onChange={ev=>patch({duration:Number(ev.target.value)})}/></label>
     <label>Intensité : {e.intensity} %<input type="range" min={0} max={100} step={5} value={e.intensity} onChange={ev=>patch({intensity:Number(ev.target.value)})}/></label>
