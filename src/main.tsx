@@ -1,3 +1,4 @@
+import {InteractiveEffectsPanel} from './interactiveEffects';
 import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
 import {barUsesIconImage} from './storage';
 import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
@@ -4742,7 +4743,8 @@ function App(){
                     <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span>
                       <input value={selected.title} onChange={e=>patchPoint({title:e.target.value})}/>
                     </label>
-                    {navigationEditor()}
+                    <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
+              {navigationEditor()}
                     {selected.type==='navigation'&&<>
                       <label>Aller vers</label>
                       <button type="button" className="nv-quick-destination-picker" aria-expanded={navigationPickerOpen}
@@ -5338,6 +5340,7 @@ function App(){
               </div>
 
               <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span><input value={selected.title} placeholder="Nom du point…" onChange={e=>patchPoint({title:e.target.value})}/></label>
+              <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               {navigationEditor()}
               <div className="nv-phase-pick" role="group" aria-label="Affichage jour ou nuit">
                 <small>Affiché en mode</small>
