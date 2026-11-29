@@ -11,7 +11,15 @@ export const defaultFrameCorners = ():FrameCorners => ({
 });
 export const IMAGE_FRAME_STYLES = ['none','white','black','wood','gold','rounded'] as const;
 export type ImageFrameStyle = typeof IMAGE_FRAME_STYLES[number];
+export type InteractiveEffect={kind:'none'|'bounce'|'pulse'|'halo'|'shine'|'outline'|'dot';duration:number;intensity:number;color:string};
+export const DEFAULT_INTERACTIVE_EFFECT:InteractiveEffect={kind:'bounce',duration:4,intensity:20,color:'#e6c17c'};
+export function validInteractiveEffect(v:unknown):v is InteractiveEffect{
+  if(!v||typeof v!=='object')return false;
+  const e=v as InteractiveEffect;
+  return ['none','bounce','pulse','halo','shine','outline','dot'].includes(e.kind)&&Number.isFinite(e.duration)&&e.duration>=1&&e.duration<=10&&Number.isFinite(e.intensity)&&e.intensity>=0&&e.intensity<=100&&typeof e.color==='string'&&/^#[0-9a-f]{6}$/i.test(e.color);
+}
 export type Hotspot = {
+  interactiveEffect?:InteractiveEffect;
   id:string;
   type:'navigation'|'information'|'lien'|'image'|'video';
   title:string;text:string;target:string;yaw:number;pitch:number;
@@ -514,6 +522,7 @@ export function validateProject(value:unknown):StudioProject {
         (h.phase!==undefined&&!['day','night','both'].includes(h.phase)) ||
         (h.linkMode!==undefined&&!['embed','tab'].includes(h.linkMode)) ||
         (h.mediaDisplay !== undefined && !['popup','inline'].includes(h.mediaDisplay)) ||
+        (h.interactiveEffect !== undefined && !validInteractiveEffect(h.interactiveEffect)) ||
         (h.imageBounce !== undefined && typeof h.imageBounce !== 'boolean') ||
         (h.imageFrameStyle !== undefined && !IMAGE_FRAME_STYLES.includes(h.imageFrameStyle)) ||
         (h.videoDataUrl !== undefined && (h.videoDataUrl.length > Math.ceil(VIDEO_MAX_BYTES/3)*4+64 || !isSafeVideoData(h.videoDataUrl))) ||
