@@ -3430,6 +3430,11 @@ function App(){
     setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type==='navigation'?{...h,sphere:true,iconSize:size,sphereRimColor:selected.sphereRimColor,sphereThemeColor:selected.sphereThemeColor,sphereFillColor:selected.sphereFillColor,sphereAccentColor:selected.sphereAccentColor,sphereRimIntensity:selected.sphereRimIntensity,sphereZoom:selected.sphereZoom}:h)}))}));
     setStatus('Sphère de '+size+' px appliquée à toutes les flèches de la visite');
   }
+  function destinationNameField(id:string){
+    const scene=project.scenes.find(sc=>sc.id===id);
+    if(!scene)return null;
+    return <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du panorama de destination</span><input maxLength={150} value={scene.name} onChange={e=>{const name=e.target.value;setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===id?{...sc,name}:sc)}));}}/><small>Renomme le panorama dans tout le projet, sans modifier les noms des points.</small></label>;
+  }
   function navigationEditor(){
     if(!selected||selected.type!=='navigation')return null;
     const target=project.scenes.find(sc=>sc.id===selected.target);
@@ -3446,6 +3451,7 @@ function App(){
     const goIcon=()=>document.querySelector<HTMLElement>('aside.right')?.querySelectorAll('.section-title').forEach(el=>{if(el.textContent?.includes('ICÔNE'))el.scrollIntoView({behavior:'smooth',block:'center'});});
     return <div className="nv-navigation-edit-card">
       <strong>Flèche{selected.targetSpaceId?' → espace « '+((project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId)?.name??'introuvable')+' »':target?' → '+target.name:' · sans destination'}</strong>
+      {target&&!selected.targetSpaceId&&destinationNameField(target.id)}
       <div className="nv-action-tiles" role="toolbar" aria-label="Actions sur la flèche">
         <button type="button" className={'nv-act'+(selected.target?'':' is-todo')} onClick={openDestination} title="Choisir le panorama d’arrivée dans la galerie 360°">
           {target&&sceneThumbs[target.id]?<img src={sceneThumbs[target.id]} alt=""/>:<Images size={26}/>}<span>Destination</span></button>
@@ -4733,10 +4739,10 @@ function App(){
                     {!active.hotspots.length&&<p className="nv-quick-hint">Ajoute un élément depuis la barre supérieure, puis clique dans le panorama.</p>}
                   </div>
                   {selected?<div className="nv-quick-fields">
-                    {navigationEditor()}
-                    <label>Nom du point
+                    <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span>
                       <input value={selected.title} onChange={e=>patchPoint({title:e.target.value})}/>
                     </label>
+                    {navigationEditor()}
                     {selected.type==='navigation'&&<>
                       <label>Aller vers</label>
                       <button type="button" className="nv-quick-destination-picker" aria-expanded={navigationPickerOpen}
@@ -4909,7 +4915,7 @@ function App(){
                     </button>)}
                   </div>
                   {selectedBar&&<div className="nv-quick-fields">
-                    <label>Libellé
+                    <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du bouton</span>
                       <input value={selectedBar.title} onChange={e=>patchBar(selectedBar.type==='gallery'&&selectedBar.galleryTitle?{title:e.target.value,galleryTitle:undefined}:{title:e.target.value})}/>
                     </label>
                     {selectedBar.type==='navigation'&&<label>Panorama de destination
@@ -4918,6 +4924,7 @@ function App(){
                         {visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}
                       </select>
                     </label>}
+                    {selectedBar.type==='navigation'&&destinationNameField(selectedBar.target)}
                     {(selectedBar.type==='lien'||selectedBar.type==='information')&&<label>Lien
                       <input value={selectedBar.url??''} placeholder="https://…" onChange={e=>patchBar({url:e.target.value})}/>
                     </label>}
@@ -5330,9 +5337,8 @@ function App(){
                 </div>
               </div>
 
+              <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span><input value={selected.title} placeholder="Nom du point…" onChange={e=>patchPoint({title:e.target.value})}/></label>
               {navigationEditor()}
-
-              <label>Titre<input value={selected.title} placeholder="Nom du point…" onChange={e=>patchPoint({title:e.target.value})}/></label>
               <div className="nv-phase-pick" role="group" aria-label="Affichage jour ou nuit">
                 <small>Affiché en mode</small>
                 <div className="nv-link-seg nv-phase-seg">
@@ -5703,7 +5709,8 @@ function App(){
                 <button type="button" className="is-danger" title="Supprimer ce bouton" aria-label="Supprimer ce bouton" onClick={()=>{setProject(p=>({...p,bottomBar:p.bottomBar.filter(b=>b.id!==selectedBarId)}));setSelectedBarId('');}}><Trash2 size={15}/></button>
               </div>
             </div>
-            <label>Libellé<input value={selectedBar.title} onChange={e=>patchBar(selectedBar.type==='gallery'&&selectedBar.galleryTitle?{title:e.target.value,galleryTitle:undefined}:{title:e.target.value})}/></label>
+            <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du bouton</span><input value={selectedBar.title} onChange={e=>patchBar(selectedBar.type==='gallery'&&selectedBar.galleryTitle?{title:e.target.value,galleryTitle:undefined}:{title:e.target.value})}/></label>
+            {selectedBar.type==='navigation'&&destinationNameField(selectedBar.target)}
             <div className="nv-qe-label">Action</div>
             <div className="nv-bar-action-choices" role="group" aria-label="Action du bouton">
               <button type="button" aria-pressed={selectedBar.type==='navigation'} onClick={()=>chooseBarAction('navigation')}>➜ Panorama</button>
