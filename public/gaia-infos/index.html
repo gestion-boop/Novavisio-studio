@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gaïa – Infos</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ivoire:#f4efe8;--ivoire2:#e6dfd6;--charbon:#2b2423;--brun:#4a403f;--cuivre:#d9955a;--braise:#e8693a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--charbon);font-family:Jost,sans-serif;color:var(--ivoire);overflow:hidden}
+a{color:inherit;text-decoration:none}
+
+/* ---------- INTRO ---------- */
+#intro{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;
+ background:#0d0a09;perspective:900px;animation:introOut .6s 2.3s forwards}
+#ibg{position:absolute;inset:-4%;background:url(https://cdn.website.dish.co/media/b7/23/9288847/GAIA-gaia-ext-3-2-jpg.jpg) center/cover;
+ opacity:0;filter:brightness(.55) saturate(1.1);animation:bgIn .7s forwards,kb 3.5s ease-out forwards}
+#intro::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(circle at 50% 48%,rgba(13,10,9,.15) 0,rgba(13,10,9,.55) 45%,rgba(13,10,9,.92) 100%)}
+.lw{position:relative;z-index:2;width:190px;height:190px;border-radius:50%;opacity:0;
+ transform:translateZ(-2600px) rotateY(-540deg);filter:blur(14px);
+ animation:far 1.1s .15s cubic-bezier(.16,.9,.3,1) forwards}
+.lw img{width:100%;height:100%;border-radius:50%;display:block;box-shadow:0 20px 50px rgba(0,0,0,.7)}
+.lw::after{content:"";position:absolute;inset:0;border-radius:50%;
+ background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%) -200% 0/250% 100% no-repeat;
+ animation:shine .7s 1.15s ease-in-out forwards}
+.ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--cuivre);opacity:0;pointer-events:none}
+.ring.r1{animation:ring 1.1s 1s ease-out forwards}.ring.r2{animation:ring 1.1s 1.2s ease-out forwards}
+.itag{position:relative;z-index:2;margin-top:30px;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:clamp(20px,3vw,28px);letter-spacing:.08em;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+.itag span{display:inline-block;opacity:0;transform:translateY(12px);filter:blur(6px);animation:let .4s forwards}
+.iline{position:relative;z-index:2;width:0;height:1px;background:var(--cuivre);margin-top:12px;animation:line .6s 1.6s forwards}
+.isub{position:relative;z-index:2;margin-top:10px;font-size:12px;letter-spacing:.4em;text-transform:uppercase;color:var(--ivoire2);opacity:0;animation:up .5s 1.75s forwards}
+@keyframes bgIn{to{opacity:1}}
+@keyframes kb{from{transform:scale(1.18)}to{transform:scale(1)}}
+@keyframes far{55%{opacity:1;filter:blur(2px)}80%{transform:translateZ(60px) rotateY(10deg);filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes shine{to{background-position:200% 0}}
+@keyframes ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(2.3)}}
+@keyframes let{to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes flick{from{transform:scaleY(1) skewX(-2deg)}to{transform:scaleY(1.06) skewX(2deg)}}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes line{to{width:200px}}
+@keyframes introOut{to{opacity:0;visibility:hidden;transform:scale(1.06)}}
+
+/* ---------- PANEL ---------- */
+#page{height:100%;overflow-y:auto;opacity:0;animation:up .7s 2.4s forwards;scrollbar-width:thin;scrollbar-color:var(--cuivre) transparent}
+.hero{position:relative;text-align:center;padding:42px 24px 34px;
+ background:radial-gradient(ellipse at 50% 0%,rgba(232,105,58,.22),transparent 60%),linear-gradient(#2b2423,#221c1b)}
+.hero img{width:96px;height:96px;border-radius:50%;box-shadow:0 6px 22px rgba(0,0,0,.5)}
+.hero h1{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:clamp(30px,5vw,44px);margin-top:12px;letter-spacing:.04em}
+.hero p{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:19px;color:var(--ivoire2);margin-top:4px}
+.stars{color:var(--cuivre);letter-spacing:4px;margin-top:12px;font-size:15px}
+.stars small{color:var(--ivoire2);letter-spacing:0;font-size:12px;margin-left:6px}
+
+.wrap{max-width:860px;margin:0 auto;padding:0 22px 40px}
+.sec{scroll-margin-top:70px;margin-top:30px;opacity:0;transform:translateY(20px);transition:.7s}
+.sec.on{opacity:1;transform:none}
+h2{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:24px;color:var(--cuivre);display:flex;align-items:center;gap:12px;margin-bottom:12px}
+h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(217,149,90,.5),transparent)}
+.txt{font-weight:300;line-height:1.7;font-size:15.5px;color:var(--ivoire2)}
+
+.flamba{position:relative;border-radius:16px;padding:26px;overflow:hidden;
+ background:linear-gradient(120deg,#3b2117,#2a1d19);border:1px solid rgba(232,105,58,.35)}
+.flamba svg{position:absolute;left:24px;top:50%;width:46px;height:62px;margin-top:-31px;filter:drop-shadow(0 0 10px rgba(232,105,58,.7));animation:flick .2s infinite alternate}
+.flamba b{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--ivoire);display:block;margin-bottom:4px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.chip{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:rgba(244,239,232,.05);border:1px solid rgba(244,239,232,.08);font-size:13.5px}
+.chip svg{width:20px;height:20px;flex:none;stroke:var(--cuivre);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.moments{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.mom{padding:16px;border-radius:12px;background:var(--ivoire);color:var(--brun);text-align:center}
+.mom b{font-family:'Cormorant Garamond',serif;font-size:19px;display:block}
+.mom span{font-size:12.5px;opacity:.8}
+
+.avis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.av{padding:16px;border-radius:12px;border-left:3px solid var(--cuivre);background:rgba(244,239,232,.05);font-size:14px;font-weight:300;line-height:1.55}
+.av i{color:var(--cuivre);font-style:normal;letter-spacing:2px;display:block;margin-bottom:6px}
+
+.infos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.infos{grid-template-columns:1fr}}
+.info{padding:16px;border-radius:12px;background:rgba(244,239,232,.05);font-size:14px;line-height:1.6}
+.info b{color:var(--cuivre);font-weight:500;display:block;margin-bottom:2px;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+
+.cta{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:34px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:13px 22px;border-radius:40px;font-size:14px;font-weight:500;letter-spacing:.03em;transition:.25s}
+.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.b1{background:linear-gradient(135deg,#f0a868,#d27a3c);color:#2b1a10;box-shadow:0 6px 20px rgba(232,105,58,.35)}
+.b2{background:var(--ivoire);color:var(--brun)}
+.b3{border:1px solid rgba(244,239,232,.35)}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.soc{display:flex;justify-content:center;gap:12px;margin-top:22px}
+.soc a{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(244,239,232,.25);transition:.25s}
+.soc a:hover{background:var(--cuivre);border-color:var(--cuivre);color:var(--charbon)}
+.soc svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}
+.foot{text-align:center;font-size:11px;color:rgba(244,239,232,.4);margin-top:26px}
+
+.hero{background:linear-gradient(rgba(25,18,17,.55),rgba(34,28,27,.95)),url(https://cdn.website.dish.co/media/b7/23/9288847/GAIA-gaia-ext-3-2-jpg.jpg) center/cover !important;padding:60px 24px 40px !important}
+.nav{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:10px 16px;background:rgba(34,28,27,.92);backdrop-filter:blur(8px);border-bottom:1px solid rgba(244,239,232,.08);scrollbar-width:none;justify-content:center}
+.nav a{flex:none;padding:7px 14px;border-radius:30px;font-size:13px;border:1px solid rgba(244,239,232,.15)}
+.nav a:hover{background:var(--cuivre);color:var(--charbon)}
+.flambaimg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.flambaimg img{width:100%;height:220px;object-fit:cover;border-radius:12px;cursor:zoom-in}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.ph{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:4/5;cursor:zoom-in;background:#3a302e}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:center 65%;transition:transform .6s}
+.ph:hover img{transform:scale(1.07)}
+.ph figcaption{position:absolute;inset:auto 0 0 0;padding:28px 12px 10px;font-size:13px;background:linear-gradient(transparent,rgba(20,15,14,.9));display:flex;justify-content:space-between;gap:8px;align-items:end}
+.ph figcaption span{color:var(--cuivre);white-space:nowrap;font-weight:500}
+.amb .ph{aspect-ratio:1}
+.hours{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.day{padding:12px;border-radius:12px;background:rgba(244,239,232,.05);text-align:center;font-size:13px;line-height:1.5}
+.day b{display:block;font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--ivoire)}
+.day.off{opacity:.45}.day.today{outline:2px solid var(--cuivre);background:rgba(217,149,90,.12)}
+.status{display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;padding:6px 12px;border-radius:30px;background:rgba(244,239,232,.06)}
+.status i{width:9px;height:9px;border-radius:50%;background:#c0563b}
+.status.open i{background:#5cc77a;box-shadow:0 0 10px #5cc77a}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{font:inherit;font-size:13.5px;color:var(--ivoire);background:none;border:1px solid rgba(244,239,232,.2);padding:8px 16px;border-radius:30px;cursor:pointer}
+.tab.on{background:var(--ivoire);color:var(--brun);border-color:var(--ivoire)}
+.mlist{display:none;list-style:none}.mlist.on{display:block;animation:up .4s}
+.mlist li{display:flex;align-items:baseline;gap:8px;padding:10px 0;border-bottom:1px solid rgba(244,239,232,.06);font-size:14.5px}
+.mlist li i{flex:1;border-bottom:1px dotted rgba(244,239,232,.25);min-width:20px}
+.mlist li b{color:var(--cuivre);font-weight:500;white-space:nowrap}
+.mlist em{color:var(--cuivre);font-style:normal;font-size:11px;margin-left:4px}
+.mnote{font-size:12px;color:rgba(244,239,232,.5);margin-top:10px}
+#lb{position:fixed;inset:0;z-index:20;background:rgba(10,8,8,.94);display:none;align-items:center;justify-content:center;flex-direction:column}
+#lb.on{display:flex;animation:up .3s}
+#lb img{max-width:92vw;max-height:80vh;border-radius:10px;box-shadow:0 10px 40px #000}
+#lb p{margin-top:12px;font-family:'Cormorant Garamond',serif;font-size:20px}
+#lb button{position:absolute;background:rgba(244,239,232,.1);border:0;color:#fff;width:48px;height:48px;border-radius:50%;font-size:24px;cursor:pointer}
+#lbp{left:12px;top:50%}#lbn{right:12px;top:50%}
+
+.kick{display:block;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--cuivre);margin-bottom:6px}
+/* ---------- ÉCRAN D'ORDINATEUR ---------- */
+@media(min-width:1000px){
+ .wrap{max-width:min(1800px,92vw);padding:0 0 80px}
+ .hero{min-height:72vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 24px 60px !important}
+ .hero img{width:clamp(150px,11vw,220px);height:clamp(150px,11vw,220px)}
+ .hero h1{font-size:clamp(76px,5.5vw,120px);margin-top:18px;letter-spacing:.08em}
+ .hero p{font-size:clamp(28px,2vw,40px)}
+ .stars{font-size:clamp(20px,1.5vw,28px);margin-top:16px}.stars small{font-size:clamp(15px,1.1vw,20px)}
+ .nav{padding:16px;gap:12px}.nav a{font-size:clamp(15px,1.1vw,20px);padding:.6em 1.4em}
+ .sec{margin-top:clamp(64px,5vw,110px)}
+ h2{font-size:clamp(40px,3vw,64px);margin-bottom:clamp(22px,1.8vw,36px)}
+ .txt{font-size:clamp(18px,1.3vw,25px);line-height:1.75}
+ #s-flamba{display:grid;grid-template-columns:1fr 1.5fr;gap:clamp(20px,1.5vw,32px);align-items:stretch}
+ .flamba{display:flex;flex-direction:column;justify-content:center;padding:clamp(40px,3vw,64px)}
+ .flamba b{font-size:clamp(40px,3.2vw,68px);margin-bottom:14px}
+ .kick{font-size:clamp(12px,.9vw,16px)}
+ .flambaimg{margin-top:0;gap:clamp(10px,1vw,20px)}.flambaimg img{height:clamp(380px,30vw,620px)}
+ .gal{grid-template-columns:repeat(4,1fr);gap:clamp(16px,1.2vw,26px)}
+ .ph{border-radius:18px}
+ .ph figcaption{font-size:clamp(17px,1.25vw,24px);padding:60px 1em 1em}
+ .tabs{gap:12px;margin-bottom:24px}
+ .tab{font-size:clamp(17px,1.25vw,24px);padding:.55em 1.4em}
+ .mlist.on{columns:2;column-gap:clamp(60px,5vw,120px)}
+ .mlist li{break-inside:avoid;font-size:clamp(18px,1.35vw,26px);padding:.75em 0}
+ .mlist em{font-size:.7em}
+ .mnote{font-size:clamp(14px,1vw,19px);margin-top:18px}
+ .moments{grid-template-columns:repeat(4,1fr);gap:clamp(16px,1.2vw,26px)}.mom{padding:clamp(28px,2.4vw,50px) 20px;border-radius:18px}.mom b{font-size:clamp(26px,2vw,40px)}.mom span{font-size:clamp(15px,1.1vw,21px)}
+ .grid{grid-template-columns:repeat(4,1fr);gap:clamp(14px,1vw,22px)}.chip{font-size:clamp(16px,1.2vw,23px);padding:1.1em 1.2em;border-radius:16px;gap:.8em}.chip svg{width:1.4em;height:1.4em}
+ .hours{grid-template-columns:repeat(7,1fr);gap:clamp(12px,1vw,22px)}.day{font-size:clamp(16px,1.2vw,23px);padding:1.4em .5em;border-radius:18px;line-height:1.6}.day b{font-size:clamp(24px,1.9vw,38px);margin-bottom:.3em}
+ .status{font-size:clamp(15px,1.1vw,21px);padding:.5em 1.1em;margin-bottom:20px}.status i{width:.65em;height:.65em}
+ .avis{gap:clamp(16px,1.2vw,26px)}.av{font-size:clamp(17px,1.25vw,24px);padding:1.4em;border-radius:18px}
+ .infos{gap:clamp(14px,1vw,22px)}.info{font-size:clamp(17px,1.3vw,25px);padding:1.3em 1.4em;border-radius:18px}.info b{font-size:.7em}
+ .cta{gap:16px;margin-top:48px}.btn{font-size:clamp(17px,1.25vw,24px);padding:.9em 1.9em}.btn svg{width:1.2em;height:1.2em}
+ .soc{gap:16px;margin-top:30px}.soc a{width:clamp(50px,3.6vw,68px);height:clamp(50px,3.6vw,68px)}.soc svg{width:40%;height:40%}
+ .foot{font-size:clamp(13px,.9vw,17px);margin-top:40px}
+ .lw{width:clamp(190px,14vw,280px);height:clamp(190px,14vw,280px)}
+ .itag{font-size:clamp(28px,2.2vw,44px)}.isub{font-size:clamp(12px,.9vw,17px)}
+}
+
+/* ===== Refonte : photos à l'honneur, fond flou, sans prix ===== */
+.gal{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.ph,.fi{position:relative;overflow:hidden;border-radius:18px;background:#1c1514;isolation:isolate;
+ box-shadow:0 14px 34px rgba(0,0,0,.45),inset 0 0 0 1px rgba(244,239,232,.08);cursor:zoom-in}
+.ph{aspect-ratio:4/3}
+.ph::before,.fi::before,#lb::before{content:"";position:absolute;inset:-30px;z-index:-1;background:var(--im) center/cover;
+ filter:blur(26px) saturate(1.35) brightness(.72);transform:scale(1.15)}
+.ph img,.fi img{position:relative;width:100%;height:100%;object-fit:contain;object-position:center;border-radius:0;
+ filter:drop-shadow(0 8px 22px rgba(0,0,0,.55));transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.ph:hover img,.fi:hover img{transform:scale(1.05)}
+.ph figcaption{padding:46px 16px 14px;font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:600;letter-spacing:.02em;
+ background:linear-gradient(transparent,rgba(16,11,10,.82));justify-content:flex-start;pointer-events:none}
+.amb .ph{aspect-ratio:4/3}
+.flambaimg{gap:16px}
+.fi{height:300px}
+.flambaimg img{height:100%;border-radius:0}
+.flamba{border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.4)}
+
+/* carte sans prix */
+.mlist li{display:block;padding:13px 4px 13px 20px;position:relative;font-size:16px;letter-spacing:.01em}
+.mlist li::before{content:"";position:absolute;left:2px;top:50%;width:6px;height:6px;margin-top:-3px;background:var(--cuivre);transform:rotate(45deg);opacity:.8}
+.mlist em{font-size:12px;margin-left:8px}
+.mnote{margin-top:16px}
+
+/* visionneuse : fond = l'image elle-même, floutée ; aucune croix */
+#lb{background:#0c0908;overflow:hidden;cursor:zoom-out}
+#lb::before{inset:-60px;filter:blur(40px) saturate(1.3) brightness(.5)}
+#lb img{position:relative;max-width:94vw;max-height:82vh;border-radius:14px;box-shadow:0 20px 70px rgba(0,0,0,.7);cursor:default}
+#lb p{position:relative;font-size:24px;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+#lb button{background:rgba(12,9,8,.45);backdrop-filter:blur(6px);border:1px solid rgba(244,239,232,.25)}
+@media(max-width:560px){.gal{grid-template-columns:1fr}.flambaimg{grid-template-columns:1fr}.fi{height:240px}#lbp,#lbn{top:auto;bottom:18px}}
+
+@media(min-width:1000px){
+ .gal{grid-template-columns:repeat(4,1fr);gap:clamp(18px,1.4vw,30px)}
+ .ph figcaption{font-size:clamp(22px,1.7vw,34px);padding:70px 1em 1em}
+ .fi{height:clamp(380px,30vw,620px)}
+ .flambaimg{gap:clamp(16px,1.4vw,28px)}
+ .mlist li{font-size:clamp(19px,1.45vw,28px);padding-left:1.4em}
+ .mlist li::before{width:.38em;height:.38em;margin-top:-.19em}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#e8452a"/><stop offset=".55" stop-color="#f39a3c"/><stop offset="1" stop-color="#ffe3a0"/></linearGradient></defs></svg>
+
+<!-- INTRO -->
+<div id="intro">
+ <div id="ibg"></div>
+ <div class="lw"><div class="ring r1"></div><div class="ring r2"></div><img src="logo.png" alt="Gaïa"></div>
+ <div class="itag" id="itag">Bistrot gourmand · Narbonne</div>
+ <div class="iline"></div>
+ <div class="isub">Cuisine au feu de bois</div>
+</div>
+
+<!-- PAGE -->
+<div id="page">
+ <header class="hero">
+  <img src="logo.png" alt="Gaïa">
+  <h1>GAÏA</h1>
+  <p>Votre « cantine » du midi et du soir</p>
+  <div class="stars">★★★★★<small>4,6/5 · plus de 1 000 avis Google</small></div>
+ </header>
+ <nav class="nav"><a href="#s-flamba">Flambadou</a><a href="#s-gal">Nos plats</a><a href="#s-carte">La carte</a><a href="#s-amb">Ambiance</a><a href="#s-hor">Horaires</a><a href="#s-info">Réserver</a></nav>
+
+ <div class="wrap">
+  <section class="sec">
+   <h2>Bienvenue</h2>
+   <p class="txt">Au cœur de Narbonne, Gaïa vous accueille pour une cuisine régionale généreuse, cuite au feu de bois, sur une terrasse végétalisée. Poissons, viandes tendres, plats végétariens et une carte des vins sélectionnée avec soin : comme à la maison, en mieux.</p>
+  </section>
+
+  <section class="sec" id="s-flamba">
+   <div class="flamba">
+    <small class="kick">Notre signature</small><b>Le Flambadou</b>
+    <p class="txt">Une cuisson ancestrale au feu, réalisée sous vos yeux. Un véritable spectacle à table, qui donne à chaque plat ce goût unique de la braise.</p>
+   </div>
+   <div class="flambaimg"><div class="fi" style="--im:url(https://cdn.website.dish.co/media/2f/65/9277659/GAIA-FLAMBADOU-3-2-JPG.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/2f/65/9277659/GAIA-FLAMBADOU-3-2-JPG.jpg" alt="Flambadou" data-src="https://cdn.website.dish.co/media/2f/65/9277659/GAIA-FLAMBADOU-3-2-JPG.jpg"></div><div class="fi" style="--im:url(https://cdn.website.dish.co/media/fc/0f/9288237/GAIA-Flambadou-4-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/fc/0f/9288237/GAIA-Flambadou-4-jpg.jpg" alt="Flambadou" data-src="https://cdn.website.dish.co/media/fc/0f/9288237/GAIA-Flambadou-4-jpg.jpg"></div></div>
+  </section>
+
+  <section class="sec" id="s-gal">
+   <h2>Nos plats</h2>
+   <div class="gal"><figure class="ph" data-i="0" style="--im:url(https://cdn.website.dish.co/media/9f/1c/9288284/GAIA-Planche-charcuterie-7-06-25-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/9f/1c/9288284/GAIA-Planche-charcuterie-7-06-25-jpg.jpg" alt="Planche de charcuterie"><figcaption>Planche de charcuterie</figcaption></figure><figure class="ph" data-i="1" style="--im:url(https://cdn.website.dish.co/media/86/93/9288269/GAIA-Gambas-7-06-25-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/86/93/9288269/GAIA-Gambas-7-06-25-jpg.jpg" alt="Brochette de gambas flambée à l'anis"><figcaption>Brochette de gambas flambée à l'anis</figcaption></figure><figure class="ph" data-i="2" style="--im:url(https://cdn.website.dish.co/media/29/cf/9288289/GAIA-Seiche-7-06-25-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/29/cf/9288289/GAIA-Seiche-7-06-25-jpg.jpg" alt="Seiche persillade"><figcaption>Seiche persillade</figcaption></figure><figure class="ph" data-i="3" style="--im:url(https://cdn.website.dish.co/media/ce/9c/9288294/GAIA-Tartare-7-06-25-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/ce/9c/9288294/GAIA-Tartare-7-06-25-jpg.jpg" alt="Tartare de bœuf au couteau"><figcaption>Tartare de bœuf au couteau</figcaption></figure><figure class="ph" data-i="4" style="--im:url(https://cdn.website.dish.co/media/fc/0f/9288237/GAIA-Flambadou-4-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/fc/0f/9288237/GAIA-Flambadou-4-jpg.jpg" alt="Cuisson au flambadou"><figcaption>Cuisson au flambadou</figcaption></figure><figure class="ph" data-i="5" style="--im:url(https://cdn.website.dish.co/media/31/a0/9288264/GAIA-Gaia-moelleux-2-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/31/a0/9288264/GAIA-Gaia-moelleux-2-jpg.jpg" alt="Coulant au chocolat"><figcaption>Coulant au chocolat</figcaption></figure><figure class="ph" data-i="6" style="--im:url(https://cdn.website.dish.co/media/65/8c/9288258/GAIA-Gaia-gourmand-4-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/65/8c/9288258/GAIA-Gaia-gourmand-4-jpg.jpg" alt="Café gourmand"><figcaption>Café gourmand</figcaption></figure><figure class="ph" data-i="7" style="--im:url(https://cdn.website.dish.co/media/56/9e/9288300/GAIA-Vins-Gaia-25-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/56/9e/9288300/GAIA-Vins-Gaia-25-jpg.jpg" alt="Notre sélection de vins"><figcaption>Notre sélection de vins</figcaption></figure></div>
+  </section>
+
+  <section class="sec" id="s-carte">
+   <h2>La carte</h2>
+   <div class="tabs"><button class="tab on" data-t="0">À partager</button><button class="tab" data-t="1">Entrées</button><button class="tab" data-t="2">Plats</button><button class="tab" data-t="3">Desserts</button><button class="tab" data-t="4">Enfants</button></div>
+   <ul class="mlist on" data-t="0"><li><span>Pan con tomate</span></li><li><span>Frites maison</span></li><li><span>Falafels, sauce fromage blanc menthe (6 pièces)</span></li><li><span>Crevettes panko, sauce aigre-douce (6 pièces)</span></li><li><span>Pépites d'encornet, sauce aigre-douce (100 g)</span></li><li><span>Poivrons marinés</span></li><li><span>Jambon sec de Lacaune<em>✦</em></span></li><li><span>Tielle gourmande<em>✦</em></span></li><li><span>Planche 3 fromages<em>✦</em></span></li><li><span>Planche de charcuterie<em>✦</em></span></li></ul><ul class="mlist" data-t="1"><li><span>½ camembert rôti</span></li><li><span>Os à moelle et pain grillé</span></li><li><span>Salade végétarienne du marché<em>✦</em></span></li><li><span>Carpaccio de bœuf Angus</span></li><li><span>Tielle gourmande<em>✦</em></span></li><li><span>Salade César<em>✦</em></span></li></ul><ul class="mlist" data-t="2"><li><span>Saucisse grillée<em>✦</em></span></li><li><span>Suprême de volaille au thym citronné<em>✦</em></span></li><li><span>Andouillette de Troyes 5A</span></li><li><span>Tartare de bœuf au couteau</span></li><li><span>Pluma ibérique</span></li><li><span>Seiche persillade</span></li><li><span>Brochette de gambas flambée à l'anis</span></li><li><span>Filet de daurade royale, piperade et fenouil braisé à l'orange<em>✦</em></span></li><li><span>Joue de bœuf confite, purée à la truffe<em>✦</em></span></li><li><span>Selle d'agneau de chez Omari<em>✦</em></span></li><li><span>Magret de canard</span></li><li><span>Entrecôte</span></li><li><span>Côte à l'os (2 personnes max.)</span></li><li><span>Sauce en supplément : poivre, roquefort ou vin rouge</span></li></ul><ul class="mlist" data-t="3"><li><span>Glace ou sorbet : 1 / 2 / 3 boules<em>✦</em></span></li><li><span>Crème brûlée à la fève tonka</span></li><li><span>Gaspacho de fruits de saison</span></li><li><span>Tarte tatin</span></li><li><span>Mousse au chocolat</span></li><li><span>Fromages de chez Tiphaine<em>✦</em></span></li><li><span>Coulant au chocolat</span></li><li><span>Café gourmand</span></li><li><span>Café latte glacé (caramel, spéculoos ou vanille)</span></li></ul><ul class="mlist" data-t="4"><li><span>Menu Pitchoun (moins de 10 ans) : tenders de poulet et frites ou plat chaud version enfant + glace 2 boules</span></li></ul>
+   <p class="mnote"><em style="color:var(--cuivre);font-style:normal">✦</em> Produits locaux · <a href="https://menu.eazee-link.com/?id=EF59MPDCWC&o=q" target="_blank" style="text-decoration:underline">Boissons et carte complète</a></p>
+  </section>
+
+  <section class="sec" id="s-amb">
+   <h2>L'ambiance</h2>
+   <div class="gal amb"><figure class="ph" data-i="8" style="--im:url(https://cdn.website.dish.co/media/6b/12/9288274/GAIA-interieur-gaia-1-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/6b/12/9288274/GAIA-interieur-gaia-1-jpg.jpg" alt="La salle"><figcaption>La salle</figcaption></figure><figure class="ph" data-i="9" style="--im:url(https://cdn.website.dish.co/media/fe/bb/9288247/GAIA-gaia-ext-1-2-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/fe/bb/9288247/GAIA-gaia-ext-1-2-jpg.jpg" alt="La terrasse"><figcaption>La terrasse</figcaption></figure><figure class="ph" data-i="10" style="--im:url(https://cdn.website.dish.co/media/a4/ae/9288252/GAIA-gaia-ext-5-2-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/a4/ae/9288252/GAIA-gaia-ext-5-2-jpg.jpg" alt="La façade"><figcaption>La façade</figcaption></figure><figure class="ph" data-i="11" style="--im:url(https://cdn.website.dish.co/media/60/ff/9288279/GAIA-L-equipe-Gaia-ete-25-jpg.jpg)"><img loading="lazy" src="https://cdn.website.dish.co/media/60/ff/9288279/GAIA-L-equipe-Gaia-ete-25-jpg.jpg" alt="L'équipe Gaïa"><figcaption>L'équipe Gaïa</figcaption></figure></div>
+  </section>
+
+  <section class="sec" id="s-hor">
+   <h2>Horaires</h2>
+   <div class="status" id="status"><i></i><span></span></div>
+   <div class="hours" id="hours"></div>
+  </section>
+
+  <section class="sec">
+   <h2>Pour tous vos moments</h2>
+   <div class="moments">
+    <div class="mom"><b>Déjeuner</b><span>La cantine du midi</span></div>
+    <div class="mom"><b>Dîner à deux</b><span>Une soirée romantique</span></div>
+    <div class="mom"><b>En famille</b><span>Avec les enfants</span></div>
+    <div class="mom"><b>Événements</b><span>Privatisation & mariages</span></div>
+   </div>
+  </section>
+
+  <section class="sec">
+   <h2>Services</h2>
+   <div class="grid">
+    <div class="chip"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-6 7 6v11M9 21v-6h6v6"/></svg>Terrasse chauffée</div>
+    <div class="chip"><svg viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M5 5l14 14M19 5L5 19"/></svg>Climatisation</div>
+    <div class="chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.8"/><path d="M12 7v7h5l2 5M8 10a6 6 0 1 0 7 8"/></svg>Accès PMR</div>
+    <div class="chip"><svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r=".8"/></svg>Wi-Fi gratuit</div>
+    <div class="chip"><svg viewBox="0 0 24 24"><path d="M6 8h12l-1 13H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>À emporter</div>
+    <div class="chip"><svg viewBox="0 0 24 24"><path d="M4 7h16v4H4zM6 11v10h12V11M12 7v14M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/></svg>Traiteur</div>
+    <div class="chip"><svg viewBox="0 0 24 24"><circle cx="7" cy="8" r="2"/><circle cx="17" cy="8" r="2"/><circle cx="4.5" cy="13" r="1.8"/><circle cx="19.5" cy="13" r="1.8"/><path d="M12 13c-3 0-5 3-5 5.5 0 1.5 1.5 2 2.5 1.6 1-.4 1.7-.6 2.5-.6s1.5.2 2.5.6c1 .4 2.5-.1 2.5-1.6 0-2.5-2-5.5-5-5.5z"/></svg>Animaux bienvenus</div>
+    <div class="chip"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>CB, Tickets Resto, Chèques vacances</div>
+   </div>
+  </section>
+
+  <section class="sec">
+   <h2>Ce que disent nos clients</h2>
+   <div class="avis">
+    <div class="av"><i>★★★★★</i>Un personnel chaleureux et attentionné, un service efficace et souriant.</div>
+    <div class="av"><i>★★★★★</i>Des plats bien travaillés, avec de vrais légumes en accompagnement.</div>
+    <div class="av"><i>★★★★★</i>Un beau cadre, et le spectacle du flambadou en prime.</div>
+   </div>
+  </section>
+
+  <section class="sec" id="s-info">
+   <h2>Infos pratiques</h2>
+   <div class="infos">
+    <div class="info"><b>Adresse</b>8 rue des Pyrénées<br>11100 Narbonne</div>
+    <div class="info"><b>Réservation</b>09 63 64 07 97<br>Mar–ven midi et soir · sam soir</div>
+   </div>
+   <div class="cta">
+    <a class="btn b1" href="tel:+33963640797"><svg viewBox="0 0 24 24"><path d="M21 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.1 4.2 2 2 0 0 1 3.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L7 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>Réserver</a>
+    <a class="btn b2" href="#s-carte"><svg viewBox="0 0 24 24"><path d="M7 2v8a2 2 0 0 0 2 2v10M5 2v6M9 2v6M17 22V2c-2.5 1-4 4-4 8 0 2 1.5 3 4 3"/></svg>Notre carte</a>
+    <a class="btn b3" href="https://www.google.com/maps/dir/?api=1&destination=43.1844731,2.9987543" target="_blank"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Itinéraire</a>
+   </div>
+   <div class="soc">
+    <a href="https://www.instagram.com/gaia_narbonne" target="_blank" title="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6"/></svg></a>
+    <a href="https://www.facebook.com/BistrotgourmandGAIA" target="_blank" title="Facebook"><svg viewBox="0 0 24 24"><path d="M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V10H6v4h3v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h2z"/></svg></a>
+    <a href="https://gaia-bar-narbonne.eatbu.com/?lang=fr" target="_blank" title="Site web"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3.3 3 15.7 0 19M12 2.5c-3 3.3-3 15.7 0 19"/></svg></a>
+   </div>
+   <p class="foot">Visite virtuelle réalisée par NovaTour</p>
+  </section>
+ </div>
+</div>
+<div id="lb"><button id="lbp">‹</button><img alt=""><p></p><button id="lbn">›</button></div>
+
+<script>
+/* intro : texte lettre par lettre */
+const it=document.getElementById('itag');it.innerHTML=[...it.textContent].map((ch,i)=>`<span style="animation-delay:${1.15+i*.018}s">${ch===' '?'&nbsp;':ch}</span>`).join('');
+setTimeout(()=>{document.getElementById('intro').style.display='none'},3000);
+/* sections qui apparaissent au défilement */
+const io=new IntersectionObserver(e=>e.forEach(s=>{if(s.isIntersecting)s.target.classList.add('on')}),{root:document.getElementById('page'),threshold:.15});
+document.querySelectorAll('.sec').forEach(s=>io.observe(s));
+
+/* galerie plein écran */
+const ph=[...document.querySelectorAll('.ph')].map(f=>({src:f.querySelector('img').src,t:f.querySelector('img').alt}));
+const lb=document.getElementById('lb'),li=lb.querySelector('img'),lt=lb.querySelector('p');let cur=0;
+const show=i=>{cur=(i+ph.length)%ph.length;li.src=ph[cur].src;lb.style.setProperty('--im','url('+ph[cur].src+')');lt.textContent=ph[cur].t;lb.classList.add('on')};
+document.querySelectorAll('.ph').forEach((f,i)=>f.onclick=()=>show(i));
+document.querySelectorAll('.flambaimg img').forEach(im=>im.onclick=()=>{li.src=im.src;lb.style.setProperty('--im','url('+im.src+')');lt.textContent='Le flambadou';lb.classList.add('on')});
+let tx=0;lb.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});lb.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60){e.preventDefault();show(cur+(d<0?1:-1))}});
+lbp.onclick=e=>{e.stopPropagation();show(cur-1)};lbn.onclick=e=>{e.stopPropagation();show(cur+1)};
+lb.onclick=e=>{if(e.target.closest('#lbp,#lbn'))return;lb.classList.remove('on')};
+addEventListener('keydown',e=>{if(!lb.classList.contains('on'))return;if(e.key==='Escape')lb.classList.remove('on');if(e.key==='ArrowRight')show(cur+1);if(e.key==='ArrowLeft')show(cur-1)});
+/* onglets carte */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.mlist').forEach(x=>x.classList.toggle('on',x.dataset.t===b.dataset.t))});
+/* navigation */
+document.querySelectorAll('.nav a, a[href="#s-carte"]').forEach(a=>a.onclick=e=>{e.preventDefault();document.querySelector(a.getAttribute('href')).scrollIntoView({behavior:'smooth'})});
+/* horaires + ouvert / fermé */
+const HR=[['Dimanche',[]],['Lundi',[]],['Mardi',[[720,810],[1140,1290]]],['Mercredi',[[720,810],[1140,1290]]],['Jeudi',[[720,810],[1140,1290]]],['Vendredi',[[720,810],[1140,1290]]],['Samedi',[[1140,1320]]]];
+const f=m=>Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
+const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Paris'})),d=now.getDay(),mn=now.getHours()*60+now.getMinutes();
+document.getElementById('hours').innerHTML=[1,2,3,4,5,6,0].map(i=>{const[n,s]=HR[i];return`<div class="day${s.length?'':' off'}${i===d?' today':''}"><b>${n}</b>${s.length?s.map(r=>f(r[0])+' – '+f(r[1])).join('<br>'):'Fermé'}</div>`}).join('');
+const open=HR[d][1].some(r=>mn>=r[0]&&mn<r[1]);const st=document.getElementById('status');st.classList.toggle('open',open);
+st.querySelector('span').textContent=open?'Ouvert en ce moment':'Fermé en ce moment';
+</script>
+</body>
+</html>
