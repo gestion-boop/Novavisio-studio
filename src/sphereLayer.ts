@@ -19,13 +19,14 @@ const HOVER_PULL=3.6;   // et approche de la caméra pour un zoom de 100
 const SPHERE_ALPHA=0.98; // La destination reste nette dans la goutte ; seuls les reflets évoquent le verre.
 const SPIN=0.00035;     // radians / ms
 
-type Entry={group:Group;ball:Mesh;halo:Mesh;mat:ShaderMaterial;haloMat:MeshBasicMaterial;hover:number;spin:number;key:string};
-const textures=new Map<string,Promise<CanvasTexture|null>>();
+type Entry={group:Group;ball:Mesh;halo:Mesh;mat:ShaderMaterial;haloMat:MeshBasicMaterial;hover:number;spin:number;key:string;releaseTexture:()=>void};
+type TextureLease={promise:Promise<CanvasTexture|null>;users:number};
+const textures=new Map<string,TextureLease>();
 
-function loadTexture(url:string,key:string):Promise<CanvasTexture|null>{
-  let p=textures.get(key);
-  if(p)return p;
-  p=new Promise<CanvasTexture|null>(resolve=>{
+function acquireTexture(url:string):{promise:Promise<CanvasTexture|null>;release:()=>void}{
+  let lease=textures.get(url);
+  if(!lease){
+  const promise=new Promise<CanvasTexture|null>(resolve=>{
     const img=new Image();img.crossOrigin='anonymous';
     img.onload=()=>{
       try{
@@ -40,12 +41,20 @@ function loadTexture(url:string,key:string):Promise<CanvasTexture|null>{
     img.onerror=()=>resolve(null);
     img.src=url;
   });
-  textures.set(key,p);
-  if(textures.size>40){const first=textures.keys().next().value;if(first)textures.delete(first);}
-  return p;
+  lease={promise,users:0};textures.set(url,lease);
+  }
+  const current=lease;current.users++;
+  let released=false;
+  return {promise:current.promise,release:()=>{
+    if(released)return;released=true;
+    if(--current.users===0){
+      if(textures.get(url)===current)textures.delete(url);
+      void current.promise.then(texture=>texture?.dispose());
+    }
+  }};
 }
 
-const geometry=new SphereGeometry(1,44,30);
+
 // Reflets en coordonnées caméra : ils restent sur le verre pendant que la destination tourne.
 function waterDropMaterial(){
   return new ShaderMaterial({
@@ -98,6 +107,7 @@ function waterDropMaterial(){
 export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string|undefined):()=>void{
   const plugin=viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
   const entries=new Map<string,Entry>();
+  const geometry=new SphereGeometry(1,44,30);
   let hoverId='',alive=true;
   const themeVars={button:'--nv-button-bg',buttonOutline:'--nv-button-outline',icon:'--nv-icon-color'} as const;
   const rimOf=(data:SphereData)=>{const c=data.themeColor?getComputedStyle(viewer.container).getPropertyValue(themeVars[data.themeColor]).trim():'';return /^#[0-9a-f]{6}$/i.test(c)?c:data.rim??DEFAULT_RIM;};
@@ -110,8 +120,8 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
 
   const remove=(id:string)=>{
     const e=entries.get(id);if(!e)return;
-    viewer.renderer.removeObject(e.group);
-    e.mat.dispose();e.haloMat.dispose();entries.delete(id);
+    entries.delete(id);
+    try{viewer.renderer.removeObject(e.group);}finally{e.mat.dispose();e.haloMat.dispose();e.releaseTexture();}
   };
   const create=(id:string,data:SphereData):Entry=>{
     // transparent:true même à pleine opacité : le panorama du visualiseur est dessiné après les objets opaques et les recouvrirait.
@@ -124,9 +134,10 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
     const group=new Group();group.add(ball,halo);
     viewer.renderer.addObject(group);
     const url=imageOf(data.target);
-    const key=data.target+':'+(url?.length??0);
-    if(url)void loadTexture(url,key).then(t=>{if(t&&alive&&entries.get(id)?.group===group){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;viewer.needsUpdate();}});
-    const e:Entry={group,ball,halo,mat,haloMat,hover:0,spin:0,key};
+    const key=url??'';
+    const lease=url?acquireTexture(url):undefined;
+    if(lease)void lease.promise.then(t=>{if(t&&alive&&entries.get(id)?.group===group){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;viewer.needsUpdate();}});
+    const e:Entry={group,ball,halo,mat,haloMat,hover:0,spin:0,key,releaseTexture:lease?.release??(()=>{})};
     entries.set(id,e);return e;
   };
 
@@ -146,7 +157,7 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       seen.add(id);
       let e=entries.get(id);
       const url=imageOf(data.target);
-      if(e&&e.key!==data.target+':'+(url?.length??0)){remove(id);e=undefined;}
+      if(e&&e.key!==(url??'')){remove(id);e=undefined;}
       if(!e)e=create(id,data);
       e.hover+=((hoverId===id?1:0)-e.hover)*Math.min(1,dt/90);
       const zoom=Math.max(0,Math.min(100,data.zoom??DEFAULT_ZOOM))/100;
@@ -175,20 +186,23 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
     alive=false;viewer.removeEventListener<'before-render',events.BeforeRenderEvent>('before-render',tick);
     viewer.container.removeEventListener('pointerover',over);
     viewer.container.removeEventListener('pointerleave',out);
-    try{for(const id of [...entries.keys()])remove(id);}catch{/* visualiseur déjà détruit */}
+    for(const id of [...entries.keys()]){try{remove(id);}catch{/* visualiseur déjà détruit */}}
+    geometry.dispose();
   };
 }
 
 /** Aperçu autonome : même géométrie, shader, texture et halo que les sphères de la visite. */
 export function mountSpherePreview(host:HTMLElement,read:()=>{size:number;rim?:string;glow?:number;zoom?:number;fill?:string;accent?:string;hover:boolean;pressed:boolean},url?:string):()=>void{
+  const geometry=new SphereGeometry(1,44,30);
   const scene=new Scene(),camera=new PerspectiveCamera(40,1,.1,100);camera.position.z=5;
   const renderer=new WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.setClearColor(0x000000,0);host.appendChild(renderer.domElement);
   const mat=waterDropMaterial(),haloMat=new MeshBasicMaterial({color:DEFAULT_RIM,transparent:true,side:BackSide,depthWrite:false,depthTest:false});
   const group=new Group(),ball=new Mesh(geometry,mat),halo=new Mesh(geometry,haloMat);halo.scale.setScalar(1.09);ball.renderOrder=10;halo.renderOrder=9;group.add(ball,halo);scene.add(group);
   let alive=true,raf=0,last=0,spin=0,hover=0,w=0,h=0;
-  if(url)void loadTexture(url,'preview:'+url).then(t=>{if(alive&&t){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;}});
+  const lease=url?acquireTexture(url):undefined;
+  if(lease)void lease.promise.then(t=>{if(alive&&t){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;}});
   function tick(now:number){if(!alive)return;const dt=Math.min(64,now-(last||now));last=now;const p=read();hover+=((p.hover?1:0)-hover)*Math.min(1,dt/90);const zoom=Math.max(0,Math.min(100,p.zoom??DEFAULT_ZOOM))/100;
     const nw=host.clientWidth||240,nh=host.clientHeight||200;if(nw!==w||nh!==h){w=nw;h=nh;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
     const basePixels=Math.min(p.size*1.35,Math.min(w,h)*.82/(1+HOVER_GROW));const pixels=basePixels*(1+HOVER_GROW*zoom*hover)*(p.pressed?.94:1);group.scale.setScalar(5*Math.tan(20*Math.PI/180)*pixels/h);spin=(spin+dt*SPIN*(1+2.5*hover)/(2*Math.PI))%1;mat.uniforms.spin.value=spin;mat.uniforms.hasFill.value=!!p.fill;mat.uniforms.hasAccent.value=!!p.accent;if(p.fill)mat.uniforms.fillColor.value.set(p.fill);if(p.accent)mat.uniforms.accentColor.value.set(p.accent);haloMat.color.set(p.rim??DEFAULT_RIM);haloMat.opacity=Math.min(1,(p.glow??DEFAULT_GLOW)/100*(1+hover));renderer.render(scene,camera);raf=requestAnimationFrame(tick);}
-  raf=requestAnimationFrame(tick);return()=>{alive=false;cancelAnimationFrame(raf);mat.dispose();haloMat.dispose();renderer.dispose();renderer.domElement.remove();};
+  raf=requestAnimationFrame(tick);return()=>{alive=false;cancelAnimationFrame(raf);mat.dispose();haloMat.dispose();lease?.release();geometry.dispose();renderer.dispose();renderer.domElement.remove();};
 }
