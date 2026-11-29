@@ -6526,3 +6526,15 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-context-rename>input{width:100%;box-sizing:border-box;border:1px solid #416471;border-radius:7px;background:#0c202c;color:#e6f4f7;padding:9px}
 .nv-context-rename>input:focus{outline:2px solid #42c6b7;outline-offset:1px}
 .nv-context-rename>small{color:#a6c5cf;font-size:11px;line-height:1.4}
+
+/* General visit settings — editor only */
+.nv-settings-premium .nv-module-heading-icon{background:linear-gradient(145deg,#ffffff35,transparent 60%),#637e95}
+.nv-settings-premium .nv-settings-family-label{font-size:11px;font-weight:700;letter-spacing:.08em;color:#a6c5cf;margin:20px 0 8px;padding-bottom:6px;border-bottom:1px solid #315360}
+.nv-settings-premium .nv-setup-languages{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.nv-settings-premium .nv-setup-languages label{display:flex;flex-direction:row;align-items:center;gap:7px;padding:9px;border:1px solid #315360;border-radius:9px;background:#173642}
+.nv-settings-premium .nv-setup-languages label:has(input:checked){border-color:#6396ac;background:#203e4e}
+.nv-settings-premium .nv-settings-panorama-row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #315360;border-radius:9px;background:#173642;margin:5px 0}
+.nv-settings-premium .nv-settings-panorama-row>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.nv-settings-premium .nv-settings-panorama-row>button{flex:none}
+.nv-settings-premium input[type=checkbox],.nv-settings-premium input[type=range]{accent-color:#69b5c4}
+.nv-settings-premium input[type=color]{min-height:34px}
