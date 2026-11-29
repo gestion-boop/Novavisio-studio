@@ -437,3 +437,6 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 .nv-master-bar .visitor-bar-button::after,.nv-master-bar .tour-bar-button::after,.nv-master-bar .nv-sp-btn::after{content:"";position:absolute;inset:0;border:1.5px solid var(--nv-button-outline);border-radius:50%;pointer-events:none;z-index:3;box-sizing:border-box;}
 .nv-master-bar .visitor-bar-button.has-custom-png,.nv-master-bar .tour-bar-button.has-custom-png{filter:none!important;}
 .nv-master-bar .nv-sp-btn{border-color:var(--nv-button-outline)!important;}
+
+/* V7.4: generated Glossy PNG owns its contour, no second ring. */
+.nv-master-bar .visitor-bar-button::after,.nv-master-bar .tour-bar-button::after,.nv-master-bar .nv-sp-btn::after{content:none!important}
