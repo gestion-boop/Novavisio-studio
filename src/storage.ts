@@ -73,6 +73,7 @@ export type BarStyle = {
   dayNightColor?: string;
   outlineWidth: number;
   buttonOutlineWidth: number;
+  glossyOutlineWidth?:number;
   roundness: number;
   width?: number;
   height?: number;
