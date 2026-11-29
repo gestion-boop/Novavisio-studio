@@ -108,7 +108,7 @@ export function editingFrameControls(h:Hotspot){
 }
 
 /** Auréole légère autour d'un cadre photo / vidéo cliquable (affichée seulement dans l'Aperçu et la visite). */
-export function haloMarkers(h:Hotspot):{id:string;polygon:[number,number][];svgStyle:Record<string,string>;className:string;tooltip?:string}[]{
+export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plugin').MarkerConfig[]{
   const media=(h.type==='image'&&!!h.imageDataUrl)||(h.type==='video'&&!!(h.videoDataUrl||h.videoUrl));
   const clickable=h.type==='video'?h.videoOpenFullscreen!==false:true;
   const effect=h.interactiveEffect;
@@ -120,6 +120,10 @@ export function haloMarkers(h:Hotspot):{id:string;polygon:[number,number][];svgS
   const cy=rel.reduce((a,p)=>a+p.yaw,0)/4,cp=rel.reduce((a,p)=>a+p.pitch,0)/4,k=1.07,lim=Math.PI/2-0.005;
   const polygon=rel.map(p=>[ref+cy+(p.yaw-cy)*k,Math.max(-lim,Math.min(lim,cp+(p.pitch-cp)*k))] as [number,number]);
   const style=h.frameSignalStyle??'gold';
+  if(h.type==='image'&&effect?.kind==='dot'){
+    const vars=Object.entries(effectVars(effect,h.id)).map(([k,v])=>k+':'+v).join(';');
+    return [{id:h.id+':halo',position:{yaw:ref+cy,pitch:Math.min(cp,c[2].pitch+.012)},size:{width:38,height:40},anchor:'center center',className:'nv-poster-finger-marker',html:'<span class="nv-poster-finger" style="'+vars+'"><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC4AAAAwCAMAAABZu7juAAAAYFBMVEXZnCvqqSfkrEvpnxr2y2fqoSK2kCX85J5/fwD6fwTwuUt/CQD87surbybzuUaznEv1u1H3w1UAAAD8/Pr/AADQli796K3lpjf//wC3fzS9fxTlmRX+9NPrpSqqVQD42Y6kH4RzAAAAIHRSTlMX3iKf8WIJ/gIC7wL8BqoIQrUA/AEP/C8BBQdv/UwD/EBR3McAAAINSURBVHja5ZXZkuMgDEXF6i1LTyKMwWD//1+O8JIKDul0v84oVSk/HF2EuCC4/SrgP8YRJ+eaH+KITl851+8SDnh3Bc7BcqMn/Izj2XB1kX8UB2g+45PmSt7vQQpuzEccnbGXewqpuEb8Hkc0PLZhwQWHAT+pUy2sf+AF/qAOcceB8FcenukBQLEq4YxwN6SEfAdHfNxxaj+A4SmhiJPOoB/qTEVOYQxvnhOe8WEwpL7UztpZCkUpANz4qYQPQ5NqT/hppr9W9lJ80RKgNR5xxCvVuhUTEt4vHRKX5IjdQTuOtaGN8U09pJyUMssQZnKEO+C1NtzG+LUdU7/hfVgdAXWGI9HxImnttTOnLaVaPgRdgAyvgUdJShVb1fdYl2LRZDhOGsQiO+f4vYw7oy6LFe/zK14Jm+O3zmzq2/pZzIT7DJ8cjO0ruIYUFqa8M2cThSzzy1Uc8r57TVaXpxLet6OF46mek3llKOFMgTngt9qD3c7opRYLR/Ubkh2taEtdH60vOLJ2UNgumfjR9fx6+GT3w3ZPM1Xum9JdrRuwtN1n/X6mUuBRS/5wdH7l9/6EXib63OGbN9IbqwSTVX8Koa8kE4q067cvMDkT4igYa9uWMTFGeCr8FcfOUT+tGkcxjqRswNX4zbDBbjo7MNZCYtNUwA+zCRvvvPbeu6k7PtqFyYcppaYfIv5LU/sv7WyRwRierVEAAAAASUVORK5CYII="></span>'}];
+  }
   if(effect)return [{id:h.id+':halo',polygon,className:'nv-fx-frame nv-fx-frame-'+effect.kind,svgStyle:{...effectVars(effect,h.id),fill:'none',stroke:effect.color,strokeWidth:(1+effect.intensity*.04)+'px',strokeOpacity:String(effect.intensity/100)}}];
   return [{id:h.id+':halo',polygon,className:'nv-frame-halo nv-frame-halo-'+style,svgStyle:{fill:'none',stroke:style==='gold'?'rgba(215,177,102,.9)':'rgba(230,245,255,.85)',strokeWidth:style==='gold'?'1.5px':'2px'}}];
 }
