@@ -5850,11 +5850,14 @@ function App(){
           {pointSection===null&&<div className="nv-points-summary"><strong>Points du panorama</strong>{active.hotspots.slice(0,5).map(h=><button type="button" className="point-item-btn" key={h.id} onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||'Sans titre'}</strong><small>{h.type==='navigation'&&h.sphere?'Sphère de navigation':h.type}</small></span><ChevronRight size={16}/></button>)}{active.hotspots.length>5&&<button type="button" className="tool" onClick={()=>setPointSection('existing')}>Voir tous les points</button>}</div>}
           </>}
         </div>}
-        {panel==='intro' && <div className="properties">
+        {panel==='intro' && <div className="properties nv-intro-premium">
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><Play size={25}/></span><div><strong>Introduction de la visite</strong><small>Logo, accueil et animations</small></div></div>
+          <div className="nv-intro-summary"><span>{project.introDesign?.enabled?'Introduction automatique activée':'Introduction automatique désactivée'}</span><b>{project.introDuration??6} s</b></div>
           <div className="section-title">INTRODUCTION AUTOMATIQUE <span className="counter">NovaStudio AI</span></div>
           <p className="hint">Une introduction créée ici, sans site externe : texte, logo, style et animation. Elle s’efface seule à la durée réglée plus bas, ou dès que le visiteur clique sur le bouton.</p>
           <label className="toggle-row"><input type="checkbox" checked={!!project.introDesign?.enabled} onChange={e=>patchIntroDesign({enabled:e.target.checked})}/> Activer l’introduction automatique</label>
           {(project.introUrl??'').startsWith('https://')&&<p className="warning-inline">Une adresse d’introduction externe est déjà définie plus bas : elle reste prioritaire. Vide ce champ pour utiliser l’introduction automatique.</p>}
+          <InspectorSection title="Style et texte de bienvenue" initiallyOpen>
           <div className="section-title">STYLE</div>
           <div className="nv-brand-styles" role="radiogroup" aria-label="Style de l’introduction">
             {INTRO_STYLES.map(s=><button key={s.id} type="button" role="radio" aria-checked={(project.introDesign?.styleId??'premium')===s.id}
@@ -5869,6 +5872,8 @@ function App(){
           <label>Texte du bouton
             <input value={project.introDesign?.buttonLabel??'Découvrir'} maxLength={INTRO_LIMITS.button} onChange={e=>patchIntroDesign({buttonLabel:e.target.value})}/>
           </label>
+          </InspectorSection>
+          <InspectorSection title="Couleurs et apparence" initiallyOpen>
           <div className="section-title">COULEURS DE L’INTRODUCTION</div>
           <label>Fond de l’introduction
             <input type="color" value={project.introDesign?.backgroundColor??INTRO_DEFAULT_COLORS.background} onChange={e=>patchIntroDesign({backgroundColor:e.target.value})}/>
@@ -5883,6 +5888,9 @@ function App(){
           {project.introDesign?.welcomeColor&&<label>Couleur du texte d’accueil
             <input type="color" value={project.introDesign.welcomeColor} onChange={e=>patchIntroDesign({welcomeColor:e.target.value})}/>
           </label>}
+          </InspectorSection>
+          <InspectorSection title="Logo et animation" initiallyOpen>
+          {project.introDesign?.logoDataUrl&&<div className="nv-intro-logo-preview"><img src={project.introDesign.logoDataUrl} alt="Logo de l’introduction"/></div>}
           <label>Forme du cadre du logo
             <select value={project.introDesign?.logoShape??'original'} onChange={e=>patchIntroDesign({logoShape:e.target.value as IntroDesign['logoShape']})}>
               {INTRO_LOGO_SHAPES.map(shape=><option key={shape.id} value={shape.id}>{shape.label}</option>)}
@@ -5899,23 +5907,26 @@ function App(){
             {project.introDesign?.logoDataUrl&&<button type="button" className="quiet" onClick={()=>patchIntroDesign({logoDataUrl:undefined})}>Retirer le logo</button>}
           </div>
           <input ref={logoInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{void importIntroLogo(e.target.files?.[0]);e.target.value='';}}/>
+          </InspectorSection>
           <small className="hint-inline">Durée : {project.introDuration??6} s (réglée dans la section ci-dessous).</small>
-          <button type="button" className="primary" disabled={!project.introDesign} onClick={()=>setIntroPreview(true)}>▶ Prévisualiser l’introduction</button>
-          <div className="section-title">ADRESSE EXTERNE (FACULTATIF)</div>
-          <div className="section-title">INTRODUCTION DE LA VISITE</div>
+          <button type="button" className="primary nv-intro-test" disabled={!project.introDesign} onClick={()=>setIntroPreview(true)}><Play size={17}/> Prévisualiser l’introduction</button>
+          <InspectorSection title="Introduction externe (facultatif)">
           <p className="hint">Chaque visite possède son URL d’introduction. L’introduction apparaît au lancement puis passe automatiquement au premier panorama, sans bouton supplémentaire.</p>
           <label className="toggle-row"><input type="checkbox" checked={project.introEnabled} onChange={e=>setProject(p=>({...p,introEnabled:e.target.checked}))}/> Activer l’introduction</label>
           <label>Adresse HTTPS de l'introduction
             <input type="url" value={project.introUrl} placeholder="https://intro-au-bureau-narbonne.vercel.app/" onChange={e=>setProject(p=>({...p,introUrl:e.target.value}))}/>
           </label>
           <small className="hint-inline">Exemple : intro-au-bureau-narbonne.vercel.app. Une URL différente par projet.</small>
+          </InspectorSection>
+          <InspectorSection title="Durée et transition" initiallyOpen>
           <label>Durée avant le premier panorama : {project.introDuration??6} secondes
             <input type="range" min="2" max="60" step="1" value={project.introDuration??6}
               onChange={e=>setProject(p=>({...p,introDuration:Number(e.target.value)}))}/>
           </label>
           <small className="hint-inline">La transition s'effectue automatiquement à la durée réglée, indépendamment de la durée de la vidéo et sans attendre de clic.</small>
-          <button type="button" className="import" onClick={()=>{if(project.introUrl.startsWith('https://')){setActiveId(startSceneId(visibleScenes));setMode(null);setSelectedId('');setPreview(true);setIntroEnding(false);setIntroVisible(true);}else setStatus('Renseigne d’abord une URL HTTPS valide');}}>Tester l’introduction</button>
+          <button type="button" className="import" onClick={()=>{if(project.introUrl.startsWith('https://')){setActiveId(startSceneId(visibleScenes));setMode(null);setSelectedId('');setPreview(true);setIntroEnding(false);setIntroVisible(true);}else setStatus('Renseigne d’abord une URL HTTPS valide');}}>Tester l’introduction externe</button>
           <p className="hint">Dans le dossier HTML exporté, cette introduction sera présentée avant l’entrée dans la visite.</p>
+          </InspectorSection>
         </div>}
         {panel==='plan' && <div className="properties nv-plan-module">
           <div className="nv-module-heading"><span className="nv-module-heading-icon"><MapIcon size={25}/></span><div><strong>Plans de la visite</strong><small>{currentSpace?currentSpace.name:'Projet principal'}</small></div></div>
