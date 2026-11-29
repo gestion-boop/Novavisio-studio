@@ -11,12 +11,12 @@ export const defaultFrameCorners = ():FrameCorners => ({
 });
 export const IMAGE_FRAME_STYLES = ['none','white','black','wood','gold','rounded'] as const;
 export type ImageFrameStyle = typeof IMAGE_FRAME_STYLES[number];
-export type InteractiveEffect={kind:'none'|'bounce'|'pulse'|'halo'|'shine'|'outline'|'dot';duration:number;intensity:number;color:string};
+export type InteractiveEffect={kind:'none'|'bounce'|'pulse'|'halo'|'shine'|'outline'|'dot';duration:number;intensity:number;color:string;fingerColor?:string;fingerMotion?:'depth'|'vertical'|'both'};
 export const DEFAULT_INTERACTIVE_EFFECT:InteractiveEffect={kind:'bounce',duration:4,intensity:20,color:'#e6c17c'};
 export function validInteractiveEffect(v:unknown):v is InteractiveEffect{
   if(!v||typeof v!=='object')return false;
   const e=v as InteractiveEffect;
-  return ['none','bounce','pulse','halo','shine','outline','dot'].includes(e.kind)&&Number.isFinite(e.duration)&&e.duration>=1&&e.duration<=10&&Number.isFinite(e.intensity)&&e.intensity>=0&&e.intensity<=100&&typeof e.color==='string'&&/^#[0-9a-f]{6}$/i.test(e.color);
+  return ['none','bounce','pulse','halo','shine','outline','dot'].includes(e.kind)&&Number.isFinite(e.duration)&&e.duration>=1&&e.duration<=10&&Number.isFinite(e.intensity)&&e.intensity>=0&&e.intensity<=100&&typeof e.color==='string'&&/^#[0-9a-f]{6}$/i.test(e.color)&&(e.fingerColor===undefined||(typeof e.fingerColor==='string'&&/^#[0-9a-f]{6}$/i.test(e.fingerColor)))&&(e.fingerMotion===undefined||['depth','vertical','both'].includes(e.fingerMotion));
 }
 export type Hotspot = {
   interactiveEffect?:InteractiveEffect;
