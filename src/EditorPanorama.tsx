@@ -124,7 +124,7 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},
     html,...(back?{className:'nv-return-marker'}:{}),
     size:{width,height},anchor:'center center',tooltip:h.title,
-    ...(isSphere?{data:{nvSphere:{size:sz,target:h.target,rim:h.sphereRimColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom}}}:{})};
+    ...(isSphere?{data:{nvSphere:{size:sz,target:h.target,rim:h.sphereRimColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom}}}:{})};
 }
 /** Contour de détourage en cours de tracé, mis à jour par le composant avant chaque synchronisation des marqueurs. */
 let maskDraftNow:[number,number][]|undefined;
