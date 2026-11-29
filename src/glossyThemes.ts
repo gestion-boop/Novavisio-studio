@@ -14,9 +14,11 @@ export type GlossyTheme = {
   glossy: {base: string; rim: string; gloss: number; shadow: number};
   /** Thème qui configure aussi le casque : autorise la VR et règle l'interface jaune. */
   vr?: VrMenuConfig;
+  mioza?:boolean;
 };
 
 export const GLOSSY_THEMES: ReadonlyArray<GlossyTheme> = [
+  {id:'mioza-glossy',name:'Glossy Mioza',mioza:true,bar:{background:'#c8b8b1',outline:'#ce8b78',button:'#f9e3d8',buttonOutline:'#ce8b78',icon:'#bf422a'},glossy:{base:'#f9e3d8',rim:'#ce8b78',gloss:.8,shadow:.35}},
   {id: 'nuit-or', name: 'Nuit et or', bar: {background: '#0b1826', outline: '#c79c5a', button: '#c79c5a', buttonOutline: '#e6c17c', icon: '#f7f5ef'}, glossy: {base: '#c79c5a', rim: '#6b4f26', gloss: 0.8, shadow: 0.5}},
   {id: 'ocean-profond', name: 'Océan profond', bar: {background: '#153f59', outline: '#2ad8cf', button: '#153f59', buttonOutline: '#2ad8cf', icon: '#f7f5ef'}, glossy: {base: '#2ad8cf', rim: '#0b5c5a', gloss: 0.7, shadow: 0.5}},
   {id: 'coucher-soleil', name: 'Coucher de soleil', bar: {background: '#0b1826', outline: '#e8734a', button: '#e8734a', buttonOutline: '#e6c17c', icon: '#f7f5ef'}, glossy: {base: '#e8734a', rim: '#7a2435', gloss: 0.8, shadow: 0.5}},
@@ -58,7 +60,7 @@ export async function applyGlossyTheme(project: StudioProject, theme: GlossyThem
   const icons: {id: string; name: string; dataUrl: string}[] = [];
   for (const key of keys) {
     const Glyph = (glyphs as unknown as Record<string, ComponentType<Record<string, unknown>>>)[key];
-    const states = await glossyIconStates({...style, glyph: await glyphPng(Glyph, '#ffffff'), size: 512, format: 'webp'});
+    const states = await glossyIconStates({...style, glyph: await glyphPng(Glyph, theme.mioza?theme.bar.icon:'#ffffff'), size: 512, format: 'webp'});
     const label = `${theme.name} · ${LABELS[key] ?? key}`;
     const a = {id: crypto.randomUUID(), name: label + ' · Normal', dataUrl: states.normal};
     const b = {id: crypto.randomUUID(), name: label + ' · Survol', dataUrl: states.hover};
@@ -69,7 +71,7 @@ export async function applyGlossyTheme(project: StudioProject, theme: GlossyThem
   const bottomBar = project.bottomBar.map((item) => {
     const key = keyOfItem(item);
     const pack = key ? packs.get(key) : undefined;
-    return pack ? {...item, ...pack} : item;
+    return pack ? {...item, ...pack,useCustomIcon:true} : item;
   });
   const sound = {soundOn: packs.get('soundOn')!, soundOff: packs.get('soundOff')!, settings: packs.get('settings')!};
   return validateProject({
@@ -113,4 +115,10 @@ export async function harmonizeWithBar(project: StudioProject): Promise<StudioPr
     glossy: {base, rim: mixHex(/^#[0-9a-f]{6}$/i.test(bar.buttonOutline) ? bar.buttonOutline : base, '#000000', 0.45), gloss: project.glossyStyle?.gloss ?? 0.8, shadow: project.glossyStyle?.shadow ?? 0.5},
   };
   return applyGlossyTheme(project, theme, {defaults: true});
+}
+
+/** Variante Mioza dans les trois couleurs du projet, sans changer le fond de la barre. */
+export async function applyMiozaGlossy(project:StudioProject,colors:Pick<BarStyle,'button'|'buttonOutline'|'icon'>):Promise<StudioProject>{
+  const reference=GLOSSY_THEMES.find(t=>t.id==='mioza-glossy')!;
+  return applyGlossyTheme(project,{...reference,bar:{...reference.bar,background:project.barStyle.background,outline:project.barStyle.outline,...colors},glossy:{...reference.glossy,base:colors.button,rim:colors.buttonOutline}},{defaults:true});
 }
