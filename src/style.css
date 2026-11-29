@@ -6342,3 +6342,8 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-sphere-label-toggle b{margin-left:auto;color:#85ded9}
 .nv-sphere-label-toggle.is-active{border-color:#7ad6ee;background:#1f5f74}
 .nv-sphere-label-toggle.is-active b{color:#fff}
+
+/* Confirmation native: browser top layer, independent of editor stacking contexts. */
+.nv-confirm-native{position:fixed;inset:0;margin:auto;padding:0;border:0;background:transparent;max-width:calc(100vw - 36px);max-height:calc(100dvh - 36px);width:min(480px,calc(100vw - 36px));overflow:auto;color:inherit}
+.nv-confirm-native::backdrop{background:rgba(4,12,18,.62);backdrop-filter:blur(6px)}
+.nv-confirm-native .nv-confirm-dialog{box-sizing:border-box;width:100%;margin:0}
