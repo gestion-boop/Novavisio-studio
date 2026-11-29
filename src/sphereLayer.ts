@@ -10,7 +10,7 @@ import {MarkersPlugin} from '@photo-sphere-viewer/markers-plugin';
  * la sphère est donc purement visuelle, et suit exactement la vie de ces marqueurs (ajout, retrait, fondu, déplacement).
  */
 /** rim : couleur du contour lumineux (défaut bleu clair). glow : intensité du contour, 0 à 100 (défaut 7). */
-export type SphereData={size:number;target:string;rim?:string;glow?:number;zoom?:number;fill?:string;accent?:string};
+export type SphereData={size:number;target:string;rim?:string;glow?:number;zoom?:number;fill?:string;accent?:string;themeColor?:'button'|'buttonOutline'|'icon'};
 const DEFAULT_RIM='#9fe3ff', DEFAULT_GLOW=7;
 const DEPTH=7;          // distance de la sphère à la caméra (le panorama est à 10 : elle passe devant)
 const DEFAULT_ZOOM=25;  // réglage « Zoom vers nous » (0 à 100) : à 25, grossissement 16 % et approche de 0,9 (comportement historique)
@@ -99,6 +99,8 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
   const plugin=viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
   const entries=new Map<string,Entry>();
   let hoverId='',alive=true;
+  const themeVars={button:'--nv-button-bg',buttonOutline:'--nv-button-outline',icon:'--nv-icon-color'} as const;
+  const rimOf=(data:SphereData)=>{const c=data.themeColor?getComputedStyle(viewer.container).getPropertyValue(themeVars[data.themeColor]).trim():'';return /^#[0-9a-f]{6}$/i.test(c)?c:data.rim??DEFAULT_RIM;};
   const tmp=new Vector3();
 
   const over=(e:Event)=>{const el=(e.target as HTMLElement|null)?.closest?.('.psv-marker');hoverId=el?.id?.replace(/^psv-marker-/,'')??'';};
@@ -158,7 +160,7 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       const op=Math.max(0,Math.min(1,cfg.opacity??1));
       e.group.visible=op>0.01;
       e.mat.uniforms.hasFill.value=!!data.fill;e.mat.uniforms.hasAccent.value=!!data.accent;if(data.fill)e.mat.uniforms.fillColor.value.set(data.fill);if(data.accent)e.mat.uniforms.accentColor.value.set(data.accent);
-      e.mat.uniforms.opacity.value=op*SPHERE_ALPHA;e.haloMat.color.set(data.rim??DEFAULT_RIM);
+      e.mat.uniforms.opacity.value=op*SPHERE_ALPHA;e.haloMat.color.set(rimOf(data));
       e.haloMat.opacity=Math.min(1,((data.glow??DEFAULT_GLOW)/100)*op*(1+e.hover));
       // On ne redessine en continu que si une sphère est dans le champ de vision (batterie).
       const dy=Math.atan2(Math.sin(cfg.position.yaw-cam.yaw),Math.cos(cfg.position.yaw-cam.yaw)),dp=cfg.position.pitch-cam.pitch;
