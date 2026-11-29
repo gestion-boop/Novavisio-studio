@@ -562,6 +562,7 @@ function App(){
   const stateIconInput=useRef<HTMLInputElement>(null);
   const stateTarget=useRef<((id:string|undefined)=>void)|null>(null);
   const [libraryFor,setLibraryFor]=useState<string|null>(null);
+  const [iconDraft,setIconDraft]=useState<import('./generalIconDesign').GeneralIconDesign|null>(null);
   const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'|'spheres'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
   const sceneThumbs=useSceneThumbs(project.scenes);
@@ -6225,7 +6226,7 @@ function App(){
           {iconSection==='points'&&<div><div className="nv-qe-label">Point à personnaliser</div><div className="nv-icon-targets">{active?.hotspots.map(h=>{const icon=project.icons.find(i=>i.id===h.iconId);return <button type="button" key={h.id} aria-pressed={selectedId===h.id} onClick={()=>{setSelectedId(h.id);setSelectedBarId('');}}><span className="nv-icon-target-symbol" style={{background:project.barStyle.button,color:project.barStyle.icon}}>{icon?<img src={icon.dataUrl} alt=""/>:h.type==='navigation'?<ChevronRight size={22}/>:h.type==='image'?<Images size={22}/>:h.type==='video'?<Play size={22}/>:h.type==='lien'?<Link2 size={22}/>:<Info size={22}/>}</span><span>{h.title||h.type}</span></button>;})}</div></div>}
           {(iconSection==='general'||iconSection==='bar'||iconSection==='points')&&<details className="nv-icons-library" open>
             <summary>Choisir et personnaliser un pictogramme</summary>
-            <GeneralIconLibrary
+            <GeneralIconLibrary onPreview={setIconDraft}
               barTheme={project.barStyle} barIcon={barIconOf(project)}
               applyLabel={libraryFor?.startsWith('global-close')?'à la croix de fermeture':selectedBar?'au bouton sélectionné':active&&selected?'au point sélectionné':undefined}
               onAdd={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?(
@@ -6283,7 +6284,7 @@ function App(){
           </div>}
         </div>}
         </div>
-        {wideNow&&<StudioPreview section={panel==='icons'?iconSection:undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined} onSelectBar={panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
+        {wideNow&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined} onSelectBar={panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
       </aside>
     </div>
     {clientOpen&&<ClientsDirectory
