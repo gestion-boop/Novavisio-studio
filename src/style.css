@@ -6423,3 +6423,6 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row{width:100%;max-width:690px;min-width:0;justify-content:center;margin:0 auto;gap:clamp(4px,1vw,18px)}
 .nv-studio-pro .nv-dock-creation-only .nv-dock-row .nv-dock-btn,.nv-studio-pro .nv-dock-creation-only .nv-dock-row .nv-dock-slot{max-width:100px}
 .nv-studio-pro .mode-switch-group .nv-v3-grid-btn{width:auto;min-width:44px;padding-inline:10px;gap:6px}
+
+.nv-dock-tools{--nv-tone:#637e95}
+.nv-studio-pro .nv-dock-creation-only .nv-dock-row{max-width:800px}
