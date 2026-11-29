@@ -1,0 +1,13 @@
+.nv-sound-choice-dialog.nv-sound-themed{background:var(--nv-sound-panel)!important;color:var(--nv-sound-panel-ink)!important;border-color:var(--nv-sound-outline)!important}
+.nv-sound-themed h2,.nv-sound-themed p{color:var(--nv-sound-panel-ink)!important;opacity:1!important}
+.nv-sound-themed .nv-sound-choice-button{background:var(--nv-sound-bg)!important;color:var(--nv-sound-ink)!important;border:1px solid var(--nv-sound-outline)!important;transition:transform .16s ease,box-shadow .16s ease}
+.nv-sound-themed .nv-sound-choice-button span{color:inherit!important}
+.nv-sound-themed .nv-sound-choice-button:hover,.nv-sound-themed .nv-sound-choice-button:focus-visible{background:var(--nv-sound-bg)!important;color:var(--nv-sound-ink)!important;box-shadow:0 4px 12px #0003!important;transform:translateY(-2px)}
+.nv-sound-themed .nv-sound-choice-button:active{background:var(--nv-sound-bg)!important;color:var(--nv-sound-ink)!important;transform:scale(.96);box-shadow:none!important}
+.nv-sound-themed .nv-sound-choice-button:focus-visible{outline:2px solid var(--nv-sound-ink);outline-offset:3px}
+
+/* Override legacy global button gradients, not just background-color. */
+.nv-sound-choice-dialog.nv-sound-themed button.nv-sound-choice-button,
+.nv-sound-choice-dialog.nv-sound-themed button.nv-sound-choice-button:hover,
+.nv-sound-choice-dialog.nv-sound-themed button.nv-sound-choice-button:focus-visible,
+.nv-sound-choice-dialog.nv-sound-themed button.nv-sound-choice-button:active{background:var(--nv-sound-bg)!important;background-image:none!important;color:var(--nv-sound-ink)!important;border-color:var(--nv-sound-outline)!important}

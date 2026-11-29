@@ -1,10 +1,18 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffectiveBarTheme} from './barImageTheme';
+import './soundChoiceTheme.css';
 import {Volume2,VolumeX} from 'lucide-react';
 import type {StudioProject,Scene} from './storage';
 import {setSound,useVisitorPrefs} from './visitorPrefs';
 import {registerVrMusicController,type VrMusicResult} from './vrAudioBridge';
 
 type SoundSide='on'|'off';
+function readableInk(bg:string,preferred:string){
+  const lum=(c:string)=>{const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return null;const n=parseInt(m[1],16);const a=[n>>16&255,n>>8&255,n&255].map(x=>{const v=x/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return .2126*a[0]+.7152*a[1]+.0722*a[2];};
+  const b=lum(bg);if(b===null)return '#111111';
+  const ratio=(c:string)=>{const l=lum(c);return l===null?0:(Math.max(b,l)+.05)/(Math.min(b,l)+.05);};
+  return ratio(preferred)>=4.5?preferred:ratio('#ffffff')>ratio('#111111')?'#ffffff':'#111111';
+}
 
 function SoundGlyph({project,side}:{project:StudioProject;side:SoundSide}){
   const ids=side==='on'
@@ -24,6 +32,8 @@ function SoundGlyph({project,side}:{project:StudioProject;side:SoundSide}){
  * after the intro. This also satisfies browser audio autoplay restrictions. */
 export function ContinuousMusic({project,scene,paused=false,showToggle=true}:{project:StudioProject;scene:Scene|null;paused?:boolean;showToggle?:boolean}){
   const audio=useRef<HTMLAudioElement>(null);
+  const theme=useEffectiveBarTheme(project,project.barStyle);
+  const soundTheme={'--nv-sound-bg':theme.button,'--nv-sound-ink':readableInk(theme.button,theme.icon),'--nv-sound-outline':theme.buttonOutline,'--nv-sound-panel':theme.button,'--nv-sound-panel-ink':readableInk(theme.button,theme.icon)} as CSSProperties;
   // Le choix du son est partagé avec le bouton « Paramètres » (même état).
   const choice=useVisitorPrefs().sound;
   const setChoice=setSound;
@@ -112,14 +122,14 @@ export function ContinuousMusic({project,scene,paused=false,showToggle=true}:{pr
       onError={()=>{if(source&&choice==='on')setFailed(true);}}/>
     {!!source&&!paused&&choice==='undecided'&&
       <div className="nv-sound-choice-backdrop" role="dialog" aria-modal="true" aria-label="Choisir le son de la visite">
-        <section className="nv-sound-choice-dialog">
+        <section className="nv-sound-choice-dialog nv-sound-themed" style={soundTheme}>
           <h2>Profitez de la visite immersive</h2>
           <p>Souhaitez-vous découvrir la visite avec de la musique ?</p>
           <div className="nv-sound-choice-actions">
-            <button type="button" className="nv-sound-choice-button" onClick={()=>choose('on')}>
+            <button type="button" className="nv-sound-choice-button nv-no-fx" onClick={()=>choose('on')}>
               <SoundGlyph project={project} side="on"/><span>Avec le son</span>
             </button>
-            <button type="button" className="nv-sound-choice-button" onClick={()=>choose('off')}>
+            <button type="button" className="nv-sound-choice-button nv-no-fx" onClick={()=>choose('off')}>
               <SoundGlyph project={project} side="off"/><span>Sans le son</span>
             </button>
           </div>
