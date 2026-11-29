@@ -1977,7 +1977,8 @@ function App(){
   const currentSpace:StudioSpace|null=(project.spaces??[]).find(sp=>sp.id===activeSpaceId)??null;
   const visibleScenes=scenesInSpace(project,currentSpace);
   const filteredScenes=visibleScenes.filter(scene=>{
-    if(sceneSearch.trim()&&!scene.name.toLocaleLowerCase('fr').includes(sceneSearch.trim().toLocaleLowerCase('fr')))return false;
+    const normalize=(v:string)=>v.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('fr');
+    if(sceneSearch.trim()&&!normalize(scene.name).includes(normalize(sceneSearch.trim())))return false;
     if(sceneFilter==='with'&&!scene.hotspots.length)return false;
     if(sceneFilter==='without'&&scene.hotspots.length)return false;
     return true;
@@ -2698,7 +2699,7 @@ function App(){
   function startSceneDrag(e:React.PointerEvent<HTMLDivElement>,index:number){
     if(e.button!==0||sortBusy.current)return;
     const targetEl=e.target as HTMLElement;
-    if(targetEl.closest('.nv-scene-include,.nv-scene-360-preview-btn,.nv-space-exclude'))return;
+    if(targetEl.closest('.nv-scene-include,.nv-scene-360-preview-btn,.nv-space-exclude,.nv-scene-delete-project,.nv-scene-duplicate'))return;
     if(e.pointerType==='touch'&&!targetEl.closest('.scene-grip'))return;
     const container=scenesRef.current;
     if(!container)return;
@@ -3706,12 +3707,23 @@ function App(){
     }
   }
   /** Supprime un panorama du projet (avec nettoyage des espaces, de la galerie, des flèches qui y menaient). Annulable avec Ctrl+Z. */
+  async function duplicatePanorama(id:string){
+    const source=projectRef.current.scenes.find(sc=>sc.id===id);
+    if(!source)return;
+    if(projectRef.current.scenes.length>=500){setStatus('Limite de 500 panoramas atteinte.');return;}
+    if(source.kind==='video360'&&localVideoFor(id)&&!source.video360Url&&!source.video360DataUrl){setStatus('Enregistre d’abord la vidéo dans le Cloud avant de la dupliquer.');return;}
+    const copyId=uid();
+    const copy:Scene={...structuredClone(source),id:copyId,name:source.name+' (copie)',hotspots:source.hotspots.map(h=>({...structuredClone(h),id:uid(),...(h.type==='navigation'&&h.target===id?{target:copyId}:{})}))};
+    setProject(p=>({...p,scenes:p.scenes.flatMap(sc=>sc.id===id?[sc,copy]:[sc]),spaces:p.spaces?.map(sp=>sp.id===currentSpace?.id?{...sp,sceneIds:sp.sceneIds.flatMap(sid=>sid===id?[sid,copyId]:[sid])}:sp)}));
+    setActiveId(copyId);setPickedSceneId(copyId);setSelectedId('');setMode(null);setArrivedVia(null);nextArrivalRef.current=null;setPanoNightPreview(false);setSceneSearch('');setSceneFilter('all');
+    setStatus('Panorama dupliqué · original conservé. Vérifie les destinations des flèches puis enregistre.');
+  }
   async function deleteScene(id:string){
     const sc=project.scenes.find(x=>x.id===id);
     if(!sc)return;
     if(project.scenes.length<=1){setStatus('Impossible de supprimer le seul panorama du projet.');return;}
     const incoming=project.scenes.reduce((n,x)=>n+x.hotspots.filter(h=>h.type==='navigation'&&h.target===id).length,0);
-    if(!await confirmAsk('Supprimer « '+sc.name+' » du projet ?\n'+(incoming?incoming+' flèche'+(incoming>1?'s qui y mènent seront':' qui y mène sera')+' à reconfigurer.\n':'')+'Tu pourras annuler avec le bouton Annuler (Ctrl+Z).'))return;
+    if(!await confirmAsk('Supprimer « '+sc.name+' » du projet ?\n'+(incoming?incoming+' flèche'+(incoming>1?'s qui y mènent seront':' qui y mène sera')+' à reconfigurer.\n':'')+'Tu pourras annuler avec le bouton Annuler (Ctrl+Z).',{title:'Supprimer le panorama ?',danger:true,confirmLabel:'Supprimer'}))return;
     const remaining=project.scenes.filter(x=>x.id!==id);
     setProject(p=>({...p,
       floorPlan:p.floorPlan?{...p.floorPlan,points:p.floorPlan.points.filter(point=>point.sceneId!==id)}:undefined,
@@ -3724,8 +3736,10 @@ function App(){
         ...(b.gallery?{gallery:b.gallery.filter(g=>g.sceneId!==id)}:{}),
         galleryBackground:b.galleryBackground==='scene:'+id?undefined:b.galleryBackground})),
       comments:(p.comments??[]).filter(c=>c.sceneId!==id)}));
-    if(activeId===id){setActiveId(startSceneId(remaining));setSelectedId('');}
-    setPanoModalId(null);
+    if(activeId===id){setActiveId(startSceneId(currentSpace?remaining.filter(sc=>currentSpace.sceneIds.includes(sc.id)):remaining));setSelectedId('');setMode(null);setArrivedVia(null);nextArrivalRef.current=null;setPanoNightPreview(false);}
+    if(pickedSceneId===id)setPickedSceneId(null);
+    if(galleryPreviewSceneId===id){setGalleryPreviewSceneId(null);setGalleryPreviewPinned(false);}
+    if(panoModalId===id)setPanoModalId(null);
     setStatus('« '+sc.name+' » supprimé du projet.');
   }
   function removeSceneFromSpace(spaceId:string,sceneId:string){
@@ -5183,6 +5197,7 @@ function App(){
             <option value="with">Avec points</option>
             <option value="without">Sans points</option>
           </select>
+          <small>{filteredScenes.length} / {visibleScenes.length} panoramas</small>{(sceneSearch||sceneFilter!=='all')&&<button type="button" onClick={()=>{setSceneSearch('');setSceneFilter('all');}}>Effacer les filtres</button>}
         </div>
         <div className="nv-gallery-position" style={{marginTop:galleryVerticalOffset}}>
           <button type="button" className="nv-gallery-drag-handle" aria-label="Abaisser ou remonter la liste des panoramas" title="Glisser vers le bas ou le haut pour déplacer la liste"
@@ -5237,6 +5252,7 @@ function App(){
             {s.excluded?'':'✓'}</button>
           {!preview&&<button type="button" className="nv-scene-360-preview-btn" title={'Prévisualiser '+s.name+' en 360°'}
             onClick={()=>setPanoModalId(s.id)}>360°</button>}
+          {!preview&&<button type="button" className="nv-scene-duplicate" title={'Dupliquer '+s.name} aria-label={'Dupliquer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();void duplicatePanorama(s.id);}}>⧉</button>}
           {!preview&&project.scenes.length>1&&<button type="button" className="nv-scene-delete-project" title={'Supprimer définitivement '+s.name+' du projet (confirmation requise)'} aria-label={'Supprimer '+s.name+' du projet'} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();deleteScene(s.id);}}>✕</button>}
           {currentSpace?<button type="button" className="nv-space-exclude" title={'Retirer '+s.name+' de cet espace uniquement'}
              aria-label={'Retirer '+s.name+' de cet espace'}
@@ -5267,7 +5283,7 @@ function App(){
         </div>
         </div>}
         {panel==='panoramas'&&panoSection==='import'&&<div className="properties"><div className="section-title">IMPORTER</div><button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace?.id??null;if(currentSpace)spacePanoramasInput.current?.click();else upload.current?.click();}}>＋ Importer plusieurs photos ou vidéos 360°</button><p className="hint">Photos : 40 Mo · MP4/WebM : 250 Mo · format équirectangulaire 2:1.</p></div>}
-        {panel==='panoramas'&&panoSection==='spaces'&&<div className="properties"><div className="section-title">ESPACES</div><button type="button" onClick={()=>setSpaceManagerOpen(true)}>Gérer les espaces et leurs panoramas</button>{currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}</div>}
+        {panel==='panoramas'&&panoSection==='spaces'&&<div className="properties"><div className="section-title">ESPACES</div><p>Les espaces utilisent les panoramas du projet complet sans modifier les originaux.</p><button type="button" className="primary" onClick={createSpace}>＋ Créer un espace</button><label>Espace<select value={currentSpace?.id??''} onChange={e=>selectSpace(e.target.value||null)}><option value="">Projet complet</option>{(project.spaces??[]).map(sp=><option key={sp.id} value={sp.id}>{sp.name} ({sp.sceneIds.length})</option>)}</select></label>{currentSpace&&<><button type="button" onClick={()=>setSpaceManagerOpen(true)}>Gérer les panoramas de cet espace</button><button type="button" onClick={()=>setSpaceDelete({id:currentSpace.id,target:''})}>Supprimer cet espace…</button></>}{currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}</div>}
         {(panel==='points'||(panel==='panoramas'&&!['gallery','import','spaces'].includes(panoSection))) && <div className="properties">
           {!active?<div className="hint">Importe un panorama pour commencer à créer.</div>:panel==='points'&&selected ? (
             /* ============================================================== */
