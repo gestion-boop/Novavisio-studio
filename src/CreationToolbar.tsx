@@ -28,14 +28,12 @@ export function CreationToolbar({selected,auto,onTool,onAuto,onPanoramaSettings,
     if(key==='bar')return <div key={key} className="nv-dock-slot nv-dock-divider">{action}</div>;
     return <div key={key} className="nv-dock-slot">{action}{onToolSettings&&<button type="button" className="nv-dock-gear" title={'Réglages · '+label} aria-label={'Réglages '+label} onClick={()=>onToolSettings(key)}><Settings size={13}/></button>}</div>;
   };
-  const [first,second,third,...rest]=defaults;
   return <div className="toolbar nv-dock" role="toolbar" aria-label="Outils de création">
     <div className="nv-dock-row">
-      {render(first)}{render(second)}{render(third)}
+      {defaults.map(render)}
       <button type="button" className={'nv-dock-btn nv-dock-auto'+(auto?' is-active':'')} aria-pressed={auto} title="Création automatique panorama par panorama" onClick={onAuto}>
         <span className="nv-dock-icon"><Sparkles size={22} strokeWidth={2.2}/></span><span className="nv-dock-label">{auto?'Terminer':'Auto'}</span>
       </button>
-      {rest.map(render)}
       <button type="button" className={'nv-dock-btn nv-dock-settings'+(settingsOpen?' is-active':'')} aria-expanded={settingsOpen} aria-controls="nv-panorama-inspector" onClick={onPanoramaSettings} title="Réglages du panorama : vue d’arrivée, nom, jour/nuit et musique">
         <span className="nv-dock-icon"><Globe size={22} strokeWidth={2.2}/></span><span className="nv-dock-label">Panoramas</span>
       </button>
