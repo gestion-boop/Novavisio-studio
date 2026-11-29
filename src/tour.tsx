@@ -1,3 +1,4 @@
+import {effectHtml} from './interactiveEffects';
 import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {barUsesIconImage} from './storage';
@@ -93,7 +94,7 @@ function publicMarker(h:Hotspot,icons:CustomIcon[],height:number,zoom:number,lan
     custom&&iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId,'tour-marker')||
     '<span class="tour-marker'+(back?' tour-marker-return':'')+'">'+(back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i')+'</span>';
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},size:{width:w,height:hh},...(back?{className:'nv-return-marker'}:{}),
-    anchor:'center center',html,tooltip:pick(h.title,h.titleTranslations,lang),
+    anchor:'center center',html:isSphere?html:effectHtml(h,html),tooltip:pick(h.title,h.titleTranslations,lang),
     ...(isSphere?{data:{nvSphere:{size:w,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom}}}:{})};
 }
 type ViewerProps={
