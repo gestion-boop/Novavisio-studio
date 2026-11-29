@@ -431,3 +431,9 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 
 /* Hauteur de la croix réglée photo par photo (--nv-close-dy, en px, négatif = plus haut) */
 :root:not(#nv-x) .nv-zoom-wrap.nv-zoom-wrap[style*="--nv-close-dy"]>:is(.lightbox-close,.tour-close-image){top:calc(4px + var(--nv-close-dy,0px))!important}
+
+/* V7.3 — Palette maître : contour opaque, sans filtre, limité à la barre. */
+.nv-master-bar .visitor-bar-button,.nv-master-bar .tour-bar-button,.nv-master-bar .nv-sp-btn{position:relative;isolation:isolate;filter:none!important;}
+.nv-master-bar .visitor-bar-button::after,.nv-master-bar .tour-bar-button::after,.nv-master-bar .nv-sp-btn::after{content:"";position:absolute;inset:0;border:1.5px solid var(--nv-button-outline);border-radius:50%;pointer-events:none;z-index:3;box-sizing:border-box;}
+.nv-master-bar .visitor-bar-button.has-custom-png,.nv-master-bar .tour-bar-button.has-custom-png{filter:none!important;}
+.nv-master-bar .nv-sp-btn{border-color:var(--nv-button-outline)!important;}
