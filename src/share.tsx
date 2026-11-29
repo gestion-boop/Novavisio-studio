@@ -2,6 +2,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
 import {Tour} from './tour';
+import {allowPanoramaPrefetch,panoramaPrefetchBudget} from './panoramaBudget';
 import {BUCKET,MEDIA_PREFIX,cloudConfigured,cloudEndpoint,mediaSlots,supabase,type MediaKind} from './cloud';
 import {validateProject,type StudioProject} from './storage';
 
@@ -95,6 +96,10 @@ function Share(){
   const [version,setVersion]=useState(0);
   const loaded=useRef(new Map<string,string>());
   const pending=useRef(new Map<string,Promise<boolean>>());
+  const panoramaRefs=useRef(new Set<string>());
+  const panoramaBytes=useRef(0);
+  const previewRefs=useRef(new Set<string>());
+  const budget=useRef(panoramaPrefetchBudget((navigator as Navigator&{deviceMemory?:number}).deviceMemory,!!(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData));
   const alive=useRef(true);
   const requests=useRef(new Set<AbortController>());
   const renderFrame=useRef(0);
@@ -145,6 +150,7 @@ function Share(){
         }
         if(!data||!alive.current||currentGeneration!==generation.current)return false;
         loaded.current.set(ref,URL.createObjectURL(data));
+        if(panoramaRefs.current.has(ref))panoramaBytes.current+=data.size;
         if(!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{
           renderFrame.current=0;if(alive.current)setVersion(previous=>previous+1);
         });
@@ -163,6 +169,7 @@ function Share(){
         const ref=lane.queue.shift();
         if(!ref)return;
         if(lane.attempted.has(ref))continue;
+        if(lane===panoramaLane.current&&!loaded.current.has(ref)&&!allowPanoramaPrefetch(panoramaBytes.current,budget.current,previewRefs.current.has(ref)))continue;
         lane.attempted.add(ref);
         await fetchRef(ref);
       }
@@ -175,6 +182,7 @@ function Share(){
     const byId=new Map(project.scenes.map(scene=>[scene.id,scene.dataUrl]));
     const refs=ids.map(id=>byId.get(id)).filter(isRef);
     const lane=panoramaLane.current;
+    previewRefs.current=new Set(refs);
     // Replace stale gallery requests rather than accumulating every viewport ever visited.
     const selected=project.scenes.find(scene=>scene.id===desiredScene.current);
     const neighbours=selected?panoramaOrder(project,selected):[];
@@ -188,6 +196,7 @@ function Share(){
     if(!project||!scene||!alive.current)return;
     if(desiredScene.current===id&&(loadingSelected.current||!isRef(scene.dataUrl)||loaded.current.has(scene.dataUrl)))return;
     desiredScene.current=id;
+    previewRefs.current.clear();
     const request=++requestNumber.current;
     loadingSelected.current=true;
     const panorama=scene.dataUrl;
@@ -237,6 +246,7 @@ function Share(){
         validateProject(probe);
         const snap=res.snapshot;
         snapshotRef.current=snap;
+        panoramaRefs.current=new Set(snap.scenes.flatMap(scene=>[scene.dataUrl,scene.nightDataUrl]).filter(isRef));
         // Show the intro NOW, before downloading the first panorama or its icons.
         // The viewer is preloaded under the intro; no intermediate loading screen.
         if(!alive.current)return;
@@ -257,6 +267,8 @@ function Share(){
       requests.current.clear();
       loaded.current.forEach(url=>URL.revokeObjectURL(url));
       loaded.current.clear();
+      panoramaBytes.current=0;
+      previewRefs.current.clear();
     };
   },[ensureScene]);
 
@@ -275,6 +287,8 @@ function Share(){
       requests.current.clear();
       loaded.current.forEach(url=>URL.revokeObjectURL(url));
       loaded.current.clear();
+      panoramaBytes.current=0;
+      previewRefs.current.clear();
       setPhase({kind:'expired'});
     },Math.min(Math.max(ms,0),2_000_000_000));
     return ()=>window.clearTimeout(timer);
