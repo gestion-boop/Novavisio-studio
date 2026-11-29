@@ -175,7 +175,10 @@ function Share(){
     const byId=new Map(project.scenes.map(scene=>[scene.id,scene.dataUrl]));
     const refs=ids.map(id=>byId.get(id)).filter(isRef);
     const lane=panoramaLane.current;
-    lane.queue=[...new Set([...refs,...lane.queue])];
+    // Replace stale gallery requests rather than accumulating every viewport ever visited.
+    const selected=project.scenes.find(scene=>scene.id===desiredScene.current);
+    const neighbours=selected?panoramaOrder(project,selected):[];
+    lane.queue=[...new Set([...refs,...neighbours])].filter(ref=>!loaded.current.has(ref)).slice(0,12);
     void drain(lane);
   },[drain]);
 
