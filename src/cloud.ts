@@ -11,7 +11,18 @@ const env=import.meta.env;
 const URL_ENV=env.VITE_SUPABASE_URL??env.NEXT_PUBLIC_SUPABASE_URL;
 // Clé publique uniquement (anon / publishable). Jamais service_role.
 const KEY_ENV=env.VITE_SUPABASE_ANON_KEY??env.VITE_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-if(KEY_ENV&&/service_role|^sb_secret_/.test(KEY_ENV))throw new Error('Clé secrète détectée : utilise uniquement la clé publishable/anon.');
+function isPublicSupabaseKey(key:string):boolean{
+  if(/^sb_publishable_/.test(key))return true;
+  if(/^sb_secret_/.test(key))return false;
+  try{
+    const parts=key.split('.');
+    if(parts.length!==3)return false;
+    const raw=parts[1].replace(/-/g,'+').replace(/_/g,'/');
+    const claims=JSON.parse(atob(raw.padEnd(Math.ceil(raw.length/4)*4,'='))) as {role?:string};
+    return claims.role==='anon';
+  }catch{return false;}
+}
+if(KEY_ENV&&!isPublicSupabaseKey(KEY_ENV))throw new Error('Clé Supabase non publique : utilise uniquement la clé publishable/anon.');
 export const cloudConfigured=!!URL_ENV&&!!KEY_ENV&&/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(URL_ENV);
 export const BUCKET='nvstudio-media';
 export const MEDIA_PREFIX='nvmedia:';
