@@ -20,7 +20,7 @@ export function createSunFlare(viewer:Viewer):SunFlareHandle{
     frame=0;if(dead)return;
     const f=flare;
     const w=viewer.container.clientWidth,h=viewer.container.clientHeight;
-    const camera=viewer.renderer?.camera;
+    const camera=(viewer as unknown as {renderer?:{camera?:import('three').PerspectiveCamera}}).renderer?.camera;
     if(!f||!w||!h||!camera){el.style.display='none';return;}
     const len=clamp(f.length??400,40,1200);
     const n=Math.round(clamp(f.rays??16,4,48));
