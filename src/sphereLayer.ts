@@ -1,3 +1,4 @@
+import type {InteractiveEffect} from './storage';
 import {BackSide,CanvasTexture,Group,Mesh,MeshBasicMaterial,ShaderMaterial,SphereGeometry,SRGBColorSpace,Vector3,RepeatWrapping,Scene,PerspectiveCamera,WebGLRenderer,Color} from 'three';
 import type {Viewer,events} from '@photo-sphere-viewer/core';
 import {MarkersPlugin} from '@photo-sphere-viewer/markers-plugin';
@@ -10,7 +11,7 @@ import {MarkersPlugin} from '@photo-sphere-viewer/markers-plugin';
  * la sphère est donc purement visuelle, et suit exactement la vie de ces marqueurs (ajout, retrait, fondu, déplacement).
  */
 /** rim : couleur du contour lumineux (défaut bleu clair). glow : intensité du contour, 0 à 100 (défaut 7). */
-export type SphereData={size:number;target:string;rim?:string;glow?:number;zoom?:number;fill?:string;accent?:string;themeColor?:'button'|'buttonOutline'|'icon'};
+export type SphereData={effect?:InteractiveEffect;size:number;target:string;rim?:string;glow?:number;zoom?:number;fill?:string;accent?:string;themeColor?:'button'|'buttonOutline'|'icon'};
 const DEFAULT_RIM='#9fe3ff', DEFAULT_GLOW=7;
 const DEPTH=7;          // distance de la sphère à la caméra (le panorama est à 10 : elle passe devant)
 const DEFAULT_ZOOM=25;  // réglage « Zoom vers nous » (0 à 100) : à 25, grossissement 16 % et approche de 0,9 (comportement historique)
@@ -150,7 +151,10 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       if(!e)e=create(id,data);
       e.hover+=((hoverId===id?1:0)-e.hover)*Math.min(1,dt/90);
       const zoom=Math.max(0,Math.min(100,data.zoom??DEFAULT_ZOOM))/100;
-      const ang=data.size/hpx*vfov*(1+HOVER_GROW*zoom*e.hover);
+      const fx=data.effect;const strength=fx&&fx.kind!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?fx.intensity/100:0;
+      const phase=fx?(1-Math.cos(performance.now()/1000/fx.duration*2*Math.PI+id.charCodeAt(0)))/2:0;
+      const grow=fx?.kind==='pulse'||fx?.kind==='bounce'?1+strength*.2*phase:1;
+      const ang=data.size/hpx*vfov*(1+HOVER_GROW*zoom*e.hover)*grow;
       const dist=DEPTH-HOVER_PULL*zoom*e.hover;
       viewer.dataHelper.sphericalCoordsToVector3(cfg.position,tmp,dist);
       e.group.position.copy(tmp);
@@ -162,6 +166,7 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       e.mat.uniforms.hasFill.value=!!data.fill;e.mat.uniforms.hasAccent.value=!!data.accent;if(data.fill)e.mat.uniforms.fillColor.value.set(data.fill);if(data.accent)e.mat.uniforms.accentColor.value.set(data.accent);
       e.mat.uniforms.opacity.value=op*SPHERE_ALPHA;e.haloMat.color.set(rimOf(data));
       e.haloMat.opacity=Math.min(1,((data.glow??DEFAULT_GLOW)/100)*op*(1+e.hover));
+      if(fx&&strength&&['halo','outline','shine','dot'].includes(fx.kind)){e.haloMat.color.set(fx.color);e.haloMat.opacity=Math.min(1,e.haloMat.opacity+strength*phase);}
       // On ne redessine en continu que si une sphère est dans le champ de vision (batterie).
       const dy=Math.atan2(Math.sin(cfg.position.yaw-cam.yaw),Math.cos(cfg.position.yaw-cam.yaw)),dp=cfg.position.pitch-cam.pitch;
       if(Math.abs(dy)<vfov*2&&Math.abs(dp)<vfov)needsRender=true;
