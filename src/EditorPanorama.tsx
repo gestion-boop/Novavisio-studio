@@ -1,3 +1,4 @@
+import {effectHtml} from './interactiveEffects';
 import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {isPopupMedia,popupMediaMarkerHtml} from './mediaDisplay';
@@ -118,9 +119,10 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   const editing=!preview&&selectedId===h.id;
   const autoArrow=!preview&&autoNavigation&&h.type==='navigation';
   const redCross='<button type="button" class="nv-marker-remove-auto" aria-label="Supprimer cet élément" title="Supprimer cet élément"><XMark/></button>';
+  const animated=preview&&!isSphere?effectHtml(h,content):content;
   const html=autoArrow?'<span class="nv-drag-target nv-nav-auto-marker" data-nv-marker-id="'+h.id+'">'+content+redCross+'</span>':
     editing?'<span class="nv-drag-target" data-nv-marker-id="'+h.id+'">'+content+
-      '<button type="button" class="nv-marker-move-grip" aria-label="Déplacer ce point" title="Glisser pour déplacer ce point">✥</button>'+redCross+'</span>':content;
+      '<button type="button" class="nv-marker-move-grip" aria-label="Déplacer ce point" title="Glisser pour déplacer ce point">✥</button>'+redCross+'</span>':animated;
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},
     html,...(back?{className:'nv-return-marker'}:{}),
     size:{width,height},anchor:'center center',tooltip:h.title,
@@ -133,7 +135,7 @@ export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,sel
   // Aperçu comme édition : seuls les points du moment choisi (jour / nuit) sont affichés.
   for(const h of (preview?visibleVideoFrames(scene.hotspots):scene.hotspots).filter(point=>inPhase(point,night))){
     all.push(markerFor(h,icons,height,selectedId,preview,zoom,autoNavigation,scene.hotspots));
-    if(preview)all.push(...(haloMarkers(h) as unknown as MarkerConfig[]));
+    if(preview||h.interactiveEffect)all.push(...(haloMarkers(h) as unknown as MarkerConfig[]));
     const hasMedia=h.type==='image'?!!h.imageDataUrl:
       h.type==='video'?!!(h.videoDataUrl||h.videoUrl):false;
     // Pendant le tracé d'un détourage, les poignées du cadre sont masquées : elles intercepteraient les clics.
