@@ -1,6 +1,6 @@
 import {confirmAsk} from './confirmDialog';
 import {useRef,useState} from 'react';
-import {ExternalLink,Trash2,Copy} from 'lucide-react';
+import {ExternalLink,Trash2,Copy,Images,Image,Video,Upload,Link2,Search} from 'lucide-react';
 import {uid,readImage,VIDEO_MAX_BYTES,type Hotspot,type MediaLinkItem} from './storage';
 import {detectProvider,providerLabel,resolveLink} from './mediaLinks';
 import {reorderItems,useGripSort} from './gripSort';
@@ -22,6 +22,7 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
   const [name,setName]=useState('');
   const [url,setUrl]=useState('');
   const [error,setError]=useState('');
+  const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<'all'|'photo'|'video'>('all');
   const [dragHover,setDragHover]=useState(false);
   const fileInput=useRef<HTMLInputElement>(null);
@@ -63,41 +64,45 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
     setError(problems.join(' '));
     if(fileInput.current)fileInput.current.value='';
   };
-  const shown=items.filter(i=>filter==='all'||i.kind===filter);
-  return <div className="nv-medialib">
+  const shown=items.filter(i=>(filter==='all'||i.kind===filter)&&i.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const sortable=filter==='all'&&!query.trim();
+  return <div className="nv-medialib nv-media-premium">
+    <div className="nv-module-heading"><span className="nv-module-heading-icon"><Images size={25}/></span><div><strong>Bibliothèque multimédia</strong><small>Médias de cette visite</small></div></div>
     <p className="hint">Chaque visite a sa propre bibliothèque. Importe ou fais glisser des photos et vidéos depuis ton ordinateur, ou glisse un média sur le panorama 360° pour le placer directement.</p>
     <button type="button" className={'import nv-pano-import-dropzone'+(dragHover?' drag-hover':'')} disabled={!!busy} onClick={()=>fileInput.current?.click()}
       onDragOver={e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();setDragHover(true);}}}
       onDragLeave={()=>setDragHover(false)}
       onDrop={e=>{if(e.dataTransfer?.files?.length){e.preventDefault();setDragHover(false);void importFiles(e.dataTransfer.files);}}}>
-      {busy||'⬆ Importer ou glisser ici (photos, vidéos)'}
+      <Upload size={23}/><strong>{busy||'Importer des photos et vidéos'}</strong><small>Glisse tes fichiers ici ou clique pour les choisir</small>
     </button>
     <input ref={fileInput} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.webm" onChange={e=>void importFiles(e.target.files)}/>
     <small className="hint-inline">Photos : JPG, PNG, WebP (réduites à 2400 px). Vidéos : MP4 ou WebM, 250 Mo maximum.</small>
-    <div className="nv-medialib-add">
+    <details className="nv-medialib-link"><summary><Link2 size={17}/> Ajouter un média par lien</summary><div className="nv-medialib-add">
       <div className="nv-vs-row">
         <button type="button" className={kind==='photo'?'is-on':''} onClick={()=>setKind('photo')}>▣ Photo</button>
         <button type="button" className={kind==='video'?'is-on':''} onClick={()=>setKind('video')}>▶ Vidéo</button>
       </div>
       <input placeholder="Nom (ex. Salon, Visite cuisine)" value={name} onChange={e=>setName(e.target.value)}/>
       <input placeholder="…ou lien Google Drive (https://…)" value={url} onChange={e=>{setUrl(e.target.value);setError('');}} onKeyDown={e=>{if(e.key==='Enter')add();}}/>
-      {error&&<small className="warning-inline">{error}</small>}
+      
       <button type="button" className="import" disabled={!url.trim()} onClick={add}>＋ Ajouter à la bibliothèque</button>
-    </div>
+    </div></details>
+    {error&&<p role="alert" className="warning-inline">{error}</p>}
+    <label className="nv-media-search"><Search size={17}/><input type="search" placeholder="Rechercher un média…" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <div className="nv-vs-row nv-medialib-filter" role="group" aria-label="Filtrer">
-      {(['all','photo','video'] as const).map(f=><button key={f} type="button" className={filter===f?'is-on':''} onClick={()=>setFilter(f)}>{f==='all'?'Tout ('+items.length+')':f==='photo'?'Photos':'Vidéos'}</button>)}
+      {(['all','photo','video'] as const).map(f=><button key={f} type="button" aria-pressed={filter===f} className={filter===f?'is-on':''} onClick={()=>setFilter(f)}>{f==='all'?'Tout ('+items.length+')':f==='photo'?'Photos ('+items.filter(i=>i.kind==='photo').length+')':'Vidéos ('+items.filter(i=>i.kind==='video').length+')'}</button>)}
     </div>
-    {shown.length===0&&<p className="hint-inline">Aucun élément pour le moment.</p>}
+    {shown.length===0&&<p className="hint-inline">{items.length?'Aucun média correspondant.':'Aucun élément pour le moment.'}</p>}
     <ul className="nv-medialib-list" data-sort-scope="nv-medialib">
       {shown.map(item=>{
         const r=resolveLink(item);
         const canApply=targetKind===item.kind&&!r.problem;
-        return <li key={item.id} {...(filter==='all'?mediaSort.itemProps(item.id):{})}>
-          {filter==='all'&&mediaSort.grip(item.id,item.name)}
+        return <li key={item.id} {...(sortable?mediaSort.itemProps(item.id):{})}>
+          {sortable&&mediaSort.grip(item.id,item.name)}
           <div className="nv-medialib-thumb" draggable={!r.problem}
             title="Glisser sur le panorama 360° pour placer ce média directement"
             onDragStart={e=>{e.dataTransfer.setData('application/x-nv-icon','media:'+item.id);e.dataTransfer.effectAllowed='copy';}}>
-            {item.kind==='photo'&&r.thumb?<img src={r.thumb} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer"/>:<span>{item.kind==='photo'?'▣':'▶'}</span>}
+            {item.kind==='photo'&&r.thumb?<img src={r.thumb} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer"/>:<span>{item.kind==='photo'?<Image size={22}/>:<Video size={22}/>}</span>}
           </div>
           <div className="nv-medialib-info">
             <input value={item.name} aria-label="Nom" onChange={e=>onChange(items.map(i=>i.id===item.id?{...i,name:e.target.value.slice(0,200)}:i))}/>
