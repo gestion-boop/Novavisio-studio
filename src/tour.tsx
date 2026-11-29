@@ -51,7 +51,7 @@ import {applyCloseColor} from './closeColor';
 import {getTransitionMs,setTransitionMs,warmPanoramas} from './transitionPrefs';
 import {createSceneTransition} from './sceneTransition';
 initWindowAnimOrigin();
-import {attachSunFlare} from './sunFlare';
+import {createSunFlare,type SunFlareHandle} from './sunFlare';
 import './media.css';
 
 const symbols={home:Home,info:Info,calendar:CalendarDays,map:MapPin,phone:Phone,web:Globe,arrow:ArrowRight,menu:Menu,star:Star,utensils:Utensils,images:Images,grid:LayoutGrid};
@@ -130,6 +130,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     return ()=>root.removeEventListener('pointerdown',remember,true);
   },[]);
   const viewer=useRef<Viewer|null>(null);
+  const sunRef=useRef<SunFlareHandle|null>(null);
   const loadedScene=useRef<string|null>(null);
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
@@ -201,11 +202,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
     return ()=>{sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
-  useEffect(()=>{
-    const instance=viewer.current;
-    if(!instance)return;
-    return attachSunFlare(instance,scene.sunFlare);
-  },[scene.id,scene.sunFlare?.yaw,scene.sunFlare?.pitch,scene.sunFlare?.intensity,scene.sunFlare?.length,scene.sunFlare?.orientation,scene.sunFlare?.rays]);
+  useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
+  useEffect(()=>{sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
   useEffect(()=>{
     const instance=viewer.current;
     const controller=transition.current;
