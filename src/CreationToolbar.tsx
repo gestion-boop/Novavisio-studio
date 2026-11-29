@@ -18,13 +18,15 @@ const defaults:CreationTool[]=['navigation','information','lien','image','video'
  * Barre du bas de l'éditeur : pastilles à icône colorée (Naviguer, Info, Lien, Auto, Photo, Vidéo, Barre) et un seul
  * bouton « Réglages » à droite, qui ouvre les réglages de l'outil choisi.
  */
-export function CreationToolbar({selected,auto,onTool,onAuto,onPanoramaSettings,settingsOpen,onModule,activeModule}:{selected:CreationTool|null;auto:boolean;onTool:(tool:CreationTool)=>void;onAuto:()=>void;onPanoramaSettings:()=>void;settingsOpen:boolean;onModule?:(module:DockModule)=>void;activeModule?:DockModule}){
+export function CreationToolbar({selected,auto,onTool,onAuto,onPanoramaSettings,settingsOpen,onModule,activeModule,onToolSettings}:{selected:CreationTool|null;auto:boolean;onTool:(tool:CreationTool)=>void;onAuto:()=>void;onPanoramaSettings:()=>void;settingsOpen:boolean;onModule?:(module:DockModule)=>void;activeModule?:DockModule;onToolSettings?:(tool:Exclude<CreationTool,'bar'>)=>void}){
   const render=(key:CreationTool)=>{
     const {label,Icon}=definitions[key];
     const on=selected===key;
-    return <button key={key} type="button" title={label} className={'nv-dock-btn nv-dock-'+key+(on?' is-active':'')} aria-pressed={on} onClick={()=>onTool(key)}>
+    const action=<button type="button" title={key==='bar'?label:label+' · placer dans le panorama'} className={'nv-dock-btn nv-dock-'+key+(on?' is-active':'')} aria-pressed={on} onClick={()=>onTool(key)}>
       <span className="nv-dock-icon"><Icon size={22} strokeWidth={2.2}/></span><span className="nv-dock-label">{label}</span>
     </button>;
+    if(key==='bar')return <div key={key} className="nv-dock-slot nv-dock-divider">{action}</div>;
+    return <div key={key} className="nv-dock-slot">{action}{onToolSettings&&<button type="button" className="nv-dock-gear" title={'Réglages · '+label} aria-label={'Réglages '+label} onClick={()=>onToolSettings(key)}><Settings size={13}/></button>}</div>;
   };
   const [first,second,third,...rest]=defaults;
   return <div className="toolbar nv-dock" role="toolbar" aria-label="Outils de création">
