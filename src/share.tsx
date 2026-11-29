@@ -171,7 +171,7 @@ function Share(){
         if(lane.attempted.has(ref))continue;
         if(lane===panoramaLane.current&&!loaded.current.has(ref)&&!allowPanoramaPrefetch(panoramaBytes.current,budget.current,previewRefs.current.has(ref)))continue;
         lane.attempted.add(ref);
-        await fetchRef(ref);
+        if(!await fetchRef(ref))lane.attempted.delete(ref);
       }
     }finally{lane.running=false;}
   },[fetchRef]);
@@ -183,6 +183,8 @@ function Share(){
     const refs=ids.map(id=>byId.get(id)).filter(isRef);
     const lane=panoramaLane.current;
     previewRefs.current=new Set(refs);
+    // An explicit gallery request may retry a failed speculative download.
+    for(const ref of refs)if(!loaded.current.has(ref))lane.attempted.delete(ref);
     // Replace stale gallery requests rather than accumulating every viewport ever visited.
     const selected=project.scenes.find(scene=>scene.id===desiredScene.current);
     const neighbours=selected?panoramaOrder(project,selected):[];
@@ -277,7 +279,10 @@ function Share(){
     if(phase.kind!=='ok'||!phase.expiresAt)return; // lien permanent : pas d'échéance
     const ms=new Date(phase.expiresAt).getTime()-Date.now();
     if(!Number.isFinite(ms))return;
-    const timer=window.setTimeout(()=>{
+    let timer=0;
+    const expire=()=>{
+      const remaining=new Date(phase.expiresAt!).getTime()-Date.now();
+      if(remaining>0){timer=window.setTimeout(expire,Math.min(remaining,2_000_000_000));return;}
       alive.current=false;
       generation.current++;
       if(renderFrame.current)cancelAnimationFrame(renderFrame.current);
@@ -290,7 +295,8 @@ function Share(){
       panoramaBytes.current=0;
       previewRefs.current.clear();
       setPhase({kind:'expired'});
-    },Math.min(Math.max(ms,0),2_000_000_000));
+    };
+    timer=window.setTimeout(expire,Math.min(Math.max(ms,0),2_000_000_000));
     return ()=>window.clearTimeout(timer);
   },[phase]);
 

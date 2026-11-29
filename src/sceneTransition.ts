@@ -67,6 +67,7 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
     },
     destroy(){
       generation++;
+      pending=false;loading=false;
       animation?.cancel();
       veil.remove();
     },

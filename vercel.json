@@ -12,5 +12,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "refonte-ui-02-panoramas": false
+    }
+  }
 }

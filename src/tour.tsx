@@ -319,6 +319,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
   const projectRef=useRef<StudioProject|null>(null);
   projectRef.current=project;
   const needSceneRef=useRef(onNeedScene);needSceneRef.current=onNeedScene;
+  const previewScenesRef=useRef(onPreviewScenes);previewScenesRef.current=onPreviewScenes;
   const vrStop=useRef<null|(()=>void)>(null);
   useEffect(()=>{
     let alive=true;
@@ -484,6 +485,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
         getProject:()=>projectRef.current as StudioProject,
         startSceneId:current.id,
         ensureScene:id=>needSceneRef.current?.(id),
+        previewScenes:ids=>previewScenesRef.current?.(ids),
         onSceneChange:id=>setVrSceneId(id),
         onOpenEmbedded:(title,url)=>{
           // Iframe de la visite classique, positionnée en absolu dans

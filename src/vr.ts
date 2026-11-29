@@ -34,6 +34,7 @@ export type VrOptions={
   startSceneId:string;
   /** Demande le téléchargement d'un panorama pas encore chargé (lien public). */
   ensureScene?:(id:string)=>void;
+  previewScenes?:(ids:string[])=>void;
   onSceneChange?:(id:string)=>void;
   /** Afficher une page externe dans l'iframe absolue de la visite 2D après sortie de WebXR. */
   onOpenEmbedded?:(title:string,url:string)=>void;
@@ -341,7 +342,6 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
       mesh.userData={baseScale:1,hoverScale:1,spin:true,visualSphere:visual,rimOutline:outline,rimOpacity,
         labelMesh,baseLabelW,baseLabelH,sphereRadius:radius,
         onSelect:()=>void goTo(h.target,h)};
-      opts.ensureScene?.(h.target);
       const loadSphere=async()=>{
         for(let attempt=0;attempt<30&&!ended;attempt++){
           const url=sceneOf(h.target)?.dataUrl;
@@ -439,7 +439,8 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
     if(!target)return false;
     opts.ensureScene?.(id);
     // Panorama pas encore téléchargé (lien public) : on attend un peu.
-    for(let i=0;i<120&&!sceneOf(id)?.dataUrl;i++)await wait(250);
+    for(let i=0;i<120&&!ended&&!sceneOf(id)?.dataUrl;i++)await wait(250);
+    if(ended)return false;
     const src=sceneOf(id)?.dataUrl;
     if(!src)return false;
     let canvasImg:HTMLCanvasElement;
@@ -455,8 +456,12 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
     alignYaw=via?.arrivalYaw??target.arrivalYaw??0;
     alignPending=true;
     clearGroup(hotspotGroup);
-    for(const h of target.hotspots){
-      const m=await makeHotspot(h,target.hotspots);
+    const latest=sceneOf(id)??target;
+    opts.previewScenes?.(latest.hotspots.filter(h=>h.type==='navigation'&&!!h.target).map(h=>h.target));
+    for(const h of latest.hotspots){
+      if(ended)return false;
+      const m=await makeHotspot(h,latest.hotspots);
+      if(ended){if(m)disposeNode(m);return false;}
       if(m){hotspotGroup.add(m);clickables.push(m as Clickable);}
     }
     opts.onSceneChange?.(id);
@@ -1317,7 +1322,7 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
         const e=slice[i];
         const col=i%cols,row=Math.floor(i/cols);
         const x=(col-(cols-1)/2)*(cw+gx),y=(referenceMode?H/2-.10:H/2-.17)-ch/2-row*(ch+gy);
-        opts.ensureScene?.(e.sceneId);
+        if(i===0)opts.previewScenes?.(slice.map(entry=>entry.sceneId));
         const tw=referenceMode?680:620,th=referenceMode?360:340;
         const imgW=tw-20,imgH=th-72;
         thumbTile('scene:'+e.sceneId,sceneOf(e.sceneId)?.dataUrl,tw,th,(c,thumb)=>{
