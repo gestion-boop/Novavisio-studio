@@ -6408,3 +6408,13 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-studio-pro .right.panel.nv-unified-tool .nv-inspector-top>button[aria-label="Fermer les réglages"]{position:static;translate:none;margin-left:0;flex:none;order:3}
 .nv-studio-pro .right.panel.nv-unified-tool .nv-inspector-top .nv-wide-toggle{position:static;translate:none;margin-left:auto;order:2}
 @media(max-width:850px){.nv-studio-pro .nv-dock-row{min-width:780px;justify-content:flex-start}.nv-wide .right.panel.nv-unified-tool{grid-template-columns:1fr;grid-template-rows:auto auto minmax(200px,1fr) minmax(170px,1fr);grid-template-areas:'top' 'tabs' 'preview' 'body'}.nv-wide .nv-unified-tool .nv-right-tabs{flex-direction:row;overflow-x:auto}}
+
+
+/* V1.2 — independent settings controls without changing the dock footprint */
+.nv-studio-pro .nv-dock-row .nv-dock-slot{position:relative;flex:1 1 0;min-width:0;max-width:92px;display:flex;align-items:stretch}
+.nv-studio-pro .nv-dock-row .nv-dock-slot>.nv-dock-btn{width:100%;max-width:none}
+.nv-studio-pro .nv-dock-row .nv-dock-divider:before{content:'';position:absolute;left:-3px;top:9px;bottom:9px;width:1px;background:#40606c;pointer-events:none}
+.nv-studio-pro .nv-dock-row .nv-dock-gear{position:absolute;z-index:2;right:2px;top:1px;width:23px;height:23px;padding:0;display:grid;place-items:center;background:#183947;color:#d5eff4;border:1px solid #56818c;border-radius:7px;opacity:0;pointer-events:none;transition:opacity .12s;cursor:pointer}
+.nv-studio-pro .nv-dock-slot:hover .nv-dock-gear,.nv-studio-pro .nv-dock-slot:focus-within .nv-dock-gear{opacity:1;pointer-events:auto}
+.nv-studio-pro .nv-dock-gear:hover,.nv-studio-pro .nv-dock-gear:focus-visible{background:#28717a;outline:1px solid #8de7e2}
+@media(hover:none){.nv-studio-pro .nv-dock-row .nv-dock-gear{opacity:1;pointer-events:auto}}
