@@ -1,0 +1,31 @@
+import {useState,type CSSProperties} from 'react';
+import {DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,type Hotspot,type InteractiveEffect} from './storage';
+import './interactiveEffects.css';
+const labels={none:'Aucun effet',bounce:'Rebond lent',pulse:'Respiration',halo:'Halo lumineux',shine:'Reflet lumineux',outline:'Contour pulsé',dot:'Indicateur interactif'} as const;
+export function effectVars(e:InteractiveEffect,id=''):Record<string,string>{
+  const delay=[...id].reduce((n,c)=>(n*31+c.charCodeAt(0))%1000,0)/1000*e.duration;
+  return {'--nv-fx-duration':e.duration+'s','--nv-fx-delay':-delay+'s','--nv-fx-color':e.color,'--nv-fx-strength':String(e.intensity/100),'--nv-fx-rise':(e.intensity*.15)+'px','--nv-fx-scale':String(1+e.intensity*.003),'--nv-fx-glow':(e.intensity*.25)+'px'};
+}
+export function effectHtml(h:Hotspot,content:string):string{
+  const e=h.interactiveEffect;
+  if(!validInteractiveEffect(e)||e.kind==='none'||!e.intensity)return content;
+  const vars=Object.entries(effectVars(e,h.id)).map(([k,v])=>k+':'+v).join(';');
+  return '<span class="nv-interactive-fx nv-fx-'+e.kind+'" style="'+vars+'">'+content+'</span>';
+}
+export function InteractiveEffectsPanel({point,onChange,onApplyAll}:{point:Hotspot;onChange:(e:InteractiveEffect|undefined)=>void;onApplyAll:(e:InteractiveEffect)=>void}){
+  const [all,setAll]=useState(false);
+  const e=point.interactiveEffect??DEFAULT_INTERACTIVE_EFFECT;
+  const patch=(p:Partial<InteractiveEffect>)=>onChange({...e,...p});
+  const fixed=(point.type==='image'||point.type==='video')&&point.mediaDisplay!=='popup';
+  return <div className="nv-fx-settings">
+    <label>Animation<select value={point.interactiveEffect?.kind??'legacy'} onChange={ev=>{const kind=ev.target.value;if(kind==='legacy')onChange(undefined);else patch({kind:kind as InteractiveEffect['kind']});}}><option value="legacy">Réglage historique</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?'PHOTO':point.sphere?'360°':'ⓘ'}</span></span></div>
+    <small>{fixed||point.sphere?'Aperçu du signal : ancrage 360° fixe.':'Aperçu de l’animation de l’icône.'}</small>
+    <label>Durée : {e.duration} s<input type="range" min={1} max={10} step={.5} value={e.duration} onChange={ev=>patch({duration:Number(ev.target.value)})}/></label>
+    <label>Intensité : {e.intensity} %<input type="range" min={0} max={100} step={5} value={e.intensity} onChange={ev=>patch({intensity:Number(ev.target.value)})}/></label>
+    <label>Couleur<input type="color" value={e.color} onChange={ev=>patch({color:ev.target.value})}/></label>
+    <button type="button" onClick={()=>onChange({...e})}>Appliquer au point</button>
+    <label className="toggle-row"><input type="checkbox" checked={all} onChange={ev=>setAll(ev.target.checked)}/> Appliquer aux points du même type</label>
+    {all&&<button type="button" onClick={()=>onApplyAll(e)}>Appliquer à toute la visite (même type)</button>}
+  </div>;
+}
