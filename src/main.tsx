@@ -1148,9 +1148,9 @@ function App(){
     const option=toolOptions.find(item=>item.key===key);
     if(!option)return null;
     const look:Record<string,{icon:ReactNode;tone:string}>={
-      settings:{icon:<SettingsIcon size={ic}/>,tone:'#42c6b7'},plan:{icon:<MapIcon size={ic}/>,tone:'#20b2aa'},panoramas:{icon:<Images size={ic}/>,tone:'#ff8a3d'},points:{icon:<PinIcon size={ic}/>,tone:'#2fbf8f'},bar:{icon:<PanelBottom size={ic}/>,tone:'#a468f0'},
-      icons:{icon:<Star size={ic}/>,tone:'#f0b429'},intro:{icon:<Play size={ic}/>,tone:'#ef5b7b'},elements:{icon:<Plus size={ic}/>,tone:'#2bb3d6'},
-      medialib:{icon:<Images size={ic}/>,tone:'#3ec6a8'},music:{icon:<Music size={ic}/>,tone:'#ff6fa8'},client:{icon:<Smile size={ic}/>,tone:'#7f8cff'}
+      settings:{icon:<SettingsIcon size={ic}/>,tone:'#637e95'},plan:{icon:<MapIcon size={ic}/>,tone:'#299b71'},panoramas:{icon:<Globe size={ic}/>,tone:'#189dc0'},points:{icon:<PinIcon size={ic}/>,tone:'#2fbf8f'},bar:{icon:<PanelBottom size={ic}/>,tone:'#a468f0'},
+      icons:{icon:<Palette size={ic}/>,tone:'#ba64cd'},intro:{icon:<Play size={ic}/>,tone:'#ef5b7b'},elements:{icon:<Plus size={ic}/>,tone:'#2bb3d6'},
+      medialib:{icon:<Images size={ic}/>,tone:'#387dc3'},music:{icon:<Music size={ic}/>,tone:'#c35d8d'},client:{icon:<Smile size={ic}/>,tone:'#7f8cff'}
     };
     const l=look[key]??{icon:<Layers size={ic}/>,tone:'#4f7cff'};
     return {label:key==='points'?'Scène & Points':option.label,icon:l.icon,tone:l.tone,active:!rightHidden&&panel===key,run:()=>toggleToolPanel(key as PanelTab)};
@@ -1168,7 +1168,7 @@ function App(){
           aria-label="Tous les outils : panoramas, scène, barre, icônes, enregistrer, exporter" title="Tous les outils · Enregistrer · Publier · Exporter"
           aria-haspopup="dialog" aria-expanded={toolsMenuOpen} aria-controls={fs?'nv-fs-tools-options':'nv-header-tools-options'}
           onClick={()=>setToolsMenuOpen(open=>!open)}>
-          <LayoutGrid size={20}/>
+          <LayoutGrid size={20}/><span>Outils</span>
           {project!==savedRef.current&&<i aria-hidden="true" className="nv-unsaved-dot"/>}
         </button>
         <button type="button" className={'mode-btn '+(preview?'is-active':'')}
@@ -5140,9 +5140,6 @@ function App(){
         </div>
         );})()}
         {active && !preview && <CreationToolbar selected={mode??(!rightHidden?(panel==='bar'?'bar':panel==='tool'?toolSettings:panel==='points'?selected?.type??null:null):null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
-          onPanoramaSettings={togglePanoramaSettings} settingsOpen={!rightHidden&&panel==='panoramas'}
-          activeModule={!rightHidden&&(panel==='icons'||panel==='plan'||panel==='music'||panel==='settings'||panel==='medialib')?panel:undefined}
-          onModule={next=>{if(autoNavigation)stopAutoNavigation();setMode(null);setSelectedId('');setSelectedBarId('');toggleToolPanel(next);}}
           onToolSettings={tool=>{if(autoNavigation)stopAutoNavigation();setMode(null);setSelectedId('');setSelectedBarId('');setToolSettings(tool);setPanel('tool');setRightHidden(false);}}
           onTool={tool=>{
             if(autoNavigation)stopAutoNavigation();
