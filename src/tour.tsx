@@ -17,6 +17,7 @@ import {MarkersPlugin,type MarkerConfig} from '@photo-sphere-viewer/markers-plug
 import {frameWorldCorners,haloMarkers,straightenFrames,frameIdsOf,visibleVideoFrames} from './sphericalFrame';
 import {syncMarkers,resetMarkers} from './markerSync';
 import {attachSphereLayer} from './sphereLayer';
+import {setSphereNames,sphereLabelHtml,sphereNamesFor,createSphereNamesMemo} from './sphereLabel';
 import {startPosterBounce} from './posterBounce';
 import {PanoramaGallery,galleryEntries,galleryBackgroundSrc} from './gallery';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
@@ -88,7 +89,7 @@ function publicMarker(h:Hotspot,icons:CustomIcon[],height:number,zoom:number,lan
   const custom=icons.find(icon=>icon.id===h.iconId);
   const html=isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),w,hh,pick(h.title,h.titleTranslations,lang)):
     h.type==='video'?videoMarkerHtml(h,w,hh):
-    isSphere?'<span class="nv-sphere-hit"></span>':
+    isSphere?'<span class="nv-sphere-hit"></span>'+sphereLabelHtml(h.target):
     custom?iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId,'tour-marker'):
     '<span class="tour-marker'+(back?' tour-marker-return':'')+'">'+(back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i')+'</span>';
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},size:{width:w,height:hh},...(back?{className:'nv-return-marker'}:{}),
@@ -97,6 +98,8 @@ function publicMarker(h:Hotspot,icons:CustomIcon[],height:number,zoom:number,lan
 }
 type ViewerProps={
   sphereImage:(sceneId:string)=>string|undefined;
+  /** Option « Libellé sous les sphères » : nom du panorama de destination (dans la langue du visiteur) ; absent = pas de libellé. */
+  sphereNames?:Record<string,string>;
   scene:Scene;
   icons:CustomIcon[];
   night:boolean;
@@ -111,11 +114,12 @@ type ViewerProps={
   onDisplayed:(sceneId:string)=>void;
   onSceneError:(sceneId:string)=>void;
 };
-function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,lang='fr'}:ViewerProps&{lang?:string}){
+function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,lang='fr'}:ViewerProps&{lang?:string}){
   // Un détourage (objet devant un écran) est prêt : on réaffiche les cadres pour le montrer.
   const [occTick,setOccTick]=useState(0);
   useEffect(()=>{const on=()=>setOccTick(n=>n+1);window.addEventListener('nv-occluder-ready',on);return()=>window.removeEventListener('nv-occluder-ready',on);},[]);
   const langRef=useRef(lang);langRef.current=lang;
+  setSphereNames(sphereNames);
   const container=useRef<HTMLDivElement>(null);
   const lastPointer=useRef<ZoomOrigin|null>(null); // dernier clic : point de départ du zoom photo/vidéo
   useEffect(()=>{
@@ -254,7 +258,7 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
     // Images, icon files and screen videos may arrive after the main panorama.
     syncMarkers(instance,visibleVideoFrames(scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
       publicMarker(h,icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
-  },[scene.id,scene.hotspots,icons,lang,night,nightTexture,occTick]);
+  },[scene.id,scene.hotspots,icons,lang,night,nightTexture,occTick,sphereNames]);
   // Retouche de la photo du panorama (exposition, contraste, couleur…), seule : les incrustations ne sont pas touchées.
   useEffect(()=>{if(loadedScene.current===scene.id)gradeRef.current?.set(scene.grade??null);},[scene.id,scene.grade]);
   useVideo360(viewer,container,loadedScene,scene,!night,true);
@@ -266,6 +270,7 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
  *  - lien public : le projet est fourni en propriété (et peut se compléter progressivement : `onNeedScene` demande
  *    le chargement d'un panorama pas encore téléchargé).
  */
+const sphereNamesMemo=createSphereNamesMemo();
 export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
@@ -421,6 +426,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
   if(!project || !Array.isArray(project.scenes)||!project.scenes.length)return <main className="tour-empty">Cette visite ne contient aucun panorama.</main>;
   const activeLanguages=project.languages??STUDIO_LANGUAGES.map(lang=>lang.code);
   const lang=effectiveLang(prefs,activeLanguages);
+  // Libellé sous les sphères (nom du panorama de destination, dans la langue du visiteur).
+  const sphereNames=sphereNamesMemo(sphereNamesFor(project.sphereLabels,project.scenes,sc=>pick(sc.name,sc.nameTranslations,lang)));
   const settingsIcon=project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId;
   const hasSettingsIcon=!!project.icons?.find(i=>i.id===settingsIcon&&i.dataUrl);
   const current=project.scenes.find(s=>s.id===sceneId)??project.scenes[0];
@@ -508,7 +515,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
       <strong title={pick(current.name,current.nameTranslations,lang)}>{pick(current.name,current.nameTranslations,lang)}</strong>
       {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString('fr-FR',{maximumFractionDigits:2})} m²</span>}
     </div>}
-    {panoScene?<Pano lang={lang} sphereImage={id=>project.scenes.find(x=>x.id===id)?.dataUrl} scene={panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} arrival={arrival} navigate={move} info={information} linked={openLink} image={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">Chargement du panorama…</div>}
+    {panoScene?<Pano lang={lang} sphereNames={sphereNames} sphereImage={id=>project.scenes.find(x=>x.id===id)?.dataUrl} scene={panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} arrival={arrival} navigate={move} info={information} linked={openLink} image={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">Chargement du panorama…</div>}
     {nightTexture&&<div className="nv-daynight-switch" role="group" aria-label="Mode jour et nuit">
       <button type="button" className={!nightActive?'is-active':''} aria-pressed={!nightActive} onClick={()=>setNightSceneId(null)}>☀ <span>Jour</span></button>
       <button type="button" className={nightActive?'is-active':''} aria-pressed={nightActive} onClick={()=>setNightSceneId(current.id)}>☾ <span>Nuit</span></button>

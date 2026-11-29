@@ -216,3 +216,7 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
 .nv-return-marker{opacity:.82}
 .tour-marker.tour-marker-return{background:#33414a;border-style:dashed;border-color:#ffffffd9}
 .nv-return-marker .tour-marker-custom img,.nv-return-marker img{filter:saturate(.55) drop-shadow(1px 3px 4px #0008)}
+
+/* Libellé sous les sphères : nom du panorama de destination, centré sous la boule (option « Libellé sous les sphères » de l'onglet Panoramas). */
+.nv-sphere-label{position:absolute;left:50%;top:100%;transform:translate(-50%,8px);max-width:190px;padding:3px 10px;border-radius:999px;background:rgba(10,24,32,.72);color:#fff;font:600 12px/1.25 system-ui,sans-serif;letter-spacing:.2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.6);box-shadow:0 1px 6px rgba(0,0,0,.35);pointer-events:none;user-select:none}
+@media(max-width:700px){.nv-sphere-label{font-size:11px;max-width:140px;padding:2px 8px}}
