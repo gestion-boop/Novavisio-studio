@@ -96,11 +96,11 @@
   border-color:color-mix(in srgb,var(--nv-bar-outline,#4bebde) 55%,transparent);
   box-shadow:0 30px 90px #000b,0 0 0 1px #ffffff12 inset,0 0 60px color-mix(in srgb,var(--nv-bar-outline,#4bebde) 16%,transparent)}
 .nv-gallery:not(#nv-x) h2{letter-spacing:.04em}
-.nv-gallery-card:not(#nv-x){background-color:var(--nv-close-bg,#d3a43e)!important;border-color:var(--nv-close-border,#8a6418)!important;color:var(--nv-close-ink,#1b1208);backdrop-filter:none;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,translate .15s}
+.nv-gallery-card:not(#nv-x){background-color:var(--nv-close-bg,var(--nv-button-bg,#d3a43e))!important;border-color:var(--nv-close-border,var(--nv-button-outline,#8a6418))!important;color:var(--nv-close-ink,var(--nv-icon-color,#1b1208));backdrop-filter:none;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,translate .15s}
 .nv-gallery-card:not(#nv-x):hover{background-image:none!important;background-color:var(--nv-icon-color,#f2c14e)!important;border-color:color-mix(in srgb,var(--nv-icon-color,#f2c14e) 70%,#000)!important;color:var(--nv-button-bg,#111)!important;box-shadow:0 10px 26px color-mix(in srgb,var(--nv-icon-color,#f2c14e) 35%,#0008);translate:0 -3px}
 .nv-gallery-card:not(#nv-x):hover strong{color:var(--nv-button-bg,#111)!important}
 .nv-gallery-card:not(#nv-x):active{background-color:#4a2c15!important;border-color:#2e1a0b!important;transform:none!important;translate:0 0;scale:.97;box-shadow:inset 0 3px 10px #0008!important}
-.nv-gallery-card.is-current:not(#nv-x):not(:hover):not(:active){box-shadow:0 0 0 2px var(--nv-close-border,#8a6418)}
+.nv-gallery-card.is-current:not(#nv-x):not(:hover):not(:active){box-shadow:0 0 0 2px var(--nv-close-border,var(--nv-button-outline,#8a6418))}
 
 /* Croix de tous les panneaux ouverts depuis la barre du bas : en haut, au centre */
 .nv-gallery:not(#nv-x) .nv-gallery-close,
@@ -218,19 +218,9 @@
 
 /* Croix un peu plus haut (le titre ne la touche plus) : toutes les fenêtres, même hauteur. */
 :root:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-pg-exit,.info-in-view .modal>.close,.modal>.close,.nv-gallery>header>button:last-child,.nv-photo-gallery>header>button:last-child,.tour-dialog>header>button:last-child,.nv-plan-dialog>header>button:last-child,.nv-preparation-dialog>header>button:last-child){top:4px!important}
-/* La galerie réserve une colonne à droite pour que la croix ne recouvre pas le titre. */
-:root:not(#nv-x) .nv-gallery>header{
-  display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px;
-  align-self:stretch;width:100%;box-sizing:border-box;column-gap:8px;padding:0;min-height:44px;
-}
-:root:not(#nv-x) .nv-gallery>header>h2{
-  grid-column:2;text-align:center;overflow-wrap:anywhere;
-}
-:root:not(#nv-x) .nv-gallery>header>.nv-gallery-close{
-  grid-column:3;justify-self:end;position:static!important;
-  left:auto!important;right:auto!important;translate:none!important;
-  min-width:44px;min-height:44px;
-}
+/* Galerie : croix en haut, au milieu (règle des fenêtres) ; le titre reste centré sous elle. */
+:root:not(#nv-x) .nv-gallery>header{display:block;position:relative;width:100%;box-sizing:border-box;padding:46px 0 0;min-height:44px}
+:root:not(#nv-x) .nv-gallery>header>h2{text-align:center;overflow-wrap:anywhere}
 :root:not(#nv-x) :is(.nv-photo-gallery,.nv-pg-lux)>header{padding-top:max(58px,var(--nv-close-pad,0px))}
 
 /* Fenêtres d'éditeur (Lien public, Cloud, Réglages…) : la croix reste visible en haut, au centre, même quand le contenu défile.
@@ -258,3 +248,7 @@
 .nv-gc-colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .nv-gc-colors label{display:flex;flex-direction:column;gap:3px;font-size:12px}
 .nv-gc-colors input[type=color]{width:100%;height:34px;padding:2px}
+
+/* Croix de la galerie : sans réglage « Croix de fermeture », mêmes couleurs que les boutons de la barre du bas (fond, contour, pictogramme). */
+:root:not([data-close-color]):not(#nv-x) .nv-gallery .nv-gallery-close:not(.nv-custom-close *){
+  background-color:var(--nv-button-bg,#4f202c)!important;border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#d2b5af)!important;color:var(--nv-icon-color,#fff)!important}

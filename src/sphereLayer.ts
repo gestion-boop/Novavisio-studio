@@ -10,11 +10,12 @@ import {MarkersPlugin} from '@photo-sphere-viewer/markers-plugin';
  * la sphère est donc purement visuelle, et suit exactement la vie de ces marqueurs (ajout, retrait, fondu, déplacement).
  */
 /** rim : couleur du contour lumineux (défaut bleu clair). glow : intensité du contour, 0 à 100 (défaut 7). */
-export type SphereData={size:number;target:string;rim?:string;glow?:number};
+export type SphereData={size:number;target:string;rim?:string;glow?:number;zoom?:number};
 const DEFAULT_RIM='#9fe3ff', DEFAULT_GLOW=7;
 const DEPTH=7;          // distance de la sphère à la caméra (le panorama est à 10 : elle passe devant)
-const HOVER_GROW=0.16;  // grossissement apparent au survol
-const HOVER_PULL=0.9;   // et elle se rapproche d'autant
+const DEFAULT_ZOOM=25;  // réglage « Zoom vers nous » (0 à 100) : à 25, grossissement 16 % et approche de 0,9 (comportement historique)
+const HOVER_GROW=0.65;  // grossissement apparent au survol pour un zoom de 100
+const HOVER_PULL=3.6;   // et approche de la caméra pour un zoom de 100
 const SPHERE_ALPHA=0.98; // La destination reste nette dans la goutte ; seuls les reflets évoquent le verre.
 const SPIN=0.00035;     // radians / ms
 
@@ -141,8 +142,9 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       if(e&&e.key!==data.target+':'+(url?.length??0)){remove(id);e=undefined;}
       if(!e)e=create(id,data);
       e.hover+=((hoverId===id?1:0)-e.hover)*Math.min(1,dt/90);
-      const ang=data.size/hpx*vfov*(1+HOVER_GROW*e.hover);
-      const dist=DEPTH-HOVER_PULL*e.hover;
+      const zoom=Math.max(0,Math.min(100,data.zoom??DEFAULT_ZOOM))/100;
+      const ang=data.size/hpx*vfov*(1+HOVER_GROW*zoom*e.hover);
+      const dist=DEPTH-HOVER_PULL*zoom*e.hover;
       viewer.dataHelper.sphericalCoordsToVector3(cfg.position,tmp,dist);
       e.group.position.copy(tmp);
       e.group.scale.setScalar(Math.max(0.001,dist*Math.tan(ang/2)));
