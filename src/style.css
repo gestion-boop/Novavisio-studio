@@ -6358,3 +6358,7 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-wide .right.panel.nv-pano-module{display:grid!important;grid-template-columns:minmax(125px, .75fr) minmax(0,1.65fr) minmax(0,1.3fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:'top top top' 'tabs body preview';gap:10px}
 .nv-wide .nv-pano-module .nv-inspector-top{grid-area:top}.nv-wide .nv-pano-module .nv-right-tabs{grid-area:tabs;display:flex;flex-direction:column;overflow:auto}.nv-wide .nv-pano-module .nv-studio-body{grid-area:body;min-width:0;overflow:auto}
 @media(max-width:750px){.nv-wide .right.panel.nv-pano-module{grid-template-columns:1fr;grid-template-rows:auto auto minmax(180px,1fr) minmax(220px,1fr);grid-template-areas:'top' 'tabs' 'body' 'preview'}.nv-wide .nv-pano-module .nv-right-tabs{flex-direction:row;overflow-x:auto}}
+
+/* Panoramas V1.1: space manager above the wide inspector, deletion above manager. */
+.nv-space-overlay{z-index:100120!important}.nv-space-overlay:has([role=alertdialog]){z-index:100121!important}
+.nv-pano-module .nv-scene-duplicate{position:relative;flex:0 0 auto;align-self:center;min-width:28px;min-height:28px;border:1px solid #527682;border-radius:6px;color:#d9f8ff;background:#183441;cursor:pointer}
