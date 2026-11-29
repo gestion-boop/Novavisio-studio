@@ -652,7 +652,7 @@ function App(){
   const [hubOpen,setHubOpen]=useState<Record<string,string|null>>({});
   const [panelBack,setPanelBack]=useState<{panel:PanelTab;hub:Record<string,string|null>;barId:string;pointId:string}|null>(null);
   const prevPanelRef=useRef<PanelTab>('points');
-  const [toolSettings]=useState<'navigation'|'information'|'lien'|'image'|'video'>('navigation');
+  const [toolSettings,setToolSettings]=useState<'navigation'|'information'|'lien'|'image'|'video'>('navigation');
   // Sélection multiple d'espaces : partager avec des membres, envoyer vers un autre projet
   const [spaceSelectMode,setSpaceSelectMode]=useState(false);
   const [spaceSelection,setSpaceSelection]=useState<Set<string>>(new Set());
@@ -3307,6 +3307,7 @@ function App(){
     if(creationFullscreen){setFullscreenToolsTab('point');setFullscreenToolsOpen(true);}
     // Flèche sans destination : on ouvre directement la galerie 360° pour choisir le panorama d'arrivée.
     const hs=active?.hotspots.find(h=>h.id===id);
+    if(hs)setToolSettings(hs.type);
     if(!creationFullscreen&&!preview&&active&&hs?.type==='navigation'&&(!hs.target||!project.scenes.some(sc=>sc.id===hs.target))){
       setClassicDestinationSearch('');
       setClassicDestinationPreviewId(suggestDestinations(active.id)[0]?.id??project.scenes.find(sc=>sc.id!==active.id)?.id??null);
@@ -3367,7 +3368,7 @@ function App(){
       if(hubOpen.bar)return ()=>setHubOpen(h=>({...h,bar:null}));
     }
     if(panel==='points'){
-      if(selected)return ()=>{setSelectedId('');setPanel('elements');setPointSection(null);};
+      if(selected)return ()=>{setToolSettings(selected.type);setSelectedId('');setPanel('tool');setMode(null);};
       if(hubOpen.scene)return ()=>setHubOpen(h=>({...h,scene:null}));
     }
     return null;
@@ -3899,7 +3900,7 @@ function App(){
     libraryNames={(project.mediaLibrary??[]).map(item=>item.name)} libraryRoom={Math.max(0,300-(project.mediaLibrary??[]).length)}/>;
   /** La grande fenêtre cache le panorama : dès qu'un point est sélectionné (poignées des coins, contour à tracer…) on garde la colonne étroite. */
   const liveTuning=panel==='points'&&!selectedId&&(hubOpen.scene==='zoom'||hubOpen.scene==='grade');   // zoom et retouche : on doit voir le panorama bouger
-  const wideNow=wideSheet&&!preview&&!(selectedId&&panel==='points')&&!maskDraw&&!liveTuning;
+  const wideNow=wideSheet&&!preview&&!(selectedId&&panel==='points')&&!mode&&!autoNavigation&&!maskDraw&&!liveTuning;
   return <div ref={studioRef} className={
     'app nv-studio-pro'+
     (studioFallback?' nv-studio-fullscreen-fallback':'')+
@@ -5138,18 +5139,20 @@ function App(){
           </div>}
         </div>
         );})()}
-        {active && !preview && <CreationToolbar selected={mode??(panel==='bar'?'bar':null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
+        {active && !preview && <CreationToolbar selected={mode??(!rightHidden?(panel==='bar'?'bar':panel==='tool'?toolSettings:panel==='points'?selected?.type??null:null):null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
           onPanoramaSettings={togglePanoramaSettings} settingsOpen={!rightHidden&&panel==='panoramas'}
+          activeModule={!rightHidden&&(panel==='icons'||panel==='plan'||panel==='music'||panel==='settings'||panel==='medialib')?panel:undefined}
+          onModule={next=>{if(autoNavigation)stopAutoNavigation();setMode(null);setSelectedId('');setSelectedBarId('');toggleToolPanel(next);}}
           onTool={tool=>{
             if(autoNavigation)stopAutoNavigation();
             if(tool==='bar'){setPanel('bar');setMode(null);setSelectedId('');setRightHidden(false);}
-            else setMode(current=>current===tool?null:tool);
+            else {setToolSettings(tool);setSelectedId('');setSelectedBarId('');setPanel('tool');setRightHidden(false);setMode(null);}
           }}/>}
 
       </main>
       <aside id="nv-panorama-inspector" className={'right panel'+(panel==='panoramas'?' nv-pano-module':'')}>
         <div className="nv-inspector-resize" onPointerDown={startInspectorResize} onDoubleClick={()=>setInspectorWidth(inspectorVw<58?66:40)} role="separator" aria-orientation="vertical" aria-label="Glisser pour élargir ou réduire la colonne (double-clic : agrandir / normal)" title="Glisser pour élargir · double-clic : agrandir / normal"><i/></div>
-        <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Revenir à l’ancienne colonne étroite':'Ouvrir en grande fenêtre'}>{wideSheet?'Colonne étroite':'Grande fenêtre'}</button><button type="button" onClick={()=>{setRightHidden(true);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
+        <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Réduire en colonne latérale':'Ouvrir l’interface complète'}>{wideSheet?'Colonne latérale':'Interface complète'}</button><button type="button" onClick={()=>{setRightHidden(true);setMode(null);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
         {panel==='panoramas'?<nav className="nv-right-tabs" aria-label="Rubriques des panoramas">{[['gallery','Galerie'],['import','Importer'],['name','Informations'],['arrival','Vue d’arrivée'],['zoom','Zoom'],['grade','Retouches'],['daynight','Jour / Nuit'],['sun','Effets soleil'],['video360','Vidéo 360°'],['spaces','Espaces']].map(([key,label])=><button type="button" key={key} className={panoSection===key?'is-active':''} onClick={()=>{setPanoSection(key);setPanoNightPreview(false);}}>{label}</button>)}</nav>:panel==='icons'?<nav className="nv-right-tabs" aria-label="Rubriques des icônes">
           <button type="button" className={iconSection==='general'?'is-active':''} onClick={()=>{setIconSection('general');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><LayoutGrid size={17} style={{flexShrink:0}}/>Bibliothèque générale</span></button>
           <button type="button" className={iconSection==='glossy'?'is-active':''} onClick={()=>{setIconSection('glossy');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}>Thèmes Glossy</button>
@@ -5161,7 +5164,7 @@ function App(){
           <button type="button" className={iconSection==='settings'?'is-active':''} onClick={()=>{setIconSection('settings');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><SettingsIcon size={17} style={{flexShrink:0}}/>Icône paramètres</span></button>
           <button type="button" className={iconSection==='close'?'is-active':''} onClick={()=>{setIconSection('close');setLibraryFor('global-close-icon');setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><X size={17} style={{flexShrink:0}}/>Croix de fermeture</span></button>
           <button type="button" onClick={()=>iconInput.current?.click()}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Upload size={17} style={{flexShrink:0}}/>Importer</span></button>
-        </nav>:<nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
+        </nav>:panel==='tool'||(panel==='points'&&selected)?<nav className="nv-right-tabs" aria-label="Outils de création">{(['navigation','information','lien','image','video'] as const).map(t=><button type="button" key={t} className={(panel==='points'?selected?.type:toolSettings)===t?'is-active':''} onClick={()=>{setMode(null);setSelectedId('');setToolSettings(t);setPanel('tool');}}>{t==='navigation'?'Naviguer':t==='information'?'Info':t==='lien'?'Lien':t==='image'?'Photo':'Vidéo'}</button>)}</nav>:<nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
           <button type="button" onClick={()=>{setMode(null);setLibraryFor(null);setIconSection('general');setPanel('icons');}}>Icônes</button>
           <button type="button" className={(panel==='points'&&!!selected)||panel==='elements'?'is-active':''} disabled={!active} onClick={()=>{setMode(null);setSelectedId('');setPointSection(null);setPanel('elements');setRightHidden(false);}}>Points{active&&active.hotspots.length?<small>{active.hotspots.length}</small>:null}</button>
           <button type="button" className={panel==='bar'?'is-active':''} onClick={()=>{setMode(null);setPanel('bar');if(!selectedBarId&&project.bottomBar.length)setSelectedBarId(project.bottomBar[0].id);}}>Barre<small>{project.bottomBar.length}</small></button>
@@ -5317,7 +5320,7 @@ function App(){
                   {active.hotspots.map((h,idx)=><option key={h.id} value={h.id}>{idx+1}. {h.type==='navigation'?'➜ ':h.type==='lien'?'↗ ':h.type==='image'?'▣ ':h.type==='video'?'▶ ':'ⓘ '}{h.title||'Point sans titre'}</option>)}
                 </select>:<strong>{selected.type==='navigation'?'Navigation':selected.type==='lien'?'Lien web':selected.type==='image'?'Photo':selected.type==='video'?'Vidéo':'Information'}</strong>}
                 <div className="nv-qe-tools">
-                  <button type="button" title="Liste des points" aria-label="Liste des points" onClick={()=>{setSelectedId('');setMode(null);setPointSection(null);setPanel('elements');}}><LayoutGrid size={15}/></button>
+                  <button type="button" title="Retour à l’outil" aria-label="Retour à l’outil" onClick={()=>{setToolSettings(selected.type);setSelectedId('');setMode(null);setPanel('tool');}}><LayoutGrid size={15}/></button>
                   <button type="button" title="Centrer la vue sur ce point" aria-label="Centrer la vue sur ce point" onClick={()=>setTurnRequest({n:Date.now(),yaw:selected.yaw,pitch:selected.pitch})}>◎</button>
                   <button type="button" title="Dupliquer ce point" aria-label="Dupliquer ce point" onClick={()=>duplicateInteractivePoint(selected)}>⧉</button>
                   <button type="button" className="is-danger" title="Supprimer ce point" aria-label="Supprimer ce point" onClick={()=>void deleteInteractivePoint(selected)}><Trash2 size={15}/></button>
@@ -6176,9 +6179,12 @@ function App(){
         {panel==='tool'&&(()=>{
           const t=toolSettings;
           const names={navigation:'Flèche · navigation',information:'Information',lien:'Lien web',image:'Photo',video:'Vidéo'} as const;
-          const list=active?.hotspots.filter(h=>h.type===t)??[];
+          const all=active?.hotspots.filter(h=>h.type===t)??[];
+          const list=all.filter(h=>(h.title||'').toLowerCase().includes(pointSearch.trim().toLowerCase())||(project.scenes.find(sc=>sc.id===h.target)?.name||'').toLowerCase().includes(pointSearch.trim().toLowerCase()));
           return <div className="properties nv-tool-panel">
-            <div className="section-title"><span>RÉGLAGES · {names[t].toUpperCase()}</span></div>
+            <div className="section-title"><span>{names[t].toUpperCase()}</span><span className="counter">{all.length}</span></div>
+            <button type="button" className="primary" aria-pressed={mode===t} disabled={!active||preview} onClick={()=>{setSelectedId('');setMode(mode===t?null:t);}}>{mode===t?'✕ Annuler la pose':'＋ Placer un point dans le 360°'}</button>
+            <p className="hint">{mode===t?'Clique dans le panorama pour placer ton point.':'Crée un point ou sélectionne un élément existant pour modifier ses propriétés.'}</p>
             {t==='navigation'&&<>
               <label className="toggle-row"><input type="checkbox" checked={autoReturn} onChange={e=>setAutoReturn(e.target.checked)}/> ↩ Créer aussi la flèche retour (arrivée à 180°, à l’opposé de l’aller)</label>
               <small className="hint-inline">Quand tu crées une nouvelle flèche A → B, la flèche B → A est ajoutée toute seule. Le mode Auto garde son pas à pas.</small>
@@ -6193,7 +6199,9 @@ function App(){
             </>}
             <div className="section-title"><span>POINTS DE CE TYPE DANS CE PANORAMA ({list.length})</span></div>
             {!list.length&&<p className="hint">Aucun point de ce type ici. Clique l’outil « {names[t]} » puis dans le panorama pour en poser un.</p>}
-            <div className="nv-tool-list">{list.map(h=><button type="button" key={h.id} onClick={()=>{setMode(null);setSelectedId(h.id);setPanel('points');}}>{h.title||names[t]}<small>Réglages ›</small></button>)}</div>
+            <label>Rechercher<input type="search" value={pointSearch} onChange={e=>setPointSearch(e.target.value)} placeholder="Nom du point…"/></label>
+            <div className="nv-points-module"><div className="points-list">{list.map(h=><div className="nv-point-row" key={h.id}><button type="button" className="point-item-btn" onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||names[t]}</strong><small>Réglages ›</small></span></button><button type="button" title="Centrer" aria-label="Centrer le point" onClick={()=>{setRightHidden(true);setMode(null);setTurnRequest({n:Date.now(),yaw:h.yaw,pitch:h.pitch});}}><PinIcon size={16}/></button><button type="button" title="Dupliquer" aria-label="Dupliquer le point" onClick={()=>duplicateInteractivePoint(h)}><Layers size={16}/></button><button type="button" className="is-danger" title="Supprimer" aria-label="Supprimer le point" onClick={()=>void deleteInteractivePoint(h)}><Trash2 size={16}/></button></div>)}</div></div>
+            <button type="button" className="tool" onClick={()=>{setPointSection('library');setPanel('elements');}}>Icônes à glisser dans le panorama</button>
           </div>;
         })()}
         {panel==='icons' && <div className="properties nv-icons-panel">
