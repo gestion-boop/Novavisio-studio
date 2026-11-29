@@ -97,6 +97,7 @@ function Share(){
   const pending=useRef(new Map<string,Promise<boolean>>());
   const alive=useRef(true);
   const requests=useRef(new Set<AbortController>());
+  const generation=useRef(0);
   const snapshotRef=useRef<StudioProject|null>(null);
   const desiredScene=useRef('');
   const requestNumber=useRef(0);
@@ -110,6 +111,7 @@ function Share(){
     if(loaded.current.has(ref))return Promise.resolve(true);
     const existing=pending.current.get(ref);
     if(existing)return existing;
+    const currentGeneration=generation.current;
     const job=(async()=>{
       try{
         const path=ref.slice(MEDIA_PREFIX.length);
@@ -140,12 +142,12 @@ function Share(){
           if(result.error)return false;
           data=result.data;
         }
-        if(!data||!alive.current)return false;
+        if(!data||!alive.current||currentGeneration!==generation.current)return false;
         loaded.current.set(ref,URL.createObjectURL(data));
         setVersion(previous=>previous+1);
         return true;
       }catch{return false;}
-    })().finally(()=>{pending.current.delete(ref);});
+    })().finally(()=>{if(pending.current.get(ref)===job)pending.current.delete(ref);});
     pending.current.set(ref,job);
     return job;
   },[]);
@@ -241,6 +243,8 @@ function Share(){
     })();
     return ()=>{
       alive.current=false;
+      generation.current++;
+      pending.current.clear();
       requests.current.forEach(controller=>controller.abort());
       requests.current.clear();
       loaded.current.forEach(url=>URL.revokeObjectURL(url));
@@ -255,6 +259,8 @@ function Share(){
     if(!Number.isFinite(ms))return;
     const timer=window.setTimeout(()=>{
       alive.current=false;
+      generation.current++;
+      pending.current.clear();
       requests.current.forEach(controller=>controller.abort());
       requests.current.clear();
       loaded.current.forEach(url=>URL.revokeObjectURL(url));
