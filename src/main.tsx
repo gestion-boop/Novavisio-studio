@@ -500,6 +500,7 @@ function App(){
   const [help,setHelp]=useState(false);
   const [info,setInfo]=useState<Hotspot|null>(null);
   const [frame,setFrame]=useState<EmbedFrame|null>(null);
+  const [embedSound,setEmbedSound]=useState(false); // la page intégrée ouverte joue un son
   const [imageZoom,setImageZoom]=useState<Hotspot|null>(null);
   const [zoomFrom,setZoomFrom]=useState<ZoomOrigin|null>(null);
   const [videoZoom,setVideoZoom]=useState<Hotspot|null>(null);
@@ -5042,7 +5043,7 @@ function App(){
                 <button type="button" key={l.code} title={l.name} aria-label={l.name} aria-pressed={effectiveLang(visitorPrefs,activeLanguages)===l.code} className={effectiveLang(visitorPrefs,activeLanguages)===l.code?'is-on':''} onClick={()=>setLang(l.code)}>{l.flag}</button>)}</div></>}
             </div>}
           </div>}
-          {active && <ContinuousMusic project={project} scene={active} paused={!preview||(!!videoZoom&&videoZoom.videoMasterSound!==false)||!!frame||introVisible} showToggle={false}/>}
+          {active && <ContinuousMusic project={project} scene={active} paused={!preview||(!!videoZoom&&videoZoom.videoMasterSound!==false)||(!!frame&&embedSound)||introVisible} showToggle={false}/>}
           {preview&&!floorPlanOpen&&!introVisible&&active&&<PlanMiniMap lang={visitorLang} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} currentId={active.id} onPick={id=>selectScene(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
           {preview&&floorPlanOpen&&<FloorPlanDialog lang={visitorLang} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} currentId={active?.id} onClose={()=>setFloorPlanOpen(false)} onPick={id=>{selectScene(id);setFloorPlanOpen(false);}} thumbs={sceneThumbs}/>}
           {preview&&photoGalleryId&&(()=>{
@@ -5067,7 +5068,7 @@ function App(){
                   <button type="button" onClick={()=>setFrame(null)} aria-label="Fermer le contenu intégré"><XMark/></button>
                 </div>
               </div>
-              <EmbeddedPage url={frame.url} title={frame.title}/>
+              <EmbeddedPage url={frame.url} title={frame.title} onSound={setEmbedSound}/>
             </section>
           </div>}
           {windowDemo && <div className="overlay info-in-view" onClick={()=>setWindowDemo(false)}><div className="modal" onClick={e=>e.stopPropagation()}><h2>Test de l’animation</h2><p>Cette fenêtre s’ouvre avec le style et la durée choisis.</p><button className="primary" onClick={()=>setWindowDemo(false)}>Fermer</button></div></div>}

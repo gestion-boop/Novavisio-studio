@@ -117,6 +117,9 @@ v.play().catch(()=>{
  const first=()=>{['pointerdown','touchstart','keydown','wheel'].forEach(t=>removeEventListener(t,first,true));unmute()};
  ['pointerdown','touchstart','keydown','wheel'].forEach(t=>addEventListener(t,first,true,{passive:true}));
 });
+
+/* signale à la visite quand cette page joue un son (la musique de la visite se met alors en pause) */
+(function(){const rep=()=>{try{parent.postMessage({nvSound:!v.muted&&!v.paused},'*')}catch(e){}};['play','pause','volumechange','playing'].forEach(t=>v.addEventListener(t,rep));})();
 </script>
 <script id="nv-lang">
 (function(){

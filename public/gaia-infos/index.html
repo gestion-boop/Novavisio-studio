@@ -224,6 +224,8 @@ h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(217
 .nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .nv-langbar svg{width:100%;height:100%;display:block}
 .ph figcaption span{color:inherit;white-space:normal;font-weight:inherit}@media(max-width:700px){.nv-langbar{top:6px;right:6px;padding:4px 6px;gap:4px}.nv-langbar button{width:24px;height:17px}#page .nav{padding-top:36px}}/* /nv-lang-css */
+/* dans la visite, la croix de la fenêtre suffit : pas de seconde croix */
+html.embedded #lbx{display:none}
 </style>
 </head>
 <body>
@@ -341,6 +343,7 @@ h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(217
 <div id="lb"><button id="lbx" aria-label="Fermer">×</button><div class="lbw"><button id="lbp" aria-label="Précédent">‹</button><img alt=""><button id="lbn" aria-label="Suivant">›</button></div><p></p></div>
 
 <script>
+if(window.top!==window.self)document.documentElement.classList.add('embedded');
 /* intro : texte lettre par lettre */
 const it=document.getElementById('itag');it.innerHTML=[...it.textContent].map((ch,i)=>`<span style="animation-delay:${1.15+i*.018}s">${ch===' '?'&nbsp;':ch}</span>`).join('');
 setTimeout(()=>{document.getElementById('intro').style.display='none'},3000);
