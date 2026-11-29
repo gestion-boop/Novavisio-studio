@@ -1,4 +1,4 @@
-import {supabase,saveToCloud,writeLink,type CloudLink} from './cloud';
+import {supabase,saveToCloud,cloudLatestRevision,writeLink,type CloudLink} from './cloud';
 import type {StudioProject} from './storage';
 
 /**
@@ -42,11 +42,20 @@ const friendly=(message:string)=>
  * dans l'historique, rien n'est écrasé ni supprimé.
  */
 async function saveRebased(project:StudioProject,link:CloudLink|null,onProgress:(msg:string)=>void):Promise<CloudLink>{
-  try{return await saveToCloud(project,link,onProgress);}
-  catch(err){
-    const m=err instanceof Error?/révision (\d+) alors que cette copie/.exec(err.message):null;
-    if(m&&link)return await saveToCloud(project,{...link,revision:Number(m[1])},onProgress);
-    throw err;
+  let current=link;
+  // Plusieurs enregistrements simultanés (publication + actualisation auto, double clic, autre appareil) peuvent viser le même
+  // numéro de révision : on relit le dernier numéro et on ajoute la suivante, sans rien écraser.
+  for(let attempt=0;;attempt++){
+    try{return await saveToCloud(project,current,onProgress);}
+    catch(err){
+      const msg=err instanceof Error?err.message:'';
+      const m=/révision (\d+) alors que cette copie/.exec(msg);
+      if(m&&current&&attempt<4){current={...current,revision:Number(m[1])};continue;}
+      if(current&&attempt<4&&/duplicate key|nvstudio_revisions_project_id_revision_key/i.test(msg)){
+        current={...current,revision:await cloudLatestRevision(current.projectId)};continue;
+      }
+      throw err;
+    }
   }
 }
 
