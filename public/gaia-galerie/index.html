@@ -32,10 +32,10 @@ footer{text-align:center;color:var(--muted);font-size:.85rem;padding:0 18px 40px
 .lb[hidden]{display:none}
 .lbw{position:relative;display:inline-flex;max-width:100%}
 .lb img{position:relative;display:block;max-height:88vh;max-width:min(92vw,1100px);border-radius:12px;object-fit:contain;box-shadow:0 20px 70px rgba(0,0,0,.7);cursor:default}
-.lb button{position:absolute;top:50%;translate:0 -50%;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,232,.25);background:rgba(12,9,8,.5);backdrop-filter:blur(6px);color:#fff;font-size:1.7rem;cursor:pointer;line-height:1}
+.lb button{position:absolute;z-index:3;top:50%;translate:0 -50%;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,232,.25);background:rgba(12,9,8,.5);backdrop-filter:blur(6px);color:#fff;font-size:1.7rem;cursor:pointer;line-height:1}
 .lb button:hover{background:var(--t);color:#2b1a10}
 .lb-p{left:-60px}.lb-n{right:-60px}
-@media(max-width:1100px){.lb-p{left:8px}.lb-n{right:8px}}
+@media(max-width:760px){.lb-p{left:8px}.lb-n{right:8px}}
 @media(max-width:600px){.lb{padding:20px 8px}}
 .nv-gal-tel{display:none}
 /* nv-lang-css */
