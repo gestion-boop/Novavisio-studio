@@ -4120,7 +4120,7 @@ function App(){
         </div>
       </div>
     </header>
-    <section id="nv-workspace-spaces" className={"nv-space-strip nv-space-drawer"+(spacesDrawerOpen?" is-open":"")} aria-label="Espaces de travail du projet" aria-hidden={!spacesDrawerOpen}>
+    <section id="nv-workspace-spaces" className={"nv-space-strip nv-space-drawer nv-space-premium"+(spacesDrawerOpen?" is-open":"")} aria-label="Espaces de travail du projet" aria-hidden={!spacesDrawerOpen}>
 
       <div className="nv-space-tab-scroll" role="tablist" aria-label="Espaces du projet" data-hsort="spaces">
         <div className={'nv-space-tab nv-space-tab-editable'+(!currentSpace?' is-active':'')}>
@@ -4197,7 +4197,7 @@ function App(){
     }}>
       <section className="nv-space-modal" role="dialog" aria-modal="true" aria-label="Gestion de l’espace">
         <div className="nv-space-modal-head">
-          <div><small>PROJET : {project.name}</small><h2>Organiser cet espace</h2></div>
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><Layers size={25}/></span><div><small>PROJET : {project.name}</small><h2>Organiser cet espace</h2></div></div>
           <button type="button" className="nv-space-close" onClick={()=>setSpaceManagerOpen(false)} aria-label="Fermer"><XMark/></button>
         </div>
         <SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/>
@@ -5917,7 +5917,10 @@ function App(){
           <button type="button" className="import" onClick={()=>{if(project.introUrl.startsWith('https://')){setActiveId(startSceneId(visibleScenes));setMode(null);setSelectedId('');setPreview(true);setIntroEnding(false);setIntroVisible(true);}else setStatus('Renseigne d’abord une URL HTTPS valide');}}>Tester l’introduction</button>
           <p className="hint">Dans le dossier HTML exporté, cette introduction sera présentée avant l’entrée dans la visite.</p>
         </div>}
-        {panel==='plan' && <div className="properties">
+        {panel==='plan' && <div className="properties nv-plan-module">
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><MapIcon size={25}/></span><div><strong>Plans de la visite</strong><small>{currentSpace?currentSpace.name:'Projet principal'}</small></div></div>
+          <div className="nv-module-stats"><span><b>{plansInSpace(project,currentSpace).length}</b> Plans</span><span><b>{visibleScenes.length}</b> Panoramas</span></div>
+          <div className="nv-module-scope"><Layers size={16}/><span>{currentSpace?'Espace : '+currentSpace.name:'Projet principal'}</span><button type="button" onClick={()=>setSpacesDrawerOpen(v=>!v)}>Espaces</button></div>
           <InspectorSection title={currentSpace?'Plans de l’espace « '+currentSpace.name+' »':'Plans du projet principal'} initiallyOpen>
             <p className="hint-inline">{currentSpace?'Ces plans et leurs repères sont propres à cet espace. Les autres espaces conservent leurs propres plans et panoramas.':'Ces plans appartiennent au projet principal. Choisis un espace pour lui attribuer ses propres plans.'}</p>
             <FloorPlanEditor renderPreview={id=>{const scene=project.scenes.find(sc=>sc.id===id);return scene?<FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[id]}/>:null;}} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} thumbs={sceneThumbs} onChange={plans=>setProject(p=>updatePlansInSpace(p,currentSpace,plans))}
