@@ -20,13 +20,14 @@ function validHex(c:string|undefined,fallback:string):string{
   return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:fallback;
 }
 
-export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIcon}:{
+export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIcon,onPreview}:{
   /** Image du bouton de la barre : ses couleurs réelles priment sur celles du réglage quand la barre est dessinée par des images. */
   barIcon?:string;
   /** Couleurs de la barre du bas : bouton, contour du bouton, icône. */
   barTheme?:{button:string;buttonOutline:string;icon:string};
   onAdd:(label:string,images:IconSetImages,apply:boolean)=>Promise<void>;
   applyLabel?:string;
+  onPreview?:(design:GeneralIconDesign)=>void;
 }){
   const [imageTheme,setImageTheme]=useState<{button:string;buttonOutline:string;icon:string}|null>(null);
   useEffect(()=>{
@@ -62,6 +63,7 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
     }));
   },[barTheme?.button,barTheme?.buttonOutline,barTheme?.icon,useBarColors]);
 
+  useEffect(()=>{onPreview?.(design);},[design,onPreview]);
   const label=name.trim()||design.motif;
   const patch=(value:Partial<GeneralIconDesign>)=>setDesign(d=>({...d,...value}));
   const applyBarThemeNow=()=>{
