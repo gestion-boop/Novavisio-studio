@@ -4,6 +4,9 @@ on:
     branches: [main, staging, preproduction, refonte-ui-02-panoramas]
   pull_request:
     branches: [main, staging, preproduction]
+concurrency:
+  group: novastudio-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/refonte-ui-02-panoramas' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -21,13 +24,13 @@ jobs:
         run: npm audit --json
       - name: Test patched toolchain in isolated workspace
         if: github.ref == 'refs/heads/refonte-ui-02-panoramas'
-        continue-on-error: true
         run: |
           candidate="$(mktemp -d)"
           git archive HEAD | tar -x -C "$candidate"
           cd "$candidate"
           npm install --save-dev --save-exact vite@8.4.0 vitest@5.1.2 @vitejs/plugin-react@latest
           npm audit --json > candidate-audit.json || true
+          node -e 'const a=require("./candidate-audit.json"); if(!a.metadata?.vulnerabilities) process.exit(1); console.log("Candidate audit:",JSON.stringify(a.metadata.vulnerabilities)); if(a.metadata.vulnerabilities.total!==0) process.exit(1)'
           npm test
           npm run build
           node scripts/check-export.mjs
@@ -35,12 +38,12 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/toolchain-candidate"
           cp package.json package-lock.json candidate-audit.json "$GITHUB_WORKSPACE/toolchain-candidate/"
       - name: Upload validated candidate lockfile
-        if: github.ref == 'refs/heads/refonte-ui-02-panoramas'
+        if: github.ref == 'refs/heads/refonte-ui-02-panoramas' && success()
         uses: actions/upload-artifact@v4
         with:
           name: toolchain-candidate
           path: toolchain-candidate/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 3
       - name: Run blocking test suite
         run: npm test
