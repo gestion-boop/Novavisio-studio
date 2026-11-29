@@ -3413,7 +3413,7 @@ function App(){
   function applySphereToAll(){
     if(!selected||selected.type!=='navigation')return;
     const size=Math.max(40,Math.min(120,selected.iconSize??90));
-    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type==='navigation'?{...h,sphere:true,iconSize:size,sphereRimColor:selected.sphereRimColor,sphereRimIntensity:selected.sphereRimIntensity,sphereZoom:selected.sphereZoom}:h)}))}));
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type==='navigation'?{...h,sphere:true,iconSize:size,sphereRimColor:selected.sphereRimColor,sphereFillColor:selected.sphereFillColor,sphereAccentColor:selected.sphereAccentColor,sphereRimIntensity:selected.sphereRimIntensity,sphereZoom:selected.sphereZoom}:h)}))}));
     setStatus('Sphère de '+size+' px appliquée à toutes les flèches de la visite');
   }
   function navigationEditor(){
@@ -3444,7 +3444,14 @@ function App(){
       </div>
       {iconSizeControl()}
       {selected.sphere&&<div style={{display:'grid',gap:8}}>
-        <span>Contour de la sphère</span>
+        <button type="button" className="tool" onClick={()=>patchPoint({sphereFillColor:effectiveBar.button,sphereRimColor:effectiveBar.buttonOutline,sphereAccentColor:effectiveBar.icon})}>Appliquer les 3 couleurs de la barre</button>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>
+          <label>Fond teinté<input type="color" style={{height:34}} value={selected.sphereFillColor??effectiveBar.button} onChange={e=>patchPoint({sphereFillColor:e.target.value})}/></label>
+          <label>Contour<input type="color" style={{height:34}} value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value})}/></label>
+          <label>Accent lumineux<input type="color" style={{height:34}} value={selected.sphereAccentColor??effectiveBar.icon} onChange={e=>patchPoint({sphereAccentColor:e.target.value})}/></label>
+        </div>
+        <button type="button" className="style-reset" onClick={()=>patchPoint({sphereFillColor:undefined,sphereAccentColor:undefined,sphereRimColor:undefined})}>Réinitialiser les couleurs de la sphère</button>
+        <span>Couleurs rapides du contour</span>
         <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
           {['#9fe3ff','#e6c17c','#ffffff','#ff6fa8','#7fe08a','#ff9f43'].map(c=><button key={c} type="button" aria-label={'Contour '+c} title={c} onClick={()=>patchPoint({sphereRimColor:c})} style={{width:28,height:28,borderRadius:'50%',background:c,cursor:'pointer',border:(selected.sphereRimColor??'#9fe3ff')===c?'3px solid #111':'1px solid #0004'}}/>)}
           <input type="color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value})}/>
@@ -6148,7 +6155,14 @@ function App(){
               <label className="toggle-row"><input type="checkbox" checked={!!selected.sphere} onChange={e=>patchPoint({sphere:e.target.checked,iconSize:e.target.checked?Math.max(40,selected.iconSize??90):28})}/> Utiliser une sphère 3D</label>
               {selected.sphere&&iconSizeControl()}
       {selected.sphere&&<div style={{display:'grid',gap:8}}>
-        <span>Contour de la sphère</span>
+        <button type="button" className="tool" onClick={()=>patchPoint({sphereFillColor:effectiveBar.button,sphereRimColor:effectiveBar.buttonOutline,sphereAccentColor:effectiveBar.icon})}>Appliquer les 3 couleurs de la barre</button>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>
+          <label>Fond teinté<input type="color" style={{height:34}} value={selected.sphereFillColor??effectiveBar.button} onChange={e=>patchPoint({sphereFillColor:e.target.value})}/></label>
+          <label>Contour<input type="color" style={{height:34}} value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value})}/></label>
+          <label>Accent lumineux<input type="color" style={{height:34}} value={selected.sphereAccentColor??effectiveBar.icon} onChange={e=>patchPoint({sphereAccentColor:e.target.value})}/></label>
+        </div>
+        <button type="button" className="style-reset" onClick={()=>patchPoint({sphereFillColor:undefined,sphereAccentColor:undefined,sphereRimColor:undefined})}>Réinitialiser les couleurs de la sphère</button>
+        <span>Couleurs rapides du contour</span>
         <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
           {['#9fe3ff','#e6c17c','#ffffff','#ff6fa8','#7fe08a','#ff9f43'].map(c=><button key={c} type="button" aria-label={'Contour '+c} title={c} onClick={()=>patchPoint({sphereRimColor:c})} style={{width:28,height:28,borderRadius:'50%',background:c,cursor:'pointer',border:(selected.sphereRimColor??'#9fe3ff')===c?'3px solid #111':'1px solid #0004'}}/>)}
           <input type="color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value})}/>
