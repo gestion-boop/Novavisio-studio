@@ -8,3 +8,15 @@ export function panoramaPrefetchBudget(deviceMemory?:number,saveData=false):numb
 export function allowPanoramaPrefetch(bytes:number,budget:number,explicitPreview:boolean):boolean{
   return explicitPreview||bytes<budget;
 }
+
+/** Oldest first, excluding active and shared references. Budget is compressed bytes. */
+export function coldPanoramas(entries:ReadonlyMap<string,number>,protectedRefs:ReadonlySet<string>,budget:number):string[]{
+  let total=0;for(const size of entries.values())total+=size;
+  const evicted:string[]=[];
+  for(const [ref,size] of entries){
+    if(total<=budget)break;
+    if(protectedRefs.has(ref))continue;
+    evicted.push(ref);total-=size;
+  }
+  return evicted;
+}

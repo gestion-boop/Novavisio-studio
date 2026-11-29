@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
 import {Tour} from './tour';
-import {allowPanoramaPrefetch,panoramaPrefetchBudget} from './panoramaBudget';
+import {allowPanoramaPrefetch,coldPanoramas,panoramaPrefetchBudget} from './panoramaBudget';
 import {BUCKET,MEDIA_PREFIX,cloudConfigured,cloudEndpoint,mediaSlots,supabase,type MediaKind} from './cloud';
 import {validateProject,type StudioProject} from './storage';
 
@@ -98,6 +98,9 @@ function Share(){
   const pending=useRef(new Map<string,Promise<boolean>>());
   const panoramaRefs=useRef(new Set<string>());
   const panoramaBytes=useRef(0);
+  const panoramaSizes=useRef(new Map<string,number>());
+  const sharedRefs=useRef(new Set<string>());
+  const retired=useRef(new Map<string,number>());
   const previewRefs=useRef(new Set<string>());
   const budget=useRef(panoramaPrefetchBudget((navigator as Navigator&{deviceMemory?:number}).deviceMemory,!!(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData));
   const alive=useRef(true);
@@ -114,7 +117,10 @@ function Share(){
 
   const fetchRef=useCallback((ref:string):Promise<boolean>=>{
     if(!alive.current)return Promise.resolve(false);
-    if(loaded.current.has(ref))return Promise.resolve(true);
+    if(loaded.current.has(ref)){
+      const size=panoramaSizes.current.get(ref);if(size!==undefined){panoramaSizes.current.delete(ref);panoramaSizes.current.set(ref,size);}
+      return Promise.resolve(true);
+    }
     const existing=pending.current.get(ref);
     if(existing)return existing;
     const currentGeneration=generation.current;
@@ -150,7 +156,7 @@ function Share(){
         }
         if(!data||!alive.current||currentGeneration!==generation.current)return false;
         loaded.current.set(ref,URL.createObjectURL(data));
-        if(panoramaRefs.current.has(ref))panoramaBytes.current+=data.size;
+        if(panoramaRefs.current.has(ref)){panoramaBytes.current+=data.size;panoramaSizes.current.set(ref,data.size);}
         if(!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{
           renderFrame.current=0;if(alive.current)setVersion(previous=>previous+1);
         });
@@ -175,6 +181,24 @@ function Share(){
       }
     }finally{lane.running=false;}
   },[fetchRef]);
+
+  const trimPanoramas=useCallback((id:string,paused:boolean)=>{
+    const project=snapshotRef.current;
+    if(!project||paused||!alive.current||loadingSelected.current||desiredScene.current!==id)return;
+    const scene=project.scenes.find(s=>s.id===id);if(!scene)return;
+    const ids=new Set([id,project.scenes[0]?.id,scene.nightSourceSceneId,...scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target),...project.bottomBar.filter(b=>b.type==='navigation').map(b=>b.target)]);
+    // Gallery backgrounds can refer to any panorama or the first panorama of a space.
+    for(const item of project.bottomBar){const bg=item.galleryBackground;if(bg?.startsWith('scene:'))ids.add(bg.slice(6));else if(bg?.startsWith('space:')){const space=project.spaces?.find(s=>s.id===bg.slice(6));if(space)ids.add(project.scenes.find(s=>space.sceneIds.includes(s.id))?.id);}}
+    const protectedRefs=new Set([...sharedRefs.current,...panoramaOrder(project,scene),...previewRefs.current,...pending.current.keys()]);
+    for(const s of project.scenes)if(ids.has(s.id)){if(isRef(s.dataUrl))protectedRefs.add(s.dataUrl);if(isRef(s.nightDataUrl))protectedRefs.add(s.nightDataUrl);}
+    const removed=coldPanoramas(panoramaSizes.current,protectedRefs,Math.max(24*1024*1024,budget.current));
+    for(const ref of removed){const url=loaded.current.get(ref);if(!url)continue;
+      panoramaBytes.current-=panoramaSizes.current.get(ref)??0;panoramaSizes.current.delete(ref);loaded.current.delete(ref);panoramaLane.current.attempted.delete(ref);mediaLane.current.attempted.delete(ref);
+      // Give existing asynchronous image consumers time to finish before revoking the old URL.
+      retired.current.set(url,window.setTimeout(()=>{URL.revokeObjectURL(url);retired.current.delete(url);},30000));
+    }
+    if(removed.length&&!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{renderFrame.current=0;if(alive.current)setVersion(v=>v+1);});
+  },[]);
 
   const previewScenes=useCallback((ids:string[])=>{
     const project=snapshotRef.current;
@@ -249,6 +273,7 @@ function Share(){
         const snap=res.snapshot;
         snapshotRef.current=snap;
         panoramaRefs.current=new Set(snap.scenes.flatMap(scene=>[scene.dataUrl,scene.nightDataUrl]).filter(isRef));
+        sharedRefs.current=new Set(mediaSlots(snap).filter(s=>s.kind!=='panorama').map(s=>s.get()).filter(isRef));
         // Show the intro NOW, before downloading the first panorama or its icons.
         // The viewer is preloaded under the intro; no intermediate loading screen.
         if(!alive.current)return;
@@ -270,6 +295,8 @@ function Share(){
       loaded.current.forEach(url=>URL.revokeObjectURL(url));
       loaded.current.clear();
       panoramaBytes.current=0;
+      panoramaSizes.current.clear();
+      retired.current.forEach((timer,url)=>{window.clearTimeout(timer);URL.revokeObjectURL(url);});retired.current.clear();
       previewRefs.current.clear();
     };
   },[ensureScene]);
@@ -293,6 +320,8 @@ function Share(){
       loaded.current.forEach(url=>URL.revokeObjectURL(url));
       loaded.current.clear();
       panoramaBytes.current=0;
+      panoramaSizes.current.clear();
+      retired.current.forEach((timer,url)=>{window.clearTimeout(timer);URL.revokeObjectURL(url);});retired.current.clear();
       previewRefs.current.clear();
       setPhase({kind:'expired'});
     };
@@ -309,7 +338,7 @@ function Share(){
   if(phase.kind==='expired')return <Message title="Ce lien a expiré" text="La durée d’accès à cette visite est terminée. Demande un nouveau lien à la personne qui te l’a envoyé."/>;
   if(phase.kind==='invalid')return <Message title="Lien invalide" text="Ce lien n’existe pas ou est incomplet. Vérifie l’adresse reçue."/>;
   if(phase.kind==='error')return <Message title="Visite indisponible" text={phase.message+'. Réessaie dans un instant.'}/>;
-  return <Tour project={project??undefined} onNeedScene={ensureScene} onPreviewScenes={previewScenes}/>;
+  return <Tour project={project??undefined} onNeedScene={ensureScene} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas}/>;
 }
 installErrorLog();
 createRoot(document.getElementById('share-root')!).render(<ErrorBoundary label="visite publique"><Share/></ErrorBoundary>);

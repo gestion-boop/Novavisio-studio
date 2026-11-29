@@ -271,7 +271,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void}){
+export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -328,6 +328,12 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     return ()=>{alive=false;vrStop.current?.();};
   },[]);
   const [displayedSceneId,setDisplayedSceneId]=useState<string|null>(null);
+  // Trim only after a committed 2D transition; keep full sources during gallery or VR sessions.
+  useEffect(()=>{
+    if(!displayedSceneId||displayedSceneId!==sceneId||vrActive||vrEntry||galleryId||floorPlanOpen||showIntro)return;
+    const timer=window.setTimeout(()=>onSceneSettled?.(displayedSceneId,false),1200);
+    return ()=>window.clearTimeout(timer);
+  },[displayedSceneId,sceneId,vrActive,vrEntry,galleryId,floorPlanOpen,showIntro,onSceneSettled]);
   const firstSceneId=project?.scenes[0]?.id??'';
   // Le projet public peut arriver après le premier rendu (chargement cloud).
   // L'introduction doit alors tout de même se lancer une seule fois.
