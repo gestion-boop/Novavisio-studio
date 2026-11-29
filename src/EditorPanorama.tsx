@@ -12,7 +12,7 @@ import {Info} from 'lucide-react';
 import {Viewer} from '@photo-sphere-viewer/core';
 import {MarkersPlugin,type MarkerConfig} from '@photo-sphere-viewer/markers-plugin';
 import {syncMarkers,resetMarkers} from './markerSync';
-import {attachSunFlare} from './sunFlare';
+import {createSunFlare,type SunFlareHandle} from './sunFlare';
 import {startPosterBounce} from './posterBounce';
 import {isFrame,straightenFrames,frameIdsOf,haloMarkers,frameWorldCorners,visibleVideoFrames,editingFrameControls,cornerMarkerId,centerMarkerId,FRAME_KEYS,type SphericalPoint} from './sphericalFrame';
 import {type Hotspot,type CustomIcon,type Scene,type StudioProject,defaultFrameCorners,type FrameSphericalCorners} from './storage';
@@ -154,6 +154,7 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
   const [ready,setReady]=useState(false);
   const liveGradeRef=useRef<GradeHandle|null>(null);
   const liveViewerRef=useRef<Viewer|null>(null);
+  const liveSunRef=useRef<SunFlareHandle|null>(null);
   const currentGrade=useRef(scene.grade);currentGrade.current=scene.grade;
   useEffect(()=>{liveGradeRef.current?.set(scene.grade??null);},[scene.grade]);
   const orientationRef=useRef(onOrientation);orientationRef.current=onOrientation;
@@ -176,15 +177,15 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
         fisheye:false,loadingTxt:'',
       });
       liveViewerRef.current=instance;
-      if(liveGrade){liveGradeRef.current=installPhotoGrade(instance);liveGradeRef.current.set(currentGrade.current??null);}
+      if(liveGrade){liveSunRef.current=createSunFlare(instance);liveSunRef.current.set(scene.sunFlare);liveGradeRef.current=installPhotoGrade(instance);liveGradeRef.current.set(currentGrade.current??null);}
       const report=()=>{if(alive&&instance)orientationRef.current?.({yaw:instance.getPosition().yaw,pitch:instance.getPosition().pitch,zoom:instance.getZoomLevel()});};
       instance.addEventListener('ready',()=>{if(alive){setReady(true);report();}});
       instance.addEventListener('position-updated',report);
       instance.addEventListener('zoom-updated',report);
     }catch{/* A thumbnail fallback stays visible if WebGL cannot load. */}
-    return ()=>{alive=false;liveGradeRef.current=null;liveViewerRef.current=null;instance?.destroy();};
+    return ()=>{alive=false;liveSunRef.current?.destroy();liveSunRef.current=null;liveGradeRef.current=null;liveViewerRef.current=null;instance?.destroy();};
   },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade]);
-  useEffect(()=>{const viewer=liveViewerRef.current;if(!liveGrade||!ready||!viewer)return;return attachSunFlare(viewer,scene.sunFlare);},[liveGrade,ready,scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,scene.sunFlare]);
+  useEffect(()=>{liveSunRef.current?.set(scene.sunFlare);},[scene.sunFlare]);
   return <div className="nv-hover-preview-media">
     {thumb&&<img className={'nv-hover-preview-thumb'+(ready?' is-loaded':'')} src={thumb} alt="" draggable={false}/>}
     <div ref={host} className="nv-hover-preview-viewer" aria-label={'Vue 360° de '+scene.name}/>
@@ -195,6 +196,7 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
 export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
   const box = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Viewer|null>(null);
+  const sunRef=useRef<SunFlareHandle|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
   const loadedSceneRef=useRef<string|null>(null);
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
@@ -371,11 +373,8 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
     if(!element||!v||loadedSceneRef.current!==scene.id)return;
     syncMarkers(v,markersForScene(scene,icons,element.clientHeight||550,selectedId,preview,v.getZoomLevel(),autoNavigation,night));
   },[scene.id,scene.hotspots,icons,selectedId,preview,autoNavigation,night,sphereNames]);
-  useEffect(()=>{
-    const v=viewerRef.current;
-    if(!v||loadedSceneRef.current!==scene.id)return;
-    return attachSunFlare(v,scene.sunFlare);
-  },[scene.id,scene.sunFlare?.yaw,scene.sunFlare?.pitch,scene.sunFlare?.intensity,scene.sunFlare?.length,scene.sunFlare?.orientation,scene.sunFlare?.rays]);
+  useEffect(()=>{const v=viewerRef.current;if(!v)return;const handle=createSunFlare(v);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
+  useEffect(()=>{sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
   useEffect(()=>{
     const root=box.current;
     if(!root)return;
