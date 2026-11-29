@@ -5598,7 +5598,7 @@ function App(){
         {panel==='bar' && <div className="properties">
           <div className="section-title">BARRE DE NAVIGATION <span className="counter">{project.bottomBar.length}</span></div>
           <p className="hint">Ces icônes apparaissent en bas de la visite. Clique sur un bouton dans le panorama ou dans la liste pour le modifier.</p>
-          <BarUniformPanel project={project} selectedBar={selectedBar} setProject={setProject} onStyle={changeBarStyle} onMessage={setStatus}/>
+          <BarUniformPanel project={project} selectedBar={selectedBar} setProject={setProject} onStyle={changeBarStyle} onMessage={setStatus} theme={effectiveBar}/>
           <SectionHub id="bar" open={hubOpen.bar??null} onOpenChange={k=>setHubOpen(h=>({...h,bar:k}))} forceOpen={selectedBarId?'buttons':null} sections={[
             {key:'buttons',title:'Boutons et actions',badge:project.bottomBar.length,hint:'Ajouter, modifier, ordonner',icon:<PanelBottom size={26}/>,tone:'#a468f0',content:<>
 

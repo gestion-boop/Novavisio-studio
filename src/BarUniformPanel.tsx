@@ -4,6 +4,8 @@ import {BAR_ICON_DEFAULT,barIconSize,withBarSize} from './storage';
 import {autoIconZoom} from './iconFit';
 import {PRESET_PROPOSALS} from './skinPalette';
 import {ClientColorProposals} from './ClientSetupSteps';
+import {standardizeProjectIcons,type StandardTheme} from './standardizeIcons';
+import {confirmAsk} from './confirmDialog';
 
 type Props={
   project:StudioProject;
@@ -11,10 +13,12 @@ type Props={
   setProject:(update:(p:StudioProject)=>StudioProject)=>void;
   onStyle:(style:Partial<BarStyle>)=>void;
   onMessage:(message:string)=>void;
+  /** Couleurs réelles de la barre telle que la voit le visiteur. */
+  theme:StandardTheme;
 };
 
 /** Raccourcis visibles pour toute la barre du bas : mêmes tailles d'icônes, mêmes marges, mêmes couleurs. Chaque bouton agit sur TOUS les boutons à la fois. */
-export function BarUniformPanel({project,selectedBar,setProject,onStyle,onMessage}:Props){
+export function BarUniformPanel({project,selectedBar,setProject,onStyle,onMessage,theme}:Props){
   const [busy,setBusy]=useState(false);
   const size=selectedBar?barIconSize(selectedBar):BAR_ICON_DEFAULT;
   const count=project.bottomBar.length;
@@ -48,12 +52,26 @@ export function BarUniformPanel({project,selectedBar,setProject,onStyle,onMessag
         openAnimation:src.openAnimation,fontFamily:src.fontFamily}))}));
     onMessage('Le style du bouton « '+src.title+' » (taille, zoom, animation, police) est copié sur tous les boutons.');
   };
+  const standardize=async()=>{
+    if(!await confirmAsk('Standardiser toute la visite sur la bibliothèque d’icônes ?\n\n• Barre du bas : pictogrammes de la bibliothèque aux couleurs de la barre.\n• Flèches, photos, vidéos, infos, liens : icône de la bibliothèque, même couleur partout.\n• Croix, son, Paramètres : couleurs de la barre.\n\nLes sphères ne changent pas. Tu peux annuler avec Ctrl+Z.'))return;
+    setBusy(true);
+    try{
+      const base=project;
+      const result=await standardizeProjectIcons(base,theme);
+      setProject(()=>result.project);
+      onMessage('Visite standardisée sur la bibliothèque : barre et '+result.points+' point'+(result.points>1?'s':'')+' aux couleurs de la barre. Enregistre avec la disquette.');
+    }catch(error){onMessage(error instanceof Error?error.message:String(error));}
+    finally{setBusy(false);}
+  };
   return <section className="nv-bar-uniform" aria-label="Appliquer à toute la barre">
     <h4>Appliquer à toute la barre <small>({count} boutons)</small></h4>
     <div className="nv-bar-uniform-actions">
       <button type="button" disabled={busy} onClick={uniformSize}>Mêmes tailles<small>{size} px pour tous</small></button>
       <button type="button" disabled={busy} onClick={()=>void uniformFit()}>Icônes uniformes<small>taille + marges ajustées</small></button>
       <button type="button" disabled={busy||!selectedBar} title={selectedBar?undefined:'Choisis d’abord un bouton dans la liste ou dans la barre'} onClick={copyStyle}>Copier ce bouton à tous<small>{selectedBar?'« '+selectedBar.title+' » : taille, zoom, animation':'choisis d’abord un bouton'}</small></button>
+    </div>
+    <div className="nv-bar-uniform-actions">
+      <button type="button" disabled={busy} onClick={()=>void standardize()} title="Barre, points, croix, son et Paramètres : tout vient de la bibliothèque, aux couleurs de la barre">Tout standardiser (bibliothèque)<small>barre + points + croix : mêmes couleurs, sans pack importé</small></button>
     </div>
     <p className="nv-bar-uniform-label">Couleurs et style pour tous les boutons :</p>
     <div className="nv-skin-choices">{PRESET_PROPOSALS.map(p=><button type="button" key={p.name} onClick={()=>{onStyle(p.style);onMessage('Style « '+p.name+' » appliqué à toute la barre.');}}>
