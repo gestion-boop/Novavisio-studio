@@ -6,6 +6,13 @@ import {PRESET_PROPOSALS} from './skinPalette';
 import {ClientColorProposals} from './ClientSetupSteps';
 import {standardizeProjectIcons,type StandardTheme} from './standardizeIcons';
 import {confirmAsk} from './confirmDialog';
+import {recolorBarIcons,restoreBarImages,type BarIconColors} from './barRecolor';
+
+const ICON_COLOR_FIELDS:Array<{key:'button'|'buttonOutline'|'icon';label:string}>=[
+  {key:'button',label:'Fond'},
+  {key:'buttonOutline',label:'Contour'},
+  {key:'icon',label:'Pictogramme'},
+];
 
 type Props={
   project:StudioProject;
@@ -63,7 +70,24 @@ export function BarUniformPanel({project,selectedBar,setProject,onStyle,onMessag
     }catch(error){onMessage(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
   };
+  const recolor=(colors:BarIconColors)=>setProject(p=>recolorBarIcons(p,colors));
+  const restoreImages=()=>{
+    setProject(p=>restoreBarImages(p));
+    onMessage('Images du pack rétablies sur toute la barre.');
+  };
+  const usingImages=!project.barStyle.useBarGlyphs||project.bottomBar.some(b=>b.useCustomIcon===true);
   return <section className="nv-bar-uniform" aria-label="Appliquer à toute la barre">
+    <div className="nv-bar-recolor">
+      <h4>Couleur des icônes <small>(tous les boutons)</small></h4>
+      <div className="nv-bar-recolor-fields">
+        {ICON_COLOR_FIELDS.map(f=><label key={f.key} className="nv-bar-recolor-field">
+          <span>{f.label}</span>
+          <input type="color" aria-label={'Couleur des icônes : '+f.label.toLowerCase()} value={project.barStyle[f.key]} onChange={e=>recolor({[f.key]:e.target.value})}/>
+        </label>)}
+      </div>
+      {usingImages&&<small className="nv-bar-recolor-note">Choisir une couleur remplace les images du pack par les pictogrammes intégrés, sur toute la barre.</small>}
+      {project.bottomBar.some(b=>b.iconId)&&<button type="button" className="style-reset" onClick={restoreImages} disabled={!project.barStyle.useBarGlyphs}>↺ Revenir aux images du pack</button>}
+    </div>
     <h4>Appliquer à toute la barre <small>({count} boutons)</small></h4>
     <div className="nv-bar-uniform-actions">
       <button type="button" disabled={busy} onClick={uniformSize}>Mêmes tailles<small>{size} px pour tous</small></button>
