@@ -152,24 +152,25 @@ export function useVideo360(viewerRef:Ref<Viewer|null>,hostRef:Ref<HTMLDivElemen
     const video=document.createElement('video');videoRef.current=video;video.preload='auto';video.playsInline=true;video.muted=mutedRef.current||soundRef.current!=='on';video.volume=sceneVolume;video.loop=loop;
     let texture:VideoTexture|undefined,material:MeshBasicMaterial|undefined,original:Texture|null=null,raf=0,dead=false,failed=false,played=false,watchdog=0;   // played : la vidéo a réellement démarré ; avant, l'image fixe reste affichée (sinon écran noir en Édition)
     function restore(){if(material&&texture&&material.map===texture){material.map=original;material.needsUpdate=true}material=undefined;original=null}
-    function fail(message:string){console.warn('[Vidéo 360°] '+message);failed=true;video.pause();restore();texture?.dispose();texture=undefined;label.textContent=message;play.disabled=replay.disabled=true;try{viewer?.needsUpdate()}catch{}}
+    function fail(message:string){if(dead||failed)return;console.warn('[Vidéo 360°] '+message);failed=true;window.clearTimeout(watchdog);cancelAnimationFrame(raf);video.pause();restore();texture?.dispose();texture=undefined;video.onloadeddata=video.onerror=null;video.removeAttribute('src');video.load();label.textContent=message;play.disabled=replay.disabled=true;try{viewer?.needsUpdate()}catch{}}
     function draw(){
       if(dead||failed)return;
       if(loadedRef.current===scene.id&&video.readyState>=2&&played){
         const next=materialFor(viewer!);
+        let changed=false;
         if(next&&next.map!==texture){
           restore();original=next.map;material=next;
           if(!texture){texture=new VideoTexture(video);if(original){texture.colorSpace=original.colorSpace;texture.flipY=original.flipY;}}
-          next.map=texture;next.needsUpdate=true;
+          next.map=texture;next.needsUpdate=true;changed=true;
         }
-        if(!video.paused||material)try{viewer?.needsUpdate()}catch{}
+        if(changed||(!video.paused&&!video.ended&&!document.hidden))try{viewer?.needsUpdate()}catch{}
       }
       if(!dead&&!failed)raf=requestAnimationFrame(draw);
     }
     const update=()=>{play.textContent=video.paused?'▶ Lire 360°':'Ⅱ Pause';mute.textContent=mutedRef.current?'🔇 Vidéo sans son':video.muted?'🔇 Son':'🔊 Son';mute.disabled=mutedRef.current;mute.setAttribute('aria-pressed',String(!video.muted));};
     // Si la vidéo « joue » mais que le temps n'avance pas, on le dit au lieu de laisser une image figée sans explication.
     function watch(){window.clearTimeout(watchdog);const t0=video.currentTime;watchdog=window.setTimeout(()=>{if(dead||failed||video.paused)return;if(video.currentTime-t0<0.05)label.textContent='La vidéo ne démarre pas : codec ou résolution non pris en charge par ce navigateur (souvent H.265 ou 8K). Exporte en MP4 H.264, 4K (3840×1920).'},3500)}
-    async function start(){try{await video.play();label.textContent='Vidéo 360°';update();watch()}catch(err){label.textContent=err&&(err as {name?:string}).name==='NotAllowedError'?'Clique sur Lire pour démarrer.':videoErrorMessage(video);update()}}
+    async function start(){if(dead||failed)return;try{await video.play();if(dead||failed)return;label.textContent='Vidéo 360°';update();watch()}catch(err){if(dead||failed)return;label.textContent=err&&(err as {name?:string}).name==='NotAllowedError'?'Clique sur Lire pour démarrer.':videoErrorMessage(video);update()}}
     play.onclick=()=>{if(video.paused)void start();else video.pause()};
     replay.onclick=()=>{try{video.currentTime=0;void start()}catch{}};
     mute.onclick=()=>{if(mutedRef.current)return;const choice=video.muted?'on':'off';setSound(choice);video.muted=choice!=='on';update()};
