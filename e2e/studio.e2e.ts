@@ -76,6 +76,8 @@ test('récupère un projet importé et modifié après perte du réseau et ferme
 });
 
 test('reprend le brouillon Cloud sans écraser une version distante plus récente',async({page,context})=>{
+  // L'écrasement automatique est le réglage par défaut : ce test vérifie le mode prudent (case décochée).
+  await page.addInitScript(()=>localStorage.setItem('nvstudio-always-overwrite','0'));
   await page.goto('/visitor.html');
   const image=await panorama(page);
   const name='Brouillon client';
