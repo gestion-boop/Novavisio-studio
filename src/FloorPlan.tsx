@@ -431,7 +431,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
       </aside>
     </div>}
   </div>;
-  return <div className="nv-plan-editor">
+  return <div className="nv-plan-editor nv-plan-premium">
     <p>Ajoute autant de plans que nécessaire : RDC, étage, extérieur, dépendance. Chaque plan possède ses propres points panoramiques.</p>
     <input ref={fileInput} hidden type="file" accept="image/png,image/jpeg,image/webp"
       disabled={busy} onChange={async event=>{
@@ -456,7 +456,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
         finally{importing.current=false;setBusy(false);}
       }}/>
     <div className="nv-plans-editor-actions">
-      <button type="button" disabled={busy} onClick={()=>selectFile('append')}>
+      <button type="button" className="primary" disabled={busy} onClick={()=>selectFile('append')}>
         {busy?'Importation…':'+ Ajouter des plans (PNG, JPG, WebP)'}
       </button>
       {plan&&<button type="button" disabled={busy} onClick={()=>selectFile('replace')}>Remplacer l’image du plan sélectionné</button>}
@@ -490,9 +490,9 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
       <div className="nv-plans-editor-actions">
         <button type="button" onClick={()=>reorder(-1)} disabled={index===0}>↑ Monter le plan</button>
         <button type="button" onClick={()=>reorder(1)} disabled={index===plans.length-1}>↓ Descendre le plan</button>
-        <button type="button" onClick={removePlan}>Supprimer ce plan</button>
+        <button type="button" className="nv-plan-delete" onClick={removePlan}>Supprimer ce plan</button>
       </div>
-      <button type="button" onClick={()=>setExpanded(true)}><Maximize2 size={16}/> Ouvrir le plan et positionner les panoramas</button>
+      <button type="button" className="primary nv-plan-open-workspace" onClick={()=>setExpanded(true)}><Maximize2 size={16}/> Ouvrir le plan et positionner les panoramas</button>
       {expanded?<PlanModal wide title={'Plan et panoramas · '+(plan.name||'Plan '+(index+1))}
         onEscape={previewId?()=>setPreviewId(null):undefined} onClose={()=>{setExpanded(false);setPreviewId(null);}}>
         <div className="nv-plan-expanded-editor">{controls}</div>
@@ -500,7 +500,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
       <div className="nv-plan-editor-actions">
         {!hasPlanButton&&<button type="button" onClick={onAddButton}>＋ Ajouter le bouton Plan à la visite</button>}
         {hasPlanButton&&<small>✓ Le bouton Plan est configuré dans la barre de la visite.</small>}
-        <button type="button" onClick={onPreview}>Tester la galerie de plans dans la visite</button>
+        <button type="button" onClick={onPreview}><Eye size={16}/> Tester la galerie de plans dans la visite</button>
       </div>
     </>}
   </div>;
