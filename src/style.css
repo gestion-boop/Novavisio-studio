@@ -6494,3 +6494,16 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-media-premium .nv-medialib-list li{border:1px solid #315360;border-radius:11px;background:#173642}
 .nv-media-premium .nv-medialib-thumb{border-radius:8px;background:#254354;overflow:hidden;color:#9bcaff}
 .nv-media-premium .nv-medialib-actions button.is-primary{background:#245b8a;border-color:#72b8ff}
+
+
+/* Music editor: shared premium module heading and audio controls. */
+.nv-music-premium .nv-module-heading-icon{background:linear-gradient(145deg,#ffffff35,transparent 60%),#c35d8d}
+.nv-music-premium .nv-module-stats b{color:#f2a3cc}
+.nv-music-premium .nv-music-import{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;border:1px dashed #c35d8d;border-radius:12px;background:#30283e;color:#f4d7e8}
+.nv-music-premium .music-track-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid #594060;border-radius:10px;background:#30283e}
+.nv-music-premium .music-track-title strong{overflow-wrap:anywhere}
+.nv-music-premium .music-scene-check{display:flex;align-items:center;gap:9px;border:1px solid #315360;border-radius:8px;padding:8px;background:#173642}
+.nv-music-premium .music-scene-check:has(input:checked){border-color:#c35d8d;background:#342a40}
+.nv-music-premium input[type=checkbox],.nv-music-premium input[type=range]{accent-color:#c35d8d}
+.nv-music-premium .nv-music-bulk{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.nv-music-premium .nv-music-bulk button{border:1px solid #594060;border-radius:8px;background:#30283e;color:#f4d7e8;padding:8px}
