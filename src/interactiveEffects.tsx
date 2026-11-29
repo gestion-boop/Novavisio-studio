@@ -6,6 +6,10 @@ export function effectVars(e:InteractiveEffect,id=''):Record<string,string>{
   const delay=[...id].reduce((n,c)=>(n*31+c.charCodeAt(0))%1000,0)/1000*e.duration;
   return {'--nv-fx-duration':e.duration+'s','--nv-fx-delay':-delay+'s','--nv-fx-color':e.color,'--nv-fx-strength':String(e.intensity/100),'--nv-fx-rise':(e.intensity*.15)+'px','--nv-fx-scale':String(1+e.intensity*.003),'--nv-fx-glow':(e.intensity*.25)+'px'};
 }
+export function fingerHtml(e:InteractiveEffect,id=''):string{
+  const vars=Object.entries({...effectVars(e,id),'--nv-finger-color':e.fingerColor??'#ffffff','--nv-finger-depth':String(1+e.intensity*.006)}).map(([k,v])=>k+':'+v).join(';');
+  return '<span class="nv-poster-finger nv-finger-'+(e.fingerMotion??'depth')+'" style="'+vars+'"><svg viewBox="0 0 48 52" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M15 29V8a5 5 0 0 1 10 0v16a4.5 4.5 0 0 1 9 0v3a4.5 4.5 0 0 1 9 0v7c0 10-6 16-16 16h-4c-6 0-10-3-14-8L3 34a5 5 0 0 1 8-6l4 5z" fill="var(--nv-finger-color,#fff)" stroke="var(--nv-fx-color,#e6c17c)" stroke-width="1.2" stroke-linejoin="round"/></svg></span>';
+}
 export function effectHtml(h:Hotspot,content:string):string{
   const e=h.interactiveEffect;
   if(!validInteractiveEffect(e)||e.kind==='none'||!e.intensity)return content;
@@ -19,11 +23,12 @@ export function InteractiveEffectsPanel({point,onChange,onApplyAll}:{point:Hotsp
   const fixed=(point.type==='image'||point.type==='video')&&point.mediaDisplay!=='popup';
   return <div className="nv-fx-settings">
     <label>Animation<select value={point.interactiveEffect?.kind??'legacy'} onChange={ev=>{const kind=ev.target.value;if(kind==='legacy')onChange(undefined);else patch({kind:kind as InteractiveEffect['kind']});}}><option value="legacy">Réglage historique</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    <div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?'PHOTO':point.sphere?'360°':'ⓘ'}</span></span></div>
+    {fixed&&point.type==='image'&&e.kind==='dot'?<div className="nv-fx-demo nv-finger-demo" dangerouslySetInnerHTML={{__html:fingerHtml(e,point.id)}}/>:<div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?'PHOTO':point.sphere?'360°':'ⓘ'}</span></span></div>}
     <small>{fixed||point.sphere?'Aperçu du signal : ancrage 360° fixe.':'Aperçu de l’animation de l’icône.'}</small>
     <label>Durée : {e.duration} s<input type="range" min={1} max={10} step={.5} value={e.duration} onChange={ev=>patch({duration:Number(ev.target.value)})}/></label>
     <label>Intensité : {e.intensity} %<input type="range" min={0} max={100} step={5} value={e.intensity} onChange={ev=>patch({intensity:Number(ev.target.value)})}/></label>
-    <label>Couleur<input type="color" value={e.color} onChange={ev=>patch({color:ev.target.value})}/></label>
+    <label>{fixed&&point.type==='image'&&e.kind==='dot'?'Couleur du halo':'Couleur'}<input type="color" value={e.color} onChange={ev=>patch({color:ev.target.value})}/></label>
+    {fixed&&point.type==='image'&&e.kind==='dot'&&<><label>Couleur du doigt<input type="color" value={e.fingerColor??'#ffffff'} onChange={ev=>patch({fingerColor:ev.target.value})}/></label><label>Mouvement<select value={e.fingerMotion??'depth'} onChange={ev=>patch({fingerMotion:ev.target.value as InteractiveEffect['fingerMotion']})}><option value="depth">Avant / arrière</option><option value="vertical">Haut / bas</option><option value="both">Combiné</option></select></label></>}
     <button type="button" onClick={()=>onChange({...e})}>Appliquer au point</button>
     <label className="toggle-row"><input type="checkbox" checked={all} onChange={ev=>setAll(ev.target.checked)}/> Appliquer aux points du même type</label>
     {all&&<button type="button" onClick={()=>onApplyAll(e)}>Appliquer à toute la visite (même type)</button>}
