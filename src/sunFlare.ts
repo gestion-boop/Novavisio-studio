@@ -51,7 +51,7 @@ export function createSunFlare(viewer:Viewer):SunFlareHandle{
       rays.style.display=type==='rays'?'block':'none';rays.style.width=rays.style.height='512px';
       rays.style.background='repeating-conic-gradient(from '+(f.orientation??0)+'deg,'+hex(.85)+' 0deg 1.2deg,transparent 1.2deg '+360/n+'deg)';
       rays.style.maskImage='radial-gradient(circle,#000 0%,#000 14%,transparent 70%)';
-      ghosts.forEach((g,i)=>{g.style.display=type==='lens'?'block':'none';g.style.width=g.style.height='128px';g.style.borderRadius='50%';g.style.background='radial-gradient(circle,transparent 20%, '+hex(.55)+' 72%, transparent 100%)';});
+      ghosts.forEach(g=>{g.style.display=type==='lens'?'block':'none';g.style.width=g.style.height='128px';g.style.borderRadius='50%';g.style.background='radial-gradient(circle,transparent 20%, '+hex(.55)+' 72%, transparent 100%)';});
     }
     halo.style.opacity=String(a);halo.style.transformOrigin='0 0';halo.style.transform='translate3d('+(x-diameter/2)+'px,'+(y-diameter/2)+'px,0) scale('+diameter/512+')';
     rays.style.opacity=String(a*.9);rays.style.transformOrigin='0 0';rays.style.transform='translate3d('+(x-len)+'px,'+(y-len)+'px,0) scale('+len*2/512+')';
