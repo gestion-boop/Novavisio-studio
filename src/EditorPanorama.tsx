@@ -149,9 +149,12 @@ export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,sel
 /** Lightweight, read-only spherical preview for a hovered gallery entry.
  * Only one instance exists, and it never changes the editor's active scene.
  */
-export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation}:{scene:Scene;thumb?:string;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
+export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGrade=false}:{scene:Scene;thumb?:string;liveGrade?:boolean;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
   const host=useRef<HTMLDivElement>(null);
   const [ready,setReady]=useState(false);
+  const liveGradeRef=useRef<GradeHandle|null>(null);
+  const currentGrade=useRef(scene.grade);currentGrade.current=scene.grade;
+  useEffect(()=>{liveGradeRef.current?.set(scene.grade??null);},[scene.grade]);
   const orientationRef=useRef(onOrientation);orientationRef.current=onOrientation;
   useEffect(()=>{
     setReady(false);
@@ -171,13 +174,14 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation}:{scene
         minFov:PANORAMA_MIN_FOV,maxFov:PANORAMA_MAX_FOV,
         fisheye:false,loadingTxt:'',
       });
+      if(liveGrade){liveGradeRef.current=installPhotoGrade(instance);liveGradeRef.current.set(currentGrade.current??null);}
       const report=()=>{if(alive&&instance)orientationRef.current?.({yaw:instance.getPosition().yaw,pitch:instance.getPosition().pitch,zoom:instance.getZoomLevel()});};
       instance.addEventListener('ready',()=>{if(alive){setReady(true);report();}});
       instance.addEventListener('position-updated',report);
       instance.addEventListener('zoom-updated',report);
     }catch{/* A thumbnail fallback stays visible if WebGL cannot load. */}
-    return ()=>{alive=false;instance?.destroy();};
-  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel]);
+    return ()=>{alive=false;liveGradeRef.current=null;instance?.destroy();};
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade]);
   return <div className="nv-hover-preview-media">
     {thumb&&<img className={'nv-hover-preview-thumb'+(ready?' is-loaded':'')} src={thumb} alt="" draggable={false}/>}
     <div ref={host} className="nv-hover-preview-viewer" aria-label={'Vue 360° de '+scene.name}/>
