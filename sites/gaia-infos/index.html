@@ -128,7 +128,6 @@ h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(217
 #lb img{max-width:92vw;max-height:80vh;border-radius:10px;box-shadow:0 10px 40px #000}
 #lb p{margin-top:12px;font-family:'Cormorant Garamond',serif;font-size:20px}
 #lb button{position:absolute;background:rgba(244,239,232,.1);border:0;color:#fff;width:48px;height:48px;border-radius:50%;font-size:24px;cursor:pointer}
-#lbp{left:12px;top:50%}#lbn{right:12px;top:50%}
 
 .kick{display:block;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--cuivre);margin-bottom:6px}
 /* ---------- ÉCRAN D'ORDINATEUR ---------- */
@@ -200,7 +199,7 @@ h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(217
 #lb img{position:relative;max-width:94vw;max-height:82vh;border-radius:14px;box-shadow:0 20px 70px rgba(0,0,0,.7);cursor:default}
 #lb p{position:relative;font-size:24px;text-shadow:0 2px 14px rgba(0,0,0,.8)}
 #lb button{background:rgba(12,9,8,.45);backdrop-filter:blur(6px);border:1px solid rgba(244,239,232,.25)}
-@media(max-width:560px){.gal{grid-template-columns:1fr}.flambaimg{grid-template-columns:1fr}.fi{height:240px}#lbp,#lbn{top:auto;bottom:18px}}
+@media(max-width:560px){.gal{grid-template-columns:1fr}.flambaimg{grid-template-columns:1fr}.fi{height:240px}}
 
 @media(min-width:1000px){
  .gal{grid-template-columns:repeat(4,1fr);gap:clamp(18px,1.4vw,30px)}
@@ -210,6 +209,13 @@ h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(217
  .mlist li{font-size:clamp(19px,1.45vw,28px);padding-left:1.4em}
  .mlist li::before{width:.38em;height:.38em;margin-top:-.19em}
 }
+/* visionneuse : flèches collées à la photo, croix en haut au milieu */
+.lbw{position:relative;display:inline-flex;max-width:94vw}
+#lb .lbw img{display:block;max-width:94vw;max-height:78vh}
+#lbp,#lbn{position:absolute;top:50%;translate:0 -50%;width:48px;height:48px;border-radius:50%;font-size:26px;line-height:1;cursor:pointer;color:#fff;z-index:2}
+#lbp{left:-60px}#lbn{right:-60px}
+#lbx{position:absolute;top:14px;left:50%;translate:-50% 0;width:48px;height:48px;border-radius:50%;font-size:28px;line-height:1;cursor:pointer;color:#fff;z-index:3}
+@media(max-width:1100px){#lbp{left:8px}#lbn{right:8px}}
 </style>
 </head>
 <body>
@@ -324,7 +330,7 @@ h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(217
   </section>
  </div>
 </div>
-<div id="lb"><button id="lbp">‹</button><img alt=""><p></p><button id="lbn">›</button></div>
+<div id="lb"><button id="lbx" aria-label="Fermer">×</button><div class="lbw"><button id="lbp" aria-label="Précédent">‹</button><img alt=""><button id="lbn" aria-label="Suivant">›</button></div><p></p></div>
 
 <script>
 /* intro : texte lettre par lettre */
@@ -341,7 +347,7 @@ const show=i=>{cur=(i+ph.length)%ph.length;li.src=ph[cur].src;lb.style.setProper
 document.querySelectorAll('.ph').forEach((f,i)=>f.onclick=()=>show(i));
 document.querySelectorAll('.flambaimg img').forEach(im=>im.onclick=()=>{li.src=im.src;lb.style.setProperty('--im','url('+im.src+')');lt.textContent='Le flambadou';lb.classList.add('on')});
 let tx=0;lb.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});lb.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60){e.preventDefault();show(cur+(d<0?1:-1))}});
-lbp.onclick=e=>{e.stopPropagation();show(cur-1)};lbn.onclick=e=>{e.stopPropagation();show(cur+1)};
+lbx.onclick=()=>lb.classList.remove('on');lbp.onclick=e=>{e.stopPropagation();show(cur-1)};lbn.onclick=e=>{e.stopPropagation();show(cur+1)};
 lb.onclick=e=>{if(e.target.closest('#lbp,#lbn'))return;lb.classList.remove('on')};
 addEventListener('keydown',e=>{if(!lb.classList.contains('on'))return;if(e.key==='Escape')lb.classList.remove('on');if(e.key==='ArrowRight')show(cur+1);if(e.key==='ArrowLeft')show(cur-1)});
 /* onglets carte */
