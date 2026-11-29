@@ -6379,3 +6379,12 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-points-module .nv-point-row>button:disabled{opacity:.45;cursor:not-allowed}
 .nv-points-module .nv-points-summary{display:grid;gap:8px;padding-top:12px;margin-top:14px;border-top:1px solid #315465}
 .nv-points-module .nv-more{margin-top:10px}
+
+
+/* Unified editor dock — horizontal, scrollable on smaller workspaces. */
+.nv-studio-pro .nv-dock{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.nv-studio-pro .nv-dock-row{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:6px;width:max-content;max-width:none;margin-inline:auto}
+.nv-studio-pro .nv-dock-row .nv-dock-btn{flex:0 0 auto;white-space:nowrap}
+.nv-studio-pro .nv-dock-module .nv-dock-icon{color:#8ed4d6;background:#204454;border:1px solid #376273}
+.nv-studio-pro .nv-dock-module.is-active{border-color:#49c9bd;background:#164d51}
+.nv-studio-pro .nv-tool-panel .nv-point-row{margin-block:7px}
