@@ -1,3 +1,5 @@
+import {useEffect,useRef,useState} from 'react';
+import {mountSpherePreview} from './sphereLayer';
 import type {Scene,StudioProject} from './storage';
 import {barUsesIconImage} from './storage';
 import {BarGlyph} from './EditorPanorama';
@@ -7,12 +9,20 @@ import {pick} from './i18n';
  * Aperçu en direct de la grande fenêtre de réglages : vue d'ensemble du panorama (tous les points à leur place)
  * et barre du bas telle que la verra le visiteur. L'élément en cours de modification est entouré en jaune.
  */
-export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId,onSelectBar,onSelectPoint}:{project:StudioProject;scene?:Scene;thumb?:string;selectedBarId?:string;selectedPointId?:string;onSelectBar?:(id:string)=>void;onSelectPoint?:(id:string)=>void}){
+export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId,onSelectBar,onSelectPoint,section,sphereThumb}:{project:StudioProject;scene?:Scene;thumb?:string;selectedBarId?:string;selectedPointId?:string;onSelectBar?:(id:string)=>void;onSelectPoint?:(id:string)=>void;section?:string;sphereThumb?:string}){
   const bar=project.bottomBar??[];
   const night=false;
   const points=(scene?.hotspots??[]).filter(h=>h.type!=='navigation'||true);
   const selectedBar=bar.find(b=>b.id===selectedBarId);
   const selectedPoint=points.find(h=>h.id===selectedPointId);
+  const [state,setState]=useState<'normal'|'hover'|'pressed'>('normal');
+  const host=useRef<HTMLDivElement>(null);
+  const [webglError,setWebglError]=useState(false);
+  const data=useRef({size:90,rim:'#9fe3ff',glow:7,zoom:25,hover:false,pressed:false});
+  data.current={size:selectedPoint?.iconSize??90,rim:selectedPoint?.sphereRimColor??'#9fe3ff',glow:selectedPoint?.sphereRimIntensity??7,zoom:selectedPoint?.sphereZoom??25,hover:state!=='normal',pressed:state==='pressed'};
+  const showSphere=section==='spheres'&&!!selectedPoint?.sphere;
+  useEffect(()=>{if(!showSphere||!host.current)return;setWebglError(false);try{return mountSpherePreview(host.current,()=>data.current,sphereThumb);}catch{setWebglError(true);}},[showSphere,sphereThumb,selectedPoint?.id]);
+  const pack=(ids:(string|undefined)[],fallback:string)=>{const id=state==='pressed'?ids[2]??ids[1]??ids[0]:state==='hover'?ids[1]??ids[0]:ids[0];const src=project.icons.find(i=>i.id===id)?.dataUrl;return src?<img src={src} alt="" style={{width:72,height:72,objectFit:'contain'}}/>:<BarGlyph name={fallback}/>;};
   const caption=selectedBar?'Bouton « '+pick(selectedBar.title,selectedBar.titleTranslations,'fr')+' » entouré en jaune.'
     :selectedPoint?'Point « '+(selectedPoint.title||selectedPoint.type)+' » entouré en jaune.'
     :'Le bouton ou le point que tu modifies est entouré en jaune.';
@@ -26,6 +36,15 @@ export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId
       })}
     </div>
     <div className="nv-sp-screen">
+      {section&&<div style={{position:'absolute',inset:'12px 10px 90px',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:10,overflow:'hidden'}}>
+        {section==='spheres'?<><strong>Sphère de navigation</strong>{showSphere?<div ref={host} style={{width:'100%',height:200,minHeight:100,flex:'0 1 200px'}}/>:<small>Sélectionne une sphère 3D.</small>}{webglError&&<small>WebGL indisponible sur cet appareil.</small>}{selectedPoint&&<small>{selectedPoint.iconSize??90} px · Contour {selectedPoint.sphereRimIntensity??7}%</small>}</>:
+        section==='sound'?<><strong>Choix du son</strong><div style={{display:'flex',gap:12}}>{pack([project.soundOnIconId,project.soundOnHoverIconId,project.soundOnPressedIconId],'volume2')}{pack([project.soundOffIconId,project.soundOffHoverIconId,project.soundOffPressedIconId],'volumeX')}</div></>:
+        section==='settings'?<><strong>Paramètres</strong>{pack([project.settingsIconId,project.settingsHoverIconId,project.settingsPressedIconId],'settings')}</>:
+        section==='close'?<><strong>Croix de fermeture</strong>{pack([project.closeIconId,project.closeIconHoverId,project.closeIconPressedId],'x')}</>:
+        selectedBar?<><strong>{selectedBar.title}</strong>{pack([selectedBar.iconId,selectedBar.hoverIconId,selectedBar.pressedIconId],selectedBar.builtinIcon??'info')}</>:
+        selectedPoint?<><strong>{selectedPoint.title}</strong>{pack([selectedPoint.iconId,selectedPoint.hoverIconId,selectedPoint.pressedIconId],'info')}</>:<small>Choisis une icône à personnaliser.</small>}
+        <div style={{display:'flex',gap:4,flexWrap:'wrap',justifyContent:'center'}}>{(['normal','hover','pressed'] as const).map(k=><button key={k} type="button" aria-pressed={state===k} className={state===k?'primary':'tool'} onClick={()=>setState(k)}>{k==='normal'?'Normal':k==='hover'?'Survol':'Pressé'}</button>)}</div>
+      </div>}
       <div className="nv-sp-bar" aria-label="Boutons de la barre">
         {bar.length===0&&<span className="nv-sp-empty">Aucun bouton dans la barre</span>}
         {bar.map(item=>{
