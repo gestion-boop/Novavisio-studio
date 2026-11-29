@@ -22,6 +22,6 @@ Ces règles s'appliquent à toutes les sessions et à toutes les visites virtuel
 - Sélection à la télécommande : cadre VERT (couleur par défaut) autour de ce que vise le rayon ou le joystick, avant d'appuyer sur la gâchette (panoramas, galeries photo, icônes, plans). Les numéros du plan visés s'avancent en relief. Constante `SELECT_COLOR` dans `src/vr.ts`.
 
 ## Git et déploiement
-- Pousser chaque changement sur `main` et sur la branche de travail `claude/gallant-davinci-3j0crn`.
+- Pousser chaque changement UNIQUEMENT sur `main` (décision du 29/11 : plus de branche de travail `claude/...`, jusqu'à nouvel ordre de l'utilisateur).
 - Après chaque push sur `main`, l'action GitHub `.github/workflows/build.yml` lance les tests, le build puis déploie la production sur Vercel (`scripts/deploy-vercel.mjs`, projet `prj_DoDglHb9ubtymhaxvSMNr8pHOTSa`), en 2 à 4 minutes. NE PAS lancer de déploiement manuel en plus : il double le déploiement et consomme le quota de 100 par jour. Vérifier avec `list_deployments` que le déploiement du commit apparaît puis passe à READY ; ne déployer à la main que si l'action a échoué ou n'apparaît pas.
 - Avant de pousser : `npx tsc --noEmit -p .` et `npx vitest run` (tous les tests doivent passer).
