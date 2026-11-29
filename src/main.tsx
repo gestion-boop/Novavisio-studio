@@ -65,7 +65,7 @@ import {IconStateVisual,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
 import {ContinuousMusic} from './continuousMusic';
 import {settingsGlyphs} from './settingsGlyph';
 import {GlossyPackMaker,BAR_CHOICES} from './GlossyPackMaker';
-import {harmonizeWithBar} from './glossyThemes';
+import {harmonizeWithBar,applyMiozaGlossy} from './glossyThemes';
 const VrMenuEditor=lazyNamed(()=>import('./VrMenuEditor'),'VrMenuEditor');
 import {SceneRoomNameOptions,SpaceRoomNameOptions} from './RoomNameOptions';
 import {glossyBarPacks,glyphPng} from './barGlossy';
@@ -563,7 +563,7 @@ function App(){
   const stateTarget=useRef<((id:string|undefined)=>void)|null>(null);
   const [libraryFor,setLibraryFor]=useState<string|null>(null);
   const [iconDraft,setIconDraft]=useState<import('./generalIconDesign').GeneralIconDesign|null>(null);
-  const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'|'spheres'>('general');
+  const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'|'spheres'|'glossy'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
   const sceneThumbs=useSceneThumbs(project.scenes);
   const sortBusy=useRef(false);
@@ -1510,7 +1510,7 @@ function App(){
   }
   function editSettingsButton(){
     const open=()=>{
-      leaveTools();setSettingsOpen(false);setPanel('settings');setRightHidden(false);
+      leaveTools();setSettingsOpen(false);setPanel('icons');setIconSection('settings');setLibraryFor(null);setRightHidden(false);
       setSelectedId('');setSelectedBarId('');setMode(null);
     };
     if(creationFullscreen)runFromFullscreen('settings',open);else open();
@@ -5047,7 +5047,7 @@ function App(){
           </div>}
           {videoZoom && <VideoPopup hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
           {active&&!introVisible&&<div className="nv-visitor-settings">
-            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn'+(settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?'Paramètres : plan, son et langue':'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
+            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?'Paramètres : plan, son et langue':'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
             {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label="Paramètres">
               <strong>{ui('sound',visitorLang)}</strong>
               <div className="nv-vs-row">
@@ -5114,6 +5114,7 @@ function App(){
         <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Revenir à l’ancienne colonne étroite':'Ouvrir en grande fenêtre'}>{wideSheet?'Colonne étroite':'Grande fenêtre'}</button><button type="button" onClick={()=>{setRightHidden(true);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
         {panel==='icons'?<nav className="nv-right-tabs" aria-label="Rubriques des icônes">
           <button type="button" className={iconSection==='general'?'is-active':''} onClick={()=>{setIconSection('general');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><LayoutGrid size={17} style={{flexShrink:0}}/>Bibliothèque générale</span></button>
+          <button type="button" className={iconSection==='glossy'?'is-active':''} onClick={()=>{setIconSection('glossy');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}>Thèmes Glossy</button>
           <button type="button" className={iconSection==='packs'?'is-active':''} onClick={()=>{setIconSection('packs');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Star size={17} style={{flexShrink:0}}/>Mes icônes</span></button>
           <button type="button" className={iconSection==='bar'?'is-active':''} onClick={()=>{setIconSection('bar');setSelectedId('');setLibraryFor(null);if(!selectedBarId)setSelectedBarId(project.bottomBar[0]?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><PanelBottom size={17} style={{flexShrink:0}}/>Icônes de la barre</span></button>
           <button type="button" className={iconSection==='points'?'is-active':''} onClick={()=>{setIconSection('points');setSelectedBarId('');setLibraryFor(null);if(!selectedId)setSelectedId(active?.hotspots[0]?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><PinIcon size={17} style={{flexShrink:0}}/>Icônes des points</span></button>
@@ -6143,6 +6144,7 @@ function App(){
           <div className="section-title">ICÔNES <span className="counter">{project.icons.length}</span></div>
           <p className="hint">{libraryFor?.startsWith('global-close')?'Cible : croix de fermeture':selectedBar?'Cible : bouton « '+selectedBar.title+' »':selected?'Cible : point « '+selected.title+' »':'Bibliothèque du projet · aucune cible sélectionnée'}</p>
           {(selectedBar||selected||libraryFor)&&<button type="button" className="tool" onClick={()=>{setSelectedBarId('');setSelectedId('');setLibraryFor(null);}}>Bibliothèque sans cible</button>}
+          {iconSection==='glossy'&&<div className="nv-close-config-box"><div className="section-title">GLOSSY MIOZA</div><p>Style rond brillant, trois états et couleurs du projet. Les anciens PNG restent dans la bibliothèque. Les actions et destinations restent inchangées.</p><button type="button" className="primary" onClick={async()=>{if(!await confirmAsk('Appliquer le modèle Glossy Mioza à la barre, au son et aux paramètres de ce projet ? Les anciens packs seront conservés.'))return;try{const next=await applyMiozaGlossy(project,{button:effectiveBar.button,buttonOutline:effectiveBar.buttonOutline,icon:effectiveBar.icon});setProject(next);setStatus('Glossy Mioza appliqué. Vérifie le rendu puis sauvegarde.');}catch(e){setStatus(String(e));}}}>Appliquer Glossy Mioza aux couleurs du projet</button></div>}
           {iconSection==='spheres'&&<div className="nv-close-config-box">
             <div className="section-title">SPHÈRES DE NAVIGATION</div>
             <label>Panorama<select value={activeId} onChange={e=>{const id=e.target.value;setActiveId(id);setSelectedId(project.scenes.find(sc=>sc.id===id)?.hotspots.find(h=>h.type==='navigation'&&h.sphere)?.id??project.scenes.find(sc=>sc.id===id)?.hotspots.find(h=>h.type==='navigation')?.id??'');}}>{project.scenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select></label>
