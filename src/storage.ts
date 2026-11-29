@@ -171,7 +171,8 @@ export const validateFrameCorners = (corners:unknown):corners is FrameCorners =>
   });
 };
 /** Reflet de soleil d'un panorama : position du soleil (degrés), intensité 0–1, longueur des rayons (px), orientation (degrés), nombre de rayons. */
-export type SunFlare = {yaw:number;pitch:number;intensity:number;length:number;orientation:number;rays:number};
+export type SunFlareEffect='rays'|'halo'|'bloom'|'lens'|'gold'|'spot';
+export type SunFlare = {yaw:number;pitch:number;intensity:number;length:number;orientation:number;rays:number;effect?:SunFlareEffect;color?:string};
 export type Scene = {
   id:string;name:string;
   kind?:'video360';video360DataUrl?:string;video360Url?:string;video360Autoplay?:boolean;video360Loop?:boolean;/** Son de la vidéo coupé pour laisser la musique en avant ; volume de la vidéo (0–100 %) quand le son est actif. */video360Muted?:boolean;video360Volume?:number;
