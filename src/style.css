@@ -6418,3 +6418,8 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-studio-pro .nv-dock-slot:hover .nv-dock-gear,.nv-studio-pro .nv-dock-slot:focus-within .nv-dock-gear{opacity:1;pointer-events:auto}
 .nv-studio-pro .nv-dock-gear:hover,.nv-studio-pro .nv-dock-gear:focus-visible{background:#28717a;outline:1px solid #8de7e2}
 @media(hover:none){.nv-studio-pro .nv-dock-row .nv-dock-gear{opacity:1;pointer-events:auto}}
+
+/* Six creation actions centered independently of configuration tools */
+.nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row{width:100%;max-width:690px;min-width:0;justify-content:center;margin:0 auto;gap:clamp(4px,1vw,18px)}
+.nv-studio-pro .nv-dock-creation-only .nv-dock-row .nv-dock-btn,.nv-studio-pro .nv-dock-creation-only .nv-dock-row .nv-dock-slot{max-width:100px}
+.nv-studio-pro .mode-switch-group .nv-v3-grid-btn{width:auto;min-width:44px;padding-inline:10px;gap:6px}
