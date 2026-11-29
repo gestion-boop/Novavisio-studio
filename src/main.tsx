@@ -1121,6 +1121,7 @@ function App(){
   ];
   // Ordre des outils dans la fenêtre « quatre carrés » : réglable par glisser-déposer, mémorisé sur cet ordinateur.
   const TOOL_KEYS=['settings','plan','spaces','panoramas','points','bar','icons','skins','agents','vrmenu','intro','elements','medialib','music','client','notes','comments'];
+  const [customToolsOrder,setCustomToolsOrder]=useState(false);
   const [toolOrder,setToolOrder]=useState<string[]>(()=>{
     try{
       const saved=JSON.parse(localStorage.getItem('nvstudio-tools-order')||'[]') as unknown;
@@ -1135,20 +1136,20 @@ function App(){
     const ic=22;
     if(key==='spaces')return {label:'Espaces',icon:<Layers size={ic}/>,tone:'#4f7cff',active:spacesDrawerOpen,badge:(project.spaces?.length??0)+1,
       run:()=>{leaveTools();setSpacesDrawerOpen(open=>!open);}};
-    if(key==='plan')return {label:'Plan',icon:<MapIcon size={ic}/>,tone:'#20b2aa',active:!rightHidden&&panel==='plan',badge:plansInSpace(project,(project.spaces??[]).find(sp=>sp.id===activeSpaceId)??null).length||undefined,
+    if(key==='plan')return {label:'Plans',icon:<MapIcon size={ic}/>,tone:'#299b71',active:!rightHidden&&panel==='plan',badge:plansInSpace(project,(project.spaces??[]).find(sp=>sp.id===activeSpaceId)??null).length||undefined,
       run:()=>toggleToolPanel('plan' as PanelTab)};
     // Même accès que « Skins » dans le menu principal : choix des thèmes glossy et des modèles.
     if(key==='skins')return {label:'Skins',icon:<Palette size={ic}/>,tone:'#2fbf8f',active:skinsOpen,run:()=>{leaveTools();setSkinsOpen(true);}};
     // Annuaire des agents immobiliers (nom, téléphone, lien Info, intro) proposés à la création d'une visite.
     if(key==='agents')return {label:'Agents immobiliers',icon:<UserRound size={ic}/>,tone:'#d98cff',active:agentsOpen,run:()=>{leaveTools();setAgentsOpen(true);}};
     // Interface jaune du casque : boutons et actions, enregistrés avec la visite.
-    if(key==='vrmenu')return {label:'Vue casque',icon:<Eye size={ic}/>,tone:'#e1a525',active:vrMenuOpen,run:()=>{leaveTools();setVrMenuOpen(true);}};
+    if(key==='vrmenu')return {label:'Casque VR',icon:<Eye size={ic}/>,tone:'#d4a12c',active:vrMenuOpen,run:()=>{leaveTools();setVrMenuOpen(true);}};
     if(key==='notes')return {label:'Notes',icon:<StickyNote size={ic}/>,tone:'#e3b341',active:false,run:()=>{leaveTools();setRightHidden(true);setNotesOpen(true);}};
     if(key==='comments')return {label:'Commentaires',icon:<MessageSquarePlus size={ic}/>,tone:'#ff9f43',active:false,badge:(project.comments??[]).filter(c=>!c.done).length||undefined,run:()=>{leaveTools();setRightHidden(true);setCommentsOpen(true);}};
     const option=toolOptions.find(item=>item.key===key);
     if(!option)return null;
     const look:Record<string,{icon:ReactNode;tone:string}>={
-      settings:{icon:<SettingsIcon size={ic}/>,tone:'#637e95'},plan:{icon:<MapIcon size={ic}/>,tone:'#299b71'},panoramas:{icon:<Globe size={ic}/>,tone:'#189dc0'},points:{icon:<PinIcon size={ic}/>,tone:'#2fbf8f'},bar:{icon:<PanelBottom size={ic}/>,tone:'#a468f0'},
+      settings:{icon:<SettingsIcon size={ic}/>,tone:'#637e95'},plan:{icon:<MapIcon size={ic}/>,tone:'#299b71'},panoramas:{icon:<Globe size={ic}/>,tone:'#189dc0'},points:{icon:<PinIcon size={ic}/>,tone:'#2fbf8f'},bar:{icon:<PanelBottom size={ic}/>,tone:'#9b68e0'},
       icons:{icon:<Palette size={ic}/>,tone:'#ba64cd'},intro:{icon:<Play size={ic}/>,tone:'#ef5b7b'},elements:{icon:<Plus size={ic}/>,tone:'#2bb3d6'},
       medialib:{icon:<Images size={ic}/>,tone:'#387dc3'},music:{icon:<Music size={ic}/>,tone:'#c35d8d'},client:{icon:<Smile size={ic}/>,tone:'#7f8cff'}
     };
@@ -1431,12 +1432,9 @@ function App(){
 
   // Rideau des outils (tuiles) : sous l'en-tête, ou dans le plein écran de création.
   function toolsCurtain(fs:boolean){
-    return (
-        <div id={fs?'nv-fs-tools-options':'nv-header-tools-options'} className={'nv-tools-curtain'+(toolsMenuOpen?' is-open':'')+(fs?' nv-in-fullscreen':'')} role="dialog" aria-label="Tous les outils" aria-hidden={!toolsMenuOpen}>
-          <div className="nv-tools-curtain-inner">
-            <div className="nv-tiles-title">Tes outils<small>{canDragTools?'Glisse une tuile pour la ranger où tu veux (ou Alt + Flèches)':'Touche une tuile pour l’ouvrir'}</small></div>
-            <div className={'nv-tiles'+(dragTool?' nv-tiles-is-dragging':'')} role="list">
-              {toolOrder.map(key=>{
+    const groups=[{title:'Gestion de la visite',keys:['panoramas','spaces','plan','points']},{title:'Personnalisation',keys:['icons','bar','skins','elements']},{title:'Multimédia',keys:['medialib','music','intro']},{title:'Configuration',keys:['settings','vrmenu','agents']},{title:'Clients et collaboration',keys:['client','notes','comments']}];
+    const renderTiles=(keys:string[])=><div className={'nv-tiles'+(dragTool?' nv-tiles-is-dragging':'')} role="list">
+              {keys.map(key=>{
                 const meta=toolMeta(key);
                 if(!meta)return null;
                 const isDragging=dragTool===key;
@@ -1444,8 +1442,8 @@ function App(){
                 return (
                   <div key={key} data-tool-key={key} role="listitem"
                     className={'nv-tile-wrap'+(isDragging?' is-dragging':'')+(isDropped?' is-just-dropped':'')}
-                    onPointerDown={e=>handleToolPointerDown(e,key)}
-                    onKeyDown={e=>handleToolKeyDown(e,key)}>
+                    onPointerDown={e=>{if(customToolsOrder)handleToolPointerDown(e,key);}}
+                    onKeyDown={e=>{if(customToolsOrder)handleToolKeyDown(e,key);}}>
                     <button type="button" className={'nv-app-tile'+(meta.active?' is-active':'')} aria-pressed={meta.active}
                       onClick={()=>{
                         if(hasDraggedToolRef.current)return;
@@ -1454,8 +1452,8 @@ function App(){
                       }}
                       tabIndex={toolsMenuOpen?0:-1}
                       style={{'--tile-tone':meta.tone} as CSSProperties}
-                      title={canDragTools?`${meta.label} · Glisser pour déplacer (ou Alt+Flèches)`:meta.label}>
-                      {canDragTools&&<span className="nv-tile-drag-handle" aria-hidden="true" title="Glisser pour réorganiser"><GripVertical size={13}/></span>}
+                      title={canDragTools&&customToolsOrder?`${meta.label} · Glisser pour déplacer (ou Alt+Flèches)`:meta.label}>
+                      {canDragTools&&customToolsOrder&&<span className="nv-tile-drag-handle" aria-hidden="true" title="Glisser pour réorganiser"><GripVertical size={13}/></span>}
                       <span className="nv-app-tile-icon">{meta.icon}</span>
                       <span className="nv-app-tile-label">{meta.label}</span>
                       {meta.badge!==undefined&&<small className="nv-app-tile-badge">{meta.badge}</small>}
@@ -1463,7 +1461,12 @@ function App(){
                   </div>
                 );
               })}
-            </div>
+            </div>;
+    return (
+        <div id={fs?'nv-fs-tools-options':'nv-header-tools-options'} className={'nv-tools-curtain nv-tools-organized'+(toolsMenuOpen?' is-open':'')+(fs?' nv-in-fullscreen':'')} role="dialog" aria-label="Tous les outils" aria-hidden={!toolsMenuOpen}>
+          <div className="nv-tools-curtain-inner">
+            <div className="nv-tools-heading"><div><strong>Outils NovaStudio</strong><small>Configure et personnalise ta visite immersive</small></div><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-tools-view-toggle" aria-pressed={customToolsOrder} onClick={()=>setCustomToolsOrder(v=>!v)}><LayoutGrid size={16}/>{customToolsOrder?'Par famille':'Mon ordre'}</button></div>
+            {customToolsOrder?<><div className="nv-tiles-title"><small>{canDragTools?'Glisse les tuiles pour personnaliser ton ordre (ou Alt + Flèches)':'Ton ordre personnalisé'}</small></div>{renderTiles(toolOrder)}</>:<div className="nv-tools-families">{groups.map(group=><section key={group.title} className="nv-tools-family"><h3>{group.title}</h3>{renderTiles(group.keys)}</section>)}</div>}
             {!fs&&<>
             <div className="nv-tiles-title nv-tiles-title-second">Fichier et équipe</div>
             <div className="nv-tiles">
