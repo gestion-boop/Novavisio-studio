@@ -4,6 +4,7 @@ import {glossyIconStates} from './glossyIcon';
 import {renderIconGlyph} from './generalIconDesign';
 import {glyphPng} from './barGlossy';
 import {glyphs} from './glyphSet';
+import {X} from 'lucide-react';
 import type {ComponentType} from 'react';
 import {DEFAULT_VR_MENU} from './vrMenu';
 
@@ -52,15 +53,16 @@ const MAX_ICONS = 147;
  */
 export async function applyGlossyTheme(project: StudioProject, theme: GlossyTheme, options: {defaults?: boolean} = {}): Promise<StudioProject> {
   const barKeys = [...new Set(project.bottomBar.map(keyOfItem).filter((k): k is string => !!k && k in glyphs))];
-  const keys = [...new Set([...barKeys, ...GLOBAL_KEYS, ...(options.defaults ? ['arrow', 'camera'] : [])])];
-  if (project.icons.length + keys.length * 3 > MAX_ICONS) {
+  const keys = [...new Set([...barKeys, ...GLOBAL_KEYS, ...(options.defaults ? ['arrow', 'camera'] : []), ...(theme.mioza ? ['close','arrow','camera','info','web'] : [])])];
+  const retained=project.icons;
+  if (retained.length + keys.length * 3 > MAX_ICONS) {
     throw Error('Bibliothèque pleine : supprime des anciens packs avant d’appliquer un thème.');
   }
   const style = {base: theme.glossy.base, rim: theme.glossy.rim, gloss: theme.glossy.gloss, shadow: theme.glossy.shadow};
   const packs = new Map<string, {iconId: string; hoverIconId: string; pressedIconId: string}>();
   const icons: {id: string; name: string; dataUrl: string}[] = [];
   for (const key of keys) {
-    const Glyph = (glyphs as unknown as Record<string, ComponentType<Record<string, unknown>>>)[key];
+    const Glyph = key==='close'?X as unknown as ComponentType<Record<string,unknown>>:(glyphs as unknown as Record<string, ComponentType<Record<string, unknown>>>)[key];
     const states = theme.mioza ? await renderIconGlyph(Glyph,{motif:key,shape:'round',finish:'glossy',background:theme.bar.button,outline:theme.bar.buttonOutline,foreground:theme.bar.icon}) : await glossyIconStates({...style,glyph:await glyphPng(Glyph,'#ffffff'),size:512,format:'webp'});
     const label = `${theme.name} · ${LABELS[key] ?? key}`;
     const a = {id: crypto.randomUUID(), name: label + ' · Normal', dataUrl: states.normal};
@@ -85,9 +87,21 @@ export async function applyGlossyTheme(project: StudioProject, theme: GlossyThem
     } : {}),
     barStyle: {...project.barStyle, ...theme.bar, useBarGlyphs:false},
     glossyStyle: style,
-    ...(theme.mioza?{iconPaletteSource:'project' as const}:{}),
+    ...(theme.mioza?{
+      iconPaletteSource:'project' as const,
+      closeIconId:packs.get('close')!.iconId,closeIconHoverId:packs.get('close')!.hoverIconId,closeIconPressedId:packs.get('close')!.pressedIconId,
+      closeButtonColor:theme.bar.button,closeButtonInk:theme.bar.icon,
+      settingsColor:theme.bar.button,settingsIconColor:theme.bar.icon,
+      scenes:project.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>{
+        if(h.sphere)return {...h,sphereThemeColor:h.sphereThemeColor??'buttonOutline' as const,sphereFillColor:undefined,sphereAccentColor:undefined};
+        if(h.mediaDisplay==='inline')return h;
+        const key=h.type==='navigation'?'arrow':h.type==='image'?'camera':h.type==='video'?'video':h.type==='lien'?'web':'info';
+        const pack=packs.get(key);
+        return pack?{...h,...pack}:h;
+      })})),
+    }:{}),
     ...(theme.vr ? {vrEnabled: true, vrMenu: theme.vr} : {}),
-    icons: [...project.icons, ...icons],
+    icons: [...retained, ...icons],
     bottomBar,
     soundOnIconId: sound.soundOn.iconId, soundOnHoverIconId: sound.soundOn.hoverIconId, soundOnPressedIconId: sound.soundOn.pressedIconId,
     soundOffIconId: sound.soundOff.iconId, soundOffHoverIconId: sound.soundOff.hoverIconId, soundOffPressedIconId: sound.soundOff.pressedIconId,
