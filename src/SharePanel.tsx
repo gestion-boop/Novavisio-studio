@@ -104,6 +104,15 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
     const a=document.createElement('a');a.href=url;a.download='index.html';
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   };
+  /** Fichier stable : seulement la visite. L'intro (adresse, durée) est affichée par la visite elle-même à partir de ce qui est publié ; plus rien à renvoyer à NovaTour après un changement d'intro. */
+  const downloadStableWrapper=()=>{
+    if(!pub)return;
+    const blob=new Blob([wrapperHtml(shareUrl(pub.token),project.name||'Visite 360°','',6)],{type:'text/html'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='index.html';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    onStatus('index.html stable téléchargé : envoie-le UNE fois à NovaTour, puis « Mettre à jour maintenant » suffit (visite, intro, noms des pièces).');
+  };
   const revoke=async (row:ShareRow)=>{
     if(!await confirmAsk('Désactiver ce lien tout de suite ? Les personnes qui l’ont reçu n’auront plus accès à la visite.'))return;
     void run('Désactivation…',async()=>{await revokeShare(row.id);onStatus('Lien désactivé');await refresh(link?.projectId);});
@@ -136,7 +145,8 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
           <label className="toggle-row"><input type="checkbox" defaultChecked={autoPublishOn()} onChange={e=>setAutoPublish(e.target.checked)}/> Mettre à jour ce lien à chaque enregistrement</label>
           <div className="cloud-actions">
             <button className="primary" disabled={!!busy||!project.scenes.length} onClick={()=>void publish()}>Mettre à jour maintenant</button>
-            <button className="quiet" onClick={downloadWrapper}>Télécharger index.html pour NovaTour</button>
+            <button className="quiet" title="Fichier à envoyer UNE seule fois à NovaTour : la visite affiche elle-même l'intro enregistrée, donc plus rien à renvoyer quand tu changes l'intro" onClick={downloadStableWrapper}>Télécharger index.html STABLE pour NovaTour (une seule fois)</button>
+            <button className="quiet" title="Variante avec l'intro préchargée dans le fichier : à renvoyer à NovaTour quand l'adresse ou la durée de l'intro change" onClick={downloadWrapper}>Télécharger index.html avec intro intégrée</button>
             <button className="quiet" onClick={()=>void copyIntegration('url')}>{pubCopied?'Copié ✓':'Copier le lien d’intégration permanent'}</button>
             <button className="quiet" onClick={()=>void copyIntegration('iframe')}>{iframeCopied?'Code copié ✓':'Copier le code iFrame'}</button>
             <a className="quiet share-open" href={shareUrl(pub.token)} target="_blank" rel="noopener">Ouvrir</a>
