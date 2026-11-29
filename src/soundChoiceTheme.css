@@ -11,3 +11,20 @@
 .nv-sound-choice-dialog.nv-sound-themed button.nv-sound-choice-button:hover,
 .nv-sound-choice-dialog.nv-sound-themed button.nv-sound-choice-button:focus-visible,
 .nv-sound-choice-dialog.nv-sound-themed button.nv-sound-choice-button:active{background:var(--nv-sound-bg)!important;background-image:none!important;color:var(--nv-sound-ink)!important;border-color:var(--nv-sound-outline)!important}
+
+/* Custom sound choice overrides are scoped to this dialog, including the shared public/export player. */
+.nv-sound-choice-dialog.nv-sound-themed.nv-sound-custom{border-color:var(--nv-sound-panel-outline)!important;border-width:var(--nv-sound-panel-width)!important;border-style:solid!important}
+.nv-sound-choice-dialog.nv-sound-custom button.nv-sound-choice-button{border-width:var(--nv-sound-button-width)!important}
+.nv-sound-custom .nv-sound-choice-button .nv-sound-glyph{border-radius:50%;overflow:hidden}
+.nv-sound-custom .nv-sound-choice-button .nv-sound-glyph::after{content:'';position:absolute;inset:0;border:var(--nv-sound-icon-width) solid var(--nv-sound-icon-outline);border-radius:50%;pointer-events:none;z-index:3;box-sizing:border-box}
+.nv-sound-custom .nv-sound-choice-button>svg{box-sizing:content-box;border:var(--nv-sound-icon-width) solid var(--nv-sound-icon-outline);border-radius:50%;padding:10px}
+.nv-sound-inline-preview{padding:10px;background:#0b202c;border:1px solid #315360;border-radius:12px;display:flex;justify-content:center;margin:10px 0}
+.nv-sound-choice-dialog.nv-sound-preview-card{width:100%;max-width:460px;min-width:0;padding:18px 12px;box-sizing:border-box;position:relative;transform:none;margin:0}
+.nv-sound-preview-card h2{font-size:16px}
+.nv-sound-preview-card p{font-size:12px;margin-bottom:12px}
+.nv-sound-preview-card .nv-sound-choice-actions{gap:8px}
+.nv-sound-preview-card .nv-sound-choice-button{min-width:0;flex:1;padding:8px;font-size:11px}
+.nv-sound-preview-card .nv-sound-choice-button .nv-sound-glyph{width:46px;height:46px}
+.nv-sound-fields{display:grid;gap:9px;min-width:0;border:0;padding:8px 0;margin:0}
+.nv-sound-fields:disabled{opacity:.55}
+.nv-sound-fields label{min-width:0}
