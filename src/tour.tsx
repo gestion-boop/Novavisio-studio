@@ -168,13 +168,14 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     const plugin=instance.getPlugin(MarkersPlugin) as MarkersPlugin;
     const detachSpheres=attachSphereLayer(instance,id=>handlers.current.sphereImage(id));
     instance.addEventListener('before-render',()=>{
+      if(loadedScene.current!==handlers.current.scene.id||transition.current?.pending)return;
       const ids=frameIdsOf(handlers.current.scene.hotspots);
       if(ids.length)straightenFrames(plugin,ids);
     });
     plugin.addEventListener('select-marker',({marker})=>{
       const a=handlers.current;
       const hid=marker.id.endsWith(':occ')?marker.id.slice(0,-4):marker.id;   // le calque de découpe représente son écran
-      if(loadedScene.current!==a.scene.id)return;
+      if(loadedScene.current!==a.scene.id||transition.current?.pending)return;
       const h=a.scene.hotspots.find(x=>x.id===hid);
       if(!h)return;
       if(h.type==='navigation'){if(h.target)a.navigate(h.target,h);}
@@ -186,7 +187,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     const refreshMarkers=()=>{
       const viewHeight=container.current?.clientHeight||550;
       const current=handlers.current;
-      if(loadedScene.current!==current.scene.id)return;
+      if(loadedScene.current!==current.scene.id||transition.current?.pending)return;
       syncMarkers(instance,visibleVideoFrames(current.scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
         publicMarker(h,current.icons,viewHeight,instance.getZoomLevel(),langRef.current,current.scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:current.scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
     };
@@ -205,7 +206,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
   useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
-  useEffect(()=>{sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
+  useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
   useEffect(()=>{
     const instance=viewer.current;
     const controller=transition.current;
@@ -223,6 +224,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       const isNight=!!(night&&nightTexture);
       loadedScene.current=scene.id;
       currentTexture.current=texture;
+      sunRef.current?.set(night?undefined:destination.sunFlare);
       gradeRef.current?.set(destination.grade??null);
       resetMarkers(instance,visibleVideoFrames(destination.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,isNight)).flatMap(h=>[
         publicMarker(h,current.icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,destination.hotspots),
@@ -254,7 +256,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
   },[scene.id,night,nightTexture,scene.dataUrl]);
   useEffect(()=>{
     const instance=viewer.current;
-    if(!instance||loadedScene.current!==scene.id)return;
+    if(!instance||loadedScene.current!==scene.id||transition.current?.pending)return;
     // Images, icon files and screen videos may arrive after the main panorama.
     syncMarkers(instance,visibleVideoFrames(scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
       publicMarker(h,icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));

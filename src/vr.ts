@@ -894,13 +894,16 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
   const thumbCache=new Map<string,Promise<HTMLCanvasElement|null>>();
   let thumbQueue:Promise<unknown>=Promise.resolve();
   const cachedThumb=(key:string,src:string)=>{
+    key=key+':'+src.length+':'+src.slice(-64);
     let p=thumbCache.get(key);
+    if(p){thumbCache.delete(key);thumbCache.set(key,p);}
     // Une vignette à la fois : décoder plusieurs grands panoramas en même temps fait saccader le casque.
     if(!p){
       p=thumbQueue.then(()=>ended?null:loadReduced(src,480))
         .catch(()=>{thumbCache.delete(key);return null;});
       thumbQueue=p.then(()=>wait(30));
       thumbCache.set(key,p);
+      while(thumbCache.size>32){const oldest=thumbCache.keys().next();if(oldest.done)break;thumbCache.delete(oldest.value);}
     }
     return p;
   };
@@ -2029,6 +2032,7 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
   const stop=()=>{
     if(ended)return;
     ended=true;
+    thumbCache.clear();
     renderer.setAnimationLoop(null);
     clearTimeout(noticeTimer);
     clearGroup(hotspotGroup);clearGroup(headerGroup);clearGroup(barGroup);clearGroup(panelGroup);clearGroup(vrShellGroup);clearGroup(noticeGroup);

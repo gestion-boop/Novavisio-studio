@@ -8,6 +8,8 @@ const cache=new Map<string,string>();
 const MAX_CACHED_VIEWS=32;
 const MAX_CACHE_CHARS=8*1024*1024;
 let cacheChars=0;
+const inFlight=new Map<string,Promise<string>>();
+let decodeQueue:Promise<unknown>=Promise.resolve();
 function remember(key:string,url:string){
   const old=cache.get(key);if(old){cacheChars-=old.length;cache.delete(key);}
   if(url.length>MAX_CACHE_CHARS)return;
@@ -18,10 +20,17 @@ function remember(key:string,url:string){
   }
 }
 
-export async function renderViewThumb(src:ViewSource):Promise<string>{
-  const key=src.dataUrl.length+':'+src.dataUrl.slice(-48)+':'+(src.yaw??0).toFixed(2)+':'+(src.pitch??0).toFixed(2);
-  const hit=cache.get(key);if(hit){cache.delete(key);cache.set(key,hit);return hit;}
-  const blob=await (await fetch(src.dataUrl)).blob();
+export function renderViewThumb(src:ViewSource):Promise<string>{
+  const key=src.dataUrl.length+':'+src.dataUrl.slice(0,64)+':'+src.dataUrl.slice(-64)+':'+(src.yaw??0).toFixed(2)+':'+(src.pitch??0).toFixed(2);
+  const hit=cache.get(key);if(hit){cache.delete(key);cache.set(key,hit);return Promise.resolve(hit);}
+  const active=inFlight.get(key);if(active)return active;
+  const job=decodeQueue.then(()=>computeThumb(src,key)).finally(()=>inFlight.delete(key));
+  inFlight.set(key,job);decodeQueue=job.catch(()=>{});
+  return job;
+}
+async function computeThumb(src:ViewSource,key:string):Promise<string>{
+  const response=await fetch(src.dataUrl);if(!response.ok)throw Error('Miniature indisponible');
+  const blob=await response.blob();
   let bitmap:ImageBitmap;
   try{bitmap=await createImageBitmap(blob,{resizeWidth:SRC_W,resizeHeight:SRC_H,resizeQuality:'high'});}
   catch{bitmap=await createImageBitmap(blob);}

@@ -130,7 +130,8 @@ function Share(){
         let data:Blob|null=null;
         // Test backend only: never send production sharing tokens to another project.
         const endpoint=cloudEndpoint();
-        if(endpoint.url?.replace(/\/$/,'')==='https://orusygzuxfphnfthqyzp.supabase.co'){
+        const configuredTest=import.meta.env.VITE_NV_SIGNED_MEDIA_TEST_ENDPOINT?.replace(/\/$/,'');
+        if(configuredTest&&configuredTest!=='https://osgookvqxxvpnasvtjhl.supabase.co'&&endpoint.url?.replace(/\/$/,'')===configuredTest){
           const token=new URLSearchParams(window.location.search).get('t')?.trim()??'';
           const controller=new AbortController();
           requests.current.add(controller);
@@ -240,7 +241,7 @@ function Share(){
     }
     if(!alive.current||request!==requestNumber.current)return;
     loadingSelected.current=false;
-    if(!ready&&scene===project.scenes[0]){
+    if(!ready&&scene===project.scenes[0]&&!loaded.current.size){
       setPhase({kind:'error',message:'Le premier panorama n’a pas pu être chargé'});
       return;
     }

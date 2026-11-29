@@ -54,7 +54,7 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
           return;
         }
         // The texture and arrival camera are set. Update markers before the next paint.
-        if(request===generation){if(success)commit();else onError();}
+        if(request===generation){if(success){commit();viewer.needsUpdate();}else{viewer.hideError();onError();}}
       }finally{
         if(request===generation){
           pending=false;
