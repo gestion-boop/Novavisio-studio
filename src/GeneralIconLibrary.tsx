@@ -24,7 +24,7 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
   /** Image du bouton de la barre : ses couleurs réelles priment sur celles du réglage quand la barre est dessinée par des images. */
   barIcon?:string;
   /** Couleurs de la barre du bas : bouton, contour du bouton, icône. */
-  barTheme?:{button:string;buttonOutline:string;icon:string};
+  barTheme?:{button:string;buttonOutline:string;icon:string;glossyOutlineWidth?:number};
   onAdd:(label:string,images:IconSetImages,apply:boolean)=>Promise<void>;
   applyLabel?:string;
   onPreview?:(design:GeneralIconDesign)=>void;
@@ -36,13 +36,14 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
     if(barIcon)void themeFromBarIcon(barIcon).then(t=>{if(alive)setImageTheme(t);});
     return ()=>{alive=false;};
   },[barIcon]);
-  const barTheme=imageTheme??barThemeProp;
+  const barTheme=imageTheme?{...imageTheme,glossyOutlineWidth:barThemeProp?.glossyOutlineWidth}:barThemeProp;
   const [useBarColors,setUseBarColors]=useState(!!barThemeProp);
   const [design,setDesign]=useState<GeneralIconDesign>(()=>barTheme?{
     ...DEFAULT_GENERAL_ICON,
     background:validHex(barTheme.button,DEFAULT_GENERAL_ICON.background),
     outline:validHex(barTheme.buttonOutline,DEFAULT_GENERAL_ICON.outline),
-    foreground:validHex(barTheme.icon,DEFAULT_GENERAL_ICON.foreground),
+    outlineWidth:barTheme.glossyOutlineWidth,
+      foreground:validHex(barTheme.icon,DEFAULT_GENERAL_ICON.foreground),
   }:DEFAULT_GENERAL_ICON);
   const [category,setCategory]=useState('');
   const [query,setQuery]=useState('');
@@ -58,10 +59,11 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
       ...d,
       background:validHex(barTheme.button,d.background),
       outline:validHex(barTheme.buttonOutline,d.outline),
+      outlineWidth:barTheme.glossyOutlineWidth,
       foreground:validHex(barTheme.icon,d.foreground),
       finish:d.finish==='clear'?'glossy':d.finish,
     }));
-  },[barTheme?.button,barTheme?.buttonOutline,barTheme?.icon,useBarColors]);
+  },[barTheme?.button,barTheme?.buttonOutline,barTheme?.icon,barTheme?.glossyOutlineWidth,useBarColors]);
 
   useEffect(()=>{onPreview?.(design);},[design,onPreview]);
   const label=name.trim()||design.motif;
@@ -72,6 +74,7 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
     patch({
       background:validHex(barTheme.button,design.background),
       outline:validHex(barTheme.buttonOutline,design.outline),
+      outlineWidth:barTheme.glossyOutlineWidth,
       foreground:validHex(barTheme.icon,design.foreground),
       finish:design.finish==='clear'?'glossy':design.finish,
     });
@@ -154,7 +157,7 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
         <span className={'nv-general-catalog-badge '+design.shape+' '+design.finish}
           style={{
             backgroundColor:design.finish==='clear'?'transparent':design.background,
-            borderColor:design.finish==='clear'?'transparent':design.outline,
+            borderWidth:design.outlineWidth===undefined?undefined:design.outlineWidth, borderColor:design.finish==='clear'?'transparent':design.outline,
             color:design.foreground
           }}>
           <Glyph size={20} aria-hidden="true"/>
@@ -167,7 +170,7 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
       <div className="nv-general-icon-sample">
         <div className={'nv-general-icon-swatch '+design.shape+' '+design.finish+' '+state}
           style={{backgroundColor:design.finish==='clear'?'transparent':design.background,
-            borderColor:design.finish==='clear'?'transparent':design.outline,color:design.foreground}}>
+            borderWidth:design.outlineWidth===undefined?undefined:design.outlineWidth, borderColor:design.finish==='clear'?'transparent':design.outline,color:design.foreground}}>
           <Selected size={44} strokeWidth={2} aria-hidden="true"/>
         </div>
         <label>État de l’aperçu<select value={state} onChange={e=>setState(e.target.value as typeof state)}>
