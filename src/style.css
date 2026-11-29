@@ -6347,3 +6347,10 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-confirm-native{position:fixed;inset:0;margin:auto;padding:0;border:0;background:transparent;max-width:calc(100vw - 36px);max-height:calc(100dvh - 36px);width:min(480px,calc(100vw - 36px));overflow:auto;color:inherit}
 .nv-confirm-native::backdrop{background:rgba(4,12,18,.62);backdrop-filter:blur(6px)}
 .nv-confirm-native .nv-confirm-dialog{box-sizing:border-box;width:100%;margin:0}
+
+/* Panorama V1 only: independent live viewer column. */
+.nv-pano-live-preview{grid-area:preview;min-width:0;display:flex;flex-direction:column;gap:10px;padding:14px;color:#d8f2f5;background:#102630;border:1px solid #32515c;border-radius:12px;overflow:auto}
+.nv-pano-live-preview strong{font-size:12px;letter-spacing:.04em}
+.nv-pano-live-preview select{width:100%;min-height:34px;color:#e1f4f6;background:#172f3c;border:1px solid #426473;border-radius:7px}
+.nv-pano-live-view{position:relative;height:clamp(240px,45vh,480px);min-height:240px;overflow:hidden;border-radius:9px;background:#061922}
+.nv-pano-live-view .nv-hover-preview-media,.nv-pano-live-view .nv-hover-preview-viewer{position:absolute;inset:0;width:100%;height:100%}
