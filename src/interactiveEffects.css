@@ -1,0 +1,17 @@
+.nv-interactive-fx{position:relative;display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;isolation:isolate;--nv-fx-duration:4s;--nv-fx-delay:0s;--nv-fx-color:#e6c17c;--nv-fx-strength:.2;--nv-fx-rise:3px;--nv-fx-scale:1.06;--nv-fx-glow:5px}
+.nv-fx-bounce{animation:nvFxBounce var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-pulse{animation:nvFxPulse var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-halo::after,.nv-fx-outline::after,.nv-fx-shine::after,.nv-fx-dot::after{content:"";position:absolute;pointer-events:none;z-index:2;box-sizing:border-box}
+.nv-fx-halo::after{inset:0;border-radius:inherit;box-shadow:0 0 var(--nv-fx-glow) var(--nv-fx-color);animation:nvFxOpacity var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-outline::after{inset:-2px;border:2px solid var(--nv-fx-color);border-radius:inherit;animation:nvFxOpacity var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-shine::after{inset:0;background:linear-gradient(115deg,transparent 30%,var(--nv-fx-color) 50%,transparent 70%);background-size:250% 100%;border-radius:inherit;animation:nvFxShine var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-dot::after{width:10px;height:10px;right:-3px;top:-3px;border-radius:50%;background:var(--nv-fx-color);animation:nvFxOpacity var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+@keyframes nvFxBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(calc(-1 * var(--nv-fx-rise)))}}
+@keyframes nvFxPulse{0%,100%{transform:scale(1)}50%{transform:scale(var(--nv-fx-scale))}}
+@keyframes nvFxOpacity{0%,100%{opacity:calc(var(--nv-fx-strength) * .25)}50%{opacity:var(--nv-fx-strength)}}
+@keyframes nvFxShine{0%,15%{background-position:100% 0;opacity:0}40%{opacity:var(--nv-fx-strength)}80%,100%{background-position:0 0;opacity:0}}
+.nv-fx-frame{pointer-events:none!important;animation:nvFxFrameOpacity var(--nv-fx-duration,4s) ease-in-out var(--nv-fx-delay,0s) infinite}
+@keyframes nvFxFrameOpacity{0%,100%{opacity:.25}50%{opacity:1}}
+.nv-fx-demo{min-height:90px;display:grid;place-items:center;background:#102a35;border-radius:10px;padding:12px}.nv-fx-demo>.nv-interactive-fx{width:55px;height:55px}.nv-fx-demo-content{display:grid;place-items:center;width:100%;height:100%;background:#254554;color:#fff;border-radius:8px;font-weight:700}
+.nv-fx-settings{display:grid;gap:10px}
+@media(prefers-reduced-motion:reduce){.nv-interactive-fx,.nv-interactive-fx::after,.nv-fx-frame{animation:none!important}.nv-interactive-fx::after{opacity:var(--nv-fx-strength)}}
