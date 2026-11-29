@@ -63,7 +63,7 @@ export async function applyGlossyTheme(project: StudioProject, theme: GlossyThem
   const icons: {id: string; name: string; dataUrl: string}[] = [];
   for (const key of keys) {
     const Glyph = key==='close'?X as unknown as ComponentType<Record<string,unknown>>:(glyphs as unknown as Record<string, ComponentType<Record<string, unknown>>>)[key];
-    const states = theme.mioza ? await renderIconGlyph(Glyph,{motif:key,shape:'round',finish:'glossy',background:theme.bar.button,outline:theme.bar.buttonOutline,foreground:theme.bar.icon}) : await glossyIconStates({...style,glyph:await glyphPng(Glyph,'#ffffff'),size:512,format:'webp'});
+    const states = theme.mioza ? await renderIconGlyph(Glyph,{motif:key,shape:'round',finish:'glossy',background:theme.bar.button,outline:theme.bar.buttonOutline,foreground:theme.bar.icon,outlineWidth:project.barStyle.glossyOutlineWidth??0.8}) : await glossyIconStates({...style,glyph:await glyphPng(Glyph,'#ffffff'),size:512,format:'webp'});
     const label = `${theme.name} · ${LABELS[key] ?? key}`;
     const a = {id: crypto.randomUUID(), name: label + ' · Normal', dataUrl: states.normal};
     const b = {id: crypto.randomUUID(), name: label + ' · Survol', dataUrl: states.hover};
@@ -85,7 +85,7 @@ export async function applyGlossyTheme(project: StudioProject, theme: GlossyThem
       defaultNavigationIcon: {...packs.get('arrow')!, iconSize: project.defaultNavigationIcon?.iconSize ?? 40},
       defaultPhotoIcon: {...packs.get('camera')!, iconSize: project.defaultPhotoIcon?.iconSize ?? 40},
     } : {}),
-    barStyle: {...project.barStyle, ...theme.bar, useBarGlyphs:false},
+    barStyle: {...project.barStyle, ...theme.bar, useBarGlyphs:false,...(theme.mioza?{glossyOutlineWidth:project.barStyle.glossyOutlineWidth??0.8}:{})},
     glossyStyle: style,
     ...(theme.mioza?{
       iconPaletteSource:'project' as const,
