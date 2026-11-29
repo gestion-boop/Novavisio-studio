@@ -5953,14 +5953,19 @@ function App(){
               onPreview={()=>{setPreview(true);setRightHidden(true);setIntroVisible(false);setFloorPlanOpen(true);}}/>
           </InspectorSection>
         </div>}
-        {panel==='settings' && <div className="properties">
+        {panel==='settings' && <div className="properties nv-settings-premium">
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><SettingsIcon size={25}/></span><div><strong>Paramètres de la visite</strong><small>Réglages généraux · tous les panoramas</small></div></div>
           <InspectorSearch placeholder="Rechercher un réglage (langue, agent, VR, croix…)"/>
+          <div className="nv-settings-family-label">VISITE ET ACCÈS</div>
           <InspectorSection title="Langues de la visite" initiallyOpen>
             <p className="hint">Les visiteurs choisissent leur langue avec les drapeaux. Coche ici celles que tu proposes ; le texte traduit se saisit ensuite dans chaque point Information.</p>
             <div className="nv-setup-languages">{STUDIO_LANGUAGES.map(lang=><label key={lang.code}><input type="checkbox" checked={activeLanguages.includes(lang.code)} onChange={e=>{const checked=e.target.checked;setProject(p=>{const current=p.languages??STUDIO_LANGUAGES.map(l=>l.code);const languages=checked?[...new Set([...current,lang.code])]:current.filter(code=>code!==lang.code);return languages.length?{...p,languages}:p;});}}/><span>{lang.flag}</span>{lang.name}</label>)}</div>
           </InspectorSection>
           <InspectorSection title="Agent immobilier">
             <AgentPicker profile={project.clientProfile} onPick={agent=>setProject(p=>applyAgent(p,agent??emptyAgent()))}/>
+          </InspectorSection>
+          <InspectorSection title="Utilisateurs de la visite">
+            <ProjectUsers onStatus={setStatus} onInvite={()=>setPrivateOpen(true)}/>
           </InspectorSection>
           <InspectorSection title="Panoramas du projet" initiallyOpen={false}>
             <p className="hint">Ajoute ou supprime des panoramas sans réinitialiser les vues de caméra ni les éléments des autres scènes.</p>
@@ -5973,6 +5978,7 @@ function App(){
               </div>)}
             </div>
           </InspectorSection>
+          <div className="nv-settings-family-label">APPARENCE ET INTERACTIONS</div>
           <InspectorSection title="Animation des fenêtres (info, photo, vidéo, galeries, plan)">
             <p className="hint">Ce style s’applique à toutes les fenêtres de la visite : informations, photos, vidéos, galeries et plan. Il s’applique aussi à l’aperçu.</p>
             <button type="button" className="primary" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>▶ Tester l’animation</button>
@@ -5984,9 +5990,6 @@ function App(){
                 {WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}
               </select>
             </label>
-          </InspectorSection>
-          <InspectorSection title="Utilisateurs de la visite">
-            <ProjectUsers onStatus={setStatus} onInvite={()=>setPrivateOpen(true)}/>
           </InspectorSection>
           <InspectorSection title="Cadre doré des photos et vidéos">
             <p className="hint">Le fin contour doré qui signale les photos et vidéos cliquables dans la visite. Cette case le supprime partout, sur tous les panoramas.</p>
@@ -6000,16 +6003,6 @@ function App(){
           </InspectorSection>
           <InspectorSection title="Croix de fermeture (toutes les fenêtres)">
             {closeColorControls()}
-          </InspectorSection>
-          <InspectorSection title="Visite immersive 360° et VR (facultatif)">
-            <label>Hauteur du regard dans le casque : {Math.round((project.vrEyeOffset??0)*100)} cm<input type="range" min={-100} max={50} step={5} value={Math.round((project.vrEyeOffset??0)*100)} onChange={e=>setProject(p=>({...p,vrEyeOffset:Number(e.target.value)/100}))}/></label>
-            <small className="hint-inline">Négatif : le panorama descend, vous ne flottez plus au-dessus de l’image. 0 = réglage actuel.</small>
-            <p className="hint">La visite fonctionne toujours sur mobile, ordinateur et tablette. Le mode casque VR est une option à activer uniquement pour les clients qui le souhaitent.</p>
-            <label className="toggle-row"><input type="checkbox" checked={project.vrEnabled!==false}
-              onChange={e=>{const enabled=e.target.checked;setProject(p=>({...p,vrEnabled:enabled}));setStatus(enabled?'VR activée pour cette visite. Enregistre avec la disquette.':'VR désactivée : la visite 360° classique reste disponible. Enregistre avec la disquette.');}}/>
-              Autoriser le mode casque VR dans cette visite
-            </label>
-            <small className="hint-inline">Avec l'option activée, les navigateurs WebXR compatibles proposent l'entrée immersive. Sans l'option, aucun bouton ni écran d'accueil VR n'apparaît. La fonction n'est pas activée automatiquement sur les nouveaux projets.</small>
           </InspectorSection>
           <InspectorSection title="Personnaliser le bouton Paramètres">
           <p className="hint">Choisis les icônes normales, au survol et au clic. Les modifications sont visibles immédiatement sur le bouton en bas à droite. Passe en aperçu pour tester son menu son et langue.</p>
@@ -6151,6 +6144,17 @@ function App(){
             <label>Roue crantée <input type="color" value={project.settingsIconColor??'#ffffff'} onChange={e=>setProject(p=>({...p,settingsIconColor:e.target.value}))}/></label>
           </div>}
           <button type="button" className="style-reset" onClick={()=>setProject(p=>({...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined}))}>Réinitialiser taille et couleurs</button>
+          </InspectorSection>
+          <div className="nv-settings-family-label">RÉALITÉ VIRTUELLE</div>
+          <InspectorSection title="Visite immersive 360° et VR (facultatif)">
+            <label>Hauteur du regard dans le casque : {Math.round((project.vrEyeOffset??0)*100)} cm<input type="range" min={-100} max={50} step={5} value={Math.round((project.vrEyeOffset??0)*100)} onChange={e=>setProject(p=>({...p,vrEyeOffset:Number(e.target.value)/100}))}/></label>
+            <small className="hint-inline">Négatif : le panorama descend, vous ne flottez plus au-dessus de l’image. 0 = réglage actuel.</small>
+            <p className="hint">La visite fonctionne toujours sur mobile, ordinateur et tablette. Le mode casque VR est une option à activer uniquement pour les clients qui le souhaitent.</p>
+            <label className="toggle-row"><input type="checkbox" checked={project.vrEnabled!==false}
+              onChange={e=>{const enabled=e.target.checked;setProject(p=>({...p,vrEnabled:enabled}));setStatus(enabled?'VR activée pour cette visite. Enregistre avec la disquette.':'VR désactivée : la visite 360° classique reste disponible. Enregistre avec la disquette.');}}/>
+              Autoriser le mode casque VR dans cette visite
+            </label>
+            <small className="hint-inline">Avec l'option activée, les navigateurs WebXR compatibles proposent l'entrée immersive. Sans l'option, aucun bouton ni écran d'accueil VR n'apparaît. La fonction n'est pas activée automatiquement sur les nouveaux projets.</small>
           </InspectorSection>
         </div>}
         {panel==='music' && <div className="properties nv-music-premium">
