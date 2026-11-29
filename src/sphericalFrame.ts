@@ -2,7 +2,7 @@ import {effectVars,fingerHtml} from './interactiveEffects';
 import {Vector3} from 'three';
 import type {MarkersPlugin} from '@photo-sphere-viewer/markers-plugin';
 import type {Hotspot,FrameSphericalCorners} from './storage';
-import {defaultFrameCorners} from './storage';
+import {defaultFrameCorners,validInteractiveEffect} from './storage';
 
 /**
  * These corners are attached to the spherical panorama (not to a floating HTML billboard).
@@ -111,7 +111,7 @@ export function editingFrameControls(h:Hotspot){
 export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plugin').MarkerConfig[]{
   const media=(h.type==='image'&&!!h.imageDataUrl)||(h.type==='video'&&!!(h.videoDataUrl||h.videoUrl));
   const clickable=h.type==='video'?h.videoOpenFullscreen!==false:true;
-  const effect=h.interactiveEffect;
+  const effect=validInteractiveEffect(h.interactiveEffect)?h.interactiveEffect:undefined;
   if(!media||!isFrame(h)||!clickable)return [];
   if(effect?(effect.kind==='none'||!effect.intensity):(h.frameHalo===false||h.frameSignalStyle==='none'))return [];
   const c=frameWorldCorners(h);
