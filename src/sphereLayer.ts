@@ -1,4 +1,4 @@
-import type {InteractiveEffect} from './storage';
+import {validInteractiveEffect,type InteractiveEffect} from './storage';
 import {BackSide,CanvasTexture,Group,Mesh,MeshBasicMaterial,ShaderMaterial,SphereGeometry,SRGBColorSpace,Vector3,RepeatWrapping,Scene,PerspectiveCamera,WebGLRenderer,Color} from 'three';
 import type {Viewer,events} from '@photo-sphere-viewer/core';
 import {MarkersPlugin} from '@photo-sphere-viewer/markers-plugin';
@@ -20,8 +20,13 @@ const HOVER_PULL=3.6;   // et approche de la caméra pour un zoom de 100
 const SPHERE_ALPHA=0.98; // La destination reste nette dans la goutte ; seuls les reflets évoquent le verre.
 const SPIN=0.00035;     // radians / ms
 
-type Entry={group:Group;ball:Mesh;halo:Mesh;mat:ShaderMaterial;haloMat:MeshBasicMaterial;hover:number;spin:number;key:string};
+type Entry={group:Group;ball:Mesh;halo:Mesh;mat:ShaderMaterial;haloMat:MeshBasicMaterial;hover:number;spin:number;key:string;texture?:Promise<CanvasTexture|null>};
 const textures=new Map<string,Promise<CanvasTexture|null>>();
+// Cache entries may still be referenced by a live sphere; dispose only when no consumer remains.
+const refs=new Map<Promise<CanvasTexture|null>,number>();
+function releaseTexture(p?:Promise<CanvasTexture|null>){if(!p)return;const n=(refs.get(p)??1)-1;if(n>0){refs.set(p,n);return;}refs.delete(p);if(![...textures.values()].includes(p))void p.then(t=>t?.dispose());}
+function retainTexture(p:Promise<CanvasTexture|null>){refs.set(p,(refs.get(p)??0)+1);return p;}
+function textureKey(id:string,url?:string){return id+':'+(url?.length??0)+':'+(url?.slice(-96)??'')+':'+(url?.slice(Math.floor((url?.length??0)/2),Math.floor((url?.length??0)/2)+64)??'');}
 
 function loadTexture(url:string,key:string):Promise<CanvasTexture|null>{
   let p=textures.get(key);
@@ -42,7 +47,7 @@ function loadTexture(url:string,key:string):Promise<CanvasTexture|null>{
     img.src=url;
   });
   textures.set(key,p);
-  if(textures.size>40){const first=textures.keys().next().value;if(first)textures.delete(first);}
+  if(textures.size>40){const first=textures.keys().next().value;if(first){const evicted=textures.get(first)!;textures.delete(first);if(!refs.has(evicted))void evicted.then(t=>t?.dispose());}}
   return p;
 }
 
@@ -112,7 +117,7 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
   const remove=(id:string)=>{
     const e=entries.get(id);if(!e)return;
     viewer.renderer.removeObject(e.group);
-    e.mat.dispose();e.haloMat.dispose();entries.delete(id);
+    e.mat.dispose();e.haloMat.dispose();releaseTexture(e.texture);entries.delete(id);
   };
   const create=(id:string,data:SphereData):Entry=>{
     // transparent:true même à pleine opacité : le panorama du visualiseur est dessiné après les objets opaques et les recouvrirait.
@@ -125,12 +130,14 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
     const group=new Group();group.add(ball,halo);
     viewer.renderer.addObject(group);
     const url=imageOf(data.target);
-    const key=data.target+':'+(url?.length??0);
-    if(url)void loadTexture(url,key).then(t=>{if(t&&alive&&entries.get(id)?.group===group){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;viewer.needsUpdate();}});
-    const e:Entry={group,ball,halo,mat,haloMat,hover:0,spin:0,key};
+    const key=textureKey(data.target,url);
+    const texture=url?retainTexture(loadTexture(url,key)):undefined;
+    if(texture)void texture.then(t=>{if(t&&alive&&entries.get(id)?.group===group){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;viewer.needsUpdate();}});
+    const e:Entry={group,ball,halo,mat,haloMat,hover:0,spin:0,key,texture};
     entries.set(id,e);return e;
   };
 
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   const tick=({elapsed}:{elapsed:number})=>{
     const dt=Math.min(64,elapsed);
     if(document.hidden)return;
@@ -147,11 +154,11 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       seen.add(id);
       let e=entries.get(id);
       const url=imageOf(data.target);
-      if(e&&e.key!==data.target+':'+(url?.length??0)){remove(id);e=undefined;}
+      if(e&&e.key!==textureKey(data.target,url)){remove(id);e=undefined;}
       if(!e)e=create(id,data);
       e.hover+=((hoverId===id?1:0)-e.hover)*Math.min(1,dt/90);
       const zoom=Math.max(0,Math.min(100,data.zoom??DEFAULT_ZOOM))/100;
-      const fx=data.effect;const strength=fx&&fx.kind!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?fx.intensity/100:0;
+      const fx=validInteractiveEffect(data.effect)?data.effect:undefined;const strength=fx&&fx.kind!=='none'&&!reducedMotion.matches?fx.intensity/100:0;
       const phase=fx?(1-Math.cos(performance.now()/1000/fx.duration*2*Math.PI+id.charCodeAt(0)))/2:0;
       const grow=fx?.kind==='pulse'||fx?.kind==='bounce'?1+strength*.2*phase:1;
       const ang=data.size/hpx*vfov*(1+HOVER_GROW*zoom*e.hover)*grow;
@@ -191,9 +198,10 @@ export function mountSpherePreview(host:HTMLElement,read:()=>{size:number;rim?:s
   const mat=waterDropMaterial(),haloMat=new MeshBasicMaterial({color:DEFAULT_RIM,transparent:true,side:BackSide,depthWrite:false,depthTest:false});
   const group=new Group(),ball=new Mesh(geometry,mat),halo=new Mesh(geometry,haloMat);halo.scale.setScalar(1.09);ball.renderOrder=10;halo.renderOrder=9;group.add(ball,halo);scene.add(group);
   let alive=true,raf=0,last=0,spin=0,hover=0,w=0,h=0;
-  if(url)void loadTexture(url,'preview:'+url).then(t=>{if(alive&&t){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;}});
-  function tick(now:number){if(!alive)return;const dt=Math.min(64,now-(last||now));last=now;const p=read();hover+=((p.hover?1:0)-hover)*Math.min(1,dt/90);const zoom=Math.max(0,Math.min(100,p.zoom??DEFAULT_ZOOM))/100;
+  const texture=url?retainTexture(loadTexture(url,textureKey('preview',url))):undefined;
+  if(texture)void texture.then(t=>{if(alive&&t){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;}});
+  function tick(now:number){if(!alive)return;if(document.hidden){last=now;raf=requestAnimationFrame(tick);return;}const dt=Math.min(64,now-(last||now));last=now;const p=read();hover+=((p.hover?1:0)-hover)*Math.min(1,dt/90);const zoom=Math.max(0,Math.min(100,p.zoom??DEFAULT_ZOOM))/100;
     const nw=host.clientWidth||240,nh=host.clientHeight||200;if(nw!==w||nh!==h){w=nw;h=nh;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
     const basePixels=Math.min(p.size*1.35,Math.min(w,h)*.82/(1+HOVER_GROW));const pixels=basePixels*(1+HOVER_GROW*zoom*hover)*(p.pressed?.94:1);group.scale.setScalar(5*Math.tan(20*Math.PI/180)*pixels/h);spin=(spin+dt*SPIN*(1+2.5*hover)/(2*Math.PI))%1;mat.uniforms.spin.value=spin;mat.uniforms.hasFill.value=!!p.fill;mat.uniforms.hasAccent.value=!!p.accent;if(p.fill)mat.uniforms.fillColor.value.set(p.fill);if(p.accent)mat.uniforms.accentColor.value.set(p.accent);haloMat.color.set(p.rim??DEFAULT_RIM);haloMat.opacity=Math.min(1,(p.glow??DEFAULT_GLOW)/100*(1+hover));renderer.render(scene,camera);raf=requestAnimationFrame(tick);}
-  raf=requestAnimationFrame(tick);return()=>{alive=false;cancelAnimationFrame(raf);mat.dispose();haloMat.dispose();renderer.dispose();renderer.domElement.remove();};
+  raf=requestAnimationFrame(tick);return()=>{alive=false;cancelAnimationFrame(raf);mat.dispose();haloMat.dispose();releaseTexture(texture);renderer.dispose();renderer.domElement.remove();};
 }
