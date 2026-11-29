@@ -24,7 +24,11 @@ export function readGeneralIconDesign(raw:unknown):GeneralIconDesign|null{
 export async function renderGeneralIcon(design:GeneralIconDesign):Promise<IconSetImages>{
   const Glyph=GENERAL_ICONS.find(icon=>icon.label===design.motif)?.Glyph;
   if(!Glyph)throw Error('Pictogramme introuvable.');
-  const png=await glyphPng(Glyph as unknown as ComponentType<Record<string,unknown>>,design.foreground);
+  return renderIconGlyph(Glyph as unknown as ComponentType<Record<string,unknown>>,design);
+}
+
+export async function renderIconGlyph(Glyph:ComponentType<Record<string,unknown>>,design:GeneralIconDesign):Promise<IconSetImages>{
+  const png=await glyphPng(Glyph,design.foreground);
   const image=new Image();
   image.src=png;
   await image.decode();
