@@ -7,6 +7,7 @@ import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import {PasswordBox} from './PasswordBox';
 import {XMark} from './XMark';
+import {alwaysOverwrite,setAlwaysOverwrite} from './cloudSync';
 import {checkMigrations,migrationSql,type MigrationItem} from './migrationCheck';
 
 type Props={
@@ -196,6 +197,9 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
         <small>{counts.all} visite{counts.all>1?'s':''}{counts.shared>0?' · '+counts.shared+' partagée'+(counts.shared>1?'s':'')+' avec toi':''} · le nombre de panoramas et d’espaces est affiché pour chaque projet</small></div>
       <div className="nv-cloud2-head-actions">
         <button type="button" disabled={!!busy||!userEmail} onClick={()=>void refresh()}>↻ Actualiser</button>
+        <label className="toggle-row" title="Quand le Cloud a une version plus récente, ta version la remplace sans conflit. La version remplacée reste archivée dans l’historique.">
+          <input type="checkbox" defaultChecked={alwaysOverwrite()} onChange={e=>setAlwaysOverwrite(e.target.checked)}/> <span>Toujours écraser la version précédente</span>
+        </label>
         {userEmail&&<button type="button" className="is-primary" disabled={!!busy||!project.scenes.length} title={project.scenes.length?undefined:'Ajoute d’abord au moins un panorama : un projet vide ne peut pas être envoyé.'} onClick={()=>void send(true)}>＋ Envoyer comme nouvelle visite</button>}
         {userEmail&&!project.scenes.length&&<small className="nv-cloud2-empty-hint">Ajoute d’abord un panorama pour l’envoyer.</small>}
       </div>
