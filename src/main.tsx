@@ -562,6 +562,7 @@ function App(){
   const stateIconInput=useRef<HTMLInputElement>(null);
   const stateTarget=useRef<((id:string|undefined)=>void)|null>(null);
   const [libraryFor,setLibraryFor]=useState<string|null>(null);
+  const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
   const sceneThumbs=useSceneThumbs(project.scenes);
   const sortBusy=useRef(false);
@@ -1519,7 +1520,7 @@ function App(){
     setPanel(next);
     setRightHidden(false);
     if(next==='panoramas'){setSelectedId('');setSelectedBarId('');setMode(null);}
-    if(next==='icons'){setSelectedId('');setSelectedBarId('');setLibraryFor(null);setMode(null);}
+    if(next==='icons'){setSelectedId('');setSelectedBarId('');setLibraryFor(null);setIconSection('general');setMode(null);}
   }
   useEffect(()=>{
     if(!toolsMenuOpen)return;
@@ -5105,13 +5106,20 @@ function App(){
       <aside id="nv-panorama-inspector" className="right panel">
         <div className="nv-inspector-resize" onPointerDown={startInspectorResize} onDoubleClick={()=>setInspectorWidth(inspectorVw<58?66:40)} role="separator" aria-orientation="vertical" aria-label="Glisser pour élargir ou réduire la colonne (double-clic : agrandir / normal)" title="Glisser pour élargir · double-clic : agrandir / normal"><i/></div>
         <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Revenir à l’ancienne colonne étroite':'Ouvrir en grande fenêtre'}>{wideSheet?'Colonne étroite':'Grande fenêtre'}</button><button type="button" onClick={()=>{setRightHidden(true);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
-        <nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
-          <button type="button" className={panel==='icons'?'is-active':''} onClick={()=>{setMode(null);setLibraryFor(null);setPanel('icons');}}>Icônes</button>
+        {panel==='icons'?<nav className="nv-right-tabs" aria-label="Rubriques des icônes">
+          <button type="button" className={iconSection==='general'?'is-active':''} onClick={()=>{setIconSection('general');setLibraryFor(null);}}>Bibliothèque générale</button>
+          <button type="button" className={iconSection==='packs'?'is-active':''} onClick={()=>{setIconSection('packs');setLibraryFor(null);}}>Mes icônes</button>
+          <button type="button" className={iconSection==='bar'?'is-active':''} onClick={()=>{setIconSection('bar');setSelectedId('');setLibraryFor(null);if(!selectedBarId)setSelectedBarId(project.bottomBar[0]?.id??'');}}>Icônes de la barre</button>
+          <button type="button" className={iconSection==='points'?'is-active':''} onClick={()=>{setIconSection('points');setSelectedBarId('');setLibraryFor(null);if(!selectedId)setSelectedId(active?.hotspots[0]?.id??'');}}>Icônes des points</button>
+          <button type="button" className={iconSection==='close'?'is-active':''} onClick={()=>{setIconSection('close');setLibraryFor('global-close-icon');setSelectedId('');setSelectedBarId('');}}>Croix de fermeture</button>
+          <button type="button" onClick={()=>iconInput.current?.click()}>Importer</button>
+        </nav>:<nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
+          <button type="button" className={panel==='icons'?'is-active':''} onClick={()=>{setMode(null);setLibraryFor(null);setIconSection('general');setPanel('icons');}}>Icônes</button>
           <button type="button" className={(panel==='points'&&!!selected)||panel==='elements'?'is-active':''} disabled={!active} onClick={()=>{setMode(null);if(active&&!selected&&active.hotspots.length){setSelectedId(active.hotspots[0].id);setPanel('points');}else if(active&&selected){setPanel('points');}else{setPanel('elements');}}}>Point{active&&active.hotspots.length?<small>{active.hotspots.length}</small>:null}</button>
           <button type="button" className={panel==='bar'?'is-active':''} onClick={()=>{setMode(null);setPanel('bar');if(!selectedBarId&&project.bottomBar.length)setSelectedBarId(project.bottomBar[0].id);}}>Barre<small>{project.bottomBar.length}</small></button>
           <button type="button" className={panel==='points'&&!selected?'is-active':''} onClick={()=>{setMode(null);setSelectedId('');setHubOpen(h=>({...h,scene:null}));setPanel('points');}}>Panorama</button>
           <button type="button" className={panel==='settings'?'is-active':''} onClick={()=>{setMode(null);setPanel('settings');}}>Visite</button>
-        </nav>
+        </nav>}
         <div className="nv-studio-body">
         {panel!=='icons'&&currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}
         {panel==='client'&&<div className="properties nv-right-client-panel">{clientView}</div>}
@@ -5498,7 +5506,7 @@ function App(){
                       <input type="range" min="16" max="80" step="2" value={selected.iconSize??28} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/>
                     </label>
                     <div className="nv-qe-label">Icône du point</div>
-                    <button type="button" className="tool" onClick={()=>{setSelectedBarId('');setLibraryFor(null);setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
+                    <button type="button" className="tool" onClick={()=>{setSelectedBarId('');setLibraryFor(null);setIconSection('points');setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
                     {iconSetPicker({...selected,size:selected.iconSize??28},set=>patchPoint({iconId:set.iconId,hoverIconId:set.hoverIconId,pressedIconId:set.pressedIconId,iconSize:Math.max(16,Math.min(80,set.size))}))}
                     {libraryPackPicker(selected.iconId,patch=>patchPoint(patch))}
                     {iconStateEditor('pt-normal','Icône personnalisée',selected.iconId,id=>patchPoint({iconId:id}),'Icône par défaut')}
@@ -5668,7 +5676,7 @@ function App(){
                 </>}
                 <button type="button" className="style-reset" onClick={()=>{const size=barIconSize(selectedBar);setProject(p=>withBarSize(p,size));setStatus('Taille '+size+' px appliquée à tous les boutons');}}>Appliquer cette taille à tous les boutons</button>
                 <div className="nv-qe-label">Icônes : normal, survol, clic</div>
-                <button type="button" className="tool" onClick={()=>{setSelectedId('');setLibraryFor(null);setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
+                <button type="button" className="tool" onClick={()=>{setSelectedId('');setLibraryFor(null);setIconSection('bar');setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
                 {iconSetPicker({...selectedBar,size:barIconSize(selectedBar)},set=>patchBar({iconId:set.iconId,hoverIconId:set.hoverIconId,pressedIconId:set.pressedIconId,iconSize:set.size,useCustomIcon:true}))}
                 {libraryPackPicker(selectedBar.iconId,patch=>patchBar({...patch,useCustomIcon:true}))}
                 {iconStateEditor('bar-normal','PNG normal',selectedBar.iconId,id=>patchBar({iconId:id,useCustomIcon:!!id}),'Icône par défaut')}
@@ -6126,7 +6134,9 @@ function App(){
           <div className="section-title">ICÔNES <span className="counter">{project.icons.length}</span></div>
           <p className="hint">{libraryFor?.startsWith('global-close')?'Cible : croix de fermeture':selectedBar?'Cible : bouton « '+selectedBar.title+' »':selected?'Cible : point « '+selected.title+' »':'Bibliothèque du projet · aucune cible sélectionnée'}</p>
           {(selectedBar||selected||libraryFor)&&<button type="button" className="tool" onClick={()=>{setSelectedBarId('');setSelectedId('');setLibraryFor(null);}}>Bibliothèque sans cible</button>}
-          <details className="nv-icons-library" open>
+          {iconSection==='bar'&&<label>Bouton à personnaliser<select value={selectedBarId} onChange={e=>{setSelectedBarId(e.target.value);setSelectedId('');}}><option value="">Choisir un bouton</option>{project.bottomBar.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}</select></label>}
+          {iconSection==='points'&&<label>Point à personnaliser<select value={selectedId} onChange={e=>{setSelectedId(e.target.value);setSelectedBarId('');}}><option value="">Choisir un point</option>{active?.hotspots.map(h=><option key={h.id} value={h.id}>{h.title||h.type}</option>)}</select></label>}
+          {iconSection!=='packs'&&iconSection!=='close'&&<details className="nv-icons-library" open>
             <summary>Bibliothèque générale · créer des icônes personnalisées (thème de la barre)</summary>
             <GeneralIconLibrary
               barTheme={project.barStyle} barIcon={barIconOf(project)}
@@ -6135,13 +6145,13 @@ function App(){
                 libraryFor?.startsWith('global-close')?{close:true}:selectedBar?{barId:selectedBar.id}:
                 active&&selected?{sceneId:active.id,pointId:selected.id}:undefined
               ):undefined)}/>
-          </details>
-          <div className="nv-close-config-box">
+          </details>}
+          {iconSection==='close'&&<div className="nv-close-config-box">
             <div className="section-title"><span>COULEUR DE LA CROIX DE FERMETURE</span></div>
             <p className="hint">Harmonise les croix de fermeture avec la charte graphique de cette visite.</p>
             {closeColorControls()}
-          </div>
-          <details className="nv-icons-library" open>
+          </div>}
+          {iconSection!=='general'&&iconSection!=='close'&&<details className="nv-icons-library" open>
             <summary>Bibliothèque d’icônes · packs Normal / Survol / Pressé</summary>
           <IconLibrary icons={project.icons} onImport={()=>iconInput.current?.click()}
             onCreateSet={createLibraryIconSet}
@@ -6153,8 +6163,8 @@ function App(){
               else if(selectedBar){patchBar({...patch,useCustomIcon:true});setStatus('Jeu « '+set.name+' » appliqué au bouton.');}
               else{patchPoint(patch);setStatus('Jeu « '+set.name+' » appliqué au point.');}
             }:undefined}/>
-          </details>
-          <InspectorSection title="Croix de fermeture">
+          </details>}
+          {iconSection==='close'&&<InspectorSection title="Croix de fermeture">
             <p className="hint">Une croix pour fermer toutes les fenêtres interactives : photos, vidéos, informations, galerie, plan et autres popups.</p>
             <div className="nv-close-current">
               <span className="nv-close-current-preview">{closeIcon?<img src={closeIcon.dataUrl} alt="Croix choisie"/>:'✕'}</span>
@@ -6183,7 +6193,7 @@ function App(){
             </details>
             </details>
             <small className="hint-inline">Clique ensuite sur « Enregistrer » pour conserver ce choix dans la visite.</small>
-          </InspectorSection>
+          </InspectorSection>}
         </div>}
         </div>
         {wideNow&&<StudioPreview project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined}/>}
