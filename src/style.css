@@ -6365,3 +6365,17 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 
 /* Panoramas V1.2 light preset picker */
 .nv-light-effects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.nv-light-effects button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:8px;background:#18333e;color:#e3f4f5;border:1px solid #41616e;border-radius:9px}.nv-light-effects button[aria-pressed=true]{border-color:#4bebde;background:#1c575b}.nv-light-sample{display:block;width:65px;height:40px;background:radial-gradient(circle,#fff 0%,#ffe1a8 10%,#ffc36655 30%,transparent 65%)}.nv-light-rays{background:radial-gradient(circle,#fff 0%,#ffdf95 10%,transparent 45%),repeating-conic-gradient(from 0deg,#ffe4ac88 0deg 2deg,transparent 2deg 24deg);mask-image:radial-gradient(ellipse,#000,transparent 75%)}.nv-light-bloom{background:radial-gradient(ellipse,#ffd38aaa,#ffc36b33 45%,transparent 75%)}.nv-light-gold{background:radial-gradient(ellipse,#ffb44f,#ffbd5b44 38%,transparent 72%)}.nv-light-spot{background:radial-gradient(circle,#fff 4%,#ffe6aa 9%,transparent 24%)}.nv-light-lens{background:radial-gradient(circle at 75% 25%,#fff,#ffdf98 8%,transparent 30%),radial-gradient(circle at 25% 70%,#ffcf9888,transparent 15%)}
+
+
+/* Points interactifs V1.1 — scoped to the point library */
+.nv-points-module .nv-points-create{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:8px 0}
+.nv-points-module .nv-points-create button{min-height:44px;border:1px solid #315465;border-radius:10px;background:#173642;color:#e4f5f6;cursor:pointer;font-weight:600}
+.nv-points-module .nv-points-create button[aria-pressed="true"]{background:#16887d;border-color:#50d5cb}
+.nv-points-module .nv-point-row{display:flex;align-items:center;gap:5px;margin:6px 0}
+.nv-points-module .nv-point-row .point-item-btn{flex:1;min-width:0;margin:0}
+.nv-points-module .nv-point-row>button:not(.point-item-btn){display:grid;place-items:center;flex:0 0 34px;height:34px;padding:0;border:1px solid #315465;border-radius:8px;background:#173642;color:#92d9dc;cursor:pointer}
+.nv-points-module .nv-point-row>button:not(.point-item-btn):hover{background:#235364;border-color:#51c6c7}
+.nv-points-module .nv-point-row>button.is-danger{color:#f18b8b}
+.nv-points-module .nv-point-row>button:disabled{opacity:.45;cursor:not-allowed}
+.nv-points-module .nv-points-summary{display:grid;gap:8px;padding-top:12px;margin-top:14px;border-top:1px solid #315465}
+.nv-points-module .nv-more{margin-top:10px}
