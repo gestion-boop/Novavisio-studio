@@ -6446,3 +6446,12 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-tools-organized .nv-tools-family .nv-app-tile{cursor:pointer}
 @media(max-width:850px){.nv-tools-organized .nv-tools-families{grid-template-columns:1fr}.nv-tools-organized .nv-tools-heading strong{font-size:18px}.nv-tools-organized .nv-tools-family .nv-tiles{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}}
 @media(prefers-reduced-motion:reduce){.nv-tools-organized .nv-app-tile:hover:not(:disabled){transform:none}}
+
+/* Visitor navigation settings: scoped editor presentation */
+.nv-visitor-bar-settings .bar-item-row{border:1px solid #315360;border-radius:10px;background:#173642;color:#e6f4f7;padding:8px;min-height:48px;gap:9px}
+.nv-visitor-bar-settings .bar-item-row.current{border-color:#9b68e0;background:#26374e;box-shadow:inset 3px 0 #9b68e0}
+.nv-visitor-bar-settings .bar-item-symbol{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:9px;background:#254354}
+.nv-visitor-bar-settings .nv-bar-action-choices button{border:1px solid #365867;border-radius:9px;background:#173642;color:#dcecf2;padding:8px}
+.nv-visitor-bar-settings .nv-bar-action-choices button[aria-pressed="true"]{border-color:#9b68e0;background:#43365d;color:#fff}
+.nv-visitor-bar-module .nv-studio-preview .nv-sp-btn{cursor:pointer}
+.nv-visitor-bar-module .nv-studio-preview .nv-sp-btn:focus-visible{outline:2px solid #c3a6ff}
