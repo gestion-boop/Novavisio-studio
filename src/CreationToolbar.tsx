@@ -1,4 +1,4 @@
-import {Image as ImageIcon, Info, Link2, Navigation, PanelBottom, SlidersHorizontal, Sparkles, Video, type LucideIcon} from 'lucide-react';
+import {Image as ImageIcon, Info, Link2, Navigation, PanelBottom, SlidersHorizontal, Sparkles, Video, Palette, Map, Music, Settings, Images, type LucideIcon} from 'lucide-react';
 
 /** Outils de création : même identifiants qu'avant (le reste de l'éditeur ne change pas). */
 const definitions:Record<'navigation'|'information'|'lien'|'image'|'video'|'bar',{label:string;Icon:LucideIcon}>={
@@ -10,13 +10,15 @@ const definitions:Record<'navigation'|'information'|'lien'|'image'|'video'|'bar'
   bar:{label:'Barre',Icon:PanelBottom},
 };
 export type CreationTool=keyof typeof definitions;
+export type DockModule='icons'|'plan'|'music'|'settings'|'medialib';
+const modules:{key:DockModule;label:string;Icon:LucideIcon}[]=[{key:'icons',label:'Icônes',Icon:Palette},{key:'medialib',label:'Médias',Icon:Images},{key:'plan',label:'Plans',Icon:Map},{key:'music',label:'Musique',Icon:Music},{key:'settings',label:'Visite',Icon:Settings}];
 const defaults:CreationTool[]=['navigation','information','lien','image','video','bar'];
 
 /**
  * Barre du bas de l'éditeur : pastilles à icône colorée (Naviguer, Info, Lien, Auto, Photo, Vidéo, Barre) et un seul
  * bouton « Réglages » à droite, qui ouvre les réglages de l'outil choisi.
  */
-export function CreationToolbar({selected,auto,onTool,onAuto,onPanoramaSettings,settingsOpen}:{selected:CreationTool|null;auto:boolean;onTool:(tool:CreationTool)=>void;onAuto:()=>void;onPanoramaSettings:()=>void;settingsOpen:boolean}){
+export function CreationToolbar({selected,auto,onTool,onAuto,onPanoramaSettings,settingsOpen,onModule,activeModule}:{selected:CreationTool|null;auto:boolean;onTool:(tool:CreationTool)=>void;onAuto:()=>void;onPanoramaSettings:()=>void;settingsOpen:boolean;onModule?:(module:DockModule)=>void;activeModule?:DockModule}){
   const render=(key:CreationTool)=>{
     const {label,Icon}=definitions[key];
     const on=selected===key;
@@ -33,8 +35,9 @@ export function CreationToolbar({selected,auto,onTool,onAuto,onPanoramaSettings,
       </button>
       {rest.map(render)}
       <button type="button" className={'nv-dock-btn nv-dock-settings'+(settingsOpen?' is-active':'')} aria-expanded={settingsOpen} aria-controls="nv-panorama-inspector" onClick={onPanoramaSettings} title="Réglages du panorama : vue d’arrivée, nom, jour/nuit et musique">
-        <span className="nv-dock-icon"><SlidersHorizontal size={17} strokeWidth={2.2}/></span><span className="nv-dock-label">Réglages</span>
+        <span className="nv-dock-icon"><SlidersHorizontal size={17} strokeWidth={2.2}/></span><span className="nv-dock-label">Panoramas</span>
       </button>
+      {onModule&&modules.map(({key,label,Icon})=><button key={key} type="button" className={'nv-dock-btn nv-dock-module'+(activeModule===key?' is-active':'')} aria-pressed={activeModule===key} onClick={()=>onModule(key)}><span className="nv-dock-icon"><Icon size={17}/></span><span className="nv-dock-label">{label}</span></button>)}
     </div>
   </div>;
 }
