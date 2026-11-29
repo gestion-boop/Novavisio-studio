@@ -1,7 +1,7 @@
 import {useState,type CSSProperties} from 'react';
 import {DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,type Hotspot,type InteractiveEffect} from './storage';
 import './interactiveEffects.css';
-const labels={none:'Aucun effet',bounce:'Rebond lent',pulse:'Respiration',halo:'Halo lumineux',shine:'Reflet lumineux',outline:'Contour pulsé',dot:'Indicateur interactif'} as const;
+const labels={none:'Aucun effet',bounce:'Rebond lent',pulse:'Respiration',halo:'Halo lumineux',shine:'Reflet lumineux',outline:'Contour pulsé',dot:'Doigt animé (affiches) / indicateur'} as const;
 export function effectVars(e:InteractiveEffect,id=''):Record<string,string>{
   const delay=[...id].reduce((n,c)=>(n*31+c.charCodeAt(0))%1000,0)/1000*e.duration;
   return {'--nv-fx-duration':e.duration+'s','--nv-fx-delay':-delay+'s','--nv-fx-color':e.color,'--nv-fx-strength':String(e.intensity/100),'--nv-fx-rise':(e.intensity*.15)+'px','--nv-fx-scale':String(1+e.intensity*.003),'--nv-fx-glow':(e.intensity*.25)+'px'};
