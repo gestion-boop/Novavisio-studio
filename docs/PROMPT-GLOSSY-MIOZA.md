@@ -9,3 +9,6 @@ Reprendre le style visuel des icônes du projet Le Mioza : boutons ronds glossy,
 
 ## Recette
 Comparer les trois états aux PNG originaux Mioza ; tester deux projets aux palettes différentes ; vérifier actions, sauvegarde, rendu public, ancien pack conservé, absence de survol bleu. Ne pas annoncer une reproduction exacte tant que la comparaison n'a pas été faite.
+
+## V7.3 — Uniformité stricte de la barre
+Pour les projets utilisant la palette maître, la capsule et le contour visible de chaque bouton de la barre utilisent exactement barStyle.buttonOutline dans le Studio, l’aperçu et le lecteur public. Le contour est opaque, sans filtre ni survol bleu global. Les reflets et les trois images Glossy restent inchangés. Ne pas modifier les autres rubriques déjà validées. Vérifier visuellement les trois états et comparer la valeur CSS du contour à la palette, sur deux projets de couleurs différentes. Les projets hors palette maître gardent leurs réglages historiques.
