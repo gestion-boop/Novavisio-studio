@@ -126,10 +126,10 @@ export function ContinuousMusic({project,scene,paused=false,showToggle=true}:{pr
           <h2>Profitez de la visite immersive</h2>
           <p>Souhaitez-vous découvrir la visite avec de la musique ?</p>
           <div className="nv-sound-choice-actions">
-            <button type="button" className="nv-sound-choice-button" onClick={()=>choose('on')}>
+            <button type="button" className="nv-sound-choice-button nv-no-fx" onClick={()=>choose('on')}>
               <SoundGlyph project={project} side="on"/><span>Avec le son</span>
             </button>
-            <button type="button" className="nv-sound-choice-button" onClick={()=>choose('off')}>
+            <button type="button" className="nv-sound-choice-button nv-no-fx" onClick={()=>choose('off')}>
               <SoundGlyph project={project} side="off"/><span>Sans le son</span>
             </button>
           </div>
