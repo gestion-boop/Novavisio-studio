@@ -97,6 +97,7 @@ function Share(){
   const pending=useRef(new Map<string,Promise<boolean>>());
   const alive=useRef(true);
   const requests=useRef(new Set<AbortController>());
+  const renderFrame=useRef(0);
   const generation=useRef(0);
   const snapshotRef=useRef<StudioProject|null>(null);
   const desiredScene=useRef('');
@@ -144,7 +145,9 @@ function Share(){
         }
         if(!data||!alive.current||currentGeneration!==generation.current)return false;
         loaded.current.set(ref,URL.createObjectURL(data));
-        setVersion(previous=>previous+1);
+        if(!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{
+          renderFrame.current=0;if(alive.current)setVersion(previous=>previous+1);
+        });
         return true;
       }catch{return false;}
     })().finally(()=>{if(pending.current.get(ref)===job)pending.current.delete(ref);});
@@ -244,6 +247,8 @@ function Share(){
     return ()=>{
       alive.current=false;
       generation.current++;
+      if(renderFrame.current)cancelAnimationFrame(renderFrame.current);
+      renderFrame.current=0;
       pending.current.clear();
       requests.current.forEach(controller=>controller.abort());
       requests.current.clear();
@@ -260,6 +265,8 @@ function Share(){
     const timer=window.setTimeout(()=>{
       alive.current=false;
       generation.current++;
+      if(renderFrame.current)cancelAnimationFrame(renderFrame.current);
+      renderFrame.current=0;
       pending.current.clear();
       requests.current.forEach(controller=>controller.abort());
       requests.current.clear();
