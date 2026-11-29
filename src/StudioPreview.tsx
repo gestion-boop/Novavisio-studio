@@ -51,11 +51,11 @@ export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId
         selectedPoint?<><strong>{selectedPoint.title}</strong>{pack([selectedPoint.iconId,selectedPoint.hoverIconId,selectedPoint.pressedIconId],'info')}</>:<small>Choisis une icône à personnaliser.</small>}
         <div style={{display:'flex',gap:4,flexWrap:'wrap',justifyContent:'center'}}>{(['normal','hover','pressed'] as const).map(k=><button key={k} type="button" aria-pressed={state===k} className={state===k?'primary':'tool'} onClick={()=>setState(k)}>{k==='normal'?'Normal':k==='hover'?'Survol':'Pressé'}</button>)}</div>
       </div>}
-      <div className="nv-sp-bar" aria-label="Boutons de la barre">
+      <div className={"nv-sp-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} style={project.iconPaletteSource==='project'?{borderColor:project.barStyle.buttonOutline,'--nv-button-outline':project.barStyle.buttonOutline} as import('react').CSSProperties:undefined} aria-label="Boutons de la barre">
         {bar.length===0&&<span className="nv-sp-empty">Aucun bouton dans la barre</span>}
         {bar.map(item=>{
           const icon=barUsesIconImage(project.barStyle,item)&&project.icons.find(i=>i.id===item.iconId);
-          return <button type="button" onClick={()=>onSelectBar?.(item.id)} key={item.id} className={'nv-sp-btn'+(item.id===selectedBarId?' is-selected':'')} title={pick(item.title,item.titleTranslations,'fr')} style={{background:project.barStyle.button,color:project.barStyle.icon,borderColor:project.barStyle.buttonOutline,padding:0}}>
+          return <button type="button" onClick={()=>onSelectBar?.(item.id)} key={item.id} className={'nv-sp-btn'+(project.iconPaletteSource==='project'?' nv-no-fx':'')+(item.id===selectedBarId?' is-selected':'')} title={pick(item.title,item.titleTranslations,'fr')} style={{background:project.barStyle.button,color:project.barStyle.icon,borderColor:project.barStyle.buttonOutline,padding:0}}>
             {icon?<img src={icon.dataUrl} alt=""/>:<BarGlyph name={item.builtinIcon??'info'}/>}
           </button>;
         })}
