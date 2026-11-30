@@ -102,11 +102,43 @@ body.immersive.idle footer{opacity:0;transform:translateY(100%);pointer-events:n
 @media (max-width:700px){main{padding:0}header{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:4px;gap:8px}footer{padding:4px 12px max(10px,env(safe-area-inset-bottom))}.brand span{display:none}.nav{width:40px;height:40px}.btn{padding:8px 12px}.btn .lbl{display:none}#bar{display:none}.hint{font-size:11px}.langs button{width:30px;height:30px}}
 @media (prefers-reduced-motion:reduce){#stage,#book,.sheet{transition:none}}
 .is-zoomed #stage{cursor:grab}.is-zoomed #stage:active{cursor:grabbing}
+
+/* NovaBook V2: a quiet, edge-to-edge reading surface. */
+html,body{width:100%;height:100%;height:100dvh}
+body{background:radial-gradient(ellipse at 50% 40%,#503226 0%,#271913 50%,#140d0a 100%)}
+main{padding:0}
+#stage{touch-action:none}
+#book{filter:drop-shadow(0 18px 22px #0009);isolation:isolate}
+#book:not(.ready){visibility:hidden}
+.page{background:#fffdf6;box-shadow:inset 0 0 1px #6a514733}
+.page img{object-fit:contain}
+.page[data-density=soft]::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#442b2018,transparent 5%,transparent 95%,#442b2010)}
+#book .stf__block{border-radius:2px}
+body.immersive .nav{opacity:.72}
+body.immersive.idle .nav{opacity:0;pointer-events:none}
+#book{cursor:grab}#book:active{cursor:grabbing}
+#exitReading{position:fixed;z-index:55;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:42px;height:42px;border-radius:50%;border:1px solid #ffffff55;background:#22150ee6;color:#fff;display:none;place-items:center;box-shadow:0 4px 20px #0005}
+body.immersive #exitReading{display:grid}
+body.immersive header{padding-right:70px}
+#entry{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at center,#6b3823f0,#1b100df7);transition:opacity .35s}
+#entry[hidden]{display:none}
+.entry-inner{display:grid;justify-items:center;gap:15px;text-align:center;max-width:100%}
+.entry-cover{height:min(52dvh,430px);max-width:75vw;object-fit:contain;box-shadow:9px 12px 0 -3px #d9c9b7,14px 18px 0 -4px #78391c,0 28px 60px #0009;border-radius:2px}
+.entry-inner h1{font-size:clamp(17px,4vw,24px);font-weight:400;letter-spacing:.14em}
+.entry-inner p{font-size:13px;color:var(--muted)}
+#openBook{background:var(--orange);border:0;padding:13px 25px;border-radius:999px;font-weight:600;min-height:46px}
+@media(max-width:700px){.nav{width:32px;height:32px;background:#1b100d99}body.immersive header .brand{display:none}body.immersive header .tools{margin-left:0;justify-content:flex-start}body.immersive header{padding-right:62px}#exitReading{width:36px;height:36px}.entry-inner{gap:12px}}
+@media(prefers-reduced-motion:reduce){#entry,.nav{transition:none}}
 </style>
 </head>
-<body>
+<body class="immersive">
 <div id="loader"><div><b>NARBO — VIA</b><progress id="lp" max="100" value="0"></progress></div></div>
 
+<button id="exitReading" type="button" aria-label="Quitter le plein écran">✕</button>
+<div id="entry" role="dialog" aria-modal="true" aria-labelledby="entryTitle"><div class="entry-inner">
+<img class="entry-cover" src="pages/p01.webp" alt="Couverture de l’agenda Narbo Via">
+<h1 id="entryTitle">NARBO — VIA</h1><p id="entryHint">Un livre à feuilleter du bout des doigts</p>
+<button id="openBook" type="button">Ouvrir le livre</button></div></div>
 <header>
   <div class="brand"><b>NARBO — VIA</b><span id="subtitle">Agenda · octobre 2026 – janvier 2027</span></div>
   <div class="tools">
@@ -219,8 +251,8 @@ body.immersive.idle footer{opacity:0;transform:translateY(100%);pointer-events:n
   function size(){
     var cs=getComputedStyle(main),padX=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);
     var w=main.clientWidth-padX,h=main.clientHeight;
-    var portrait=w<720||(h>w*1.05&&w<900);          // téléphone en hauteur ou fenêtre étroite : une seule page
-    var pageH=Math.min(h-4,(portrait?w:w/2)/RATIO);
+    var portrait=(w<720&&h>w*.8)||(h>w*1.05&&w<900);          // téléphone en hauteur ou fenêtre étroite : une seule page
+    var pageH=Math.max(40,Math.min(h-16,(portrait?w-8:(w-16)/2)/RATIO));
     return {w:pageH*RATIO,h:pageH,portrait:portrait};
   }
   function build(startIndex){
@@ -237,8 +269,8 @@ body.immersive.idle footer{opacity:0;transform:translateY(100%);pointer-events:n
       d.dataset.density=(i===0||i===TOTAL-1)?'hard':'soft';
       var img=new Image();img.alt='Page '+(i+1);img.decoding='async';img.draggable=false;img.src=src;d.appendChild(img);book.appendChild(d);
     });
-    flip=new St.PageFlip(book,{width:Math.round(s.w),height:Math.round(s.h),size:'fixed',showCover:true,flippingTime:950,usePortrait:true,startPage:0,
-      maxShadowOpacity:.55,drawShadow:true,mobileScrollSupport:false,useMouseEvents:true,swipeDistance:25,clickEventForward:true,showPageCorners:true,disableFlipByClick:false,autoSize:false});
+    flip=new St.PageFlip(book,{width:Math.round(s.w),height:Math.round(s.h),size:'fixed',showCover:true,flippingTime:850,usePortrait:true,startPage:0,
+      maxShadowOpacity:.72,drawShadow:true,mobileScrollSupport:false,useMouseEvents:true,swipeDistance:18,clickEventForward:true,showPageCorners:true,disableFlipByClick:false,autoSize:false});
     flip.loadFromHTML(book.querySelectorAll('.page'));
     flip.on('flip',ui);flip.on('changeOrientation',ui);flip.on('init',ui);
     flip.on('changeState',function(e){if(e.data==='flipping')swish();});
@@ -286,7 +318,7 @@ body.immersive.idle footer{opacity:0;transform:translateY(100%);pointer-events:n
     bar.style.width=Math.round((i+1)/TOTAL*100)+'%';
     prev.disabled=i<=0;next.disabled=i>=TOTAL-1;
     centerBook(i);
-    history.replaceState(null,'','#p'+(i+1)+(location.search||''));
+    history.replaceState(null,'',location.pathname+location.search+'#p'+(i+1));
     if($('reader').classList.contains('open'))renderReader();
   }
   prev.onclick=function(){flip.flipPrev('bottom');};
@@ -325,6 +357,12 @@ body.immersive.idle footer{opacity:0;transform:translateY(100%);pointer-events:n
   ['pointermove','pointerdown','keydown','touchstart','wheel'].forEach(function(ev){document.addEventListener(ev,wake,{passive:true});});
   document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&document.body.classList.contains('immersive'))setImmersive(false);});
   $('fsBtn').onclick=toggleImmersive;
+  $('exitReading').onclick=function(){setImmersive(false);if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});};
+  $('openBook').onclick=function(){
+    $('entry').hidden=true;setImmersive(true);wake();if(sound)initAudio();
+    if(document.documentElement.requestFullscreen&&!document.fullscreenElement){try{document.documentElement.requestFullscreen().catch(function(){});}catch(e){}}
+    if(flip&&flip.getCurrentPageIndex()===0){setTimeout(function(){if(flip.getCurrentPageIndex()===0)flip.flipNext('bottom');},450);}
+  };
   var hashStart=parseInt((location.hash.match(/p(\d+)/)||[])[1],10);
   var startAt=(hashStart>1&&hashStart<=TOTAL)?hashStart-1:0;
   // Téléphone tenu en travers : très peu de hauteur, on masque directement l'en-tête pour agrandir le livre.
@@ -356,6 +394,12 @@ body.immersive.idle footer{opacity:0;transform:translateY(100%);pointer-events:n
   stage.addEventListener('pointermove',function(e){if(!drag)return;var lim=Math.max(main.clientWidth,main.clientHeight)*.6;
     pan.x=Math.max(-lim,Math.min(lim,e.clientX-drag.x));pan.y=Math.max(-lim,Math.min(lim,e.clientY-drag.y));applyZoom();});
   stage.addEventListener('pointerup',function(){drag=null;});
+  stage.addEventListener('pointercancel',function(){drag=null;});
+  var pinchStart=null;
+  stage.addEventListener('touchstart',function(e){if(e.touches.length!==2)return;var a=e.touches[0],b=e.touches[1];pinchStart={distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,scale:zoom};drag=null;e.preventDefault();},{passive:false,capture:true});
+  stage.addEventListener('touchmove',function(e){if(!pinchStart||e.touches.length!==2)return;e.preventDefault();var a=e.touches[0],b=e.touches[1];zoom=Math.max(1,Math.min(3.2,pinchStart.scale*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pinchStart.distance));var on=zoom>1.03;if(!on){zoom=1;pan={x:0,y:0};}applyZoom();zoomBtn.setAttribute('aria-pressed',on);document.body.classList.toggle('is-zoomed',on);book.style.pointerEvents=on?'none':'';prev.style.display=next.style.display=on?'none':'';},{passive:false,capture:true});
+  stage.addEventListener('touchend',function(e){if(e.touches.length<2)pinchStart=null;});
+  stage.addEventListener('touchcancel',function(){pinchStart=null;});
   stage.addEventListener('wheel',function(e){if(zoom===1)return;e.preventDefault();zoom=Math.max(1.2,Math.min(3.2,zoom*(e.deltaY<0?1.1:.9)));applyZoom();},{passive:false});
 
   /* ---------- Son : vrai bruit de page qui se tourne ---------- */
@@ -425,6 +469,8 @@ body.immersive.idle footer{opacity:0;transform:translateY(100%);pointer-events:n
   /* ---------- Application de la langue (interface + drapeaux) ---------- */
   function applyLang(){
     var t=T();
+    var entryWords={fr:['Ouvrir le livre','Un livre à feuilleter du bout des doigts','Quitter le plein écran'],en:['Open the book','Turn the pages with your fingertips','Exit full screen'],es:['Abrir el libro','Hojea el libro con los dedos','Salir de pantalla completa'],de:['Buch öffnen','Mit den Fingerspitzen blättern','Vollbild verlassen'],nl:['Open het boek','Blader met je vingertoppen','Volledig scherm verlaten']}[lang];
+    $('openBook').textContent=entryWords[0];$('entryHint').textContent=entryWords[1];$('exitReading').setAttribute('aria-label',entryWords[2]);
     document.documentElement.lang=lang;document.title=t.title;
     $('subtitle').textContent=t.sub;$('tocLbl').textContent=t.toc;$('readLbl').textContent=t.read;$('zoomLbl').textContent=t.zoom;$('soundLbl').textContent=t.sound;$('fsLbl').textContent=t.fs;
     $('hint').textContent=t.hint;prev.setAttribute('aria-label',t.prev);next.setAttribute('aria-label',t.next);
@@ -443,6 +489,7 @@ body.immersive.idle footer{opacity:0;transform:translateY(100%);pointer-events:n
     $('langs').appendChild(b);
   });
   applyLang();
+  $('fsBtn').setAttribute('aria-pressed','true');wake();
   loadTexts(lang);
 })();
 </script>
