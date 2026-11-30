@@ -12,7 +12,7 @@ export default defineConfig({
     timeout:90_000,
     env:{
       VITE_SUPABASE_URL:'https://novastudioe2e.supabase.co',
-      VITE_SUPABASE_PUBLISHABLE_KEY:'novastudio-e2e',
+      VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_novastudio_e2e_fixture',
     },
   },
   projects:[
