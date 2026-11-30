@@ -128,10 +128,12 @@ function Share(){
       try{
         const path=ref.slice(MEDIA_PREFIX.length);
         let data:Blob|null=null;
-        // Test backend only: never send production sharing tokens to another project.
+        // Explicit rollout flags; sharing tokens only go to the configured backend.
         const endpoint=cloudEndpoint();
         const configuredTest=import.meta.env.VITE_NV_SIGNED_MEDIA_TEST_ENDPOINT?.replace(/\/$/,'');
-        if(configuredTest&&configuredTest!=='https://osgookvqxxvpnasvtjhl.supabase.co'&&endpoint.url?.replace(/\/$/,'')===configuredTest){
+        const endpointUrl=endpoint.url?.replace(/\/$/,'');
+        const productionSigned=endpointUrl==='https://osgookvqxxvpnasvtjhl.supabase.co'&&import.meta.env.VITE_NV_SIGNED_MEDIA_PRODUCTION==='true';
+        if(productionSigned||(configuredTest&&configuredTest!=='https://osgookvqxxvpnasvtjhl.supabase.co'&&endpointUrl===configuredTest)){
           const token=new URLSearchParams(window.location.search).get('t')?.trim()??'';
           const controller=new AbortController();
           requests.current.add(controller);
