@@ -43,6 +43,7 @@ export type GalleryCard={sceneId:string;label:string;thumb?:string;spaceId?:stri
 /** Galerie de raccourcis vers les panoramas : un clic sur une vignette emmène directement au panorama. */
 export function PanoramaGallery({title,entries,currentId,background,cardTheme,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{cardTheme?:BottomBarItem['galleryCardTheme'];title:string;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
   const [views,setViews]=useState<Record<string,string>>({});
+  const completed=useRef(new Map<string,string>());
   const viewRef=useRef(viewSource),entriesRef=useRef(entries);viewRef.current=viewSource;entriesRef.current=entries;
   const entriesKey=entries.map(e=>e.sceneId).join(',');
   const grid=useRef<HTMLDivElement>(null);
@@ -52,19 +53,19 @@ export function PanoramaGallery({title,entries,currentId,background,cardTheme,on
       onVisibleScenes(entriesRef.current.slice(0,6).map(entry=>entry.sceneId));
       return;
     }
+    const visible=new Set<Element>();
     const observer=new IntersectionObserver(changes=>{
-      const ids:string[]=[];
       for(const change of changes){
-        if(!change.isIntersecting)continue;
         const id=(change.target as HTMLElement).dataset.previewScene;
-        if(id)ids.push(id);
-        observer.unobserve(change.target);
+        if(!id)continue;
+        if(change.isIntersecting)visible.add(change.target);else visible.delete(change.target);
       }
-      if(ids.length)onVisibleScenes(ids);
+      onVisibleScenes([...new Set([...visible].map(el=>(el as HTMLElement).dataset.previewScene).filter((id):id is string=>!!id))]);
     });
     grid.current.querySelectorAll('[data-preview-scene]').forEach(card=>observer.observe(card));
-    return ()=>observer.disconnect();
+    return ()=>{observer.disconnect();onVisibleScenes([]);};
   },[entriesKey,onVisibleScenes]);
+  const sourceKey=entries.map(e=>{const src=viewSource?.(e.sceneId);return src?.dataUrl?e.sceneId+':'+src.dataUrl.length+':'+src.dataUrl.slice(-48)+':'+src.yaw+':'+src.pitch:'';}).join('|');
   useEffect(()=>{
     if(!viewRef.current)return;
     let dead=false;
@@ -73,12 +74,14 @@ export function PanoramaGallery({title,entries,currentId,background,cardTheme,on
         if(dead)return;
         if(e.spaceId)continue;
         const src=viewRef.current?.(e.sceneId);if(!src||!src.dataUrl)continue;
-        try{const url=await renderViewThumb(src);if(dead)return;setViews(v=>v[e.sceneId]?v:{...v,[e.sceneId]:url});}catch{/* on garde la vignette d'origine */}
+        const key=src.dataUrl.length+':'+src.dataUrl.slice(-48)+':'+src.yaw+':'+src.pitch;
+        if(completed.current.get(e.sceneId)===key)continue;
+        try{const url=await renderViewThumb(src);if(dead)return;completed.current.set(e.sceneId,key);setViews(v=>({...v,[e.sceneId]:url}));}catch{/* on garde la vignette d'origine */}
         await new Promise(r=>setTimeout(r,20));
       }
     })();
     return ()=>{dead=true;};
-  },[entriesKey]);
+  },[entriesKey,sourceKey]);
   const [look,setLook]=useState<GalleryCard|null>(null);
   useEffect(()=>{
     const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'){if(look)setLook(null);else onClose();}};

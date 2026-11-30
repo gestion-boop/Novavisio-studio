@@ -28,3 +28,16 @@
 .nv-general-tab-bar button[aria-pressed=true],.nv-general-tab-bar button.is-on{background:#1f8aa8;border-color:#4bebde;color:#fff;box-shadow:0 0 0 1px rgba(75,235,222,.4)}
 @media(max-width:440px){.nv-general-icon-editor{grid-template-columns:1fr}.nv-general-icon-sample{display:flex;justify-content:center;align-items:center;gap:12px}}
 
+
+/* Dedicated icon editor */
+.nv-icons-panel .nv-general-icons{gap:8px;padding:6px 0}
+.nv-icons-panel .nv-general-icon-catalog{max-height:190px}
+.nv-icons-panel .nv-general-icon-options input[type=color]{height:36px;min-height:36px;padding:3px;cursor:pointer}
+.nv-icon-targets{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 12px}
+.nv-icon-targets button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:74px;max-width:150px;flex:1;padding:7px;border:1px solid #31515f;border-radius:9px;background:#142a37;color:#e4f1f4;font-size:12px;overflow-wrap:anywhere;cursor:pointer}
+.nv-icon-targets button[aria-pressed=true]{border-color:#4bebde;background:#1c4954}
+.nv-icon-target-symbol{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;overflow:hidden;flex-shrink:0}
+.nv-icon-target-symbol img{width:100%;height:100%;object-fit:contain}
+.nv-icon-target-symbol svg,.nv-sp-btn svg{width:60%;height:60%}
+.nv-sp-btn,.nv-sp-pt{cursor:pointer}
+.nv-sp-pt{padding:0}

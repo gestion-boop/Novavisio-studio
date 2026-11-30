@@ -1,3 +1,5 @@
+import {SettingsHub} from './SettingsHub';
+import {InteractiveEffectsPanel} from './interactiveEffects';
 import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
 import {barUsesIconImage} from './storage';
 import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
@@ -36,7 +38,7 @@ import {cloudHasDefaultSkin,cloudListSkins,cloudNewProjectFromDefault} from './c
 import {applySkin} from './skins';
 import {applyImmospheraDefaults,isImmospheraProject} from './immospheraDefaults';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
-import {BarDimensions,InspectorSearch,InspectorSection} from './PreparationControls';
+import {BarDimensions,InspectorSection} from './PreparationControls';
 import './preparation.css';
 import {PhotoFramePicker} from './photoFrame';
 declare const __NV_BUILD_TIME__:string;
@@ -62,10 +64,10 @@ import {LiveShareDialog} from './LiveShareDialog';
 import {WriteHand} from './WriteHand';
 import {scenesInSpace,plansInSpace,updatePlansInSpace,projectForSpaceExport,stripExcluded,safeSpaceName,type StudioSpace} from './spaces';
 import {IconStateVisual,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
-import {ContinuousMusic} from './continuousMusic';
+import {ContinuousMusic,SoundChoiceAppearance} from './continuousMusic';
 import {settingsGlyphs} from './settingsGlyph';
 import {GlossyPackMaker,BAR_CHOICES} from './GlossyPackMaker';
-import {harmonizeWithBar} from './glossyThemes';
+import {harmonizeWithBar,applyMiozaGlossy} from './glossyThemes';
 const VrMenuEditor=lazyNamed(()=>import('./VrMenuEditor'),'VrMenuEditor');
 import {SceneRoomNameOptions,SpaceRoomNameOptions} from './RoomNameOptions';
 import {glossyBarPacks,glyphPng} from './barGlossy';
@@ -99,7 +101,7 @@ import {PrivatePanel} from './PrivatePanel';
 import {ProjectUsers} from './ProjectUsers';
 import {PanoramaGallery,galleryEntries,galleryBackgroundSrc} from './gallery';
 import {useSceneThumbs} from './thumbs';
-import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound} from 'lucide-react';
+import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
@@ -382,6 +384,9 @@ function App(){
   const [floorPlanOpen,setFloorPlanOpen]=useState(false);
   const [photoGalleryId,setPhotoGalleryId]=useState<string|null>(null);
   const [panoModalId,setPanoModalId]=useState<string|null>(null);
+  const [panoSection,setPanoSection]=useState('gallery');
+  const [panoNightPreview,setPanoNightPreview]=useState(false);
+  const panoViewRef=useRef<{id:string;yaw:number;pitch:number;zoom:number}|null>(null);
   const sphereImage=(id:string)=>projectRef.current.scenes.find(sc=>sc.id===id)?.dataUrl;
   // Option « Libellé sous les sphères » (onglet Panoramas) : nom du panorama de destination affiché sous chaque sphère.
   const sphereNames=sphereNamesMemo(sphereNamesFor(project.sphereLabels,project.scenes));
@@ -446,6 +451,10 @@ function App(){
   }
   function endGalleryVerticalDrag(){galleryDragStart.current=null;}
   const [mode,setMode]=useState<EditMode>(null);
+  const [pointSearch,setPointSearch]=useState('');
+  const [pointSection,setPointSection]=useState<string|null>(null);
+  const [pointDetail,setPointDetail]=useState<string|null>(null);
+  const [pointFilter,setPointFilter]=useState<Hotspot['type']|'all'>('all');
   // Assistant de navigation en chaîne : état temporaire, aucun enregistrement automatique.
   const [autoNavigation,setAutoNavigation]=useState(false);
   // Parcours guidé (Auto) : suit l'ordre des panoramas. 'forward' = poser la flèche vers le suivant, 'back' = demi-tour puis valider le retour.
@@ -562,6 +571,8 @@ function App(){
   const stateIconInput=useRef<HTMLInputElement>(null);
   const stateTarget=useRef<((id:string|undefined)=>void)|null>(null);
   const [libraryFor,setLibraryFor]=useState<string|null>(null);
+  const [iconDraft,setIconDraft]=useState<import('./generalIconDesign').GeneralIconDesign|null>(null);
+  const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'|'spheres'|'glossy'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
   const sceneThumbs=useSceneThumbs(project.scenes);
   const sortBusy=useRef(false);
@@ -643,7 +654,7 @@ function App(){
   const [hubOpen,setHubOpen]=useState<Record<string,string|null>>({});
   const [panelBack,setPanelBack]=useState<{panel:PanelTab;hub:Record<string,string|null>;barId:string;pointId:string}|null>(null);
   const prevPanelRef=useRef<PanelTab>('points');
-  const [toolSettings]=useState<'navigation'|'information'|'lien'|'image'|'video'>('navigation');
+  const [toolSettings,setToolSettings]=useState<'navigation'|'information'|'lien'|'image'|'video'>('navigation');
   // Sélection multiple d'espaces : partager avec des membres, envoyer vers un autre projet
   const [spaceSelectMode,setSpaceSelectMode]=useState(false);
   const [spaceSelection,setSpaceSelection]=useState<Set<string>>(new Set());
@@ -1112,6 +1123,7 @@ function App(){
   ];
   // Ordre des outils dans la fenêtre « quatre carrés » : réglable par glisser-déposer, mémorisé sur cet ordinateur.
   const TOOL_KEYS=['settings','plan','spaces','panoramas','points','bar','icons','skins','agents','vrmenu','intro','elements','medialib','music','client','notes','comments'];
+  const [customToolsOrder,setCustomToolsOrder]=useState(false);
   const [toolOrder,setToolOrder]=useState<string[]>(()=>{
     try{
       const saved=JSON.parse(localStorage.getItem('nvstudio-tools-order')||'[]') as unknown;
@@ -1126,22 +1138,22 @@ function App(){
     const ic=22;
     if(key==='spaces')return {label:'Espaces',icon:<Layers size={ic}/>,tone:'#4f7cff',active:spacesDrawerOpen,badge:(project.spaces?.length??0)+1,
       run:()=>{leaveTools();setSpacesDrawerOpen(open=>!open);}};
-    if(key==='plan')return {label:'Plan',icon:<MapIcon size={ic}/>,tone:'#20b2aa',active:!rightHidden&&panel==='plan',badge:plansInSpace(project,(project.spaces??[]).find(sp=>sp.id===activeSpaceId)??null).length||undefined,
+    if(key==='plan')return {label:'Plans',icon:<MapIcon size={ic}/>,tone:'#299b71',active:!rightHidden&&panel==='plan',badge:plansInSpace(project,(project.spaces??[]).find(sp=>sp.id===activeSpaceId)??null).length||undefined,
       run:()=>toggleToolPanel('plan' as PanelTab)};
     // Même accès que « Skins » dans le menu principal : choix des thèmes glossy et des modèles.
     if(key==='skins')return {label:'Skins',icon:<Palette size={ic}/>,tone:'#2fbf8f',active:skinsOpen,run:()=>{leaveTools();setSkinsOpen(true);}};
     // Annuaire des agents immobiliers (nom, téléphone, lien Info, intro) proposés à la création d'une visite.
     if(key==='agents')return {label:'Agents immobiliers',icon:<UserRound size={ic}/>,tone:'#d98cff',active:agentsOpen,run:()=>{leaveTools();setAgentsOpen(true);}};
     // Interface jaune du casque : boutons et actions, enregistrés avec la visite.
-    if(key==='vrmenu')return {label:'Vue casque',icon:<Eye size={ic}/>,tone:'#e1a525',active:vrMenuOpen,run:()=>{leaveTools();setVrMenuOpen(true);}};
+    if(key==='vrmenu')return {label:'Casque VR',icon:<Eye size={ic}/>,tone:'#d4a12c',active:vrMenuOpen,run:()=>{leaveTools();setVrMenuOpen(true);}};
     if(key==='notes')return {label:'Notes',icon:<StickyNote size={ic}/>,tone:'#e3b341',active:false,run:()=>{leaveTools();setRightHidden(true);setNotesOpen(true);}};
     if(key==='comments')return {label:'Commentaires',icon:<MessageSquarePlus size={ic}/>,tone:'#ff9f43',active:false,badge:(project.comments??[]).filter(c=>!c.done).length||undefined,run:()=>{leaveTools();setRightHidden(true);setCommentsOpen(true);}};
     const option=toolOptions.find(item=>item.key===key);
     if(!option)return null;
     const look:Record<string,{icon:ReactNode;tone:string}>={
-      settings:{icon:<SettingsIcon size={ic}/>,tone:'#42c6b7'},plan:{icon:<MapIcon size={ic}/>,tone:'#20b2aa'},panoramas:{icon:<Images size={ic}/>,tone:'#ff8a3d'},points:{icon:<PinIcon size={ic}/>,tone:'#2fbf8f'},bar:{icon:<PanelBottom size={ic}/>,tone:'#a468f0'},
-      icons:{icon:<Star size={ic}/>,tone:'#f0b429'},intro:{icon:<Play size={ic}/>,tone:'#ef5b7b'},elements:{icon:<Plus size={ic}/>,tone:'#2bb3d6'},
-      medialib:{icon:<Images size={ic}/>,tone:'#3ec6a8'},music:{icon:<Music size={ic}/>,tone:'#ff6fa8'},client:{icon:<Smile size={ic}/>,tone:'#7f8cff'}
+      settings:{icon:<SettingsIcon size={ic}/>,tone:'#637e95'},plan:{icon:<MapIcon size={ic}/>,tone:'#299b71'},panoramas:{icon:<Globe size={ic}/>,tone:'#189dc0'},points:{icon:<PinIcon size={ic}/>,tone:'#2fbf8f'},bar:{icon:<PanelBottom size={ic}/>,tone:'#9b68e0'},
+      icons:{icon:<Palette size={ic}/>,tone:'#ba64cd'},intro:{icon:<Play size={ic}/>,tone:'#ef5b7b'},elements:{icon:<Plus size={ic}/>,tone:'#2bb3d6'},
+      medialib:{icon:<Images size={ic}/>,tone:'#387dc3'},music:{icon:<Music size={ic}/>,tone:'#c35d8d'},client:{icon:<Smile size={ic}/>,tone:'#7f8cff'}
     };
     const l=look[key]??{icon:<Layers size={ic}/>,tone:'#4f7cff'};
     return {label:key==='points'?'Scène & Points':option.label,icon:l.icon,tone:l.tone,active:!rightHidden&&panel===key,run:()=>toggleToolPanel(key as PanelTab)};
@@ -1159,7 +1171,7 @@ function App(){
           aria-label="Tous les outils : panoramas, scène, barre, icônes, enregistrer, exporter" title="Tous les outils · Enregistrer · Publier · Exporter"
           aria-haspopup="dialog" aria-expanded={toolsMenuOpen} aria-controls={fs?'nv-fs-tools-options':'nv-header-tools-options'}
           onClick={()=>setToolsMenuOpen(open=>!open)}>
-          <LayoutGrid size={20}/>
+          <LayoutGrid size={20}/><span>Outils</span>
           {project!==savedRef.current&&<i aria-hidden="true" className="nv-unsaved-dot"/>}
         </button>
         <button type="button" className={'mode-btn '+(preview?'is-active':'')}
@@ -1422,12 +1434,9 @@ function App(){
 
   // Rideau des outils (tuiles) : sous l'en-tête, ou dans le plein écran de création.
   function toolsCurtain(fs:boolean){
-    return (
-        <div id={fs?'nv-fs-tools-options':'nv-header-tools-options'} className={'nv-tools-curtain'+(toolsMenuOpen?' is-open':'')+(fs?' nv-in-fullscreen':'')} role="dialog" aria-label="Tous les outils" aria-hidden={!toolsMenuOpen}>
-          <div className="nv-tools-curtain-inner">
-            <div className="nv-tiles-title">Tes outils<small>{canDragTools?'Glisse une tuile pour la ranger où tu veux (ou Alt + Flèches)':'Touche une tuile pour l’ouvrir'}</small></div>
-            <div className={'nv-tiles'+(dragTool?' nv-tiles-is-dragging':'')} role="list">
-              {toolOrder.map(key=>{
+    const groups=[{title:'Gestion de la visite',keys:['panoramas','spaces','plan','points']},{title:'Personnalisation',keys:['icons','bar','skins','elements']},{title:'Multimédia',keys:['medialib','music','intro']},{title:'Configuration',keys:['settings','vrmenu','agents']},{title:'Clients et collaboration',keys:['client','notes','comments']}];
+    const renderTiles=(keys:string[])=><div className={'nv-tiles'+(dragTool?' nv-tiles-is-dragging':'')} role="list">
+              {keys.map(key=>{
                 const meta=toolMeta(key);
                 if(!meta)return null;
                 const isDragging=dragTool===key;
@@ -1435,8 +1444,8 @@ function App(){
                 return (
                   <div key={key} data-tool-key={key} role="listitem"
                     className={'nv-tile-wrap'+(isDragging?' is-dragging':'')+(isDropped?' is-just-dropped':'')}
-                    onPointerDown={e=>handleToolPointerDown(e,key)}
-                    onKeyDown={e=>handleToolKeyDown(e,key)}>
+                    onPointerDown={e=>{if(customToolsOrder)handleToolPointerDown(e,key);}}
+                    onKeyDown={e=>{if(customToolsOrder)handleToolKeyDown(e,key);}}>
                     <button type="button" className={'nv-app-tile'+(meta.active?' is-active':'')} aria-pressed={meta.active}
                       onClick={()=>{
                         if(hasDraggedToolRef.current)return;
@@ -1445,8 +1454,8 @@ function App(){
                       }}
                       tabIndex={toolsMenuOpen?0:-1}
                       style={{'--tile-tone':meta.tone} as CSSProperties}
-                      title={canDragTools?`${meta.label} · Glisser pour déplacer (ou Alt+Flèches)`:meta.label}>
-                      {canDragTools&&<span className="nv-tile-drag-handle" aria-hidden="true" title="Glisser pour réorganiser"><GripVertical size={13}/></span>}
+                      title={canDragTools&&customToolsOrder?`${meta.label} · Glisser pour déplacer (ou Alt+Flèches)`:meta.label}>
+                      {canDragTools&&customToolsOrder&&<span className="nv-tile-drag-handle" aria-hidden="true" title="Glisser pour réorganiser"><GripVertical size={13}/></span>}
                       <span className="nv-app-tile-icon">{meta.icon}</span>
                       <span className="nv-app-tile-label">{meta.label}</span>
                       {meta.badge!==undefined&&<small className="nv-app-tile-badge">{meta.badge}</small>}
@@ -1454,7 +1463,12 @@ function App(){
                   </div>
                 );
               })}
-            </div>
+            </div>;
+    return (
+        <div id={fs?'nv-fs-tools-options':'nv-header-tools-options'} className={'nv-tools-curtain nv-tools-organized'+(toolsMenuOpen?' is-open':'')+(fs?' nv-in-fullscreen':'')} role="dialog" aria-label="Tous les outils" aria-hidden={!toolsMenuOpen}>
+          <div className="nv-tools-curtain-inner">
+            <div className="nv-tools-heading"><div><strong>Outils NovaStudio</strong><small>Configure et personnalise ta visite immersive</small></div><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-tools-view-toggle" aria-pressed={customToolsOrder} onClick={()=>setCustomToolsOrder(v=>!v)}><LayoutGrid size={16}/>{customToolsOrder?'Par famille':'Mon ordre'}</button></div>
+            {customToolsOrder?<><div className="nv-tiles-title"><small>{canDragTools?'Glisse les tuiles pour personnaliser ton ordre (ou Alt + Flèches)':'Ton ordre personnalisé'}</small></div>{renderTiles(toolOrder)}</>:<div className="nv-tools-families">{groups.map(group=><section key={group.title} className="nv-tools-family"><h3>{group.title}</h3>{renderTiles(group.keys)}</section>)}</div>}
             {!fs&&<>
             <div className="nv-tiles-title nv-tiles-title-second">Fichier et équipe</div>
             <div className="nv-tiles">
@@ -1501,14 +1515,14 @@ function App(){
       setFullscreenCommandDrawerOpen(false);setFullscreenGalleryOpen(false);
       setToolsMenuOpen(false);setMode(null);return;
     }
-    if(!rightHidden&&panel==='points'&&!selectedId){setRightHidden(true);return;}
+    if(!rightHidden&&panel==='panoramas'&&panoSection!=='gallery'){setRightHidden(true);return;}
     returnTo.current=null;setToolsMenuOpen(false);
     setSelectedId('');setSelectedBarId('');setMode(null);
-    setPanel('points');setHubOpen(h=>({...h,scene:null}));setRightHidden(false);
+    setPanoSection('name');setPanel('panoramas');setRightHidden(false);
   }
   function editSettingsButton(){
     const open=()=>{
-      leaveTools();setSettingsOpen(false);setPanel('settings');setRightHidden(false);
+      leaveTools();setSettingsOpen(false);setPanel('icons');setIconSection('settings');setLibraryFor(null);setRightHidden(false);
       setSelectedId('');setSelectedBarId('');setMode(null);
     };
     if(creationFullscreen)runFromFullscreen('settings',open);else open();
@@ -1518,11 +1532,13 @@ function App(){
     if(!rightHidden&&panel===next){setRightHidden(true);return;}
     setPanel(next);
     setRightHidden(false);
-    if(next==='panoramas'){setSelectedId('');setMode(null);}
+    if(next==='bar'){setMode(null);setSelectedId('');setSelectedBarId('');setHubOpen(h=>({...h,bar:null}));}
+    if(next==='panoramas'){setPanoSection('gallery');setSelectedId('');setSelectedBarId('');setMode(null);}
+    if(next==='icons'){setSelectedId('');setSelectedBarId('');setLibraryFor(null);setIconSection('general');setMode(null);}
   }
   useEffect(()=>{
     if(!toolsMenuOpen)return;
-    const outside=(event:PointerEvent)=>{const t=event.target as Node;if(!toolsMenuRef.current?.contains(t)&&!fsToolsRef.current?.contains(t))setToolsMenuOpen(false);};
+    const outside=(event:PointerEvent)=>{const t=event.target as Node;if(!toolsMenuRef.current?.contains(t)&&!fsToolsRef.current?.contains(t)&&!(t instanceof Element&&t.closest('.nv-dock-tools')))setToolsMenuOpen(false);};
     const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setToolsMenuOpen(false);};
     document.addEventListener('pointerdown',outside);
     document.addEventListener('keydown',close);
@@ -1971,7 +1987,8 @@ function App(){
   const currentSpace:StudioSpace|null=(project.spaces??[]).find(sp=>sp.id===activeSpaceId)??null;
   const visibleScenes=scenesInSpace(project,currentSpace);
   const filteredScenes=visibleScenes.filter(scene=>{
-    if(sceneSearch.trim()&&!scene.name.toLocaleLowerCase('fr').includes(sceneSearch.trim().toLocaleLowerCase('fr')))return false;
+    const normalize=(v:string)=>v.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('fr');
+    if(sceneSearch.trim()&&!normalize(scene.name).includes(normalize(sceneSearch.trim())))return false;
     if(sceneFilter==='with'&&!scene.hotspots.length)return false;
     if(sceneFilter==='without'&&scene.hotspots.length)return false;
     return true;
@@ -2692,7 +2709,7 @@ function App(){
   function startSceneDrag(e:React.PointerEvent<HTMLDivElement>,index:number){
     if(e.button!==0||sortBusy.current)return;
     const targetEl=e.target as HTMLElement;
-    if(targetEl.closest('.nv-scene-include,.nv-scene-360-preview-btn,.nv-space-exclude'))return;
+    if(targetEl.closest('.nv-scene-include,.nv-scene-360-preview-btn,.nv-space-exclude,.nv-scene-delete-project,.nv-scene-duplicate'))return;
     if(e.pointerType==='touch'&&!targetEl.closest('.scene-grip'))return;
     const container=scenesRef.current;
     if(!container)return;
@@ -3288,6 +3305,7 @@ function App(){
     }catch{setStatus('Erreur pendant l’import de l’icône');}
   }
   function selectPointForEditing(id:string){
+    setPointDetail(null);
     if(autoNavigation)stopAutoNavigation();
     setSelectedId(id);setSelectedBarId('');setPanel('points');setMode(null);setRightHidden(false);
     setDestinationEditId(null);setClassicDestinationOpen(false);setNavigationPickerOpen(false);
@@ -3295,6 +3313,7 @@ function App(){
     if(creationFullscreen){setFullscreenToolsTab('point');setFullscreenToolsOpen(true);}
     // Flèche sans destination : on ouvre directement la galerie 360° pour choisir le panorama d'arrivée.
     const hs=active?.hotspots.find(h=>h.id===id);
+    if(hs)setToolSettings(hs.type);
     if(!creationFullscreen&&!preview&&active&&hs?.type==='navigation'&&(!hs.target||!project.scenes.some(sc=>sc.id===hs.target))){
       setClassicDestinationSearch('');
       setClassicDestinationPreviewId(suggestDestinations(active.id)[0]?.id??project.scenes.find(sc=>sc.id!==active.id)?.id??null);
@@ -3355,7 +3374,7 @@ function App(){
       if(hubOpen.bar)return ()=>setHubOpen(h=>({...h,bar:null}));
     }
     if(panel==='points'){
-      if(selected)return ()=>setSelectedId('');
+      if(selected)return ()=>{setToolSettings(selected.type);setSelectedId('');setPanel('tool');setMode(null);};
       if(hubOpen.scene)return ()=>setHubOpen(h=>({...h,scene:null}));
     }
     return null;
@@ -3410,8 +3429,13 @@ function App(){
   function applySphereToAll(){
     if(!selected||selected.type!=='navigation')return;
     const size=Math.max(40,Math.min(120,selected.iconSize??90));
-    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type==='navigation'?{...h,sphere:true,iconSize:size,sphereRimColor:selected.sphereRimColor,sphereRimIntensity:selected.sphereRimIntensity,sphereZoom:selected.sphereZoom}:h)}))}));
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type==='navigation'?{...h,sphere:true,iconSize:size,sphereRimColor:selected.sphereRimColor,sphereThemeColor:selected.sphereThemeColor,sphereFillColor:selected.sphereFillColor,sphereAccentColor:selected.sphereAccentColor,sphereRimIntensity:selected.sphereRimIntensity,sphereZoom:selected.sphereZoom}:h)}))}));
     setStatus('Sphère de '+size+' px appliquée à toutes les flèches de la visite');
+  }
+  function destinationNameField(id:string){
+    const scene=project.scenes.find(sc=>sc.id===id);
+    if(!scene)return null;
+    return <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du panorama de destination</span><input maxLength={150} value={scene.name} onChange={e=>{const name=e.target.value;setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===id?{...sc,name}:sc)}));}}/><small>Renomme le panorama dans tout le projet, sans modifier les noms des points.</small></label>;
   }
   function navigationEditor(){
     if(!selected||selected.type!=='navigation')return null;
@@ -3429,6 +3453,7 @@ function App(){
     const goIcon=()=>document.querySelector<HTMLElement>('aside.right')?.querySelectorAll('.section-title').forEach(el=>{if(el.textContent?.includes('ICÔNE'))el.scrollIntoView({behavior:'smooth',block:'center'});});
     return <div className="nv-navigation-edit-card">
       <strong>Flèche{selected.targetSpaceId?' → espace « '+((project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId)?.name??'introuvable')+' »':target?' → '+target.name:' · sans destination'}</strong>
+      {target&&!selected.targetSpaceId&&destinationNameField(target.id)}
       <div className="nv-action-tiles" role="toolbar" aria-label="Actions sur la flèche">
         <button type="button" className={'nv-act'+(selected.target?'':' is-todo')} onClick={openDestination} title="Choisir le panorama d’arrivée dans la galerie 360°">
           {target&&sceneThumbs[target.id]?<img src={sceneThumbs[target.id]} alt=""/>:<Images size={26}/>}<span>Destination</span></button>
@@ -3441,10 +3466,15 @@ function App(){
       </div>
       {iconSizeControl()}
       {selected.sphere&&<div style={{display:'grid',gap:8}}>
-        <span>Contour de la sphère</span>
+        <span>Couleur de la sphère · thème du projet</span>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>
+          {([{key:'button',label:'Fond'},{key:'buttonOutline',label:'Contour'},{key:'icon',label:'Pictogramme'}] as const).map(({key,label})=><button key={key} type="button" aria-pressed={selected.sphereThemeColor===key} className={selected.sphereThemeColor===key?'primary':'tool'} onClick={()=>patchPoint({sphereThemeColor:key,sphereRimColor:effectiveBar[key],sphereFillColor:undefined,sphereAccentColor:undefined})} style={{display:'grid',gap:5,textAlign:'center',padding:8}}><span style={{display:'block',height:22,borderRadius:4,background:effectiveBar[key],border:'1px solid #ffffff50'}}/>{selected.sphereThemeColor===key?'🔒 ':''}{label}</button>)}
+        </div>
+        {selected.sphereThemeColor?<><small>Couleur verrouillée sur le thème du projet. Elle suit les modifications de la barre.</small><button type="button" className="tool" onClick={()=>patchPoint({sphereRimColor:effectiveBar[selected.sphereThemeColor!],sphereThemeColor:undefined})}>Déverrouiller la couleur</button></>:<small>Choisis une couleur du thème pour la verrouiller, ou une couleur libre ci-dessous.</small>}
+        <span>Couleurs libres du contour</span>
         <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
-          {['#9fe3ff','#e6c17c','#ffffff','#ff6fa8','#7fe08a','#ff9f43'].map(c=><button key={c} type="button" aria-label={'Contour '+c} title={c} onClick={()=>patchPoint({sphereRimColor:c})} style={{width:28,height:28,borderRadius:'50%',background:c,cursor:'pointer',border:(selected.sphereRimColor??'#9fe3ff')===c?'3px solid #111':'1px solid #0004'}}/>)}
-          <input type="color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value})}/>
+          {['#9fe3ff','#e6c17c','#ffffff','#ff6fa8','#7fe08a','#ff9f43'].map(c=><button key={c} type="button" aria-label={'Contour '+c} title={c} onClick={()=>patchPoint({sphereRimColor:c,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})} style={{width:28,height:28,borderRadius:'50%',background:c,cursor:'pointer',border:(selected.sphereRimColor??'#9fe3ff')===c?'3px solid #111':'1px solid #0004'}}/>)}
+          <input type="color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})}/>
         </div>
         <label>Zoom vers nous : <b>{selected.sphereZoom??25}</b>
           <input type="range" min="0" max="100" step="1" value={selected.sphereZoom??25} onChange={e=>patchPoint({sphereZoom:Number(e.target.value)})}/>
@@ -3478,6 +3508,22 @@ function App(){
         const yaw=c.reduce((n,p)=>n+p.yaw+2*Math.PI*Math.round((ref-p.yaw)/(2*Math.PI)),0)/4;
         patchPoint({frameSphericalCorners:c,yaw,pitch:c.reduce((n,p)=>n+p.pitch,0)/4});
       }}/>;
+  }
+  function duplicateInteractivePoint(h:Hotspot){
+    if(!active||preview)return;
+    const sceneId=active.id;
+    const copy:Hotspot={...JSON.parse(JSON.stringify(h)),id:uid(),title:(h.title||'Point')+' (copie)'};
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===sceneId?{...sc,hotspots:[...sc.hotspots,copy]}:sc)}));
+    if(autoNavigation)stopAutoNavigation();
+    setSelectedId(copy.id);setPanel('points');setMode(null);setRightHidden(false);
+    setStatus('Point dupliqué au même emplacement · déplace la copie dans le panorama.');
+  }
+  async function deleteInteractivePoint(h:Hotspot){
+    if(!active||preview)return;
+    const sceneId=active.id;
+    if(!await confirmAsk('Supprimer le point « '+(h.title||'Sans titre')+' » ?'))return;
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===sceneId?{...sc,hotspots:sc.hotspots.filter(x=>x.id!==h.id)}:sc)}));
+    setSelectedId(id=>id===h.id?'':id);setStatus('Point supprimé');
   }
   function patchPoint(update:Partial<Hotspot>){
     patchScene(s=>({...s,hotspots:s.hotspots.map(h=>h.id===selectedId?{...h,...update}:h)}));
@@ -3695,12 +3741,23 @@ function App(){
     }
   }
   /** Supprime un panorama du projet (avec nettoyage des espaces, de la galerie, des flèches qui y menaient). Annulable avec Ctrl+Z. */
+  async function duplicatePanorama(id:string){
+    const source=projectRef.current.scenes.find(sc=>sc.id===id);
+    if(!source)return;
+    if(projectRef.current.scenes.length>=500){setStatus('Limite de 500 panoramas atteinte.');return;}
+    if(source.kind==='video360'&&localVideoFor(id)&&!source.video360Url&&!source.video360DataUrl){setStatus('Enregistre d’abord la vidéo dans le Cloud avant de la dupliquer.');return;}
+    const copyId=uid();
+    const copy:Scene={...structuredClone(source),id:copyId,name:source.name+' (copie)',hotspots:source.hotspots.map(h=>({...structuredClone(h),id:uid(),...(h.type==='navigation'&&h.target===id?{target:copyId}:{})}))};
+    setProject(p=>({...p,scenes:p.scenes.flatMap(sc=>sc.id===id?[sc,copy]:[sc]),spaces:p.spaces?.map(sp=>sp.id===currentSpace?.id?{...sp,sceneIds:sp.sceneIds.flatMap(sid=>sid===id?[sid,copyId]:[sid])}:sp)}));
+    setActiveId(copyId);setPickedSceneId(copyId);setSelectedId('');setMode(null);setArrivedVia(null);nextArrivalRef.current=null;setPanoNightPreview(false);setSceneSearch('');setSceneFilter('all');
+    setStatus('Panorama dupliqué · original conservé. Vérifie les destinations des flèches puis enregistre.');
+  }
   async function deleteScene(id:string){
     const sc=project.scenes.find(x=>x.id===id);
     if(!sc)return;
     if(project.scenes.length<=1){setStatus('Impossible de supprimer le seul panorama du projet.');return;}
     const incoming=project.scenes.reduce((n,x)=>n+x.hotspots.filter(h=>h.type==='navigation'&&h.target===id).length,0);
-    if(!await confirmAsk('Supprimer « '+sc.name+' » du projet ?\n'+(incoming?incoming+' flèche'+(incoming>1?'s qui y mènent seront':' qui y mène sera')+' à reconfigurer.\n':'')+'Tu pourras annuler avec le bouton Annuler (Ctrl+Z).'))return;
+    if(!await confirmAsk('Supprimer « '+sc.name+' » du projet ?\n'+(incoming?incoming+' flèche'+(incoming>1?'s qui y mènent seront':' qui y mène sera')+' à reconfigurer.\n':'')+'Tu pourras annuler avec le bouton Annuler (Ctrl+Z).',{title:'Supprimer le panorama ?',danger:true,confirmLabel:'Supprimer'}))return;
     const remaining=project.scenes.filter(x=>x.id!==id);
     setProject(p=>({...p,
       floorPlan:p.floorPlan?{...p.floorPlan,points:p.floorPlan.points.filter(point=>point.sceneId!==id)}:undefined,
@@ -3713,8 +3770,10 @@ function App(){
         ...(b.gallery?{gallery:b.gallery.filter(g=>g.sceneId!==id)}:{}),
         galleryBackground:b.galleryBackground==='scene:'+id?undefined:b.galleryBackground})),
       comments:(p.comments??[]).filter(c=>c.sceneId!==id)}));
-    if(activeId===id){setActiveId(startSceneId(remaining));setSelectedId('');}
-    setPanoModalId(null);
+    if(activeId===id){setActiveId(startSceneId(currentSpace?remaining.filter(sc=>currentSpace.sceneIds.includes(sc.id)):remaining));setSelectedId('');setMode(null);setArrivedVia(null);nextArrivalRef.current=null;setPanoNightPreview(false);}
+    if(pickedSceneId===id)setPickedSceneId(null);
+    if(galleryPreviewSceneId===id){setGalleryPreviewSceneId(null);setGalleryPreviewPinned(false);}
+    if(panoModalId===id)setPanoModalId(null);
     setStatus('« '+sc.name+' » supprimé du projet.');
   }
   function removeSceneFromSpace(spaceId:string,sceneId:string){
@@ -3853,7 +3912,7 @@ function App(){
     libraryNames={(project.mediaLibrary??[]).map(item=>item.name)} libraryRoom={Math.max(0,300-(project.mediaLibrary??[]).length)}/>;
   /** La grande fenêtre cache le panorama : dès qu'un point est sélectionné (poignées des coins, contour à tracer…) on garde la colonne étroite. */
   const liveTuning=panel==='points'&&!selectedId&&(hubOpen.scene==='zoom'||hubOpen.scene==='grade');   // zoom et retouche : on doit voir le panorama bouger
-  const wideNow=wideSheet&&!preview&&!(selectedId&&panel==='points')&&!maskDraw&&!liveTuning;
+  const wideNow=wideSheet&&!preview&&!(selectedId&&panel==='points')&&!mode&&!autoNavigation&&!maskDraw&&!liveTuning;
   return <div ref={studioRef} className={
     'app nv-studio-pro'+
     (studioFallback?' nv-studio-fullscreen-fallback':'')+
@@ -4069,7 +4128,7 @@ function App(){
         </div>
       </div>
     </header>
-    <section id="nv-workspace-spaces" className={"nv-space-strip nv-space-drawer"+(spacesDrawerOpen?" is-open":"")} aria-label="Espaces de travail du projet" aria-hidden={!spacesDrawerOpen}>
+    <section id="nv-workspace-spaces" className={"nv-space-strip nv-space-drawer nv-space-premium"+(spacesDrawerOpen?" is-open":"")} aria-label="Espaces de travail du projet" aria-hidden={!spacesDrawerOpen}>
 
       <div className="nv-space-tab-scroll" role="tablist" aria-label="Espaces du projet" data-hsort="spaces">
         <div className={'nv-space-tab nv-space-tab-editable'+(!currentSpace?' is-active':'')}>
@@ -4146,7 +4205,7 @@ function App(){
     }}>
       <section className="nv-space-modal" role="dialog" aria-modal="true" aria-label="Gestion de l’espace">
         <div className="nv-space-modal-head">
-          <div><small>PROJET : {project.name}</small><h2>Organiser cet espace</h2></div>
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><Layers size={25}/></span><div><small>PROJET : {project.name}</small><h2>Organiser cet espace</h2></div></div>
           <button type="button" className="nv-space-close" onClick={()=>setSpaceManagerOpen(false)} aria-label="Fermer"><XMark/></button>
         </div>
         <SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/>
@@ -4682,10 +4741,11 @@ function App(){
                     {!active.hotspots.length&&<p className="nv-quick-hint">Ajoute un élément depuis la barre supérieure, puis clique dans le panorama.</p>}
                   </div>
                   {selected?<div className="nv-quick-fields">
-                    {navigationEditor()}
-                    <label>Nom du point
+                    <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span>
                       <input value={selected.title} onChange={e=>patchPoint({title:e.target.value})}/>
                     </label>
+                    <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
+              {navigationEditor()}
                     {selected.type==='navigation'&&<>
                       <label>Aller vers</label>
                       <button type="button" className="nv-quick-destination-picker" aria-expanded={navigationPickerOpen}
@@ -4858,7 +4918,7 @@ function App(){
                     </button>)}
                   </div>
                   {selectedBar&&<div className="nv-quick-fields">
-                    <label>Libellé
+                    <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du bouton</span>
                       <input value={selectedBar.title} onChange={e=>patchBar(selectedBar.type==='gallery'&&selectedBar.galleryTitle?{title:e.target.value,galleryTitle:undefined}:{title:e.target.value})}/>
                     </label>
                     {selectedBar.type==='navigation'&&<label>Panorama de destination
@@ -4867,6 +4927,7 @@ function App(){
                         {visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}
                       </select>
                     </label>}
+                    {selectedBar.type==='navigation'&&destinationNameField(selectedBar.target)}
                     {(selectedBar.type==='lien'||selectedBar.type==='information')&&<label>Lien
                       <input value={selectedBar.url??''} placeholder="https://…" onChange={e=>patchBar({url:e.target.value})}/>
                     </label>}
@@ -5024,11 +5085,11 @@ function App(){
             </div>
           )}
           {/* BARRE DU BAS CONSERVÉE INTACTE */}
-          {active && !autoNavigation && project.bottomBar.length>0 && <nav className="visitor-bottom-bar" data-hsort={!preview?'':undefined} aria-label="Barre interactive de la visite" style={barCss}>
+          {active && !autoNavigation && project.bottomBar.length>0 && <nav className={"visitor-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} data-hsort={!preview?'':undefined} aria-label="Barre interactive de la visite" style={project.iconPaletteSource==='project'?{...barCss,'--nv-bar-outline':project.barStyle.buttonOutline,'--nv-button-outline':project.barStyle.buttonOutline,'--nv-button-border-width':(project.barStyle.glossyOutlineWidth??0.8)+'px'} as CSSProperties:barCss}>
             {project.bottomBar.map(item=>{
               const icon=barUsesIconImage(project.barStyle,item)&&project.icons.find(i=>i.id===item.iconId);
               const isUnavailable=preview && item.type==='lien' && !safeLink(item.url);
-              return <div key={item.id} data-hsort-id={!preview?item.id:undefined} className={liveBarSort.drag===item.id?'nv-live-bar-dragging':undefined}><div className="nv-bar-sort-item">{!preview&&project.bottomBar.length>1&&liveBarSort.grip(item.id,item.title)}<button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px'} as CSSProperties} className={'visitor-bar-button '+(icon?'has-custom-png ':'')+(selectedBarId===item.id&&!preview?'is-selected':'')} onClick={()=>triggerBar(item)} disabled={isUnavailable} title={isUnavailable?'Lien à configurer':item.title} aria-label={item.title}>
+              return <div key={item.id} data-hsort-id={!preview?item.id:undefined} className={liveBarSort.drag===item.id?'nv-live-bar-dragging':undefined}><div className="nv-bar-sort-item">{!preview&&project.bottomBar.length>1&&liveBarSort.grip(item.id,item.title)}<button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px'} as CSSProperties} className={'visitor-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png ':'')+(selectedBarId===item.id&&!preview?'is-selected':'')} onClick={()=>triggerBar(item)} disabled={isUnavailable} title={isUnavailable?'Lien à configurer':item.title} aria-label={item.title}>
                 <span className="visitor-bar-icon">{icon?<IconStateVisual icons={project.icons} normal={item.iconId} hover={item.hoverIconId} pressed={item.pressedIconId} size={barIconSize(item)} zoom={(item.iconZoom??100)/100} trim={project.barIconTrim!==false}/>:<BarGlyph name={item.builtinIcon??'info'}/>}</span>
                 <span className="visitor-bar-label">{pick(item.title,item.titleTranslations,visitorLang)}</span>
               </button></div></div>;
@@ -5039,7 +5100,7 @@ function App(){
           </div>}
           {videoZoom && <VideoPopup hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
           {active&&!introVisible&&<div className="nv-visitor-settings">
-            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn'+(settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?'Paramètres : plan, son et langue':'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
+            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?'Paramètres : plan, son et langue':'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
             {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label="Paramètres">
               <strong>{ui('sound',visitorLang)}</strong>
               <div className="nv-vs-row">
@@ -5092,28 +5153,42 @@ function App(){
           </div>}
         </div>
         );})()}
-        {active && !preview && <CreationToolbar selected={mode??(panel==='bar'?'bar':null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
-          onPanoramaSettings={togglePanoramaSettings} settingsOpen={!rightHidden&&panel==='points'&&!selectedId}
+        {active && !preview && <CreationToolbar selected={mode??(!rightHidden?(panel==='bar'?'bar':panel==='tool'?toolSettings:panel==='points'?selected?.type??null:null):null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
+          toolsOpen={toolsMenuOpen} onTools={()=>setToolsMenuOpen(open=>!open)}
+          onToolSettings={tool=>{if(autoNavigation)stopAutoNavigation();setMode(null);setSelectedId('');setSelectedBarId('');setToolSettings(tool);setPanel('tool');setRightHidden(false);}}
           onTool={tool=>{
             if(autoNavigation)stopAutoNavigation();
             if(tool==='bar'){setPanel('bar');setMode(null);setSelectedId('');setRightHidden(false);}
-            else setMode(current=>current===tool?null:tool);
+            else {setToolSettings(tool);setSelectedId('');setSelectedBarId('');setRightHidden(true);setMode(mode===tool&&!autoNavigation?null:tool);setStatus(mode===tool&&!autoNavigation?'Placement annulé':'Clique dans le panorama pour placer le point.');}
           }}/>}
 
       </main>
-      <aside id="nv-panorama-inspector" className="right panel">
+      <aside id="nv-panorama-inspector" className={'right panel'+(panel==='panoramas'?' nv-pano-module':'')+(panel==='tool'?' nv-unified-tool':'')+(panel==='bar'?' nv-visitor-bar-module':'')+(panel==='settings'?' nv-settings-module':'')}>
         <div className="nv-inspector-resize" onPointerDown={startInspectorResize} onDoubleClick={()=>setInspectorWidth(inspectorVw<58?66:40)} role="separator" aria-orientation="vertical" aria-label="Glisser pour élargir ou réduire la colonne (double-clic : agrandir / normal)" title="Glisser pour élargir · double-clic : agrandir / normal"><i/></div>
-        <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Revenir à l’ancienne colonne étroite':'Ouvrir en grande fenêtre'}>{wideSheet?'Colonne étroite':'Grande fenêtre'}</button><button type="button" onClick={()=>{setRightHidden(true);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
-        <nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
-          <button type="button" className={(panel==='points'&&!!selected)||panel==='elements'?'is-active':''} disabled={!active} onClick={()=>{setMode(null);if(active&&!selected&&active.hotspots.length){setSelectedId(active.hotspots[0].id);setPanel('points');}else if(active&&selected){setPanel('points');}else{setPanel('elements');}}}>Point{active&&active.hotspots.length?<small>{active.hotspots.length}</small>:null}</button>
+        <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Réduire en colonne latérale':'Ouvrir l’interface complète'}>{wideSheet?'Colonne latérale':'Interface complète'}</button><button type="button" onClick={()=>{setRightHidden(true);setMode(null);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
+        {panel==='panoramas'?<nav className="nv-right-tabs" aria-label="Rubriques des panoramas">{[['gallery','Galerie'],['import','Importer'],['name','Informations'],['arrival','Vue d’arrivée'],['zoom','Zoom'],['grade','Retouches'],['daynight','Jour / Nuit'],['sun','Effets soleil'],['video360','Vidéo 360°'],['spaces','Espaces']].map(([key,label])=><button type="button" key={key} className={panoSection===key?'is-active':''} onClick={()=>{setPanoSection(key);setPanoNightPreview(false);}}>{label}</button>)}</nav>:panel==='icons'?<nav className="nv-right-tabs" aria-label="Rubriques des icônes">
+          <button type="button" className={iconSection==='general'?'is-active':''} onClick={()=>{setIconSection('general');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><LayoutGrid size={17} style={{flexShrink:0}}/>Bibliothèque générale</span></button>
+          <button type="button" className={iconSection==='glossy'?'is-active':''} onClick={()=>{setIconSection('glossy');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}>Thèmes Glossy</button>
+          <button type="button" className={iconSection==='packs'?'is-active':''} onClick={()=>{setIconSection('packs');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Star size={17} style={{flexShrink:0}}/>Mes icônes</span></button>
+          <button type="button" className={iconSection==='bar'?'is-active':''} onClick={()=>{setIconSection('bar');setSelectedId('');setLibraryFor(null);if(!selectedBarId)setSelectedBarId(project.bottomBar[0]?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><PanelBottom size={17} style={{flexShrink:0}}/>Icônes de la barre</span></button>
+          <button type="button" className={iconSection==='points'?'is-active':''} onClick={()=>{setIconSection('points');setSelectedBarId('');setLibraryFor(null);if(!selectedId)setSelectedId(active?.hotspots[0]?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><PinIcon size={17} style={{flexShrink:0}}/>Icônes des points</span></button>
+          <button type="button" className={iconSection==='spheres'?'is-active':''} onClick={()=>{setIconSection('spheres');setLibraryFor(null);setSelectedBarId('');setSelectedId(active?.hotspots.find(h=>h.type==='navigation'&&h.sphere)?.id??active?.hotspots.find(h=>h.type==='navigation')?.id??'');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Globe size={17} style={{flexShrink:0}}/>Sphères de navigation</span></button>
+          <button type="button" className={iconSection==='sound'?'is-active':''} onClick={()=>{setIconSection('sound');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Volume2 size={17} style={{flexShrink:0}}/>Icônes du son</span></button>
+          <button type="button" className={iconSection==='settings'?'is-active':''} onClick={()=>{setIconSection('settings');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><SettingsIcon size={17} style={{flexShrink:0}}/>Icône paramètres</span></button>
+          <button type="button" className={iconSection==='close'?'is-active':''} onClick={()=>{setIconSection('close');setLibraryFor('global-close-icon');setSelectedId('');setSelectedBarId('');}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><X size={17} style={{flexShrink:0}}/>Croix de fermeture</span></button>
+          <button type="button" onClick={()=>iconInput.current?.click()}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Upload size={17} style={{flexShrink:0}}/>Importer</span></button>
+        </nav>:panel==='tool'||(panel==='points'&&selected)?<nav className="nv-right-tabs" aria-label="Outils de création">{(['navigation','information','lien','image','video'] as const).map(t=><button type="button" key={t} className={'nv-tool-tab nv-tone-'+t+((panel==='points'?selected?.type:toolSettings)===t?' is-active':'')} onClick={()=>{setMode(null);setSelectedId('');setToolSettings(t);setPanel('tool');}}><span className="nv-tool-tab-icon">{t==='navigation'?<PinIcon size={22}/>:t==='information'?<Info size={22}/>:t==='lien'?<Link2 size={22}/>:t==='image'?<Images size={22}/>:<Play size={22}/>}</span><span>{t==='navigation'?'Naviguer':t==='information'?'Info':t==='lien'?'Lien':t==='image'?'Photo':'Vidéo'}</span></button>)}</nav>:<nav className="nv-right-tabs" aria-label="Navigation rapide du panneau">
+          <button type="button" onClick={()=>{setMode(null);setLibraryFor(null);setIconSection('general');setPanel('icons');}}>Icônes</button>
+          <button type="button" className={(panel==='points'&&!!selected)||panel==='elements'?'is-active':''} disabled={!active} onClick={()=>{setMode(null);setSelectedId('');setPointSection(null);setPanel('elements');setRightHidden(false);}}>Points{active&&active.hotspots.length?<small>{active.hotspots.length}</small>:null}</button>
           <button type="button" className={panel==='bar'?'is-active':''} onClick={()=>{setMode(null);setPanel('bar');if(!selectedBarId&&project.bottomBar.length)setSelectedBarId(project.bottomBar[0].id);}}>Barre<small>{project.bottomBar.length}</small></button>
-          <button type="button" className={panel==='points'&&!selected?'is-active':''} onClick={()=>{setMode(null);setSelectedId('');setHubOpen(h=>({...h,scene:null}));setPanel('points');}}>Panorama</button>
+          <button type="button" className={panel==='points'&&!selected?'is-active':''} onClick={()=>{setMode(null);setSelectedId('');setPanoSection('name');setPanel('panoramas');}}>Panorama</button>
           <button type="button" className={panel==='settings'?'is-active':''} onClick={()=>{setMode(null);setPanel('settings');}}>Visite</button>
-        </nav>
+        </nav>}
         <div className="nv-studio-body">
-        {currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}
+        {panel!=='icons'&&panel!=='panoramas'&&currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}
         {panel==='client'&&<div className="properties nv-right-client-panel">{clientView}</div>}
-        {panel==='panoramas'&&<div className="properties nv-right-panorama-gallery">
+        {panel==='panoramas'&&panoSection==='video360'&&active&&active.kind!=='video360'&&!localVideoFor(active.id)&&<p className="hint">Ce panorama est une photo. Sélectionne une vidéo 360° pour accéder à ses réglages.</p>}
+        {panel==='panoramas'&&panoSection==='gallery'&&<div className="properties nv-right-panorama-gallery">
         <div className="nv-gallery-heading">
           <div className="section-title"><span>PANORAMAS</span><span className="counter">{visibleScenes.length}</span></div>
           <div className="nv-gallery-heading-actions"><div className="nv-gallery-layout-choice" role="group" aria-label="Affichage des panoramas">
@@ -5159,6 +5234,7 @@ function App(){
             <option value="with">Avec points</option>
             <option value="without">Sans points</option>
           </select>
+          <small>{filteredScenes.length} / {visibleScenes.length} panoramas</small>{(sceneSearch||sceneFilter!=='all')&&<button type="button" onClick={()=>{setSceneSearch('');setSceneFilter('all');}}>Effacer les filtres</button>}
         </div>
         <div className="nv-gallery-position" style={{marginTop:galleryVerticalOffset}}>
           <button type="button" className="nv-gallery-drag-handle" aria-label="Abaisser ou remonter la liste des panoramas" title="Glisser vers le bas ou le haut pour déplacer la liste"
@@ -5188,7 +5264,7 @@ function App(){
             onClick={()=>{
               setPickedSceneId(s.id);
               // Hors mode Auto : un clic ouvre une fenêtre pour tourner dans le panorama à 360° avant de décider (ouvrir ou supprimer).
-              if(!preview){setPanoModalId(s.id);return;}
+              if(!preview&&!autoNavigation){selectScene(s.id);setPanoNightPreview(false);return;}if(!preview){setPanoModalId(s.id);return;}
               selectScene(s.id);
               if(!autoNavigation){returnTo.current=null;setRightHidden(true);} // on va simplement au panorama choisi
               setMode(autoNavigation&&!preview?'navigation':null);
@@ -5213,6 +5289,7 @@ function App(){
             {s.excluded?'':'✓'}</button>
           {!preview&&<button type="button" className="nv-scene-360-preview-btn" title={'Prévisualiser '+s.name+' en 360°'}
             onClick={()=>setPanoModalId(s.id)}>360°</button>}
+          {!preview&&<button type="button" className="nv-scene-duplicate" title={'Dupliquer '+s.name} aria-label={'Dupliquer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();void duplicatePanorama(s.id);}}>⧉</button>}
           {!preview&&project.scenes.length>1&&<button type="button" className="nv-scene-delete-project" title={'Supprimer définitivement '+s.name+' du projet (confirmation requise)'} aria-label={'Supprimer '+s.name+' du projet'} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();deleteScene(s.id);}}>✕</button>}
           {currentSpace?<button type="button" className="nv-space-exclude" title={'Retirer '+s.name+' de cet espace uniquement'}
              aria-label={'Retirer '+s.name+' de cet espace'}
@@ -5242,8 +5319,10 @@ function App(){
           <button className="help" onClick={()=>setHelp(true)}>Guide de démarrage →</button>
         </div>
         </div>}
-        {panel==='points' && <div className="properties">
-          {!active?<div className="hint">Importe un panorama pour commencer à créer.</div>:selected ? (
+        {panel==='panoramas'&&panoSection==='import'&&<div className="properties"><div className="section-title">IMPORTER</div><button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace?.id??null;if(currentSpace)spacePanoramasInput.current?.click();else upload.current?.click();}}>＋ Importer plusieurs photos ou vidéos 360°</button><p className="hint">Photos : 40 Mo · MP4/WebM : 250 Mo · format équirectangulaire 2:1.</p></div>}
+        {panel==='panoramas'&&panoSection==='spaces'&&<div className="properties"><div className="section-title">ESPACES</div><p>Les espaces utilisent les panoramas du projet complet sans modifier les originaux.</p><button type="button" className="primary" onClick={createSpace}>＋ Créer un espace</button><label>Espace<select value={currentSpace?.id??''} onChange={e=>selectSpace(e.target.value||null)}><option value="">Projet complet</option>{(project.spaces??[]).map(sp=><option key={sp.id} value={sp.id}>{sp.name} ({sp.sceneIds.length})</option>)}</select></label>{currentSpace&&<><button type="button" onClick={()=>setSpaceManagerOpen(true)}>Gérer les panoramas de cet espace</button><button type="button" onClick={()=>setSpaceDelete({id:currentSpace.id,target:''})}>Supprimer cet espace…</button></>}{currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}</div>}
+        {(panel==='points'||(panel==='panoramas'&&!['gallery','import','spaces'].includes(panoSection))) && <div className="properties">
+          {!active?<div className="hint">Importe un panorama pour commencer à créer.</div>:panel==='points'&&selected ? (
             /* ============================================================== */
             /* DIRECT ELEMENT INSPECTOR (QUAND UN ÉLÉMENT DU 360° EST CLIQUÉ) */
             /* ============================================================== */
@@ -5254,13 +5333,16 @@ function App(){
                   {active.hotspots.map((h,idx)=><option key={h.id} value={h.id}>{idx+1}. {h.type==='navigation'?'➜ ':h.type==='lien'?'↗ ':h.type==='image'?'▣ ':h.type==='video'?'▶ ':'ⓘ '}{h.title||'Point sans titre'}</option>)}
                 </select>:<strong>{selected.type==='navigation'?'Navigation':selected.type==='lien'?'Lien web':selected.type==='image'?'Photo':selected.type==='video'?'Vidéo':'Information'}</strong>}
                 <div className="nv-qe-tools">
-                  <button type="button" className="is-danger" title="Supprimer ce point" aria-label="Supprimer ce point" onClick={()=>{patchScene(sc=>({...sc,hotspots:sc.hotspots.filter(h=>h.id!==selectedId)}));setSelectedId('');}}><Trash2 size={15}/></button>
+                  <button type="button" title="Retour à l’outil" aria-label="Retour à l’outil" onClick={()=>{setToolSettings(selected.type);setSelectedId('');setMode(null);setPanel('tool');}}><LayoutGrid size={15}/></button>
+                  <button type="button" title="Centrer la vue sur ce point" aria-label="Centrer la vue sur ce point" onClick={()=>setTurnRequest({n:Date.now(),yaw:selected.yaw,pitch:selected.pitch})}>◎</button>
+                  <button type="button" title="Dupliquer ce point" aria-label="Dupliquer ce point" onClick={()=>duplicateInteractivePoint(selected)}>⧉</button>
+                  <button type="button" className="is-danger" title="Supprimer ce point" aria-label="Supprimer ce point" onClick={()=>void deleteInteractivePoint(selected)}><Trash2 size={15}/></button>
                 </div>
               </div>
 
+              <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span><input value={selected.title} placeholder="Nom du point…" onChange={e=>patchPoint({title:e.target.value})}/></label>
+              <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               {navigationEditor()}
-
-              <label>Titre<input value={selected.title} placeholder="Nom du point…" onChange={e=>patchPoint({title:e.target.value})}/></label>
               <div className="nv-phase-pick" role="group" aria-label="Affichage jour ou nuit">
                 <small>Affiché en mode</small>
                 <div className="nv-link-seg nv-phase-seg">
@@ -5486,8 +5568,8 @@ function App(){
                 </>
               )}
 
-              <details className="nv-more">
-                <summary>Plus d’options <small>{['image','video'].includes(selected.type)?'animation, position':'icône, taille, animation'}</small></summary>
+              <details className="nv-more" key={selected.id+String(pointDetail)} open={pointDetail==='appearance'||pointDetail==='animation'||pointDetail==='position'?true:undefined}>
+                <summary>Apparence, position et animations</summary>
                 <div className="nv-more-body">
                   <div className="nv-qe-inline"><label>Animation<select value={selected.openAnimation??''} onChange={e=>patchPoint({openAnimation:e.target.value?e.target.value as WindowAnimation:undefined})}><option value="">Comme le réglage général</option>{WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
                     <button type="button" className="nv-test-anim" title="Tester l’animation" onClick={()=>{document.documentElement.dataset.windowAnim=selected.openAnimation??project.windowAnimation??'fade';setWindowDemo(false);window.setTimeout(()=>setWindowDemo(true),30);}}>▶ Tester</button></div>
@@ -5496,7 +5578,7 @@ function App(){
                       <input type="range" min="16" max="80" step="2" value={selected.iconSize??28} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/>
                     </label>
                     <div className="nv-qe-label">Icône du point</div>
-                    {generalLibraryBlock({sceneId:activeId,pointId:selected.id},'à ce point')}
+                    <button type="button" className="tool" onClick={()=>{setSelectedBarId('');setLibraryFor(null);setIconSection('points');setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
                     {iconSetPicker({...selected,size:selected.iconSize??28},set=>patchPoint({iconId:set.iconId,hoverIconId:set.hoverIconId,pressedIconId:set.pressedIconId,iconSize:Math.max(16,Math.min(80,set.size))}))}
                     {libraryPackPicker(selected.iconId,patch=>patchPoint(patch))}
                     {iconStateEditor('pt-normal','Icône personnalisée',selected.iconId,id=>patchPoint({iconId:id}),'Icône par défaut')}
@@ -5514,7 +5596,7 @@ function App(){
             /* SCENE OVERVIEW (AUCUN POINT SÉLECTIONNÉ)                        */
             /* ============================================================== */
             <div className="scene-overview">
-              <SectionHub id="scene" open={hubOpen.scene??null} onOpenChange={k=>setHubOpen(h=>({...h,scene:k}))}
+              <SectionHub id="scene" open={panel==='panoramas'?panoSection:hubOpen.scene??null} onOpenChange={k=>{if(panel==='panoramas')setPanoSection(k??'gallery');else setHubOpen(h=>({...h,scene:k}));}}
                 intro={currentSpace?<div className="nv-action-rectangles" style={{display:'flex',flexDirection:'column',gap:8}}>
                   <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer photos / vidéos 360° (40 / 250 Mo)</button>
                   <button type="button" onClick={()=>setSpaceManagerOpen(true)}>▦ Modifier l’espace « {currentSpace.name} »</button>
@@ -5533,7 +5615,7 @@ function App(){
               <SceneRoomNameOptions scene={active} onChange={v=>patchScene(sc=>({...sc,...v}))}/>
                   <TranslationInputs label="Nom traduit" values={active.nameTranslations} onChange={t=>patchScene(sc=>({...sc,nameTranslations:t}))}/>
                   </>},
-                  {key:'arrival',title:'Vue d’arrivée',hint:arrivalSaving?'Enregistrement…':active.arrivalYaw!==undefined?'✓ Définie · cliquer pour actualiser':'Enregistrer le cadrage actuel',icon:<Eye size={26}/>,tone:'#2fbf8f',disabled:arrivalSaving||savingManually||!!lock,onClick:()=>{void saveArrivalImmediately();},content:<>{arrivalTiles()}</>},
+                  {key:'arrival',title:'Vue d’arrivée',hint:arrivalSaving?'Enregistrement…':active.arrivalYaw!==undefined?'✓ Définie · cliquer pour actualiser':'Enregistrer le cadrage actuel',icon:<Eye size={26}/>,tone:'#2fbf8f',disabled:arrivalSaving||savingManually||!!lock,onClick:()=>{void saveArrivalImmediately();},content:<>{panel==='panoramas'?<><p>Oriente l’aperçu à droite puis enregistre le cadrage.</p><button type="button" className="primary" onClick={()=>{const v=panoViewRef.current;if(!v||v.id!==active.id){setStatus('Attends le chargement de la vue 360°');return;}patchScene(sc=>({...sc,arrivalYaw:v.yaw,arrivalPitch:v.pitch,arrivalZoom:v.zoom,arrivalZoomModel:'wide'}));setStatus('Vue d’arrivée définie · enregistre le projet.');}}>Enregistrer la vue de l’aperçu</button></>:arrivalTiles()}</>},
                   {key:'zoom',title:'Zoom du panorama',hint:active.arrivalZoom!==undefined?'Réglé : '+Math.round(panoramaArrivalZoom(active)):'Par défaut',icon:<ZoomIn size={26}/>,tone:'#3fc1c9',content:<ZoomPanel scene={active}
                     onChange={z=>setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===active.id?(z===undefined?{...sc,arrivalZoom:undefined,arrivalZoomModel:undefined}:{...sc,arrivalZoom:z,arrivalZoomModel:'wide' as const}):sc)}))}
                     spaceCount={visibleScenes.length} totalCount={project.scenes.length}
@@ -5548,7 +5630,7 @@ function App(){
                       setStatus('Retouche appliquée à '+ids.size+' panorama'+(ids.size>1?'s':'')+'.');}}/>},
                   ...(active&&(active.kind==='video360'||!!localVideoFor(active.id))?[{key:'video360',title:'Vidéo 360°',hint:active.video360Muted===true?'Son coupé · musique en avant':'Son, lecture, boucle',icon:<Play size={26}/>,tone:'#e4608f',content:video360Settings(active)}]:[]),
                   {key:'daynight',title:'Jour / nuit',hint:active.nightDataUrl||active.nightSourceSceneId?'✓ Configuré':'Non configuré',icon:<Moon size={26}/>,tone:'#7f8cff',content:nightSceneControls(active,true)},
-                  {key:'sun',title:'Rayon de soleil',hint:active.sunFlare?'✓ Activé':'Désactivé',icon:<SunGlyph size={26}/>,tone:'#ffc53d',content:<SunFlareEditor value={active.sunFlare} defaultValue={project.sunFlareDefault} onChange={next=>patchScene(sc=>({...sc,sunFlare:next}))} onSaveDefault={()=>{if(!active.sunFlare){setStatus('Active d’abord le reflet sur ce panorama');return;}setProject(p=>({...p,sunFlareDefault:active.sunFlare}));setStatus('Réglage de soleil enregistré par défaut');}} onApplyAll={()=>{if(!active.sunFlare){setStatus('Active d’abord le reflet sur ce panorama');return;}const f=active.sunFlare;setProject(p=>({...p,sunFlareDefault:f,scenes:p.scenes.map(sc=>({...sc,sunFlare:f}))}));setStatus('Réglage de soleil appliqué à tous les panoramas');}}/>},
+                  {key:'sun',title:'Effets lumineux',hint:active.sunFlare?'✓ Activé':'Désactivé',icon:<SunGlyph size={26}/>,tone:'#ffc53d',content:<SunFlareEditor key={active.id} sceneId={active.id} onPlace={panel==='panoramas'?()=>{const v=panoViewRef.current;if(!v||v.id!==active.id){setStatus('Attends le chargement de l’aperçu 360°');return undefined;}return {yaw:Math.round(Math.atan2(Math.sin(v.yaw),Math.cos(v.yaw))*180/Math.PI),pitch:Math.max(-80,Math.min(80,Math.round(v.pitch*180/Math.PI)))};}:undefined} value={active.sunFlare} defaultValue={project.sunFlareDefault} onChange={next=>setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===active.id?{...sc,sunFlare:next}:sc)}))} onSaveDefault={()=>{if(!active.sunFlare){setStatus('Active d’abord le reflet sur ce panorama');return;}setProject(p=>({...p,sunFlareDefault:active.sunFlare}));setStatus('Réglage de soleil enregistré par défaut');}} onApplyAll={()=>{if(!active.sunFlare){setStatus('Active d’abord le reflet sur ce panorama');return;}const f=active.sunFlare;setProject(p=>({...p,sunFlareDefault:f,scenes:p.scenes.map(sc=>({...sc,sunFlare:f}))}));setStatus('Réglage de soleil appliqué à tous les panoramas');}}/>},
                   {key:'points',title:'Points interactifs',badge:active.hotspots.length,hint:'Flèches, infos, photos…',icon:<PinIcon size={26}/>,tone:'#ff8a3d',content:<>
               <div className="section-title">
                 <span>POINTS INTERACTIFS</span>
@@ -5605,18 +5687,17 @@ function App(){
               <button type="button" className="import" onClick={()=>audioInput.current?.click()}>＋ Importer une musique</button>
               <button type="button" className="style-reset" onClick={()=>setPanel('music')}>Gérer la bibliothèque musicale</button>
                   </>}
-                ]}/>
+                ].filter(section=>panel!=='panoramas'||section.key===panoSection)}/>
             </div>
           )}
         </div>}
-        {panel==='bar' && <div className="properties">
+        {panel==='bar' && <div className="properties nv-visitor-bar-settings">
           <div className="section-title">BARRE DE NAVIGATION <span className="counter">{project.bottomBar.length}</span></div>
           <p className="hint">Ces icônes apparaissent en bas de la visite. Clique sur un bouton dans le panorama ou dans la liste pour le modifier.</p>
-          <BarUniformPanel project={project} selectedBar={selectedBar} setProject={setProject} onStyle={changeBarStyle} onMessage={setStatus} theme={effectiveBar}/>
-          <SectionHub id="bar" open={hubOpen.bar??null} onOpenChange={k=>setHubOpen(h=>({...h,bar:k}))} forceOpen={selectedBarId?'buttons':null} sections={[
-            {key:'buttons',title:'Boutons et actions',badge:project.bottomBar.length,hint:'Ajouter, modifier, ordonner',icon:<PanelBottom size={26}/>,tone:'#a468f0',content:<>
+          <SectionHub id="bar" open={hubOpen.bar??null} onOpenChange={k=>setHubOpen(h=>({...h,bar:k}))} forceOpen={null} sections={[
+            {key:'buttons',title:'Boutons et actions',badge:project.bottomBar.length,hint:'Ajouter, modifier, ordonner',icon:<PanelBottom size={26}/>,tone:'#9b68e0',content:<>
 
-          <div className="bar-items-list" data-sort-scope="visit-bar">{project.bottomBar.map(item=><div key={item.id} {...barSort.itemProps(item.id)}><div className="nv-bar-list-sort">{barSort.grip(item.id,item.title)}<button className={'bar-item-row '+(selectedBarId===item.id?'current':'')} aria-expanded={selectedBarId===item.id} onClick={()=>setSelectedBarId(current=>current===item.id?'':item.id)}>
+          <div className="bar-items-list" data-sort-scope="visit-bar">{project.bottomBar.map(item=><div key={item.id} {...barSort.itemProps(item.id)}><div className="nv-bar-list-sort">{barSort.grip(item.id,item.title)}<button className={'bar-item-row '+(selectedBarId===item.id?'current':'')} aria-expanded={selectedBarId===item.id} onClick={()=>{setHubOpen(h=>({...h,bar:'buttons'}));setSelectedBarId(current=>current===item.id?'':item.id);}}>
             <span className="bar-item-symbol">{project.icons.find(i=>i.id===item.iconId)?<img src={project.icons.find(i=>i.id===item.iconId)!.dataUrl} alt=""/>:<BarGlyph name={item.builtinIcon??'info'}/>}</span>
             <span>{item.title}</span><small>{item.type==='plan'?'Plan':item.type==='navigation'?'Scène':item.type==='information'?'Info':item.type==='gallery'?'Galerie':'Lien'}</small>
           </button></div></div>)}</div>
@@ -5632,7 +5713,8 @@ function App(){
                 <button type="button" className="is-danger" title="Supprimer ce bouton" aria-label="Supprimer ce bouton" onClick={()=>{setProject(p=>({...p,bottomBar:p.bottomBar.filter(b=>b.id!==selectedBarId)}));setSelectedBarId('');}}><Trash2 size={15}/></button>
               </div>
             </div>
-            <label>Libellé<input value={selectedBar.title} onChange={e=>patchBar(selectedBar.type==='gallery'&&selectedBar.galleryTitle?{title:e.target.value,galleryTitle:undefined}:{title:e.target.value})}/></label>
+            <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du bouton</span><input value={selectedBar.title} onChange={e=>patchBar(selectedBar.type==='gallery'&&selectedBar.galleryTitle?{title:e.target.value,galleryTitle:undefined}:{title:e.target.value})}/></label>
+            {selectedBar.type==='navigation'&&destinationNameField(selectedBar.target)}
             <div className="nv-qe-label">Action</div>
             <div className="nv-bar-action-choices" role="group" aria-label="Action du bouton">
               <button type="button" aria-pressed={selectedBar.type==='navigation'} onClick={()=>chooseBarAction('navigation')}>➜ Panorama</button>
@@ -5666,7 +5748,7 @@ function App(){
                 </>}
                 <button type="button" className="style-reset" onClick={()=>{const size=barIconSize(selectedBar);setProject(p=>withBarSize(p,size));setStatus('Taille '+size+' px appliquée à tous les boutons');}}>Appliquer cette taille à tous les boutons</button>
                 <div className="nv-qe-label">Icônes : normal, survol, clic</div>
-                {generalLibraryBlock({barId:selectedBar.id},'au bouton « '+selectedBar.title+' »')}
+                <button type="button" className="tool" onClick={()=>{setSelectedId('');setLibraryFor(null);setIconSection('bar');setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
                 {iconSetPicker({...selectedBar,size:barIconSize(selectedBar)},set=>patchBar({iconId:set.iconId,hoverIconId:set.hoverIconId,pressedIconId:set.pressedIconId,iconSize:set.size,useCustomIcon:true}))}
                 {libraryPackPicker(selectedBar.iconId,patch=>patchBar({...patch,useCustomIcon:true}))}
                 {iconStateEditor('bar-normal','PNG normal',selectedBar.iconId,id=>patchBar({iconId:id,useCustomIcon:!!id}),'Icône par défaut')}
@@ -5704,6 +5786,7 @@ function App(){
           </div>
 </>},
             {key:'size',title:'Dimensions de la barre',hint:project.barStyle.height?project.barStyle.height+' px':'Taille automatique',icon:<Ruler size={26}/>,tone:'#2bb3d6',content:<><><BarDimensions style={project.barStyle} onChange={changeBarStyle} size={project.bottomBar.length?Math.max(...project.bottomBar.map(barIconSize)):48} onSize={size=>setProject(p=>withBarSize(p,size))}/><label className="toggle-row"><input type="checkbox" checked={project.barIconTrim!==false} onChange={e=>setProject(p=>({...p,barIconTrim:e.target.checked}))}/> Remplir les boutons : rogner les marges transparentes des icônes (toutes à la même taille)</label></></>},
+            {key:'uniform',title:'Harmoniser les boutons',hint:'Tailles, marges et styles communs',icon:<SlidersHorizontal size={26}/>,tone:'#12a99c',content:<BarUniformPanel project={project} selectedBar={selectedBar} setProject={setProject} onStyle={changeBarStyle} onMessage={setStatus} theme={effectiveBar}/>},
             {key:'skins',title:'Skins',hint:'Enregistrer ou appliquer',icon:<Layers size={26}/>,tone:'#2fbf8f',onClick:()=>setSkinsOpen(true)}
           ]}/>
         </div>}
@@ -5724,19 +5807,30 @@ function App(){
               }}/>
           </InspectorSection>
         </div>}
-        {panel==='elements' && <div className="properties">
-          <div className="section-title">ÉLÉMENTS DE CE PANORAMA</div>
-          <p className="hint">Sélectionne un point pour afficher ses réglages, puis déplace-le directement dans le panorama. Pour ajouter une icône PNG, fais-la glisser depuis la bibliothèque ci-dessous.</p>
+        {panel==='elements' && <div className="properties nv-points-module">
+          <div className="section-title">POINTS INTERACTIFS <span className="counter">{active?.hotspots.length??0}</span></div>
           {!active?<p className="hint">Aucun panorama ouvert.</p>:<>
-            <div className="elements-list">{active.hotspots.map(h=><button type="button" key={h.id}
-              className="elements-entry" onClick={()=>{setSelectedId(h.id);setPanel('points');setMode(null);}}>
-              <span>{project.icons.find(i=>i.id===h.iconId)?<img src={project.icons.find(i=>i.id===h.iconId)!.dataUrl} alt=""/>:h.type==='video'?'▶':h.type==='image'?'▣':h.type==='navigation'?'➜':'ⓘ'}</span>
-              <strong>{h.title}</strong><small>Modifier et déplacer</small>
-            </button>)}</div>
-            {!active.hotspots.length&&<p className="hint">Pas encore d’élément dans cette scène.</p>}
-          </>}
-          {generalLibraryBlock(active&&selected?{sceneId:active.id,pointId:selected.id}:undefined,active&&selected?'au point sélectionné':'')}
-          <div className="section-title">ICÔNES DISPONIBLES</div>
+          <SectionHub id="points-v11" open={pointSection} onOpenChange={setPointSection} sections={[
+            {key:'existing',title:'Points existants',hint:active.hotspots.length+' point(s)',icon:<PinIcon size={26}/>,tone:'#22aaa6',content:<><label>Rechercher<input type="search" value={pointSearch} placeholder="Nom du point…" onChange={e=>setPointSearch(e.target.value)}/></label>
+            <label>Type<select value={pointFilter} onChange={e=>setPointFilter(e.target.value as Hotspot['type']|'all')}><option value="all">Tous les points</option><option value="navigation">Navigation</option><option value="information">Information</option><option value="lien">Lien web</option><option value="image">Photo / cadre</option><option value="video">Vidéo</option></select></label>
+            <div className="points-list">{active.hotspots.filter(h=>(pointFilter==='all'||pointFilter===h.type)&&(h.title||'').toLocaleLowerCase().includes(pointSearch.trim().toLocaleLowerCase())).map(h=><div key={h.id} className="nv-point-row">
+              <button type="button" className="point-item-btn"  onClick={()=>selectPointForEditing(h.id)}>
+                <span className="point-item-glyph">{project.icons.find(i=>i.id===h.iconId)?<img className="point-icon-small" src={project.icons.find(i=>i.id===h.iconId)!.dataUrl} alt=""/>:h.type==='navigation'?'➜':h.type==='lien'?'↗':h.type==='image'?'▣':h.type==='video'?'▶':'ⓘ'}</span>
+                <span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title||'Sans titre'):(h.title||'Sans titre')}</strong><small>{h.type==='navigation'?'Navigation':h.type==='information'?'Information':h.type==='lien'?'Lien web':h.type==='image'?'Photo / cadre':'Vidéo'} · {phaseOf(h)==='night'?'Nuit':phaseOf(h)==='both'?'Jour / nuit':'Jour'}</small></span>
+              </button>
+              <button type="button" title="Centrer la vue" aria-label={'Centrer '+h.title} onClick={()=>setTurnRequest({n:Date.now(),yaw:h.yaw,pitch:h.pitch})}><PinIcon size={16}/></button>
+              <button type="button" title="Dupliquer" aria-label={'Dupliquer '+h.title} disabled={preview} onClick={()=>duplicateInteractivePoint(h)}><Layers size={16}/></button>
+              <button type="button" className="is-danger" title="Supprimer" aria-label={'Supprimer '+h.title} disabled={preview} onClick={()=>void deleteInteractivePoint(h)}><Trash2 size={15}/></button>
+            </div>)}</div>
+            {!active.hotspots.some(h=>(pointFilter==='all'||pointFilter===h.type)&&(h.title||'').toLocaleLowerCase().includes(pointSearch.trim().toLocaleLowerCase()))&&<p className="hint">Aucun point correspondant.</p>}
+          </>},
+            {key:'create',title:'Créer un point',hint:'Les 5 types de points',icon:<Plus size={26}/>,tone:'#df8c38',content:<><p className="hint">Choisis un type puis clique dans la vue 360°.</p><div className="nv-points-create" >
+              {([['navigation','➜','Navigation'],['information','ⓘ','Information'],['lien','↗','Lien web'],['image','▣','Photo / cadre'],['video','▶','Vidéo']] as const).map(([type,glyph,label])=><button type="button" className={'tool'+(mode===type?' is-active':'')} key={type} aria-pressed={mode===type} disabled={preview} onClick={()=>{if(autoNavigation)stopAutoNavigation();setSelectedId('');setMode(mode===type?null:type);}}><span aria-hidden="true">{glyph}</span> {label}</button>)}
+              {mode&&<button type="button" onClick={()=>setMode(null)}>Annuler la pose</button>}
+            </div>
+            </>},
+            ...([{key:'appearance',title:'Apparence',hint:'Icônes et dimensions',icon:<Palette size={26}/>,tone:'#a16be1'},{key:'position',title:'Positionnement',hint:'Placement dans le 360°',icon:<Ruler size={26}/>,tone:'#329ac5'},{key:'animation',title:'Animations',hint:'Effets et tests',icon:<Sparkles size={26}/>,tone:'#d15d9a'}].map(section=>({...section,content:<><p className="hint">Sélectionne un point pour accéder à ses réglages.</p>{active.hotspots.map(h=><button type="button" key={h.id} className="point-item-btn" onClick={()=>{selectPointForEditing(h.id);setPointDetail(section.key);}}><span className="point-item-info"><strong>{h.title||'Sans titre'}</strong><small>Modifier les réglages</small></span><ChevronRight size={16}/></button>)}{!active.hotspots.length&&<p className="hint">Crée d’abord un point.</p>}</>}))),
+            {key:'library',title:'Bibliothèque',hint:'Glisser des icônes et packs',icon:<Layers size={26}/>,tone:'#32a780',content:<><button type="button" className="tool" onClick={()=>{setLibraryFor(null);setIconSection('general');setPanel('icons');}}>Ouvrir le module Icônes</button><details className="nv-more"><summary>Icônes à glisser dans le panorama</summary>          <div className="section-title">ICÔNES DISPONIBLES</div>
           <div className="elements-icon-grid">
             {project.icons.filter(icon=>!(project.hiddenAvailableIcons??[]).includes(icon.id)).map(icon=><div className="nv-element-icon-wrap" key={icon.id}><button type="button" draggable
               onDragStart={e=>{e.dataTransfer.setData('application/x-nv-icon',icon.id);e.dataTransfer.effectAllowed='copy';}}
@@ -5762,17 +5856,19 @@ function App(){
             {restoreHiddenLink()}
           </>}
           <button className="import" type="button" onClick={()=>iconInput.current?.click()}>＋ Importer une icône PNG</button>
-          <div className="section-title">ICÔNES DE LA BARRE DU BAS</div>
-          {project.bottomBar.map(item=><button type="button" className="elements-entry" key={item.id}
-            onClick={()=>{setSelectedBarId(item.id);setPanel('bar');}}>
-            <span><BarGlyph name={item.builtinIcon??'info'}/></span><strong>{item.title}</strong><small>Personnaliser</small>
-          </button>)}
+          </details></>}
+          ]}/>
+          {pointSection===null&&<div className="nv-points-summary"><strong>Points du panorama</strong>{active.hotspots.slice(0,5).map(h=><button type="button" className="point-item-btn" key={h.id} onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||'Sans titre'}</strong><small>{h.type==='navigation'&&h.sphere?'Sphère de navigation':h.type}</small></span><ChevronRight size={16}/></button>)}{active.hotspots.length>5&&<button type="button" className="tool" onClick={()=>setPointSection('existing')}>Voir tous les points</button>}</div>}
+          </>}
         </div>}
-        {panel==='intro' && <div className="properties">
+        {panel==='intro' && <div className="properties nv-intro-premium">
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><Play size={25}/></span><div><strong>Introduction de la visite</strong><small>Logo, accueil et animations</small></div></div>
+          <div className="nv-intro-summary"><span>{project.introDesign?.enabled?'Introduction automatique activée':'Introduction automatique désactivée'}</span><b>{project.introDuration??6} s</b></div>
           <div className="section-title">INTRODUCTION AUTOMATIQUE <span className="counter">NovaStudio AI</span></div>
           <p className="hint">Une introduction créée ici, sans site externe : texte, logo, style et animation. Elle s’efface seule à la durée réglée plus bas, ou dès que le visiteur clique sur le bouton.</p>
           <label className="toggle-row"><input type="checkbox" checked={!!project.introDesign?.enabled} onChange={e=>patchIntroDesign({enabled:e.target.checked})}/> Activer l’introduction automatique</label>
           {(project.introUrl??'').startsWith('https://')&&<p className="warning-inline">Une adresse d’introduction externe est déjà définie plus bas : elle reste prioritaire. Vide ce champ pour utiliser l’introduction automatique.</p>}
+          <InspectorSection title="Style et texte de bienvenue" initiallyOpen>
           <div className="section-title">STYLE</div>
           <div className="nv-brand-styles" role="radiogroup" aria-label="Style de l’introduction">
             {INTRO_STYLES.map(s=><button key={s.id} type="button" role="radio" aria-checked={(project.introDesign?.styleId??'premium')===s.id}
@@ -5787,6 +5883,8 @@ function App(){
           <label>Texte du bouton
             <input value={project.introDesign?.buttonLabel??'Découvrir'} maxLength={INTRO_LIMITS.button} onChange={e=>patchIntroDesign({buttonLabel:e.target.value})}/>
           </label>
+          </InspectorSection>
+          <InspectorSection title="Couleurs et apparence" initiallyOpen>
           <div className="section-title">COULEURS DE L’INTRODUCTION</div>
           <label>Fond de l’introduction
             <input type="color" value={project.introDesign?.backgroundColor??INTRO_DEFAULT_COLORS.background} onChange={e=>patchIntroDesign({backgroundColor:e.target.value})}/>
@@ -5801,6 +5899,12 @@ function App(){
           {project.introDesign?.welcomeColor&&<label>Couleur du texte d’accueil
             <input type="color" value={project.introDesign.welcomeColor} onChange={e=>patchIntroDesign({welcomeColor:e.target.value})}/>
           </label>}
+          </InspectorSection>
+          <InspectorSection title="Fenêtre de choix du son" initiallyOpen>
+          <SoundChoiceAppearance project={project} theme={effectiveBar} onChange={soundChoiceStyle=>setProject(p=>({...p,soundChoiceStyle}))}/>
+          </InspectorSection>
+          <InspectorSection title="Logo et animation" initiallyOpen>
+          {project.introDesign?.logoDataUrl&&<div className="nv-intro-logo-preview"><img src={project.introDesign.logoDataUrl} alt="Logo de l’introduction"/></div>}
           <label>Forme du cadre du logo
             <select value={project.introDesign?.logoShape??'original'} onChange={e=>patchIntroDesign({logoShape:e.target.value as IntroDesign['logoShape']})}>
               {INTRO_LOGO_SHAPES.map(shape=><option key={shape.id} value={shape.id}>{shape.label}</option>)}
@@ -5817,25 +5921,31 @@ function App(){
             {project.introDesign?.logoDataUrl&&<button type="button" className="quiet" onClick={()=>patchIntroDesign({logoDataUrl:undefined})}>Retirer le logo</button>}
           </div>
           <input ref={logoInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{void importIntroLogo(e.target.files?.[0]);e.target.value='';}}/>
+          </InspectorSection>
           <small className="hint-inline">Durée : {project.introDuration??6} s (réglée dans la section ci-dessous).</small>
-          <button type="button" className="primary" disabled={!project.introDesign} onClick={()=>setIntroPreview(true)}>▶ Prévisualiser l’introduction</button>
-          <div className="section-title">ADRESSE EXTERNE (FACULTATIF)</div>
-          <div className="section-title">INTRODUCTION DE LA VISITE</div>
+          <button type="button" className="primary nv-intro-test" disabled={!project.introDesign} onClick={()=>setIntroPreview(true)}><Play size={17}/> Prévisualiser l’introduction</button>
+          <InspectorSection title="Introduction externe (facultatif)">
           <p className="hint">Chaque visite possède son URL d’introduction. L’introduction apparaît au lancement puis passe automatiquement au premier panorama, sans bouton supplémentaire.</p>
           <label className="toggle-row"><input type="checkbox" checked={project.introEnabled} onChange={e=>setProject(p=>({...p,introEnabled:e.target.checked}))}/> Activer l’introduction</label>
           <label>Adresse HTTPS de l'introduction
             <input type="url" value={project.introUrl} placeholder="https://intro-au-bureau-narbonne.vercel.app/" onChange={e=>setProject(p=>({...p,introUrl:e.target.value}))}/>
           </label>
           <small className="hint-inline">Exemple : intro-au-bureau-narbonne.vercel.app. Une URL différente par projet.</small>
+          </InspectorSection>
+          <InspectorSection title="Durée et transition" initiallyOpen>
           <label>Durée avant le premier panorama : {project.introDuration??6} secondes
             <input type="range" min="2" max="60" step="1" value={project.introDuration??6}
               onChange={e=>setProject(p=>({...p,introDuration:Number(e.target.value)}))}/>
           </label>
           <small className="hint-inline">La transition s'effectue automatiquement à la durée réglée, indépendamment de la durée de la vidéo et sans attendre de clic.</small>
-          <button type="button" className="import" onClick={()=>{if(project.introUrl.startsWith('https://')){setActiveId(startSceneId(visibleScenes));setMode(null);setSelectedId('');setPreview(true);setIntroEnding(false);setIntroVisible(true);}else setStatus('Renseigne d’abord une URL HTTPS valide');}}>Tester l’introduction</button>
+          <button type="button" className="import" onClick={()=>{if(project.introUrl.startsWith('https://')){setActiveId(startSceneId(visibleScenes));setMode(null);setSelectedId('');setPreview(true);setIntroEnding(false);setIntroVisible(true);}else setStatus('Renseigne d’abord une URL HTTPS valide');}}>Tester l’introduction externe</button>
           <p className="hint">Dans le dossier HTML exporté, cette introduction sera présentée avant l’entrée dans la visite.</p>
+          </InspectorSection>
         </div>}
-        {panel==='plan' && <div className="properties">
+        {panel==='plan' && <div className="properties nv-plan-module">
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><MapIcon size={25}/></span><div><strong>Plans de la visite</strong><small>{currentSpace?currentSpace.name:'Projet principal'}</small></div></div>
+          <div className="nv-module-stats"><span><b>{plansInSpace(project,currentSpace).length}</b> Plans</span><span><b>{visibleScenes.length}</b> Panoramas</span></div>
+          <div className="nv-module-scope"><Layers size={16}/><span>{currentSpace?'Espace : '+currentSpace.name:'Projet principal'}</span><button type="button" onClick={()=>setSpacesDrawerOpen(v=>!v)}>Espaces</button></div>
           <InspectorSection title={currentSpace?'Plans de l’espace « '+currentSpace.name+' »':'Plans du projet principal'} initiallyOpen>
             <p className="hint-inline">{currentSpace?'Ces plans et leurs repères sont propres à cet espace. Les autres espaces conservent leurs propres plans et panoramas.':'Ces plans appartiennent au projet principal. Choisis un espace pour lui attribuer ses propres plans.'}</p>
             <FloorPlanEditor renderPreview={id=>{const scene=project.scenes.find(sc=>sc.id===id);return scene?<FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[id]}/>:null;}} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} thumbs={sceneThumbs} onChange={plans=>setProject(p=>updatePlansInSpace(p,currentSpace,plans))}
@@ -5844,16 +5954,27 @@ function App(){
               onPreview={()=>{setPreview(true);setRightHidden(true);setIntroVisible(false);setFloorPlanOpen(true);}}/>
           </InspectorSection>
         </div>}
-        {panel==='settings' && <div className="properties">
-          <InspectorSearch placeholder="Rechercher un réglage (langue, agent, VR, croix…)"/>
-          <InspectorSection title="Langues de la visite" initiallyOpen>
+        {panel==='settings' && <div className="properties nv-settings-premium">
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><SettingsIcon size={25}/></span><div><strong>Paramètres de la visite</strong><small>Réglages généraux · tous les panoramas</small></div></div>
+          <SettingsHub open={hubOpen.settings??null} onOpenChange={k=>setHubOpen(h=>({...h,settings:k}))} sections={[
+{key:'languages',title:"Langues de la visite",hint:"Langues et traductions",icon:<Globe size={26}/>,tone:'#387dc3',content:<>
+
             <p className="hint">Les visiteurs choisissent leur langue avec les drapeaux. Coche ici celles que tu proposes ; le texte traduit se saisit ensuite dans chaque point Information.</p>
             <div className="nv-setup-languages">{STUDIO_LANGUAGES.map(lang=><label key={lang.code}><input type="checkbox" checked={activeLanguages.includes(lang.code)} onChange={e=>{const checked=e.target.checked;setProject(p=>{const current=p.languages??STUDIO_LANGUAGES.map(l=>l.code);const languages=checked?[...new Set([...current,lang.code])]:current.filter(code=>code!==lang.code);return languages.length?{...p,languages}:p;});}}/><span>{lang.flag}</span>{lang.name}</label>)}</div>
-          </InspectorSection>
-          <InspectorSection title="Agent immobilier">
+          
+</>},
+{key:'agent',title:"Agent immobilier",hint:"Profil et coordonnées",icon:<UserRound size={26}/>,tone:'#a16be1',content:<>
+
             <AgentPicker profile={project.clientProfile} onPick={agent=>setProject(p=>applyAgent(p,agent??emptyAgent()))}/>
-          </InspectorSection>
-          <InspectorSection title="Panoramas du projet" initiallyOpen={false}>
+          
+</>},
+{key:'users',title:"Utilisateurs de la visite",hint:"Accès et invitations",icon:<Users size={26}/>,tone:'#4f7cff',content:<>
+
+            <ProjectUsers onStatus={setStatus} onInvite={()=>setPrivateOpen(true)}/>
+          
+</>},
+{key:'panoramas',title:"Panoramas du projet",hint:"Importer et gérer",icon:<Images size={26}/>,tone:'#189dc0',content:<>
+
             <p className="hint">Ajoute ou supprime des panoramas sans réinitialiser les vues de caméra ni les éléments des autres scènes.</p>
             <button type="button" className="primary" onClick={()=>upload.current?.click()}>＋ Ajouter des panoramas</button>
             <div className="nv-settings-panorama-list">
@@ -5863,8 +5984,10 @@ function App(){
                 <button type="button" title={'Supprimer '+sc.name} disabled={project.scenes.length<=1} onClick={()=>deleteScene(sc.id)}>Supprimer</button>
               </div>)}
             </div>
-          </InspectorSection>
-          <InspectorSection title="Animation des fenêtres (info, photo, vidéo, galeries, plan)">
+          
+</>},
+{key:'windows',title:"Animation des fenêtres (info, photo, vidéo, galeries, plan)",hint:"Ouverture et durée",icon:<Sparkles size={26}/>,tone:'#ef5b7b',content:<>
+
             <p className="hint">Ce style s’applique à toutes les fenêtres de la visite : informations, photos, vidéos, galeries et plan. Il s’applique aussi à l’aperçu.</p>
             <button type="button" className="primary" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>▶ Tester l’animation</button>
             <label>Durée d’ouverture : {project.windowAnimationMs??700} ms
@@ -5875,34 +5998,29 @@ function App(){
                 {WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}
               </select>
             </label>
-          </InspectorSection>
-          <InspectorSection title="Utilisateurs de la visite">
-            <ProjectUsers onStatus={setStatus} onInvite={()=>setPrivateOpen(true)}/>
-          </InspectorSection>
-          <InspectorSection title="Cadre doré des photos et vidéos">
+          
+</>},
+{key:'halo',title:"Cadre doré des photos et vidéos",hint:"Signal des médias",icon:<Star size={26}/>,tone:'#d4a12c',content:<>
+
             <p className="hint">Le fin contour doré qui signale les photos et vidéos cliquables dans la visite. Cette case le supprime partout, sur tous les panoramas.</p>
             <label className="toggle-row"><input type="checkbox" checked={!!project.hideFrameHalo} onChange={e=>setProject(p=>({...p,hideFrameHalo:e.target.checked||undefined}))}/> Supprimer le cadre doré partout</label>
-          </InspectorSection>
-          <InspectorSection title="Rectangle avec le nom des pièces (en haut)">
+          
+</>},
+{key:'names',title:"Rectangle avec le nom des pièces (en haut)",hint:"Affichage des noms",icon:<Info size={26}/>,tone:'#299b71',content:<>
+
             <p className="hint">Le petit cadre qui affiche le nom du panorama en haut de la visite. Ces deux cases le masquent partout, quel que soit le réglage des dossiers ou des panoramas.</p>
             <label className="toggle-row"><input type="checkbox" checked={!!project.hideRoomNames} onChange={e=>setProject(p=>({...p,hideRoomNames:e.target.checked||undefined}))}/> Masquer dans la visite immersive</label>
             <label className="toggle-row"><input type="checkbox" checked={!!project.hideRoomNamesVr} onChange={e=>setProject(p=>({...p,hideRoomNamesVr:e.target.checked||undefined}))}/> Masquer dans le casque (VR)</label>
             <small className="hint-inline">Pour garder le cadre seulement sur certains panoramas : décochez ici, puis réglez chaque dossier ou chaque panorama (tuile « Nom du panorama »).</small>
-          </InspectorSection>
-          <InspectorSection title="Croix de fermeture (toutes les fenêtres)">
+          
+</>},
+{key:'close',title:"Croix de fermeture (toutes les fenêtres)",hint:"Couleurs et icônes",icon:<X size={26}/>,tone:'#c35d8d',content:<>
+
             {closeColorControls()}
-          </InspectorSection>
-          <InspectorSection title="Visite immersive 360° et VR (facultatif)">
-            <label>Hauteur du regard dans le casque : {Math.round((project.vrEyeOffset??0)*100)} cm<input type="range" min={-100} max={50} step={5} value={Math.round((project.vrEyeOffset??0)*100)} onChange={e=>setProject(p=>({...p,vrEyeOffset:Number(e.target.value)/100}))}/></label>
-            <small className="hint-inline">Négatif : le panorama descend, vous ne flottez plus au-dessus de l’image. 0 = réglage actuel.</small>
-            <p className="hint">La visite fonctionne toujours sur mobile, ordinateur et tablette. Le mode casque VR est une option à activer uniquement pour les clients qui le souhaitent.</p>
-            <label className="toggle-row"><input type="checkbox" checked={project.vrEnabled!==false}
-              onChange={e=>{const enabled=e.target.checked;setProject(p=>({...p,vrEnabled:enabled}));setStatus(enabled?'VR activée pour cette visite. Enregistre avec la disquette.':'VR désactivée : la visite 360° classique reste disponible. Enregistre avec la disquette.');}}/>
-              Autoriser le mode casque VR dans cette visite
-            </label>
-            <small className="hint-inline">Avec l'option activée, les navigateurs WebXR compatibles proposent l'entrée immersive. Sans l'option, aucun bouton ni écran d'accueil VR n'apparaît. La fonction n'est pas activée automatiquement sur les nouveaux projets.</small>
-          </InspectorSection>
-          <InspectorSection title="Personnaliser le bouton Paramètres">
+          
+</>},
+{key:'button',title:"Personnaliser le bouton Paramètres",hint:"Packs, taille et couleurs",icon:<SettingsIcon size={26}/>,tone:'#637e95',content:<>
+
           <p className="hint">Choisis les icônes normales, au survol et au clic. Les modifications sont visibles immédiatement sur le bouton en bas à droite. Passe en aperçu pour tester son menu son et langue.</p>
           <div className="section-title">BOUTON PARAMÈTRES (EN BAS À DROITE) — 3 ICÔNES</div>
           <button type="button" className="import" disabled={project.icons.length>147} onClick={()=>{
@@ -6042,9 +6160,46 @@ function App(){
             <label>Roue crantée <input type="color" value={project.settingsIconColor??'#ffffff'} onChange={e=>setProject(p=>({...p,settingsIconColor:e.target.value}))}/></label>
           </div>}
           <button type="button" className="style-reset" onClick={()=>setProject(p=>({...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined}))}>Réinitialiser taille et couleurs</button>
-          </InspectorSection>
+          
+</>},
+{key:'vr',title:"Visite immersive 360° et VR (facultatif)",hint:"Casque et hauteur du regard",icon:<Eye size={26}/>,tone:'#9b68e0',content:<>
+
+            <label>Hauteur du regard dans le casque : {Math.round((project.vrEyeOffset??0)*100)} cm<input type="range" min={-100} max={50} step={5} value={Math.round((project.vrEyeOffset??0)*100)} onChange={e=>setProject(p=>({...p,vrEyeOffset:Number(e.target.value)/100}))}/></label>
+            <small className="hint-inline">Négatif : le panorama descend, vous ne flottez plus au-dessus de l’image. 0 = réglage actuel.</small>
+            <p className="hint">La visite fonctionne toujours sur mobile, ordinateur et tablette. Le mode casque VR est une option à activer uniquement pour les clients qui le souhaitent.</p>
+            <label className="toggle-row"><input type="checkbox" checked={project.vrEnabled!==false}
+              onChange={e=>{const enabled=e.target.checked;setProject(p=>({...p,vrEnabled:enabled}));setStatus(enabled?'VR activée pour cette visite. Enregistre avec la disquette.':'VR désactivée : la visite 360° classique reste disponible. Enregistre avec la disquette.');}}/>
+              Autoriser le mode casque VR dans cette visite
+            </label>
+            <small className="hint-inline">Avec l'option activée, les navigateurs WebXR compatibles proposent l'entrée immersive. Sans l'option, aucun bouton ni écran d'accueil VR n'apparaît. La fonction n'est pas activée automatiquement sur les nouveaux projets.</small>
+          
+</>}
+]}/>
         </div>}
-        {panel==='music' && <div className="properties">
+        {panel==='music' && <div className="properties nv-music-premium">
+          <div className="nv-module-heading"><span className="nv-module-heading-icon"><Music size={25}/></span><div><strong>Musique et sons</strong><small>Ambiances et commandes audio de la visite</small></div></div>
+          <div className="nv-module-stats"><span><b>{project.audioTracks?.length??0}</b> Pistes</span><span><b>{project.scenes.filter(sc=>!!sc.musicTrackId).length}</b> Panoramas sonorisés</span></div>
+          <div className="section-title"><Music size={17}/> BIBLIOTHÈQUE MUSICALE <span className="counter">{project.audioTracks?.length??0}</span></div>
+          <p className="hint">Attribue une piste à plusieurs panoramas : elle joue en continu, en boucle, sans recommencer lors du passage d’une scène à l’autre. Choisis une autre piste là où tu souhaites changer d’ambiance.</p>
+          <button type="button" className="import nv-music-import" onClick={()=>audioInput.current?.click()}><Upload size={20}/> Importer une piste MP3, WAV, OGG</button>
+          {(project.audioTracks??[]).map(track=><InspectorSection title={track.name+` · ${project.scenes.filter(sc=>sc.musicTrackId===track.id).length} panorama(s)`} key={track.id}>
+            <div className="music-track-title"><strong>{track.name}</strong><button type="button" onClick={()=>removeTrack(track.id)} title="Supprimer cette piste"><XMark/></button></div>
+            <label>Nom<input value={track.name} onChange={e=>setProject(p=>({...p,audioTracks:p.audioTracks.map(t=>t.id===track.id?{...t,name:e.target.value}:t)}))}/></label>
+            <label>Volume : {track.volume} %
+              <input type="range" min="0" max="100" value={track.volume} onChange={e=>setProject(p=>({...p,audioTracks:p.audioTracks.map(t=>t.id===track.id?{...t,volume:Number(e.target.value)}:t)}))}/>
+            </label>
+            <label className="toggle-row"><input type="checkbox" checked={track.loop} onChange={e=>setProject(p=>({...p,audioTracks:p.audioTracks.map(t=>t.id===track.id?{...t,loop:e.target.checked}:t)}))}/> Lecture en boucle</label>
+            <div className="section-title">PANORAMAS À SONORISER <span className="counter">{project.scenes.filter(sc=>sc.musicTrackId===track.id).length} / {project.scenes.length}</span></div>
+            <div className="nv-music-bulk">
+              <button type="button" disabled={!project.scenes.length||project.scenes.every(sc=>sc.musicTrackId===track.id)} onClick={()=>assignMusicAll(track.id,true)}>✓ Tout intégrer</button>
+              <button type="button" disabled={!project.scenes.some(sc=>sc.musicTrackId===track.id)} onClick={()=>assignMusicAll(track.id,false)}>✕ Tout retirer</button>
+            </div>
+            {project.scenes.map(sc=><label className="music-scene-check" key={sc.id}>
+              <input type="checkbox" checked={sc.musicTrackId===track.id} onChange={e=>assignMusic(track.id,sc.id,e.target.checked)}/>
+              <span>{sc.name}</span>
+            </label>)}
+          </InspectorSection>)}
+          {!project.audioTracks?.length&&<p className="hint">Aucune musique importée. Commence par ajouter un fichier audio.</p>}
           <InspectorSection title="Boutons son de la visite">
           <p className="hint">À la fin de l’introduction, le visiteur choisit « Avec le son » ou « Sans le son ». Les mêmes boutons sont utilisés dans les liens publics, privés et les exports. Ils peuvent être personnalisés depuis ta bibliothèque d’icônes.</p>
           <button type="button" className="style-reset" onClick={()=>void addSoundIcons()}>＋ Ajouter les icônes Son à mes icônes (aux couleurs de la barre)</button>
@@ -6075,34 +6230,17 @@ function App(){
           {iconStateEditor('audio-off-pressed','Son coupé · Clic',project.soundOffPressedIconId,
             id=>setProject(p=>({...p,soundOffPressedIconId:id})),'🔇')}
           </InspectorSection>
-          <div className="section-title">BIBLIOTHÈQUE MUSICALE <span className="counter">{project.audioTracks?.length??0}</span></div>
-          <p className="hint">Attribue une piste à plusieurs panoramas : elle joue en continu, en boucle, sans recommencer lors du passage d’une scène à l’autre. Choisis une autre piste là où tu souhaites changer d’ambiance.</p>
-          <button type="button" className="import" onClick={()=>audioInput.current?.click()}>＋ Importer une piste MP3, WAV, OGG</button>
-          {(project.audioTracks??[]).map(track=><InspectorSection title={track.name} key={track.id}>
-            <div className="music-track-title"><strong>{track.name}</strong><button type="button" onClick={()=>removeTrack(track.id)} title="Supprimer cette piste"><XMark/></button></div>
-            <label>Nom<input value={track.name} onChange={e=>setProject(p=>({...p,audioTracks:p.audioTracks.map(t=>t.id===track.id?{...t,name:e.target.value}:t)}))}/></label>
-            <label>Volume : {track.volume} %
-              <input type="range" min="0" max="100" value={track.volume} onChange={e=>setProject(p=>({...p,audioTracks:p.audioTracks.map(t=>t.id===track.id?{...t,volume:Number(e.target.value)}:t)}))}/>
-            </label>
-            <label className="toggle-row"><input type="checkbox" checked={track.loop} onChange={e=>setProject(p=>({...p,audioTracks:p.audioTracks.map(t=>t.id===track.id?{...t,loop:e.target.checked}:t)}))}/> Lecture en boucle</label>
-            <div className="section-title">PANORAMAS À SONORISER <span className="counter">{project.scenes.filter(sc=>sc.musicTrackId===track.id).length} / {project.scenes.length}</span></div>
-            <div className="nv-music-bulk">
-              <button type="button" disabled={!project.scenes.length||project.scenes.every(sc=>sc.musicTrackId===track.id)} onClick={()=>assignMusicAll(track.id,true)}>✓ Tout intégrer</button>
-              <button type="button" disabled={!project.scenes.some(sc=>sc.musicTrackId===track.id)} onClick={()=>assignMusicAll(track.id,false)}>✕ Tout retirer</button>
-            </div>
-            {project.scenes.map(sc=><label className="music-scene-check" key={sc.id}>
-              <input type="checkbox" checked={sc.musicTrackId===track.id} onChange={e=>assignMusic(track.id,sc.id,e.target.checked)}/>
-              <span>{sc.name}</span>
-            </label>)}
-          </InspectorSection>)}
-          {!project.audioTracks?.length&&<p className="hint">Aucune musique importée. Commence par ajouter un fichier audio.</p>}
+
         </div>}
         {panel==='tool'&&(()=>{
           const t=toolSettings;
           const names={navigation:'Flèche · navigation',information:'Information',lien:'Lien web',image:'Photo',video:'Vidéo'} as const;
-          const list=active?.hotspots.filter(h=>h.type===t)??[];
+          const all=active?.hotspots.filter(h=>h.type===t)??[];
+          const list=all.filter(h=>(h.title||'').toLowerCase().includes(pointSearch.trim().toLowerCase())||(project.scenes.find(sc=>sc.id===h.target)?.name||'').toLowerCase().includes(pointSearch.trim().toLowerCase()));
           return <div className="properties nv-tool-panel">
-            <div className="section-title"><span>RÉGLAGES · {names[t].toUpperCase()}</span></div>
+            <div className="section-title"><span>{names[t].toUpperCase()}</span><span className="counter">{all.length}</span></div>
+            <button type="button" className="primary" aria-pressed={mode===t} disabled={!active||preview} onClick={()=>{setSelectedId('');setMode(mode===t?null:t);}}>{mode===t?'✕ Annuler la pose':'＋ Placer un point dans le 360°'}</button>
+            <p className="hint">{mode===t?'Clique dans le panorama pour placer ton point.':'Crée un point ou sélectionne un élément existant pour modifier ses propriétés.'}</p>
             {t==='navigation'&&<>
               <label className="toggle-row"><input type="checkbox" checked={autoReturn} onChange={e=>setAutoReturn(e.target.checked)}/> ↩ Créer aussi la flèche retour (arrivée à 180°, à l’opposé de l’aller)</label>
               <small className="hint-inline">Quand tu crées une nouvelle flèche A → B, la flèche B → A est ajoutée toute seule. Le mode Auto garde son pas à pas.</small>
@@ -6117,26 +6255,123 @@ function App(){
             </>}
             <div className="section-title"><span>POINTS DE CE TYPE DANS CE PANORAMA ({list.length})</span></div>
             {!list.length&&<p className="hint">Aucun point de ce type ici. Clique l’outil « {names[t]} » puis dans le panorama pour en poser un.</p>}
-            <div className="nv-tool-list">{list.map(h=><button type="button" key={h.id} onClick={()=>{setMode(null);setSelectedId(h.id);setPanel('points');}}>{h.title||names[t]}<small>Réglages ›</small></button>)}</div>
+            <label>Rechercher<input type="search" value={pointSearch} onChange={e=>setPointSearch(e.target.value)} placeholder="Nom du point…"/></label>
+            <div className="nv-points-module"><div className="points-list">{list.map(h=><div className="nv-point-row" key={h.id}><button type="button" className="point-item-btn" onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||names[t]}</strong><small>Réglages ›</small></span></button><button type="button" title="Centrer" aria-label="Centrer le point" onClick={()=>{setRightHidden(true);setMode(null);setTurnRequest({n:Date.now(),yaw:h.yaw,pitch:h.pitch});}}><PinIcon size={16}/></button><button type="button" title="Dupliquer" aria-label="Dupliquer le point" onClick={()=>duplicateInteractivePoint(h)}><Layers size={16}/></button><button type="button" className="is-danger" title="Supprimer" aria-label="Supprimer le point" onClick={()=>void deleteInteractivePoint(h)}><Trash2 size={16}/></button></div>)}</div></div>
+            <button type="button" className="tool" onClick={()=>{setPointSection('library');setPanel('elements');}}>Icônes à glisser dans le panorama</button>
           </div>;
         })()}
         {panel==='icons' && <div className="properties nv-icons-panel">
-          <details className="nv-icons-library" open>
-            <summary>Bibliothèque générale · créer des icônes personnalisées (thème de la barre)</summary>
-            <GeneralIconLibrary
+          <div className="section-title">ICÔNES <span className="counter">{project.icons.length}</span></div>
+          <p className="hint">{libraryFor?.startsWith('global-close')?'Cible : croix de fermeture':selectedBar?'Cible : bouton « '+selectedBar.title+' »':selected?'Cible : point « '+selected.title+' »':'Bibliothèque du projet · aucune cible sélectionnée'}</p>
+          {(selectedBar||selected||libraryFor)&&<button type="button" className="tool" onClick={()=>{setSelectedBarId('');setSelectedId('');setLibraryFor(null);}}>Bibliothèque sans cible</button>}
+          {iconSection==='glossy'&&<div className="nv-close-config-box"><div className="section-title">PALETTE MAÎTRE · GLOSSY MIOZA</div><p>Choisis les trois couleurs communes à toutes les icônes du projet. Les anciens packs restent disponibles.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:10}}>{([{key:'button',label:'Fond'},{key:'buttonOutline',label:'Contour'},{key:'icon',label:'Pictogramme'}] as const).map(({key,label})=><label key={key}>{label}<input type="color" style={{height:40,width:'100%'}} value={project.barStyle[key]} onChange={e=>changeBarStyle({[key]:e.target.value})}/><small>{project.barStyle[key]}</small></label>)}</div><label>Épaisseur des icônes (à 48 px) : {(project.barStyle.glossyOutlineWidth??0.8).toFixed(1)} px<input type="range" min="0" max="4" step="0.1" value={project.barStyle.glossyOutlineWidth??0.8} onChange={e=>changeBarStyle({glossyOutlineWidth:Number(e.target.value)})}/></label><label>Épaisseur de la capsule : {project.barStyle.outlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label><div style={{width:48,height:48,borderRadius:'50%',border:(project.barStyle.glossyOutlineWidth??0.8)+'px solid '+project.barStyle.buttonOutline,background:'linear-gradient(145deg,#ffffff70,transparent 48%,#0006),'+project.barStyle.button,color:project.barStyle.icon,display:'grid',placeItems:'center'}}><BarGlyph name="info"/></div><p>Applique la palette pour régénérer les packs avec la nouvelle épaisseur.</p>{window.location.hostname.endsWith('.vercel.app')&&window.location.hostname!=='novavisio-studio.vercel.app'&&<button type="button" className="tool" onClick={async()=>{try{const link=currentSpace?readSpaceCloudLink(currentSpace.id,'public'):readLink();if(!link){setStatus('Aucune visite publiée à tester.');return;}const pub=await getPublication(link.projectId);if(!pub||!publicationActive(pub)){setStatus('Aucune publication active.');return;}window.location.assign(new URL('./share.html?t='+encodeURIComponent(pub.token),window.location.href).href);}catch(e){setStatus(String(e));}}}>Ouvrir le lecteur public de cette branche (révision publiée)</button>}<p>Les sphères verrouillées suivent la couleur choisie. Par défaut, elles reprennent le contour.</p><button type="button" className="primary" onClick={async()=>{if(!await confirmAsk('Appliquer cette palette Glossy à la barre, au son, aux paramètres, aux croix et aux points compatibles de ce projet ? Les anciens packs seront conservés.'))return;try{const next=await applyMiozaGlossy(project,{button:project.barStyle.button,buttonOutline:project.barStyle.buttonOutline,icon:project.barStyle.icon});setProject(next);setStatus('Palette maître appliquée. Vérifie le rendu puis sauvegarde.');}catch(e){setStatus(String(e));}}}>Appliquer la palette à tout le projet</button></div>}
+          {iconSection==='spheres'&&<div className="nv-close-config-box">
+            <div className="section-title">SPHÈRES DE NAVIGATION</div>
+            <label>Panorama<select value={activeId} onChange={e=>{const id=e.target.value;setActiveId(id);setSelectedId(project.scenes.find(sc=>sc.id===id)?.hotspots.find(h=>h.type==='navigation'&&h.sphere)?.id??project.scenes.find(sc=>sc.id===id)?.hotspots.find(h=>h.type==='navigation')?.id??'');}}>{project.scenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select></label>
+            <div className="nv-icon-targets">{active?.hotspots.filter(h=>h.type==='navigation').map(h=>{const dest=project.scenes.find(sc=>sc.id===h.target);return <button type="button" key={h.id} aria-pressed={selectedId===h.id} onClick={()=>{setSelectedId(h.id);setSelectedBarId('');}}><span className="nv-icon-target-symbol">{dest&&sceneThumbs[dest.id]?<img src={sceneThumbs[dest.id]} alt=""/>:<Globe size={22}/>}</span><span>{h.title||dest?.name||'Navigation'}</span></button>;})}</div>
+            {!active?.hotspots.some(h=>h.type==='navigation')&&<p className="hint">Aucun point de navigation dans ce panorama.</p>}
+            <label className="toggle-row"><input type="checkbox" checked={!!project.sphereLabels} onChange={e=>setProject(p=>({...p,sphereLabels:e.target.checked}))}/> Afficher le nom du panorama sous les sphères</label>
+            {selected?.type==='navigation'&&<>
+              <label className="toggle-row"><input type="checkbox" checked={!!selected.sphere} onChange={e=>patchPoint({sphere:e.target.checked,iconSize:e.target.checked?Math.max(40,selected.iconSize??90):28})}/> Utiliser une sphère 3D</label>
+              {selected.sphere&&iconSizeControl()}
+      {selected.sphere&&<div style={{display:'grid',gap:8}}>
+        <span>Couleur de la sphère · thème du projet</span>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>
+          {([{key:'button',label:'Fond'},{key:'buttonOutline',label:'Contour'},{key:'icon',label:'Pictogramme'}] as const).map(({key,label})=><button key={key} type="button" aria-pressed={selected.sphereThemeColor===key} className={selected.sphereThemeColor===key?'primary':'tool'} onClick={()=>patchPoint({sphereThemeColor:key,sphereRimColor:effectiveBar[key],sphereFillColor:undefined,sphereAccentColor:undefined})} style={{display:'grid',gap:5,textAlign:'center',padding:8}}><span style={{display:'block',height:22,borderRadius:4,background:effectiveBar[key],border:'1px solid #ffffff50'}}/>{selected.sphereThemeColor===key?'🔒 ':''}{label}</button>)}
+        </div>
+        {selected.sphereThemeColor?<><small>Couleur verrouillée sur le thème du projet. Elle suit les modifications de la barre.</small><button type="button" className="tool" onClick={()=>patchPoint({sphereRimColor:effectiveBar[selected.sphereThemeColor!],sphereThemeColor:undefined})}>Déverrouiller la couleur</button></>:<small>Choisis une couleur du thème pour la verrouiller, ou une couleur libre ci-dessous.</small>}
+        <span>Couleurs libres du contour</span>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+          {['#9fe3ff','#e6c17c','#ffffff','#ff6fa8','#7fe08a','#ff9f43'].map(c=><button key={c} type="button" aria-label={'Contour '+c} title={c} onClick={()=>patchPoint({sphereRimColor:c,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})} style={{width:28,height:28,borderRadius:'50%',background:c,cursor:'pointer',border:(selected.sphereRimColor??'#9fe3ff')===c?'3px solid #111':'1px solid #0004'}}/>)}
+          <input type="color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})}/>
+        </div>
+        <label>Zoom vers nous : <b>{selected.sphereZoom??25}</b>
+          <input type="range" min="0" max="100" step="1" value={selected.sphereZoom??25} onChange={e=>patchPoint({sphereZoom:Number(e.target.value)})}/>
+          <small>La sphère grossit et s’avance vers le visiteur quand il la survole (0 = aucun effet, 100 = très fort).</small></label>
+        <label>Intensité du contour : <b>{selected.sphereRimIntensity??7}</b>
+          <input type="range" min="0" max="100" step="1" value={selected.sphereRimIntensity??7} onChange={e=>patchPoint({sphereRimIntensity:Number(e.target.value)})}/></label>
+      </div>}
+      {selected.sphere&&<button type="button" className="style-reset" onClick={async()=>{if(await confirmAsk('Transformer toutes les flèches de la visite en sphères avec ces réglages ?'))applySphereToAll();}} title="Toutes les flèches de la visite deviennent des sphères de ce diamètre, avec ce contour et cette intensité">Appliquer à toute la visite</button>}
+
+            </>}
+          </div>}
+          {iconSection==='settings'&&<div className="nv-close-config-box"><div className="section-title">ICÔNE PARAMÈTRES</div>
+          {project.settingsIconId&&<div className="nv-settings-three-previews">
+            {([['Normal',project.settingsIconId],['Survol',project.settingsHoverIconId],['Pressé',project.settingsPressedIconId]] as const).map(([label,id])=>
+              <div key={label}><span>{id&&project.icons.some(i=>i.id===id)?<img src={project.icons.find(i=>i.id===id)!.dataUrl} alt={'Paramètres '+label}/>:<i>⚙</i>}</span><small>{label}</small></div>)}
+          </div>}
+          {generalLibraryBlock({settings:true},'au bouton Paramètres')}
+          <ExistingIconPackPicker project={project}
+            value={{iconId:project.settingsIconId,hoverIconId:project.settingsHoverIconId,pressedIconId:project.settingsPressedIconId}}
+            preferred="settings" label="Choisir un pack de 3 pour Paramètres"
+            onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?{settings:true}:undefined)}
+            onSelect={pack=>{setProject(p=>({...p,settingsIconId:pack.iconId,settingsHoverIconId:pack.hoverIconId,settingsPressedIconId:pack.pressedIconId}));setStatus('Pack Paramètres appliqué : '+pack.name);}}/>
+          {iconStateEditor('settings-normal','Paramètres · Normal',project.settingsIconId,
+            id=>setProject(p=>({...p,settingsIconId:id})),'⚙')}
+          {iconStateEditor('settings-hover','Paramètres · Survol',project.settingsHoverIconId,
+            id=>setProject(p=>({...p,settingsHoverIconId:id})),'⚙')}
+          {iconStateEditor('settings-pressed','Paramètres · Clic',project.settingsPressedIconId,
+            id=>setProject(p=>({...p,settingsPressedIconId:id})),'⚙')}
+          <div className="section-title">TAILLE ET COULEURS</div>
+          <label className="nv-size-control">Taille du bouton : <b>{settingsSize(project)} px</b>
+            <input type="range" min="32" max="120" step="2" value={settingsSize(project)} onChange={e=>setProject(p=>({...p,settingsIconSize:Number(e.target.value)}))}/></label>
+          {settingsIconSrc&&<label className="nv-size-control">Zoom de l’icône : <b>{project.settingsIconZoom??100} %</b>
+            <input type="range" min="100" max="300" step="5" value={project.settingsIconZoom??100} onChange={e=>setProject(p=>({...p,settingsIconZoom:Number(e.target.value)}))}/>
+            <small className="hint-inline">Agrandit l’image dans le bouton si ton icône a des marges transparentes et paraît trop petite.</small></label>}
+          {!settingsIconSrc&&<div className="nv-vs-colors">
+            <label>Fond du bouton <input type="color" value={project.settingsColor??'#0b1826'} onChange={e=>setProject(p=>({...p,settingsColor:e.target.value}))}/></label>
+            <label>Roue crantée <input type="color" value={project.settingsIconColor??'#ffffff'} onChange={e=>setProject(p=>({...p,settingsIconColor:e.target.value}))}/></label>
+          </div>}
+          <button type="button" className="style-reset" onClick={()=>setProject(p=>({...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined}))}>Réinitialiser taille et couleurs</button>
+          </div>}
+          {iconSection==='sound'&&<div className="nv-close-config-box"><div className="section-title">ICÔNES DU SON</div>
+          <p className="hint">À la fin de l’introduction, le visiteur choisit « Avec le son » ou « Sans le son ». Les mêmes boutons sont utilisés dans les liens publics, privés et les exports. Ils peuvent être personnalisés depuis ta bibliothèque d’icônes.</p>
+          <button type="button" className="style-reset" onClick={()=>void addSoundIcons()}>＋ Ajouter les icônes Son à mes icônes (aux couleurs de la barre)</button>
+          <div className="section-title">SON ACTIVÉ — 3 ICÔNES</div>
+          {generalLibraryBlock({soundOn:true},'à Son activé')}
+          <ExistingIconPackPicker project={project}
+            value={{iconId:project.soundOnIconId,hoverIconId:project.soundOnHoverIconId,pressedIconId:project.soundOnPressedIconId}}
+            preferred="audio" label="Choisir un pack de 3 pour Son activé"
+            onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?{soundOn:true}:undefined)}
+            onSelect={pack=>{setProject(p=>({...p,soundOnIconId:pack.iconId,soundOnHoverIconId:pack.hoverIconId,soundOnPressedIconId:pack.pressedIconId}));setStatus('Pack Son activé appliqué : '+pack.name);}}/>
+          {iconStateEditor('audio-on-normal','Son activé · Normal',project.soundOnIconId,
+            id=>setProject(p=>({...p,soundOnIconId:id})),'🔊')}
+          {iconStateEditor('audio-on-hover','Son activé · Survol',project.soundOnHoverIconId,
+            id=>setProject(p=>({...p,soundOnHoverIconId:id})),'🔊')}
+          {iconStateEditor('audio-on-pressed','Son activé · Clic',project.soundOnPressedIconId,
+            id=>setProject(p=>({...p,soundOnPressedIconId:id})),'🔊')}
+          <div className="section-title">SON COUPÉ — 3 ICÔNES</div>
+          {generalLibraryBlock({soundOff:true},'à Son coupé')}
+          <ExistingIconPackPicker project={project}
+            value={{iconId:project.soundOffIconId,hoverIconId:project.soundOffHoverIconId,pressedIconId:project.soundOffPressedIconId}}
+            preferred="audio" label="Choisir un pack de 3 pour Son coupé"
+            onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?{soundOff:true}:undefined)}
+            onSelect={pack=>{setProject(p=>({...p,soundOffIconId:pack.iconId,soundOffHoverIconId:pack.hoverIconId,soundOffPressedIconId:pack.pressedIconId}));setStatus('Pack Son coupé appliqué : '+pack.name);}}/>
+          {iconStateEditor('audio-off-normal','Son coupé · Normal',project.soundOffIconId,
+            id=>setProject(p=>({...p,soundOffIconId:id})),'🔇')}
+          {iconStateEditor('audio-off-hover','Son coupé · Survol',project.soundOffHoverIconId,
+            id=>setProject(p=>({...p,soundOffHoverIconId:id})),'🔇')}
+          {iconStateEditor('audio-off-pressed','Son coupé · Clic',project.soundOffPressedIconId,
+            id=>setProject(p=>({...p,soundOffPressedIconId:id})),'🔇')}
+          </div>}
+          {iconSection==='bar'&&<div><div className="nv-qe-label">Bouton à personnaliser</div><div className="nv-icon-targets">{project.bottomBar.map(b=>{const icon=barUsesIconImage(project.barStyle,b)&&project.icons.find(i=>i.id===b.iconId);return <button type="button" key={b.id} aria-pressed={selectedBarId===b.id} onClick={()=>{setSelectedBarId(b.id);setSelectedId('');}}><span className="nv-icon-target-symbol" style={{background:project.barStyle.button,color:project.barStyle.icon}}>{icon?<img src={icon.dataUrl} alt=""/>:<BarGlyph name={b.builtinIcon??'info'}/>}</span><span>{b.title}</span></button>;})}</div></div>}
+          {iconSection==='points'&&<div><div className="nv-qe-label">Point à personnaliser</div><div className="nv-icon-targets">{active?.hotspots.map(h=>{const icon=project.icons.find(i=>i.id===h.iconId);return <button type="button" key={h.id} aria-pressed={selectedId===h.id} onClick={()=>{setSelectedId(h.id);setSelectedBarId('');}}><span className="nv-icon-target-symbol" style={{background:project.barStyle.button,color:project.barStyle.icon}}>{icon?<img src={icon.dataUrl} alt=""/>:h.type==='navigation'?<ChevronRight size={22}/>:h.type==='image'?<Images size={22}/>:h.type==='video'?<Play size={22}/>:h.type==='lien'?<Link2 size={22}/>:<Info size={22}/>}</span><span>{h.title||h.type}</span></button>;})}</div></div>}
+          {(iconSection==='general'||iconSection==='bar'||iconSection==='points')&&<details className="nv-icons-library" open>
+            <summary>Choisir et personnaliser un pictogramme</summary>
+            <GeneralIconLibrary onPreview={setIconDraft}
               barTheme={project.barStyle} barIcon={barIconOf(project)}
               applyLabel={libraryFor?.startsWith('global-close')?'à la croix de fermeture':selectedBar?'au bouton sélectionné':active&&selected?'au point sélectionné':undefined}
               onAdd={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?(
                 libraryFor?.startsWith('global-close')?{close:true}:selectedBar?{barId:selectedBar.id}:
                 active&&selected?{sceneId:active.id,pointId:selected.id}:undefined
               ):undefined)}/>
-          </details>
-          <div className="nv-close-config-box">
+          </details>}
+          {iconSection==='close'&&<div className="nv-close-config-box">
             <div className="section-title"><span>COULEUR DE LA CROIX DE FERMETURE</span></div>
             <p className="hint">Harmonise les croix de fermeture avec la charte graphique de cette visite.</p>
             {closeColorControls()}
-          </div>
-          <details className="nv-icons-library" open>
+          </div>}
+          {(iconSection==='packs'||iconSection==='bar'||iconSection==='points')&&<details className="nv-icons-library" open>
             <summary>Bibliothèque d’icônes · packs Normal / Survol / Pressé</summary>
           <IconLibrary icons={project.icons} onImport={()=>iconInput.current?.click()}
             onCreateSet={createLibraryIconSet}
@@ -6148,8 +6383,8 @@ function App(){
               else if(selectedBar){patchBar({...patch,useCustomIcon:true});setStatus('Jeu « '+set.name+' » appliqué au bouton.');}
               else{patchPoint(patch);setStatus('Jeu « '+set.name+' » appliqué au point.');}
             }:undefined}/>
-          </details>
-          <InspectorSection title="Croix de fermeture">
+          </details>}
+          {iconSection==='close'&&<div className="nv-close-config-box">
             <p className="hint">Une croix pour fermer toutes les fenêtres interactives : photos, vidéos, informations, galerie, plan et autres popups.</p>
             <div className="nv-close-current">
               <span className="nv-close-current-preview">{closeIcon?<img src={closeIcon.dataUrl} alt="Croix choisie"/>:'✕'}</span>
@@ -6178,10 +6413,13 @@ function App(){
             </details>
             </details>
             <small className="hint-inline">Clique ensuite sur « Enregistrer » pour conserver ce choix dans la visite.</small>
-          </InspectorSection>
+          </div>}
         </div>}
         </div>
-        {wideNow&&<StudioPreview project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'?selectedBarId:undefined} selectedPointId={panel==='points'?selectedId:undefined}/>}
+        {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}<small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}</section>}
+        {wideNow&&panel==='tool'&&active&&<section className="nv-unified-live nv-pano-live-preview"><strong>APERÇU 360° · {active.name}</strong><div className="nv-unified-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div><small>Glisse pour tourner · molette pour zoomer</small><button type="button" className="primary" onClick={()=>{setMode(toolSettings);setRightHidden(false);}}>＋ Placer un point dans le panorama principal</button></section>}
+        {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {active?.name??'Visite'}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{active.name}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview">{closeColorControls()}</div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
+        {wideNow&&panel!=='panoramas'&&panel!=='tool'&&panel!=='settings'&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined} onSelectBar={panel==='bar'?id=>{setSelectedBarId(id);setHubOpen(h=>({...h,bar:'buttons'}));}:panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
       </aside>
     </div>
     {clientOpen&&<ClientsDirectory

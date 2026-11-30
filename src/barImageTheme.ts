@@ -72,7 +72,7 @@ function firstBarImage(project?:StudioProject|null):string|undefined{
 
 /** Thème de la barre tel qu'il est VU par le visiteur (images du pack prises en compte). */
 export function useEffectiveBarTheme(project:StudioProject|null|undefined,base:BarStyle):BarStyle{
-  const url=firstBarImage(project);
+  const url=project?.iconPaletteSource==='project'?undefined:firstBarImage(project);
   const [sampled,setSampled]=useState<{url:string;s:Sampled|null}|null>(null);
   useEffect(()=>{
     if(!url){setSampled(null);return;}
@@ -82,7 +82,7 @@ export function useEffectiveBarTheme(project:StudioProject|null|undefined,base:B
   },[url]);
   const s=sampled&&sampled.url===url?sampled.s:null;
   const theme=s?{...base,button:s.button,buttonOutline:s.button,icon:s.icon}:base;
-  return readableIcon(theme);
+  return project?.iconPaletteSource==='project'?base:readableIcon(theme);
 }
 
 /** Garde-fou de lisibilité : si le pictogramme (texte des boutons des panneaux) contraste trop peu avec le disque du bouton, on prend blanc ou noir. */

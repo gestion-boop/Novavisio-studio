@@ -3,7 +3,8 @@ import {barUsesIconImage,type StudioProject} from './storage';
 export type BarTheme={button:string;buttonOutline:string;icon:string};
 
 /** Image du premier bouton de la barre quand la barre est dessinée par des images (cas des packs) : c'est elle qui donne les vraies couleurs vues à l'écran. */
-export function barIconOf(project:Pick<StudioProject,'bottomBar'|'icons'|'barStyle'>):string|undefined{
+export function barIconOf(project:Pick<StudioProject,'bottomBar'|'icons'|'barStyle'|'iconPaletteSource'>):string|undefined{
+  if(project.iconPaletteSource==='project')return undefined;
   for(const item of project.bottomBar){
     if(!item.iconId||!barUsesIconImage(project.barStyle,item))continue;
     const icon=project.icons.find(i=>i.id===item.iconId);

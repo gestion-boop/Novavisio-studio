@@ -1,3 +1,5 @@
+import {effectHtml} from './interactiveEffects';
+import {watchWebGL} from './webglRecovery';
 import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {barUsesIconImage} from './storage';
@@ -51,7 +53,7 @@ import {applyCloseColor} from './closeColor';
 import {getTransitionMs,setTransitionMs,warmPanoramas} from './transitionPrefs';
 import {createSceneTransition} from './sceneTransition';
 initWindowAnimOrigin();
-import {attachSunFlare} from './sunFlare';
+import {createSunFlare,type SunFlareHandle} from './sunFlare';
 import './media.css';
 
 const symbols={home:Home,info:Info,calendar:CalendarDays,map:MapPin,phone:Phone,web:Globe,arrow:ArrowRight,menu:Menu,star:Star,utensils:Utensils,images:Images,grid:LayoutGrid};
@@ -93,8 +95,8 @@ function publicMarker(h:Hotspot,icons:CustomIcon[],height:number,zoom:number,lan
     custom&&iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId,'tour-marker')||
     '<span class="tour-marker'+(back?' tour-marker-return':'')+'">'+(back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i')+'</span>';
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},size:{width:w,height:hh},...(back?{className:'nv-return-marker'}:{}),
-    anchor:'center center',html,tooltip:pick(h.title,h.titleTranslations,lang),
-    ...(isSphere?{data:{nvSphere:{size:w,target:h.target,rim:h.sphereRimColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom}}}:{})};
+    anchor:'center center',html:isSphere?html:effectHtml(h,html),tooltip:pick(h.title,h.titleTranslations,lang),
+    ...(isSphere?{data:{nvSphere:{effect:h.interactiveEffect,size:w,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom}}}:{})};
 }
 type ViewerProps={
   sphereImage:(sceneId:string)=>string|undefined;
@@ -130,6 +132,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     return ()=>root.removeEventListener('pointerdown',remember,true);
   },[]);
   const viewer=useRef<Viewer|null>(null);
+  const sunRef=useRef<SunFlareHandle|null>(null);
   const loadedScene=useRef<string|null>(null);
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
@@ -166,13 +169,14 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     const plugin=instance.getPlugin(MarkersPlugin) as MarkersPlugin;
     const detachSpheres=attachSphereLayer(instance,id=>handlers.current.sphereImage(id));
     instance.addEventListener('before-render',()=>{
+      if(loadedScene.current!==handlers.current.scene.id||transition.current?.pending)return;
       const ids=frameIdsOf(handlers.current.scene.hotspots);
       if(ids.length)straightenFrames(plugin,ids);
     });
     plugin.addEventListener('select-marker',({marker})=>{
       const a=handlers.current;
       const hid=marker.id.endsWith(':occ')?marker.id.slice(0,-4):marker.id;   // le calque de découpe représente son écran
-      if(loadedScene.current!==a.scene.id)return;
+      if(loadedScene.current!==a.scene.id||transition.current?.pending)return;
       const h=a.scene.hotspots.find(x=>x.id===hid);
       if(!h)return;
       if(h.type==='navigation'){if(h.target)a.navigate(h.target,h);}
@@ -184,7 +188,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     const refreshMarkers=()=>{
       const viewHeight=container.current?.clientHeight||550;
       const current=handlers.current;
-      if(loadedScene.current!==current.scene.id)return;
+      if(loadedScene.current!==current.scene.id||transition.current?.pending)return;
       syncMarkers(instance,visibleVideoFrames(current.scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
         publicMarker(h,current.icons,viewHeight,instance.getZoomLevel(),langRef.current,current.scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:current.scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
     };
@@ -199,13 +203,11 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     if(container.current)observer.observe(container.current);
     // Léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
-    return ()=>{sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+    const stopRecovery=watchWebGL(container.current,()=>instance.needsUpdate());
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
-  useEffect(()=>{
-    const instance=viewer.current;
-    if(!instance)return;
-    return attachSunFlare(instance,scene.sunFlare);
-  },[scene.id,scene.sunFlare?.yaw,scene.sunFlare?.pitch,scene.sunFlare?.intensity,scene.sunFlare?.length,scene.sunFlare?.orientation,scene.sunFlare?.rays]);
+  useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
+  useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
   useEffect(()=>{
     const instance=viewer.current;
     const controller=transition.current;
@@ -223,6 +225,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       const isNight=!!(night&&nightTexture);
       loadedScene.current=scene.id;
       currentTexture.current=texture;
+      sunRef.current?.set(night?undefined:destination.sunFlare);
       gradeRef.current?.set(destination.grade??null);
       resetMarkers(instance,visibleVideoFrames(destination.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,isNight)).flatMap(h=>[
         publicMarker(h,current.icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,destination.hotspots),
@@ -254,7 +257,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
   },[scene.id,night,nightTexture,scene.dataUrl]);
   useEffect(()=>{
     const instance=viewer.current;
-    if(!instance||loadedScene.current!==scene.id)return;
+    if(!instance||loadedScene.current!==scene.id||transition.current?.pending)return;
     // Images, icon files and screen videos may arrive after the main panorama.
     syncMarkers(instance,visibleVideoFrames(scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
       publicMarker(h,icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
@@ -271,7 +274,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void}){
+export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -319,6 +322,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
   const projectRef=useRef<StudioProject|null>(null);
   projectRef.current=project;
   const needSceneRef=useRef(onNeedScene);needSceneRef.current=onNeedScene;
+  const previewScenesRef=useRef(onPreviewScenes);previewScenesRef.current=onPreviewScenes;
   const vrStop=useRef<null|(()=>void)>(null);
   useEffect(()=>{
     let alive=true;
@@ -327,6 +331,12 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     return ()=>{alive=false;vrStop.current?.();};
   },[]);
   const [displayedSceneId,setDisplayedSceneId]=useState<string|null>(null);
+  // Trim only after a committed 2D transition; keep full sources during gallery or VR sessions.
+  useEffect(()=>{
+    if(!displayedSceneId||displayedSceneId!==sceneId||vrActive||vrEntry||galleryId||floorPlanOpen||showIntro)return;
+    const timer=window.setTimeout(()=>onSceneSettled?.(displayedSceneId,false),1200);
+    return ()=>window.clearTimeout(timer);
+  },[displayedSceneId,sceneId,vrActive,vrEntry,galleryId,floorPlanOpen,showIntro,onSceneSettled]);
   const firstSceneId=project?.scenes[0]?.id??'';
   // Le projet public peut arriver après le premier rendu (chargement cloud).
   // L'introduction doit alors tout de même se lancer une seule fois.
@@ -484,6 +494,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
         getProject:()=>projectRef.current as StudioProject,
         startSceneId:current.id,
         ensureScene:id=>needSceneRef.current?.(id),
+        previewScenes:ids=>previewScenesRef.current?.(ids),
         onSceneChange:id=>setVrSceneId(id),
         onOpenEmbedded:(title,url)=>{
           // Iframe de la visite classique, positionnée en absolu dans
@@ -538,16 +549,16 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     </div>}
 
     {vrError&&<div className="tour-vr-error" role="alert" onClick={()=>setVrError('')}>{vrError}</div>}
-    {project.bottomBar?.length>0&&!nightActive&&<nav className="tour-bottom-bar" style={cssVars} aria-label="Navigation de la visite">
+    {project.bottomBar?.length>0&&!nightActive&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} style={project.iconPaletteSource==='project'?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label="Navigation de la visite">
       {project.bottomBar.map(item=>{
         const icon=barUsesIconImage(theme,item)&&project.icons?.find(i=>i.id===item.iconId);
-        return <button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px'} as CSSProperties} className={'tour-bar-button '+(icon?'has-custom-png':'')} key={item.id} onClick={()=>act(item)} aria-label={pick(item.title,item.titleTranslations,lang)} title={pick(item.title,item.titleTranslations,lang)}>
+        return <button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px'} as CSSProperties} className={'tour-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png':'')} key={item.id} onClick={()=>act(item)} aria-label={pick(item.title,item.titleTranslations,lang)} title={pick(item.title,item.titleTranslations,lang)}>
           <span className="tour-bar-icon">{icon?<IconStateVisual icons={project.icons??[]} normal={item.iconId} hover={item.hoverIconId} pressed={item.pressedIconId} size={barIconSize(item)} zoom={(item.iconZoom??100)/100} trim={project.barIconTrim!==false}/>:<Symbol name={item.builtinIcon??'info'}/>}</span>
         </button>;
       })}
     </nav>}
     {!showIntro&&firstPanoramaReady&&<div className="nv-visitor-settings">
-      <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn'+(hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
+      <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
         {hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<Settings size={Math.round(settingsSize(project)*0.42)}/>}
       </button>
       {settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label={ui('settings',lang)}>

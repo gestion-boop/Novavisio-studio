@@ -1,7 +1,8 @@
+import {effectVars,fingerHtml} from './interactiveEffects';
 import {Vector3} from 'three';
 import type {MarkersPlugin} from '@photo-sphere-viewer/markers-plugin';
 import type {Hotspot,FrameSphericalCorners} from './storage';
-import {defaultFrameCorners} from './storage';
+import {defaultFrameCorners,validInteractiveEffect} from './storage';
 
 /**
  * These corners are attached to the spherical panorama (not to a floating HTML billboard).
@@ -107,16 +108,22 @@ export function editingFrameControls(h:Hotspot){
 }
 
 /** Auréole légère autour d'un cadre photo / vidéo cliquable (affichée seulement dans l'Aperçu et la visite). */
-export function haloMarkers(h:Hotspot):{id:string;polygon:[number,number][];svgStyle:Record<string,string>;className:string;tooltip?:string}[]{
+export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plugin').MarkerConfig[]{
   const media=(h.type==='image'&&!!h.imageDataUrl)||(h.type==='video'&&!!(h.videoDataUrl||h.videoUrl));
   const clickable=h.type==='video'?h.videoOpenFullscreen!==false:true;
-  if(!media||!isFrame(h)||(h.frameHalo===false||h.frameSignalStyle==='none')||!clickable)return [];
+  const effect=validInteractiveEffect(h.interactiveEffect)?h.interactiveEffect:undefined;
+  if(!media||!isFrame(h)||!clickable)return [];
+  if(effect?(effect.kind==='none'||!effect.intensity):(h.frameHalo===false||h.frameSignalStyle==='none'))return [];
   const c=frameWorldCorners(h);
   const wrap=(a:number)=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
   const ref=c[0].yaw,rel=c.map(p=>({yaw:wrap(p.yaw-ref),pitch:p.pitch}));
   const cy=rel.reduce((a,p)=>a+p.yaw,0)/4,cp=rel.reduce((a,p)=>a+p.pitch,0)/4,k=1.07,lim=Math.PI/2-0.005;
   const polygon=rel.map(p=>[ref+cy+(p.yaw-cy)*k,Math.max(-lim,Math.min(lim,cp+(p.pitch-cp)*k))] as [number,number]);
   const style=h.frameSignalStyle??'gold';
+  if(h.type==='image'&&effect?.kind==='dot'){
+    return [{id:h.id+':halo',position:{yaw:ref+cy,pitch:Math.min(cp,c[2].pitch+.012)},size:{width:38,height:40},anchor:'center center',className:'nv-poster-finger-marker',html:fingerHtml(effect,h.id)}];
+  }
+  if(effect)return [{id:h.id+':halo',polygon,className:'nv-fx-frame nv-fx-frame-'+effect.kind,svgStyle:{...effectVars(effect,h.id),fill:'none',stroke:effect.color,strokeWidth:(1+effect.intensity*.04)+'px',strokeOpacity:String(effect.intensity/100)}}];
   return [{id:h.id+':halo',polygon,className:'nv-frame-halo nv-frame-halo-'+style,svgStyle:{fill:'none',stroke:style==='gold'?'rgba(215,177,102,.9)':'rgba(230,245,255,.85)',strokeWidth:style==='gold'?'1.5px':'2px'}}];
 }
 

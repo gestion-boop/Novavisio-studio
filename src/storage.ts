@@ -11,7 +11,15 @@ export const defaultFrameCorners = ():FrameCorners => ({
 });
 export const IMAGE_FRAME_STYLES = ['none','white','black','wood','gold','rounded'] as const;
 export type ImageFrameStyle = typeof IMAGE_FRAME_STYLES[number];
+export type InteractiveEffect={kind:'none'|'bounce'|'pulse'|'halo'|'shine'|'outline'|'dot';duration:number;intensity:number;color:string;fingerColor?:string;fingerMotion?:'depth'|'vertical'|'both'};
+export const DEFAULT_INTERACTIVE_EFFECT:InteractiveEffect={kind:'bounce',duration:4,intensity:20,color:'#e6c17c'};
+export function validInteractiveEffect(v:unknown):v is InteractiveEffect{
+  if(!v||typeof v!=='object')return false;
+  const e=v as InteractiveEffect;
+  return ['none','bounce','pulse','halo','shine','outline','dot'].includes(e.kind)&&Number.isFinite(e.duration)&&e.duration>=1&&e.duration<=10&&Number.isFinite(e.intensity)&&e.intensity>=0&&e.intensity<=100&&typeof e.color==='string'&&/^#[0-9a-f]{6}$/i.test(e.color)&&(e.fingerColor===undefined||(typeof e.fingerColor==='string'&&/^#[0-9a-f]{6}$/i.test(e.fingerColor)))&&(e.fingerMotion===undefined||['depth','vertical','both'].includes(e.fingerMotion));
+}
 export type Hotspot = {
+  interactiveEffect?:InteractiveEffect;
   id:string;
   type:'navigation'|'information'|'lien'|'image'|'video';
   title:string;text:string;target:string;yaw:number;pitch:number;
@@ -24,7 +32,7 @@ export type Hotspot = {
   titleTranslations?: Partial<Record<'en'|'es'|'de'|'nl'|'it',string>>;
   /** Style d'ouverture propre à ce point (sinon : réglage général des Paramètres). */
   openAnimation?: WindowAnimation;
-  iconId?:string;hoverIconId?:string;pressedIconId?:string;iconSize?:number;/** Flèche « Sphère » : boule 3D qui tourne et montre le panorama de destination (diamètre = iconSize). */sphere?:boolean;/** Contour de la sphère : couleur (#rrggbb) et intensité 0-100. */sphereRimColor?:string;sphereRimIntensity?:number;/** Zoom de la sphère : 0 à 100, de quoi elle grossit et vient vers le visiteur au survol (défaut 25). */sphereZoom?:number;/** Photo hébergée ailleurs (https) : affichée en fenêtre. */imageUrl?:string;/** Vidéo à lire dans un lecteur intégré (ex. Google Drive). */videoEmbed?:string;url?:string;
+  iconId?:string;hoverIconId?:string;pressedIconId?:string;iconSize?:number;/** Flèche « Sphère » : boule 3D qui tourne et montre le panorama de destination (diamètre = iconSize). */sphere?:boolean;/** Contour de la sphère : couleur (#rrggbb) et intensité 0-100. */sphereRimColor?:string;sphereThemeColor?:'button'|'buttonOutline'|'icon';sphereFillColor?:string;sphereAccentColor?:string;sphereRimIntensity?:number;/** Zoom de la sphère : 0 à 100, de quoi elle grossit et vient vers le visiteur au survol (défaut 25). */sphereZoom?:number;/** Photo hébergée ailleurs (https) : affichée en fenêtre. */imageUrl?:string;/** Vidéo à lire dans un lecteur intégré (ex. Google Drive). */videoEmbed?:string;url?:string;
   mediaDisplay?:'popup'|'inline';
   fontFamily?:string;linkMode?:'embed'|'tab';
   imageDataUrl?:string;
@@ -73,6 +81,7 @@ export type BarStyle = {
   dayNightColor?: string;
   outlineWidth: number;
   buttonOutlineWidth: number;
+  glossyOutlineWidth?:number;
   roundness: number;
   width?: number;
   height?: number;
@@ -170,7 +179,8 @@ export const validateFrameCorners = (corners:unknown):corners is FrameCorners =>
   });
 };
 /** Reflet de soleil d'un panorama : position du soleil (degrés), intensité 0–1, longueur des rayons (px), orientation (degrés), nombre de rayons. */
-export type SunFlare = {yaw:number;pitch:number;intensity:number;length:number;orientation:number;rays:number};
+export type SunFlareEffect='rays'|'halo'|'bloom'|'lens'|'gold'|'spot';
+export type SunFlare = {yaw:number;pitch:number;intensity:number;length:number;orientation:number;rays:number;effect?:SunFlareEffect;color?:string};
 export type Scene = {
   id:string;name:string;
   kind?:'video360';video360DataUrl?:string;video360Url?:string;video360Autoplay?:boolean;video360Loop?:boolean;/** Son de la vidéo coupé pour laisser la musique en avant ; volume de la vidéo (0–100 %) quand le son est actif. */video360Muted?:boolean;video360Volume?:number;
@@ -235,7 +245,17 @@ export type VrMenuConfig = {left:string[];right:string[];autoOpen?:boolean;/** C
 import type {BrandKit} from './brandKit';
 import {validateIntroDesign,type IntroDesign} from './introDesign';
 import type {InterestCategory,VerifiedInfo,Suggestion} from './interestPoints';
-export type StudioProject = { version: 1; /** Affiche, sous chaque sphère de navigation, le nom du panorama de destination (onglet Panoramas). */ sphereLabels?:boolean; /** Charte graphique NovaStudio AI (optionnelle, phase 1). */ brandKit?: BrandKit; /** Introduction native NovaStudio AI (phase 3) ; l'URL externe reste prioritaire. */ introDesign?: IntroDesign; /** Points d'information NovaStudio AI (phase 4) : catégorie, infos vérifiées, décisions. */ interestCategory?: InterestCategory; interestInfo?: VerifiedInfo; interestPoints?: Suggestion[]; /** Traductions relues et validées par l'utilisateur (module 8). */ translationsValidated?: boolean; /** Masque le rectangle avec le nom des pièces partout dans la visite immersive (prioritaire sur les réglages des dossiers et des panoramas). */ hideRoomNames?:boolean; /** Idem dans le casque. */ hideRoomNamesVr?:boolean; /** Supprime partout (éditeur, visite, export) le contour doré autour des photos et vidéos cliquables. */ hideFrameHalo?:boolean; /** Durée du fondu entre deux panoramas, en ms (0 = instantané, défaut 200). */ transitionMs?:number; /** Couleur (#rrggbb) des croix de fermeture de toute la visite ; absent = couleur des boutons de la barre. */ closeButtonColor?:string; /** Affiche les raccourcis de la barre du bas (Photos, Informations, Galerie…) dans la fenêtre du plan (défaut : oui). */ planShortcuts?:boolean; /** Couleur (#rrggbb) du pictogramme des croix ; absent = blanc ou foncé selon le fond. */ closeButtonInk?:string; windowAnimation?: WindowAnimation; /** Hauteur du regard dans le casque, en mètres par rapport à la position par défaut (négatif = plus bas). */ vrEyeOffset?:number; /** Charte du bouton glossy (couleur, reflet, ombre), réutilisable via les thèmes. */ glossyStyle?:GlossyStyle; /** Boutons et actions de l'interface jaune du casque (défaut : interface actuelle). */ vrMenu?:VrMenuConfig; /** Réglage de soleil enregistré comme modèle pour les autres panoramas (cap, hauteur, intensité, longueur, orientation, rayons). */ sunFlareDefault?: SunFlare; /** Durée d'ouverture des fenêtres, en ms (200 à 2000, défaut 700). */ windowAnimationMs?: number; /** Autorise le mode immersif WebXR pour cette visite. Les anciens projets sans ce champ conservent la VR. */ vrEnabled?:boolean; floorPlan?:FloorPlan; floorPlans?:FloorPlan[]; comments?:ProjectComment[]; ignoredChecks?:string[]; defaultPhotoIcon?:DefaultNavigationIcon;defaultVideoIcon?:DefaultNavigationIcon; buttonSets?:ImportedButtonSet[]; preparationComplete?:boolean; defaultNavigationIcon?:DefaultNavigationIcon; defaultMusicTrackId?:string; iconPackId?:string; clientProfile?:ClientProfile; name: string; languages?:StudioLanguage[]; scenes: Scene[]; icons: CustomIcon[]; audioTracks: MusicTrack[]; bottomBar: BottomBarItem[]; barStyle: BarStyle; introUrl: string; introEnabled: boolean; introDuration: number; updatedAt: string; closeIconId?:string;closeIconHoverId?:string;closeIconPressedId?:string; soundOnIconId?:string; soundOnHoverIconId?:string; soundOnPressedIconId?:string; soundOffIconId?:string; soundOffHoverIconId?:string; soundOffPressedIconId?:string;settingsIconId?:string;settingsHoverIconId?:string;settingsPressedIconId?:string;mediaLibrary?:MediaLinkItem[];/** Barre du bas : rogne les marges transparentes des icônes pour qu'elles remplissent toutes leur bouton (défaut : oui). */barIconTrim?:boolean;settingsIconSize?:number;settingsIconZoom?:number;settingsColor?:string;settingsIconColor?:string; hiddenIconSets?: string[]; hiddenAvailableIcons?:string[]; favoriteNavigationIconSet?:string; spaces?: {id:string;name:string;sceneIds:string[];coverDataUrl?:string;/** Rectangle avec le nom des pièces de ce dossier dans la visite immersive : false = masqué (défaut : affiché). */showRoomName?:boolean;/** Idem dans le casque (VR). */showRoomNameVr?:boolean}[] };
+export type SoundChoiceStyle={sync:boolean;panelColor?:string;panelOutline?:string;buttonOutline?:string;iconOutline?:string;panelWidth?:number;buttonWidth?:number;iconWidth?:number};
+export function validateSoundChoiceStyle(value:unknown):SoundChoiceStyle|undefined{
+  if(value===undefined)return undefined;
+  if(!value||typeof value!=='object')throw Error('Style du choix du son invalide');
+  const s=value as SoundChoiceStyle;
+  if(typeof s.sync!=='boolean')throw Error('Synchronisation du choix du son invalide');
+  for(const color of [s.panelColor,s.panelOutline,s.buttonOutline,s.iconOutline])if(color!==undefined&&(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)))throw Error('Couleur du choix du son invalide');
+  for(const width of [s.panelWidth,s.buttonWidth,s.iconWidth])if(width!==undefined&&(!Number.isFinite(width)||width<0||width>8))throw Error('Épaisseur du choix du son invalide');
+  return {...s};
+}
+export type StudioProject = { soundChoiceStyle?:SoundChoiceStyle; version: 1; iconPaletteSource?:'project'; /** Affiche, sous chaque sphère de navigation, le nom du panorama de destination (onglet Panoramas). */ sphereLabels?:boolean; /** Charte graphique NovaStudio AI (optionnelle, phase 1). */ brandKit?: BrandKit; /** Introduction native NovaStudio AI (phase 3) ; l'URL externe reste prioritaire. */ introDesign?: IntroDesign; /** Points d'information NovaStudio AI (phase 4) : catégorie, infos vérifiées, décisions. */ interestCategory?: InterestCategory; interestInfo?: VerifiedInfo; interestPoints?: Suggestion[]; /** Traductions relues et validées par l'utilisateur (module 8). */ translationsValidated?: boolean; /** Masque le rectangle avec le nom des pièces partout dans la visite immersive (prioritaire sur les réglages des dossiers et des panoramas). */ hideRoomNames?:boolean; /** Idem dans le casque. */ hideRoomNamesVr?:boolean; /** Supprime partout (éditeur, visite, export) le contour doré autour des photos et vidéos cliquables. */ hideFrameHalo?:boolean; /** Durée du fondu entre deux panoramas, en ms (0 = instantané, défaut 200). */ transitionMs?:number; /** Couleur (#rrggbb) des croix de fermeture de toute la visite ; absent = couleur des boutons de la barre. */ closeButtonColor?:string; /** Affiche les raccourcis de la barre du bas (Photos, Informations, Galerie…) dans la fenêtre du plan (défaut : oui). */ planShortcuts?:boolean; /** Couleur (#rrggbb) du pictogramme des croix ; absent = blanc ou foncé selon le fond. */ closeButtonInk?:string; windowAnimation?: WindowAnimation; /** Hauteur du regard dans le casque, en mètres par rapport à la position par défaut (négatif = plus bas). */ vrEyeOffset?:number; /** Charte du bouton glossy (couleur, reflet, ombre), réutilisable via les thèmes. */ glossyStyle?:GlossyStyle; /** Boutons et actions de l'interface jaune du casque (défaut : interface actuelle). */ vrMenu?:VrMenuConfig; /** Réglage de soleil enregistré comme modèle pour les autres panoramas (cap, hauteur, intensité, longueur, orientation, rayons). */ sunFlareDefault?: SunFlare; /** Durée d'ouverture des fenêtres, en ms (200 à 2000, défaut 700). */ windowAnimationMs?: number; /** Autorise le mode immersif WebXR pour cette visite. Les anciens projets sans ce champ conservent la VR. */ vrEnabled?:boolean; floorPlan?:FloorPlan; floorPlans?:FloorPlan[]; comments?:ProjectComment[]; ignoredChecks?:string[]; defaultPhotoIcon?:DefaultNavigationIcon;defaultVideoIcon?:DefaultNavigationIcon; buttonSets?:ImportedButtonSet[]; preparationComplete?:boolean; defaultNavigationIcon?:DefaultNavigationIcon; defaultMusicTrackId?:string; iconPackId?:string; clientProfile?:ClientProfile; name: string; languages?:StudioLanguage[]; scenes: Scene[]; icons: CustomIcon[]; audioTracks: MusicTrack[]; bottomBar: BottomBarItem[]; barStyle: BarStyle; introUrl: string; introEnabled: boolean; introDuration: number; updatedAt: string; closeIconId?:string;closeIconHoverId?:string;closeIconPressedId?:string; soundOnIconId?:string; soundOnHoverIconId?:string; soundOnPressedIconId?:string; soundOffIconId?:string; soundOffHoverIconId?:string; soundOffPressedIconId?:string;settingsIconId?:string;settingsHoverIconId?:string;settingsPressedIconId?:string;mediaLibrary?:MediaLinkItem[];/** Barre du bas : rogne les marges transparentes des icônes pour qu'elles remplissent toutes leur bouton (défaut : oui). */barIconTrim?:boolean;settingsIconSize?:number;settingsIconZoom?:number;settingsColor?:string;settingsIconColor?:string; hiddenIconSets?: string[]; hiddenAvailableIcons?:string[]; favoriteNavigationIconSet?:string; spaces?: {id:string;name:string;sceneIds:string[];coverDataUrl?:string;/** Rectangle avec le nom des pièces de ce dossier dans la visite immersive : false = masqué (défaut : affiché). */showRoomName?:boolean;/** Idem dans le casque (VR). */showRoomNameVr?:boolean}[] };
 
 const DB_NAME = 'novavisio-studio-v1';
 export function openLocalProjectDb(): Promise<IDBDatabase> {
@@ -502,6 +522,7 @@ export function validateProject(value:unknown):StudioProject {
         (h.phase!==undefined&&!['day','night','both'].includes(h.phase)) ||
         (h.linkMode!==undefined&&!['embed','tab'].includes(h.linkMode)) ||
         (h.mediaDisplay !== undefined && !['popup','inline'].includes(h.mediaDisplay)) ||
+        (h.interactiveEffect !== undefined && !validInteractiveEffect(h.interactiveEffect)) ||
         (h.imageBounce !== undefined && typeof h.imageBounce !== 'boolean') ||
         (h.imageFrameStyle !== undefined && !IMAGE_FRAME_STYLES.includes(h.imageFrameStyle)) ||
         (h.videoDataUrl !== undefined && (h.videoDataUrl.length > Math.ceil(VIDEO_MAX_BYTES/3)*4+64 || !isSafeVideoData(h.videoDataUrl))) ||
@@ -588,6 +609,7 @@ export function validateProject(value:unknown):StudioProject {
     if (!ok) throw new Error('Charte graphique invalide');
     return k;
   })();
+  const soundChoiceStyle=validateSoundChoiceStyle(p.soundChoiceStyle);
   const introDesign = p.introDesign === undefined ? undefined : validateIntroDesign(p.introDesign);
   // Initialise les anciennes intros à partir de leurs couleurs historiques.
   if(introDesign){
@@ -597,7 +619,7 @@ export function validateProject(value:unknown):StudioProject {
   const interestPoints = p.interestPoints === undefined ? undefined : (Array.isArray(p.interestPoints) && p.interestPoints.length <= 200 && p.interestPoints.every((x: any) => x && typeof x.id === 'string' && typeof x.key === 'string' && typeof x.title === 'string' && typeof x.icon === 'string' && ['proposed','confirmed','rejected'].includes(x.status) && x.title.length <= 120))
     ? p.interestPoints : (() => { throw new Error('Points d’information invalides'); })();
   const interestInfo = p.interestInfo === undefined ? undefined : (typeof p.interestInfo === 'object' && Object.values(p.interestInfo).every((v: any) => typeof v === 'string' || (Array.isArray(v) && v.every((x: any) => typeof x === 'string'))) ? p.interestInfo : (() => { throw new Error('Informations vérifiées invalides'); })());
-  return {...p,version:1,name:p.name,brandKit,introDesign,interestPoints,interestInfo,translationsValidated:p.translationsValidated===true?true:(p.translationsValidated===false?false:undefined),interestCategory:p.interestCategory,languages,scenes:p.scenes,icons,audioTracks,bottomBar,barStyle,closeIconId:p.closeIconId,introUrl,introEnabled,introDuration,spaces,hiddenIconSets,hiddenAvailableIcons,favoriteNavigationIconSet,updatedAt:typeof p.updatedAt==='string'?p.updatedAt:new Date().toISOString()};
+  return {...p,version:1,name:p.name,brandKit,introDesign,soundChoiceStyle,interestPoints,interestInfo,translationsValidated:p.translationsValidated===true?true:(p.translationsValidated===false?false:undefined),interestCategory:p.interestCategory,languages,scenes:p.scenes,icons,audioTracks,bottomBar,barStyle,closeIconId:p.closeIconId,introUrl,introEnabled,introDuration,spaces,hiddenIconSets,hiddenAvailableIcons,favoriteNavigationIconSet,updatedAt:typeof p.updatedAt==='string'?p.updatedAt:new Date().toISOString()};
 }
 
 /**
