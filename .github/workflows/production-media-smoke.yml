@@ -2,7 +2,7 @@ name: Production signed media smoke
 on:
   push:
     branches: [novastudio-unified-v1]
-    paths: ['.github/workflows/production-media-smoke.yml']
+    paths: ['.github/workflows/production-media-smoke.yml', 'supabase/functions/nvstudio-share-media/**', 'supabase/audit/media-rate-global.sql']
 jobs:
   smoke:
     runs-on: ubuntu-24.04
@@ -10,7 +10,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Verify deployed reader and rejection paths
+      - name: Verify deployed reader and V3 rejection paths
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
