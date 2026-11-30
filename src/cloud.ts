@@ -404,6 +404,22 @@ export async function saveWorking(project:StudioProject,link:CloudLink|null,onPr
   return {projectId,revision:link?.revision??0,version:out.version,updatedBy:out.updated_by};
 }
 
+/** Télécharge un média du cloud avec délai maximal et nouveaux essais : une requête bloquée ne doit jamais figer toute l'ouverture. */
+async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,timeoutMs=60_000):Promise<Blob>{
+  let last='';
+  for(let i=1;i<=attempts;i++){
+    try{
+      const result=await Promise.race([
+        supabase().storage.from(BUCKET).download(path),
+        new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error('délai dépassé')),timeoutMs))
+      ]);
+      if(!result.error&&result.data)return result.data;
+      last=result.error?.message??'média vide';
+    }catch(err){last=err instanceof Error?err.message:String(err);}
+    if(i<attempts)onRetry();
+  }
+  throw new Error('Impossible de récupérer un média du cloud après '+attempts+' essais : '+last+' ('+path.slice(-24)+'). Vérifie ta connexion puis rouvre la visite.');
+}
 /** Remplace les références `nvmedia:` d'un instantané par les vrais médias téléchargés. */
 async function hydrateSnapshot(snapshot:StudioProject,onProgress:(msg:string)=>void):Promise<StudioProject>{
   // Deduplicate the references first; download large 360 panoramas in a small
@@ -418,8 +434,7 @@ async function hydrateSnapshot(snapshot:StudioProject,onProgress:(msg:string)=>v
       const ref=refs[next++];
       const cached=mediaByRef.get(ref);
       if(cached){downloaded.set(ref,cached);completed++;onProgress('Chargement des médias '+completed+'/'+refs.length+'…');continue;}
-      const {data:blob,error}=await supabase().storage.from(BUCKET).download(ref.slice(MEDIA_PREFIX.length));
-      if(error||!blob)throw new Error('Impossible de récupérer un média du cloud : '+(error?.message??ref));
+      const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),()=>onProgress('Chargement des médias '+completed+'/'+refs.length+'… (nouvel essai)'));
       const dataUrl=await blobToDataUrl(blob);
       downloaded.set(ref,dataUrl);
       mediaByRef.set(ref,dataUrl);
