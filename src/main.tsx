@@ -2899,7 +2899,8 @@ function App(){
   useEffect(()=>{if(info)setInfoLanguage(effectiveLang(visitorPrefs,activeLanguages));},[info?.id,visitorPrefs.lang]); // eslint-disable-line react-hooks/exhaustive-deps
   function triggerBar(item:BottomBarItem){
     if(!preview){
-      setSelectedBarId(current=>current===item.id?'':item.id);setPanel('bar');setSelectedId('');setRightHidden(false);
+      // Un clic sur une icône de la barre ouvre directement ses réglages (section « Boutons et actions » dépliée, bouton sélectionné).
+      setSelectedBarId(item.id);setHubOpen(h=>({...h,bar:'buttons'}));setPanel('bar');setSelectedId('');setRightHidden(false);
       // Bouton encore vide : on règle tout de suite le bon type d'action d'après son titre (panorama, appel, site, infos…).
       const rec=recommendedType(barKind(item));
       if(item.type!=='plan'&&rec&&rec!==item.type&&!item.url&&!item.text&&!(item.gallery?.length))setProject(p=>({...p,bottomBar:p.bottomBar.map(b=>b.id===item.id?{...b,type:rec,...(rec==='gallery'?{gallery:b.gallery??[]}:{})}:b)}));
