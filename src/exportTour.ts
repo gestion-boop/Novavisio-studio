@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import type {StudioProject} from './storage';
 
 type BuildManifestEntry = {
@@ -121,7 +121,8 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   if(!entry.file)throw Error('Script du lecteur absent du manifeste.');
 
   const folderName=slug(source.name);
-  const zip=new JSZip();
+  const {default:Zip}=await import('jszip');
+  const zip=new Zip();
   const directory=zip.folder(folderName);
   if(!directory)throw Error('Impossible de créer le dossier export.');
   const visit=publicProject(directory,source);

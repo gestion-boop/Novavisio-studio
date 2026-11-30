@@ -1,4 +1,5 @@
 import {effectHtml} from './interactiveEffects';
+import {watchWebGL} from './webglRecovery';
 import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {barUsesIconImage} from './storage';
@@ -168,13 +169,14 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     const plugin=instance.getPlugin(MarkersPlugin) as MarkersPlugin;
     const detachSpheres=attachSphereLayer(instance,id=>handlers.current.sphereImage(id));
     instance.addEventListener('before-render',()=>{
+      if(loadedScene.current!==handlers.current.scene.id||transition.current?.pending)return;
       const ids=frameIdsOf(handlers.current.scene.hotspots);
       if(ids.length)straightenFrames(plugin,ids);
     });
     plugin.addEventListener('select-marker',({marker})=>{
       const a=handlers.current;
       const hid=marker.id.endsWith(':occ')?marker.id.slice(0,-4):marker.id;   // le calque de découpe représente son écran
-      if(loadedScene.current!==a.scene.id)return;
+      if(loadedScene.current!==a.scene.id||transition.current?.pending)return;
       const h=a.scene.hotspots.find(x=>x.id===hid);
       if(!h)return;
       if(h.type==='navigation'){if(h.target)a.navigate(h.target,h);}
@@ -186,7 +188,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     const refreshMarkers=()=>{
       const viewHeight=container.current?.clientHeight||550;
       const current=handlers.current;
-      if(loadedScene.current!==current.scene.id)return;
+      if(loadedScene.current!==current.scene.id||transition.current?.pending)return;
       syncMarkers(instance,visibleVideoFrames(current.scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
         publicMarker(h,current.icons,viewHeight,instance.getZoomLevel(),langRef.current,current.scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:current.scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
     };
@@ -201,10 +203,11 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     if(container.current)observer.observe(container.current);
     // Léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
-    return ()=>{sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+    const stopRecovery=watchWebGL(container.current,()=>instance.needsUpdate());
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
   useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
-  useEffect(()=>{sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
+  useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
   useEffect(()=>{
     const instance=viewer.current;
     const controller=transition.current;
@@ -222,6 +225,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       const isNight=!!(night&&nightTexture);
       loadedScene.current=scene.id;
       currentTexture.current=texture;
+      sunRef.current?.set(night?undefined:destination.sunFlare);
       gradeRef.current?.set(destination.grade??null);
       resetMarkers(instance,visibleVideoFrames(destination.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,isNight)).flatMap(h=>[
         publicMarker(h,current.icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,destination.hotspots),
@@ -253,7 +257,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
   },[scene.id,night,nightTexture,scene.dataUrl]);
   useEffect(()=>{
     const instance=viewer.current;
-    if(!instance||loadedScene.current!==scene.id)return;
+    if(!instance||loadedScene.current!==scene.id||transition.current?.pending)return;
     // Images, icon files and screen videos may arrive after the main panorama.
     syncMarkers(instance,visibleVideoFrames(scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
       publicMarker(h,icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
@@ -270,7 +274,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void}){
+export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -318,6 +322,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
   const projectRef=useRef<StudioProject|null>(null);
   projectRef.current=project;
   const needSceneRef=useRef(onNeedScene);needSceneRef.current=onNeedScene;
+  const previewScenesRef=useRef(onPreviewScenes);previewScenesRef.current=onPreviewScenes;
   const vrStop=useRef<null|(()=>void)>(null);
   useEffect(()=>{
     let alive=true;
@@ -326,6 +331,12 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     return ()=>{alive=false;vrStop.current?.();};
   },[]);
   const [displayedSceneId,setDisplayedSceneId]=useState<string|null>(null);
+  // Trim only after a committed 2D transition; keep full sources during gallery or VR sessions.
+  useEffect(()=>{
+    if(!displayedSceneId||displayedSceneId!==sceneId||vrActive||vrEntry||galleryId||floorPlanOpen||showIntro)return;
+    const timer=window.setTimeout(()=>onSceneSettled?.(displayedSceneId,false),1200);
+    return ()=>window.clearTimeout(timer);
+  },[displayedSceneId,sceneId,vrActive,vrEntry,galleryId,floorPlanOpen,showIntro,onSceneSettled]);
   const firstSceneId=project?.scenes[0]?.id??'';
   // Le projet public peut arriver après le premier rendu (chargement cloud).
   // L'introduction doit alors tout de même se lancer une seule fois.
@@ -483,6 +494,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
         getProject:()=>projectRef.current as StudioProject,
         startSceneId:current.id,
         ensureScene:id=>needSceneRef.current?.(id),
+        previewScenes:ids=>previewScenesRef.current?.(ids),
         onSceneChange:id=>setVrSceneId(id),
         onOpenEmbedded:(title,url)=>{
           // Iframe de la visite classique, positionnée en absolu dans

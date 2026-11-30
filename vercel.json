@@ -29,5 +29,11 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "refonte-ui-02-panoramas": false,
+      "novastudio-unified-v1": false
+    }
+  }
 }

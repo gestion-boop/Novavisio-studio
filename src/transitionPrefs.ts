@@ -11,14 +11,32 @@ export const getTransitionMs = () => current;
 
 /** Précharge les panoramas voisins (adresses réseau) pour que le changement soit quasi instantané. */
 const warmed = new Set<string>();
-export function warmPanoramas(urls: Array<string | undefined>): void {
-  if (typeof Image === 'undefined') return;
-  for (const url of urls) {
-    if (!url || warmed.has(url) || url.startsWith('data:') || warmed.size > 60) continue;
-    warmed.add(url);
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = url;
-    void img.decode?.().catch(() => { /* ignoré : le chargement normal prendra le relais */ });
+const queue = new Set<string>();
+let active=0;
+const inFlight=new Set<string>();
+function drainWarm(){
+  while(active<2&&queue.size){
+    const next=queue.values().next();if(next.done)return;
+    const url=next.value;queue.delete(url);
+    active++;inFlight.add(url);
+    const img=new Image();img.decoding='async';
+    let done=false;
+    const finish=(ok:boolean)=>{
+      if(done)return;done=true;clearTimeout(timer);img.onload=img.onerror=null;
+      if(ok){warmed.add(url);if(warmed.size>60){const first=warmed.values().next();if(!first.done)warmed.delete(first.value);}}
+      else img.removeAttribute('src');
+      active--;inFlight.delete(url);drainWarm();
+    };
+    const timer=window.setTimeout(()=>finish(false),20000);
+    img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=url;
   }
+}
+export function warmPanoramas(urls:Array<string|undefined>):void{
+  if(typeof Image==='undefined'||document.hidden)return;
+  for(const url of urls){
+    // Local object URLs are already available; decoding all HD neighbours again wastes memory.
+    if(!url||!/^https?:/i.test(url)||warmed.has(url)||queue.has(url)||inFlight.has(url))continue;
+    if(queue.size>=8)break;queue.add(url);
+  }
+  drainWarm();
 }
