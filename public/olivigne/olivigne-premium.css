@@ -17,7 +17,6 @@ p{font-size:1.06em;line-height:1.85}
 .hero:before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
 .ol-rays{position:absolute;inset:-40%;z-index:1;pointer-events:none;mix-blend-mode:screen;opacity:.16;background:repeating-conic-gradient(from 0deg at 78% -8%,#ffe9b0 0 2.2deg,transparent 2.2deg 11deg);animation:olRays 70s linear infinite;mask-image:radial-gradient(circle at 78% -8%,#000,transparent 70%)}
 @keyframes olRays{to{transform:rotate(360deg)}}
-.ol-glow{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle 360px at var(--mx,50%) var(--my,40%),#ffe6a855,transparent 70%)}
 .hero-content{z-index:3!important}.hero-content h1{text-shadow:0 6px 40px #0008}
 .hero-content p{font-size:1.25rem!important;max-width:44ch!important;color:#f3ecda}
 .header{border-bottom:1px solid #ffffff2b!important}
@@ -116,3 +115,5 @@ footer{background:var(--g1)!important;border-top:1px solid #c2a15b66}
 footer .logo{font-size:2.4rem!important;color:var(--gold2)}
 footer a:hover{color:var(--gold2)}
 @media(prefers-reduced-motion:reduce){.ol-rays,.ol-tour:before,.ol-play:before,.ol-play:after,.ol-fab i{animation:none!important}.ol-curtain{display:none}}
+
+.header,.header.ol-hide{transform:none!important}

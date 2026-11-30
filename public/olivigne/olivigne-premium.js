@@ -7,7 +7,7 @@ const TOUR='https://novavisio-studio.vercel.app/share.html?t=beaf23efec344845943
 try{if(!sessionStorage.getItem('olCurtain')&&!reduced){sessionStorage.setItem('olCurtain','1');const c=document.createElement('div');c.className='ol-curtain';c.innerHTML='<img src="assets/LOLIVIGNE_4Etoiles-1.png" alt="">';document.body.append(c);setTimeout(()=>c.classList.add('up'),900);setTimeout(()=>c.remove(),2400)}}catch(e){}
 /* ouverture : rayons de soleil + halo qui suit la souris */
 const hero=document.querySelector('.hero');
-if(hero&&!reduced){const r=document.createElement('div');r.className='ol-rays';const g=document.createElement('div');g.className='ol-glow';hero.append(r,g);hero.addEventListener('pointermove',e=>{const b=hero.getBoundingClientRect();g.style.setProperty('--mx',(e.clientX-b.left)+'px');g.style.setProperty('--my',(e.clientY-b.top)+'px')})}
+if(hero&&!reduced){const r=document.createElement('div');r.className='ol-rays';hero.append(r)}
 /* séparateurs feuille d'olivier avant chaque grand titre de section */
 const leaf='<svg viewBox="0 0 40 40"><path d="M6 34C14 30 20 22 22 8M22 8c8 2 12 8 10 16-8-1-12-6-10-16zM22 8c-8 2-12 8-10 16 8-1 12-6 10-16zM16 22c-5 0-8-2-9-6 5 0 8 2 9 6z"/></svg>';
 $('.section.intro,.local-gallery').forEach(s=>{const e=document.createElement('div');e.className='ol-sep';e.innerHTML='<i></i>'+leaf+'<i></i>';s.prepend(e);new IntersectionObserver((es,o)=>es.forEach(x=>{if(x.isIntersecting){e.classList.add('ol-in');o.disconnect()}}),{threshold:.6}).observe(e)});

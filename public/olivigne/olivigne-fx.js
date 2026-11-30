@@ -21,7 +21,7 @@ if(first){const m=document.createElement('div');m.className='ol-marquee';m.setAt
 /* en-tête + progression + parallaxe du bandeau d'ouverture */
 let last=0,ticking=false;const header=document.querySelector('.header'),content=document.querySelector('.hero-content');
 function onScroll(){const y=scrollY,h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?y/h*100:0)+'%';
- if(header){header.classList.toggle('ol-solid',y>60);header.classList.toggle('ol-hide',y>last+4&&y>320&&!(document.querySelector('nav.open')));if(y<last-4)header.classList.remove('ol-hide')}
+ if(header){header.classList.toggle('ol-solid',y>60);header.classList.remove('ol-hide')}
  last=y;
  if(!reduced&&content&&y<innerHeight){content.style.transform='translateY('+y*.28+'px)';content.style.opacity=String(Math.max(0,1-y/(innerHeight*.7)))}
  if(!reduced)$('.hero .slide.active img').forEach(i=>{i.style.translate='0 '+Math.min(60,y*.12)+'px'});
