@@ -22,18 +22,19 @@ export function InteractiveEffectsPanel({point,onChange,onApplyAll,onPatchPoint}
   const e=validInteractiveEffect(point.interactiveEffect)?point.interactiveEffect:DEFAULT_INTERACTIVE_EFFECT;
   const patch=(p:Partial<InteractiveEffect>)=>onChange({...e,...p});
   const fixed=(point.type==='image'||point.type==='video')&&point.mediaDisplay!=='popup';
+  const finger=fixed&&e.kind==='dot'; // doigt animé : photos ET vidéos incrustées
   return <div className="nv-fx-settings">
     <label>Animation<select value={point.interactiveEffect?.kind??'legacy'} onChange={ev=>{const kind=ev.target.value;if(kind==='legacy')onChange(undefined);else patch({kind:kind as InteractiveEffect['kind']});}}><option value="legacy">Réglage historique</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    {fixed&&point.type==='image'&&e.kind==='dot'?<div className="nv-fx-demo nv-finger-demo" dangerouslySetInnerHTML={{__html:fingerHtml(e,point.id)}}/>:<div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?'PHOTO':point.sphere?'360°':'ⓘ'}</span></span></div>}
+    {finger?<div className="nv-fx-demo nv-finger-demo" dangerouslySetInnerHTML={{__html:fingerHtml(e,point.id)}}/>:<div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?(point.type==='video'?'VIDÉO':'PHOTO'):point.sphere?'360°':'ⓘ'}</span></span></div>}
     <small>{fixed||point.sphere?'Aperçu du signal : ancrage 360° fixe.':'Aperçu de l’animation de l’icône.'}</small>
     <label>Durée : {e.duration} s<input type="range" min={1} max={10} step={.5} value={e.duration} onChange={ev=>patch({duration:Number(ev.target.value)})}/></label>
     <label>Intensité : {e.intensity} %<input type="range" min={0} max={100} step={5} value={e.intensity} onChange={ev=>patch({intensity:Number(ev.target.value)})}/></label>
-    <label>{fixed&&point.type==='image'&&e.kind==='dot'?'Couleur du halo':'Couleur'}<input type="color" value={e.color} onChange={ev=>patch({color:ev.target.value})}/></label>
-    {fixed&&point.type==='image'&&e.kind==='dot'&&<><label>Couleur du doigt<input type="color" value={e.fingerColor??'#ffffff'} onChange={ev=>patch({fingerColor:ev.target.value})}/></label><label>Mouvement<select value={e.fingerMotion??'depth'} onChange={ev=>patch({fingerMotion:ev.target.value as InteractiveEffect['fingerMotion']})}><option value="depth">Avant / arrière</option><option value="vertical">Haut / bas</option><option value="both">Combiné</option></select></label>
+    <label>{finger?'Couleur du halo':'Couleur'}<input type="color" value={e.color} onChange={ev=>patch({color:ev.target.value})}/></label>
+    {finger&&<><label>Couleur du doigt<input type="color" value={e.fingerColor??'#ffffff'} onChange={ev=>patch({fingerColor:ev.target.value})}/></label><label>Mouvement<select value={e.fingerMotion??'depth'} onChange={ev=>patch({fingerMotion:ev.target.value as InteractiveEffect['fingerMotion']})}><option value="depth">Avant / arrière</option><option value="vertical">Haut / bas</option><option value="both">Combiné</option></select></label>
       {onPatchPoint&&<fieldset className="nv-finger-place"><legend>Position du doigt</legend>
         <label>Horizontale : {Math.round(point.fingerAt?.x??50)} %<input type="range" min={-20} max={120} step={1} value={point.fingerAt?.x??50} onChange={ev=>onPatchPoint({fingerAt:{x:Number(ev.target.value),y:point.fingerAt?.y??105}})}/></label>
         <label>Verticale : {Math.round(point.fingerAt?.y??105)} %<input type="range" min={-20} max={130} step={1} value={point.fingerAt?.y??105} onChange={ev=>onPatchPoint({fingerAt:{x:point.fingerAt?.x??50,y:Number(ev.target.value)}})}/></label>
-        <small>Le bout du doigt se pose à cet endroit de la photo (0 % = haut / gauche, 100 % = bas / droite). Tu peux le sortir un peu du cadre.</small>
+        <small>Le bout du doigt se pose à cet endroit du cadre (0 % = haut / gauche, 100 % = bas / droite). Tu peux le sortir un peu du cadre.</small>
         {point.fingerAt&&<button type="button" onClick={()=>onPatchPoint({fingerAt:undefined})}>Replacer sous la photo</button>}
       </fieldset>}</>}
     <button type="button" onClick={()=>onChange({...e})}>Appliquer au point</button>

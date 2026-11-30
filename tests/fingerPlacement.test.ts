@@ -23,4 +23,16 @@ describe('doigt animé : position choisie',()=>{
     const h=base();const c=frameWorldCorners(h);
     expect(pos(h).pitch).toBeLessThanOrEqual(Math.min(...c.map(p=>p.pitch))+0.02);
   });
+  it('une vidéo incrustée a aussi son doigt animé, placé comme celui d’une photo',()=>{
+    const v={...base(),type:'video',imageDataUrl:undefined,videoUrl:'https://exemple.fr/v.mp4',fingerAt:{x:0,y:0}} as Hotspot;
+    const markers=haloMarkers(v);
+    expect(markers).toHaveLength(1);
+    expect((markers[0] as unknown as {className:string}).className).toContain('nv-poster-finger-marker');
+    const c=frameWorldCorners(v);const p=(markers[0] as unknown as {position:{yaw:number;pitch:number}}).position;
+    expect(p.yaw).toBeCloseTo(c[0].yaw,2);
+  });
+  it('une vidéo qui ne s’agrandit pas au clic n’affiche pas de doigt',()=>{
+    const v={...base(),type:'video',imageDataUrl:undefined,videoUrl:'https://exemple.fr/v.mp4',videoOpenFullscreen:false} as Hotspot;
+    expect(haloMarkers(v)).toHaveLength(0);
+  });
 });

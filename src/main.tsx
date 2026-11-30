@@ -4848,6 +4848,7 @@ function App(){
                         onChange={e=>patchPoint({videoAutoplay:e.target.checked})}/> Lecture automatique</label>}
                       <label className="nv-quick-check"><input type="checkbox" checked={selected.videoLoop!==false}
                         onChange={e=>patchPoint({videoLoop:e.target.checked})}/> Boucle</label>
+                      <ImageLinkSettings hotspot={selected} onChange={patchPoint}/>
                       {!isPopupMedia(selected)&&<label className="nv-quick-check"><input type="checkbox" checked={selected.videoOpenFullscreen!==false}
                         onChange={e=>patchPoint({videoOpenFullscreen:e.target.checked})}/> Agrandir au clic</label>}
                       <label className="nv-quick-check"><input type="checkbox" checked={selected.videoMasterSound!==false} onChange={e=>patchPoint({videoMasterSound:e.target.checked})}/> 🔊 Son de la télé prioritaire (la musique s'efface)</label>
@@ -5474,6 +5475,7 @@ function App(){
                 </>}
                 {!isPopupMedia(selected)&&<label className="toggle-row"><input type="checkbox" checked={selected.videoAutoplay!==false} onChange={e=>patchPoint({videoAutoplay:e.target.checked})}/> Démarrer automatiquement (muet)</label>}
                 <label className="toggle-row"><input type="checkbox" checked={selected.videoLoop!==false} onChange={e=>patchPoint({videoLoop:e.target.checked})}/> Répéter la vidéo en boucle</label>
+                <ImageLinkSettings hotspot={selected} onChange={patchPoint}/>
                 {!isPopupMedia(selected)&&<label className="toggle-row"><input type="checkbox" checked={selected.videoOpenFullscreen!==false} onChange={e=>patchPoint({videoOpenFullscreen:e.target.checked})}/> Agrandir au clic avec le son</label>}
                 <label className="toggle-row"><input type="checkbox" checked={selected.videoMasterSound!==false} onChange={e=>patchPoint({videoMasterSound:e.target.checked})}/> 🔊 Son de la télé prioritaire : la musique de fond s’efface en fondu pendant la vidéo agrandie, puis revient vite à son niveau</label>
                 {!isPopupMedia(selected)&&<label className="toggle-row">Signal visuel de la vidéo / image

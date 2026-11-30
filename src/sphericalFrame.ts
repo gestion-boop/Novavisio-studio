@@ -110,7 +110,7 @@ export function editingFrameControls(h:Hotspot){
 /** Auréole légère autour d'un cadre photo / vidéo cliquable (affichée seulement dans l'Aperçu et la visite). */
 export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plugin').MarkerConfig[]{
   const media=(h.type==='image'&&!!h.imageDataUrl)||(h.type==='video'&&!!(h.videoDataUrl||h.videoUrl));
-  const clickable=h.type==='video'?h.videoOpenFullscreen!==false:true;
+  const clickable=h.type==='video'?(h.videoOpenFullscreen!==false||(!!h.url&&h.imageLinkOff!==true)):true;
   const effect=validInteractiveEffect(h.interactiveEffect)?h.interactiveEffect:undefined;
   if(!media||!isFrame(h)||!clickable)return [];
   if(effect?(effect.kind==='none'||!effect.intensity):(h.frameHalo===false||h.frameSignalStyle==='none'))return [];
@@ -120,7 +120,7 @@ export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plug
   const cy=rel.reduce((a,p)=>a+p.yaw,0)/4,cp=rel.reduce((a,p)=>a+p.pitch,0)/4,k=1.07,lim=Math.PI/2-0.005;
   const polygon=rel.map(p=>[ref+cy+(p.yaw-cy)*k,Math.max(-lim,Math.min(lim,cp+(p.pitch-cp)*k))] as [number,number]);
   const style=h.frameSignalStyle??'gold';
-  if(h.type==='image'&&effect?.kind==='dot'){
+  if((h.type==='image'||h.type==='video')&&effect?.kind==='dot'){
     // Position choisie (fingerAt, en % du cadre) : interpolation entre les 4 coins ; sinon sous la photo, au centre.
     if(h.fingerAt){
       const fx=h.fingerAt.x/100,fy=h.fingerAt.y/100;
