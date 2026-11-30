@@ -1,0 +1,70 @@
+import {useLayoutEffect,useRef,useState} from 'react';
+import type {Viewer} from '@photo-sphere-viewer/core';
+import type {Hotspot,ImmersiveZoomSettings,FrameCorners} from './storage';
+import {DEFAULT_IMMERSIVE_ZOOM,validImmersiveZoom} from './storage';
+import {frameWorldCorners} from './sphericalFrame';
+import {perspectiveMatrix} from './imageFrame';
+import {framedPhotoSource} from './photoFrame';
+export type ScreenPoint={x:number;y:number};
+export type ZoomQuad=[ScreenPoint,ScreenPoint,ScreenPoint,ScreenPoint];
+export type ImmersiveOrigin={quad:ZoomQuad;viewport:{left:number;top:number;width:number;height:number};source:string};
+export function immersiveOrigin(viewer:Viewer,host:HTMLElement|null,h:Hotspot):ImmersiveOrigin|undefined{
+ if(!host||h.type!=='image'||h.mediaDisplay==='popup'||!h.imageDataUrl||!h.immersiveZoom?.enabled)return;
+ try{
+  const r=host.getBoundingClientRect();
+  const quad=frameWorldCorners(h).map(p=>{const q=viewer.dataHelper.sphericalCoordsToViewerCoords(p);return {x:q.x+r.left,y:q.y+r.top};}) as ZoomQuad;
+  if(!quad.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)))return;
+  if(Math.abs(quad.reduce((sum,p,i)=>sum+p.x*quad[(i+1)%4].y-p.y*quad[(i+1)%4].x,0))<10)return;
+  return {quad,viewport:{left:r.left,top:r.top,width:r.width,height:r.height},source:framedPhotoSource(h)};
+ }catch{return;}
+}
+export function ImmersiveZoomSettingsPanel({hotspot,onChange,onTest}:{hotspot:Hotspot;onChange:(patch:Partial<Hotspot>)=>void;onTest:()=>void}){
+ const value=validImmersiveZoom(hotspot.immersiveZoom)?hotspot.immersiveZoom:DEFAULT_IMMERSIVE_ZOOM;
+ const patch=(v:Partial<ImmersiveZoomSettings>)=>onChange({immersiveZoom:{...value,...v}});
+ return <fieldset style={{border:'1px solid #607d8b',borderRadius:10,padding:10,margin:'10px 0'}}><legend>Zoom immersif 3D</legend>
+ <label className="toggle-row"><input type="checkbox" checked={value.enabled} onChange={e=>patch({enabled:e.target.checked})}/> Activer au clic</label>
+ {value.enabled&&<><label>Durée : {value.duration} ms<input type="range" min={200} max={1500} step={50} value={value.duration} onChange={e=>patch({duration:+e.target.value})}/></label>
+ <label>Taille maximale : {value.size} %<input type="range" min={30} max={100} value={value.size} onChange={e=>patch({size:+e.target.value})}/></label>
+ {(['shadow','darken','reverse'] as const).map((key,i)=><label className="toggle-row" key={key}><input type="checkbox" checked={value[key]} onChange={e=>patch({[key]:e.target.checked})}/>{['Ombre portée','Assombrir le panorama','Retour animé'][i]}</label>)}
+ <button type="button" className="tool" onClick={onTest}>Tester dans le panorama</button><small>En aperçu, clique sur l’image pour voir le déploiement depuis ses quatre coins.</small></>}
+ </fieldset>;
+}
+export function centeredQuad(width:number,height:number,ratio:number,size:number):ZoomQuad{
+ const w=Math.min(width*size/100,height*size/100*ratio),h=w/ratio,x=(width-w)/2,y=(height-h)/2;
+ return [{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];
+}
+export function interpolateQuad(a:ZoomQuad,b:ZoomQuad,t:number):ZoomQuad{return a.map((p,i)=>({x:p.x+(b[i].x-p.x)*t,y:p.y+(b[i].y-p.y)*t})) as ZoomQuad;}
+export function ImmersiveZoom({origin,settings,alt,onClose}:{origin:ImmersiveOrigin;settings:ImmersiveZoomSettings;alt:string;onClose:()=>void}){
+ const host=useRef<HTMLDivElement>(null),photo=useRef<HTMLImageElement>(null),raf=useRef(0),progress=useRef(0),closing=useRef(false),closeRef=useRef(onClose);
+ closeRef.current=onClose;
+ const [ready,setReady]=useState(false);
+ const [done,setDone]=useState(false);
+ const [close,setClose]=useState(false);
+ useLayoutEffect(()=>{
+  const el=photo.current,root=host.current;if(!el||!root||!ready)return;
+  const r=root.getBoundingClientRect(),ratio=(el.naturalWidth||1)/(el.naturalHeight||1);
+  const start=origin.quad.map(p=>({x:p.x-r.left,y:p.y-r.top})) as ZoomQuad;
+  const target=centeredQuad(r.width,r.height,ratio,settings.size);
+  const w=Math.max(1,target[1].x-target[0].x),h=Math.max(1,target[3].y-target[0].y);
+  el.style.width=w+'px';el.style.height=h+'px';
+  const initial=progress.current,final=close?0:1;
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration=reduced||close&&!settings.reverse?0:settings.duration*Math.abs(final-initial);
+  const paint=(t:number)=>{
+   const q=interpolateQuad(start,target,t),keys=['tl','tr','br','bl'] as const;
+   const corners=Object.fromEntries(keys.map((k,i)=>[k,{x:q[i].x/w*100,y:q[i].y/h*100}])) as FrameCorners;
+   el.style.transform=perspectiveMatrix(corners,w,h);
+   el.style.filter=settings.shadow?'drop-shadow(0 '+(16*t)+'px '+(24*t)+'px rgba(0,0,0,'+(.45*t)+'))':'none';
+   root.style.background=settings.darken?'rgba(0,0,0,'+(.48*t)+')':'transparent';
+  };
+  paint(initial);const begin=performance.now();
+  const tick=(now:number)=>{const u=duration?Math.min(1,(now-begin)/duration):1;const ease=u*u*(3-2*u);progress.current=initial+(final-initial)*ease;paint(progress.current);if(u<1)raf.current=requestAnimationFrame(tick);else if(close)closeRef.current();else setDone(true);};
+  raf.current=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf.current);
+ },[origin,settings,ready,close]);
+ const requestClose=()=>{if(closing.current)return;closing.current=true;if(!ready||!settings.reverse){closeRef.current();return;}setDone(false);setClose(true);};
+ useLayoutEffect(()=>{const fn=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();requestClose();}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[ready,settings.reverse]);
+ return <div ref={host} role="dialog" aria-label={alt||'Image agrandie'} aria-modal="true" onClick={requestClose} style={{position:'fixed',left:origin.viewport.left,top:origin.viewport.top,width:origin.viewport.width,height:origin.viewport.height,zIndex:2000,overflow:'hidden',touchAction:'none'}}>
+ <img ref={photo} src={origin.source} alt={alt} onLoad={()=>setReady(true)} onError={()=>closeRef.current()} onClick={e=>e.stopPropagation()} draggable={false} style={{position:'absolute',left:0,top:0,transformOrigin:'0 0',visibility:ready?'visible':'hidden',pointerEvents:done?'auto':'none'}}/>
+ {done&&<button type="button" autoFocus aria-label="Fermer l’image" onClick={e=>{e.stopPropagation();requestClose();}} style={{position:'absolute',right:12,top:12,borderRadius:'50%',width:40,height:40,background:'#fff',color:'#222',border:'none',fontSize:26,cursor:'pointer'}}>×</button>}
+ </div>;
+}

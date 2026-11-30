@@ -83,7 +83,7 @@ export function SceneAudio({scene,paused=false}:{scene:Scene;paused?:boolean}) {
 
 
 /** Point (écran) où l'on a cliqué pour ouvrir la photo / vidéo : l'image « vient » de là vers le plein écran. */
-export type ZoomOrigin={x:number;y:number};
+export type ZoomOrigin={x:number;y:number;immersive?:import('./immersiveZoom').ImmersiveOrigin};
 /**
  * Animation d'ouverture/fermeture : la photo ou la vidéo part de l'endroit cliqué, grossit progressivement
  * jusqu'au plein écran avec un fondu, et refait le trajet inverse à la fermeture.

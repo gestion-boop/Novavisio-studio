@@ -18,6 +18,13 @@ export function validInteractiveEffect(v:unknown):v is InteractiveEffect{
   const e=v as InteractiveEffect;
   return ['none','bounce','pulse','halo','shine','outline','dot'].includes(e.kind)&&Number.isFinite(e.duration)&&e.duration>=1&&e.duration<=10&&Number.isFinite(e.intensity)&&e.intensity>=0&&e.intensity<=100&&typeof e.color==='string'&&/^#[0-9a-f]{6}$/i.test(e.color)&&(e.fingerColor===undefined||(typeof e.fingerColor==='string'&&/^#[0-9a-f]{6}$/i.test(e.fingerColor)))&&(e.fingerMotion===undefined||['depth','vertical','both'].includes(e.fingerMotion));
 }
+export type ImmersiveZoomSettings={enabled:boolean;duration:number;size:number;shadow:boolean;darken:boolean;reverse:boolean};
+export const DEFAULT_IMMERSIVE_ZOOM:ImmersiveZoomSettings={enabled:false,duration:600,size:85,shadow:true,darken:false,reverse:true};
+export function validImmersiveZoom(v:unknown):v is ImmersiveZoomSettings{
+ if(!v||typeof v!=='object')return false;
+ const s=v as ImmersiveZoomSettings;
+ return typeof s.enabled==='boolean'&&Number.isFinite(s.duration)&&s.duration>=200&&s.duration<=1500&&Number.isFinite(s.size)&&s.size>=30&&s.size<=100&&typeof s.shadow==='boolean'&&typeof s.darken==='boolean'&&typeof s.reverse==='boolean';
+}
 export type Hotspot = {
   interactiveEffect?:InteractiveEffect;
   id:string;
@@ -37,6 +44,7 @@ export type Hotspot = {
   fontFamily?:string;linkMode?:'embed'|'tab';
   imageDataUrl?:string;
   imageBounce?:boolean;
+  immersiveZoom?:ImmersiveZoomSettings;
   /** Affichage du point : jour seulement (défaut), nuit seulement, ou les deux. */
   phase?:'day'|'night'|'both';
   imageFrameStyle?:ImageFrameStyle;
@@ -523,6 +531,7 @@ export function validateProject(value:unknown):StudioProject {
         (h.linkMode!==undefined&&!['embed','tab'].includes(h.linkMode)) ||
         (h.mediaDisplay !== undefined && !['popup','inline'].includes(h.mediaDisplay)) ||
         (h.interactiveEffect !== undefined && !validInteractiveEffect(h.interactiveEffect)) ||
+        (h.immersiveZoom !== undefined && !validImmersiveZoom(h.immersiveZoom)) ||
         (h.imageBounce !== undefined && typeof h.imageBounce !== 'boolean') ||
         (h.imageFrameStyle !== undefined && !IMAGE_FRAME_STYLES.includes(h.imageFrameStyle)) ||
         (h.videoDataUrl !== undefined && (h.videoDataUrl.length > Math.ceil(VIDEO_MAX_BYTES/3)*4+64 || !isSafeVideoData(h.videoDataUrl))) ||

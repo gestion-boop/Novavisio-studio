@@ -1,3 +1,4 @@
+import {immersiveOrigin} from './immersiveZoom';
 import {effectHtml} from './interactiveEffects';
 import {watchWebGL} from './webglRecovery';
 import {useVideo360} from './video360';
@@ -277,12 +278,12 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       if (a.preview) {
         if(h.type==='navigation' && h.target && !a.night) a.onNavigate(h.target,h);
         else if(h.type==='information') {
-          if (h.imageDataUrl) a.onImage(h,lastPointer.current);
+          if (h.imageDataUrl) a.onImage(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
           else if (h.url && safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode);
           else a.onInfo(h);
         }
         else if(h.type==='lien' && h.url) a.onLink(h.title,h.url,h.linkMode);
-        else if(h.type==='image') a.onImage(h,lastPointer.current);
+        else if(h.type==='image') a.onImage(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
         else if(h.type==='video' && (isPopupMedia(h)||h.videoOpenFullscreen!==false)) a.onVideo(h,lastPointer.current);
       } else {
         // En mode Éditer, un clic sélectionne TOUJOURS le point pour modifier ses réglages.
