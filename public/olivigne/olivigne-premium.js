@@ -34,4 +34,6 @@ const modal=document.createElement('div');modal.className='ol-modal';modal.hidde
 const mf=modal.querySelector('iframe');const close=()=>{modal.hidden=true;mf.removeAttribute('src');document.documentElement.style.overflow=''};
 modal.querySelector('.ol-x').onclick=close;document.addEventListener('keydown',e=>{if(!modal.hidden&&e.key==='Escape')close()});
 const fab=document.createElement('button');fab.className='ol-fab';fab.type='button';fab.innerHTML='<i>360</i>Visite immersive';fab.onclick=()=>{mf.src=TOUR;modal.hidden=false;document.documentElement.style.overflow='hidden'};document.body.append(fab);
+/* navigation entre les pages : la maquette d'origine n'avait de lien que dans son cadre ; hors cadre, on navigue normalement (avec fondu) */
+if(window.parent===window){$('a[data-page]').forEach(a=>{a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();document.body.classList.add('page-exit');setTimeout(()=>{location.href=a.href},reduced?0:230)}});addEventListener('pageshow',()=>document.body.classList.remove('page-exit'))}
 })();
