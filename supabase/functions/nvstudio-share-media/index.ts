@@ -25,6 +25,9 @@ Deno.serve(async(req)=>{
  // Use a token-keyed bounded counter; do not trust arbitrary forwarded IP headers.
  if(limited(token))return reply(429,{error:"rate_limited"});
  const client=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:budget,error:budgetError}=await client.rpc("nvstudio_media_rate_allow");
+ if(budgetError)return reply(503,{error:"unavailable"});
+ if(budget!==true)return reply(429,{error:"rate_limited"});
  const {data:allowed,error}=await client.rpc("nvstudio_share_media_allowed",{p_token:token,p_path:path});
  if(error)return reply(503,{error:"unavailable"});
  if(allowed!==true){failed(token);return reply(403,{error:"denied"});}
