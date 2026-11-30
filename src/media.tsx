@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState,type RefObject,type ReactNode} from 'react';
-import {Play,Volume2,VolumeX,X,ZoomIn,ZoomOut,RotateCcw} from 'lucide-react';
+import {Download,Play,Volume2,VolumeX,X,ZoomIn,ZoomOut,RotateCcw} from 'lucide-react';
+import {downloadMediaFile} from './mediaDownload';
 import {perspectiveMatrix,escapeAttribute} from './imageFrame';
 import {defaultFrameCorners,type CustomIcon,type Hotspot,type ImageFrameStyle,type Scene} from './storage';
 import {XMark} from './XMark';
@@ -191,12 +192,21 @@ function ImageLoupe({src,alt,frameStyle}:{src:string;alt:string;frameStyle:Image
   </>;
 }
 
-export function ZoomImage({src,alt,origin,animate,variant,frameStyle='none',animation,closeShiftY,onClose}:{closeShiftY?:number;animation?:string;frameStyle?:ImageFrameStyle;src:string;alt:string;origin?:ZoomOrigin|null;animate:boolean;variant:'studio'|'tour';onClose:()=>void}) {
+/** Bouton « Télécharger » posé sous la photo ou la vidéo agrandie. */
+export function DownloadButton({source,title,kind}:{source:string;title:string;kind:'photo'|'video'}){
+  const [busy,setBusy]=useState(false);
+  return <button type="button" className="nv-media-download" disabled={busy} aria-label={kind==='video'?'Télécharger la vidéo':'Télécharger la photo'}
+    onClick={e=>{e.stopPropagation();setBusy(true);void downloadMediaFile(source,title,kind).finally(()=>setBusy(false));}}>
+    <Download size={18}/><span>{busy?'Téléchargement…':'Télécharger'}</span>
+  </button>;
+}
+export function ZoomImage({src,alt,origin,animate,variant,frameStyle='none',animation,closeShiftY,onClose,canDownload}:{canDownload?:boolean;closeShiftY?:number;animation?:string;frameStyle?:ImageFrameStyle;src:string;alt:string;origin?:ZoomOrigin|null;animate:boolean;variant:'studio'|'tour';onClose:()=>void}) {
   const z=useZoomTransition(origin,animate,onClose,animation);
   // La croix est collée au coin supérieur droit de l'image (et suit son animation), pas au coin de l'écran.
   const wrap=(close:ReactNode)=><div ref={z.body as never} data-win-anim={z.anim} className={('nv-zoom-wrap'+z.bodyClass).trim()} style={closeShiftY?{'--nv-close-dy':closeShiftY+'px'} as React.CSSProperties:undefined} onClick={e=>e.stopPropagation()}>
     <ImageLoupe src={src} alt={alt} frameStyle={frameStyle}/>
     {close}
+    {canDownload&&<DownloadButton source={src} title={alt} kind="photo"/>}
   </div>;
   if(variant==='tour')return <div ref={z.overlay} className={'tour-image-viewer'+z.overlayClass} onClick={z.requestClose}>
     {wrap(<button className="tour-close-image" onClick={z.requestClose} type="button" aria-label="Fermer"><X/></button>)}
@@ -206,7 +216,7 @@ export function ZoomImage({src,alt,origin,animate,variant,frameStyle='none',anim
   </div>;
 }
 
-export function VideoPopup({hotspot,onClose,origin,animation}:{animation?:string;hotspot:Hotspot;onClose:()=>void;origin?:ZoomOrigin|null}) {
+export function VideoPopup({hotspot,onClose,origin,animation,canDownload}:{canDownload?:boolean;animation?:string;hotspot:Hotspot;onClose:()=>void;origin?:ZoomOrigin|null}) {
   const ref=useRef<HTMLVideoElement>(null);
   const z=useZoomTransition(origin,hotspot.fadeOnClick!==false,onClose,animation);
   const [blocked,setBlocked]=useState(false);
@@ -233,6 +243,7 @@ export function VideoPopup({hotspot,onClose,origin,animation}:{animation?:string
         el.muted=(hotspot.videoVolume??100)===0;
         el.play().then(()=>setBlocked(false)).catch(()=>setBlocked(true));
       }}><Play size={20}/> Lancer la vidéo avec le son</button>}
+      {canDownload&&url&&<DownloadButton source={url} title={hotspot.title} kind="video"/>}
       <div className="nv-video-caption">{hotspot.title}</div>
     </section>
   </div>;

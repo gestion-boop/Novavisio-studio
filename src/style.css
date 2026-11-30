@@ -6558,3 +6558,9 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-settings-room-preview{align-self:center;background:#0c202c;color:white;border-radius:9px;padding:8px 16px}
 .nv-settings-context-preview{min-width:0;padding:8px;border:1px solid #315360;border-radius:10px}
 @media(max-width:750px){.nv-wide .right.panel.nv-settings-module{grid-template-columns:1fr;grid-template-rows:auto auto minmax(180px,1fr) minmax(220px,1fr);grid-template-areas:'top' 'tabs' 'body' 'preview'}.nv-wide .nv-settings-module .nv-right-tabs{flex-direction:row;overflow-x:auto}}
+
+/* Bouton « Télécharger » sous la photo / vidéo agrandie (aux couleurs de la barre du bas) */
+.nv-media-download{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:99px;cursor:pointer;font:600 13px/1 inherit;color:var(--nv-icon-color,#fff);background:var(--nv-button-bg,#0f2430e6);border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#ffffff55);backdrop-filter:blur(8px);box-shadow:0 8px 24px #0006;transition:transform .2s,background .2s}
+.nv-media-download:hover:not(:disabled){transform:translateX(-50%) translateY(-2px)}
+.nv-media-download:disabled{opacity:.6;cursor:progress}
+.nv-video-dialog .nv-media-download{bottom:52px}
