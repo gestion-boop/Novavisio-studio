@@ -36,6 +36,7 @@ import {inPhase} from './phase';
 import {installPhotoGrade,type GradeHandle} from './photoGrade';
 import {occluderMarkers} from './frameOcclusion';
 import {PhotoGallery} from './PhotoGallery';
+import {closeIconCssVars} from './closeIconVars';
 import {settingsButtonBarStyle,settingsSize} from './settingsButton';
 import {useEffectiveBarTheme,popupThemeVars} from './barImageTheme';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
@@ -397,12 +398,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const theme=project?.barStyle??defaultBarStyle();
   const viewTheme=useEffectiveBarTheme(project,theme);
   const popupCloseIcon=project?.icons?.find(icon=>icon.id===project?.closeIconId);
-  const popupCloseHoverIcon=project?.icons?.find(icon=>icon.id===project?.closeIconHoverId);
-  const popupClosePressedIcon=project?.icons?.find(icon=>icon.id===project?.closeIconPressedId);
   const cssVars={
-    '--nv-close-icon-image':popupCloseIcon?`url("${popupCloseIcon.dataUrl}")`:'none',
-    '--nv-close-icon-hover-image':popupCloseHoverIcon?`url("${popupCloseHoverIcon.dataUrl}")`:'none',
-    '--nv-close-icon-pressed-image':popupClosePressedIcon?`url("${popupClosePressedIcon.dataUrl}")`:'none',
+    ...closeIconCssVars(project?.icons,{normal:project?.closeIconId,hover:project?.closeIconHoverId,pressed:project?.closeIconPressedId}),
     '--nv-bar-bg':theme.background,
     '--nv-bar-outline':theme.outline,
     '--nv-button-bg':theme.button,

@@ -3,6 +3,7 @@ import {SettingsHub} from './SettingsHub';
 import {InteractiveEffectsPanel} from './interactiveEffects';
 import {ImageLinkSettings} from './ImageLinkSettings';
 import {MediaDownloadSettings} from './MediaDownloadSettings';
+import {closeIconCssVars} from './closeIconVars';
 import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
 import {barUsesIconImage} from './storage';
 import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
@@ -2060,9 +2061,7 @@ function App(){
   // Couleurs RÉELLES de la barre du bas (images du pack d'icônes comprises), pas seulement barStyle.
   const effectiveBar=useEffectiveBarTheme(project,project.barStyle);
   const barCss = {
-    '--nv-close-icon-image':closeIcon?`url("${closeIcon.dataUrl}")`:'none',
-    '--nv-close-icon-hover-image':project.closeIconHoverId?`url("${project.icons.find(i=>i.id===project.closeIconHoverId)?.dataUrl??''}")`:'none',
-    '--nv-close-icon-pressed-image':project.closeIconPressedId?`url("${project.icons.find(i=>i.id===project.closeIconPressedId)?.dataUrl??''}")`:'none',
+    ...closeIconCssVars(project.icons,{normal:project.closeIconId,hover:project.closeIconHoverId,pressed:project.closeIconPressedId}),
     '--nv-bar-bg':project.barStyle.background,
     '--nv-daynight-color':project.barStyle.dayNightColor??'#2f72b4',
     '--nv-bar-outline':project.barStyle.outline,
