@@ -1,5 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
+import {XMark} from './XMark';
 import type {Viewer} from '@photo-sphere-viewer/core';
 import type {Hotspot,ImmersiveZoomSettings,FrameCorners} from './storage';
 import {DEFAULT_IMMERSIVE_ZOOM,validImmersiveZoom} from './storage';
@@ -37,6 +38,7 @@ export function centeredQuad(width:number,height:number,ratio:number,size:number
 }
 export function interpolateQuad(a:ZoomQuad,b:ZoomQuad,t:number):ZoomQuad{return a.map((p,i)=>({x:p.x+(b[i].x-p.x)*t,y:p.y+(b[i].y-p.y)*t})) as ZoomQuad;}
 export function ImmersiveZoom({origin,settings,alt,onClose}:{origin:ImmersiveOrigin;settings:ImmersiveZoomSettings;alt:string;onClose:()=>void}){
+ const closeButton=useRef<HTMLButtonElement>(null);
  const host=useRef<HTMLDivElement>(null),photo=useRef<HTMLImageElement>(null),raf=useRef(0),progress=useRef(0),closing=useRef(false),closeRef=useRef(onClose);
  closeRef.current=onClose;
  const [ready,setReady]=useState(false);
@@ -57,6 +59,8 @@ export function ImmersiveZoom({origin,settings,alt,onClose}:{origin:ImmersiveOri
    const q=interpolateQuad(start,target,t).map(p=>({x:p.x,y:p.y-lift})) as ZoomQuad,keys=['tl','tr','br','bl'] as const;
    const corners=Object.fromEntries(keys.map((k,i)=>[k,{x:q[i].x/w*100,y:q[i].y/h*100}])) as FrameCorners;
    el.style.transform=perspectiveMatrix(corners,w,h);
+   const button=closeButton.current;
+   if(button){button.style.left=Math.max(0,Math.min(r.width-40,q[1].x-24))+'px';button.style.top=Math.max(0,Math.min(r.height-40,q[1].y-34))+'px';button.style.opacity=String(t);button.style.pointerEvents=t>.96?'auto':'none';}
    el.style.filter=settings.shadow?'drop-shadow(0 '+(16*t)+'px '+(24*t)+'px rgba(0,0,0,'+(.45*t)+'))':'none';
    root.style.background=settings.darken?'rgba(0,0,0,'+(.48*t)+')':'transparent';
   };
@@ -68,6 +72,6 @@ export function ImmersiveZoom({origin,settings,alt,onClose}:{origin:ImmersiveOri
  useLayoutEffect(()=>{const fn=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();requestClose();}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[ready,settings.reverse]);
  return createPortal(<div ref={host} role="dialog" aria-label={alt||'Image agrandie'} aria-modal="true" onClick={requestClose} style={{position:'fixed',left:origin.viewport.left,top:origin.viewport.top,width:origin.viewport.width,height:origin.viewport.height,zIndex:2000,overflow:'hidden',touchAction:'none'}}>
  <img ref={photo} src={origin.source} alt={alt} onLoad={()=>setReady(true)} onError={()=>closeRef.current()} onClick={e=>e.stopPropagation()} draggable={false} style={{position:'absolute',left:0,top:0,transformOrigin:'0 0',visibility:ready?'visible':'hidden',pointerEvents:done?'auto':'none'}}/>
- {done&&<button type="button" autoFocus aria-label="Fermer l’image" onClick={e=>{e.stopPropagation();requestClose();}} style={{position:'absolute',right:12,top:12,borderRadius:'50%',width:40,height:40,background:'#fff',color:'#222',border:'none',fontSize:26,cursor:'pointer'}}>×</button>}
+ {ready&&<button ref={closeButton} type="button" aria-label="Fermer l’image" tabIndex={done?0:-1} disabled={!done} onClick={e=>{e.stopPropagation();requestClose();}} style={{position:'absolute',left:0,top:0,opacity:0,pointerEvents:'none',display:'grid',placeItems:'center',borderRadius:'50%',width:40,height:40,background:'#fff',color:'#222',border:'none',boxShadow:'0 4px 14px #000a',cursor:'pointer',zIndex:5}}><XMark size={20}/></button>}
  </div>,document.fullscreenElement??document.body);
 }
