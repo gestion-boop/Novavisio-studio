@@ -341,6 +341,7 @@ export async function saveToCloud(project:StudioProject,link:CloudLink|null,onPr
   }
   if(error){
     const denied=writeDenied(error);if(denied)throw denied;
+    if(/row-level security/i.test(error.message))throw new Error('Enregistrement de la version refusé par le Cloud : clique sur « Actualiser » (en bas à droite) puis réessaie. Si ça recommence, demande au propriétaire de te donner le droit de publication. (rien n’a été écrasé)');
     if(/not_owner/.test(error.message))throw new Error('Tu n’as pas le droit de publier cette visite : demande au propriétaire ou à un administrateur de te donner le droit de publication.');
     throw new Error('Révision refusée (rien n’a été écrasé) : '+error.message);
   }
