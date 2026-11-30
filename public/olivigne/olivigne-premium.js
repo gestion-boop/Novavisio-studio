@@ -36,9 +36,9 @@ modal.querySelector('.ol-x').onclick=close;document.addEventListener('keydown',e
 const openTour=()=>{mf.src=TOUR;modal.hidden=false;document.documentElement.style.overflow='hidden'};
 const fab=document.createElement('button');fab.className='ol-fab';fab.type='button';fab.innerHTML='<i>360</i>Visite immersive';fab.onclick=openTour;document.body.append(fab);
 /* bouton « Visite 360° » sur chaque photo d'un bien (hébergements, emplacements, nuits insolites) : le lieu se visite en immersion */
-if(/(insolites|hebergements|emplacements)\.html$/.test(location.pathname)){
+if(/(insolites|hebergements|emplacements)(\.html)?\/?$/.test(document.documentElement.dataset.olPage||location.pathname)){
  const scenery=/riviere-aude|minervois\.jpg|camping-olivigne-aude-1|baignade-bize|camping-riviere-amenagee|piscine/;
- $('main .photo').forEach(ph=>{const im=ph.querySelector('img');if(!im||ph.closest('.band')||ph.closest('a')||scenery.test(im.getAttribute('src')||''))return;
+ $('main .photo').forEach(ph=>{const im=ph.querySelector('img');if(!im||ph.closest('.band')||ph.closest('a')||scenery.test(im.dataset.file||im.getAttribute('src')||''))return;
   const b=document.createElement('button');b.type='button';b.className='ol-v360';b.setAttribute('aria-label','Visiter ce bien en visite immersive 360°');b.innerHTML='<i>360°</i><span>Visite immersive</span>';
   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openTour()});ph.append(b)})}
 /* navigation entre les pages : la maquette d'origine n'avait de lien que dans son cadre ; hors cadre, on navigue normalement (avec fondu) */
