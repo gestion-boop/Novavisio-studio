@@ -121,6 +121,12 @@ export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plug
   const polygon=rel.map(p=>[ref+cy+(p.yaw-cy)*k,Math.max(-lim,Math.min(lim,cp+(p.pitch-cp)*k))] as [number,number]);
   const style=h.frameSignalStyle??'gold';
   if(h.type==='image'&&effect?.kind==='dot'){
+    // Position choisie (fingerAt, en % du cadre) : interpolation entre les 4 coins ; sinon sous la photo, au centre.
+    if(h.fingerAt){
+      const fx=h.fingerAt.x/100,fy=h.fingerAt.y/100;
+      const mix=(k:'yaw'|'pitch')=>(1-fy)*((1-fx)*rel[0][k]+fx*rel[1][k])+fy*((1-fx)*rel[3][k]+fx*rel[2][k]);
+      return [{id:h.id+':halo',position:{yaw:ref+mix('yaw'),pitch:Math.max(-lim,Math.min(lim,mix('pitch')))},size:{width:30,height:32},anchor:'top center',className:'nv-poster-finger-marker',html:fingerHtml(effect,h.id)}];
+    }
     return [{id:h.id+':halo',position:{yaw:ref+cy,pitch:Math.min(cp,c[2].pitch+.012)},size:{width:30,height:32},anchor:'top center',className:'nv-poster-finger-marker',html:fingerHtml(effect,h.id)}];
   }
   if(effect)return [{id:h.id+':halo',polygon,className:'nv-fx-frame nv-fx-frame-'+effect.kind,svgStyle:{...effectVars(effect,h.id),fill:'none',stroke:effect.color,strokeWidth:(1+effect.intensity*.04)+'px',strokeOpacity:String(effect.intensity/100)}}];

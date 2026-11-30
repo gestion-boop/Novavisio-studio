@@ -182,6 +182,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       const h=a.scene.hotspots.find(x=>x.id===hid);
       if(!h)return;
       if(h.type==='navigation'){if(h.target)a.navigate(h.target,h);}
+      else if(h.type==='image'&&h.url&&h.imageLinkOff!==true&&checkedLink(h.url))a.linked(h.title,h.url,h.linkMode);
       else if(h.type==='image'||(h.type==='information'&&h.imageDataUrl))a.image(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(instance,container.current,h)}:lastPointer.current);
       else if(h.type==='video' && (isPopupMedia(h)||h.videoOpenFullscreen!==false))a.video(h,lastPointer.current);
       else if(h.url && checkedLink(h.url))a.linked(h.title,h.url,h.linkMode);

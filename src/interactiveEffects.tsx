@@ -17,7 +17,7 @@ export function effectHtml(h:Hotspot,content:string):string{
   const vars=Object.entries(effectVars(e,h.id)).map(([k,v])=>k+':'+v).join(';');
   return '<span class="nv-interactive-fx nv-fx-'+e.kind+'" style="'+vars+'">'+content+'</span>';
 }
-export function InteractiveEffectsPanel({point,onChange,onApplyAll}:{point:Hotspot;onChange:(e:InteractiveEffect|undefined)=>void;onApplyAll:(e:InteractiveEffect)=>void}){
+export function InteractiveEffectsPanel({point,onChange,onApplyAll,onPatchPoint}:{point:Hotspot;onChange:(e:InteractiveEffect|undefined)=>void;onApplyAll:(e:InteractiveEffect)=>void;onPatchPoint?:(patch:Partial<Hotspot>)=>void}){
   const [all,setAll]=useState(false);
   const e=validInteractiveEffect(point.interactiveEffect)?point.interactiveEffect:DEFAULT_INTERACTIVE_EFFECT;
   const patch=(p:Partial<InteractiveEffect>)=>onChange({...e,...p});
@@ -29,7 +29,13 @@ export function InteractiveEffectsPanel({point,onChange,onApplyAll}:{point:Hotsp
     <label>Durée : {e.duration} s<input type="range" min={1} max={10} step={.5} value={e.duration} onChange={ev=>patch({duration:Number(ev.target.value)})}/></label>
     <label>Intensité : {e.intensity} %<input type="range" min={0} max={100} step={5} value={e.intensity} onChange={ev=>patch({intensity:Number(ev.target.value)})}/></label>
     <label>{fixed&&point.type==='image'&&e.kind==='dot'?'Couleur du halo':'Couleur'}<input type="color" value={e.color} onChange={ev=>patch({color:ev.target.value})}/></label>
-    {fixed&&point.type==='image'&&e.kind==='dot'&&<><label>Couleur du doigt<input type="color" value={e.fingerColor??'#ffffff'} onChange={ev=>patch({fingerColor:ev.target.value})}/></label><label>Mouvement<select value={e.fingerMotion??'depth'} onChange={ev=>patch({fingerMotion:ev.target.value as InteractiveEffect['fingerMotion']})}><option value="depth">Avant / arrière</option><option value="vertical">Haut / bas</option><option value="both">Combiné</option></select></label></>}
+    {fixed&&point.type==='image'&&e.kind==='dot'&&<><label>Couleur du doigt<input type="color" value={e.fingerColor??'#ffffff'} onChange={ev=>patch({fingerColor:ev.target.value})}/></label><label>Mouvement<select value={e.fingerMotion??'depth'} onChange={ev=>patch({fingerMotion:ev.target.value as InteractiveEffect['fingerMotion']})}><option value="depth">Avant / arrière</option><option value="vertical">Haut / bas</option><option value="both">Combiné</option></select></label>
+      {onPatchPoint&&<fieldset className="nv-finger-place"><legend>Position du doigt</legend>
+        <label>Horizontale : {Math.round(point.fingerAt?.x??50)} %<input type="range" min={-20} max={120} step={1} value={point.fingerAt?.x??50} onChange={ev=>onPatchPoint({fingerAt:{x:Number(ev.target.value),y:point.fingerAt?.y??105}})}/></label>
+        <label>Verticale : {Math.round(point.fingerAt?.y??105)} %<input type="range" min={-20} max={130} step={1} value={point.fingerAt?.y??105} onChange={ev=>onPatchPoint({fingerAt:{x:point.fingerAt?.x??50,y:Number(ev.target.value)}})}/></label>
+        <small>Le bout du doigt se pose à cet endroit de la photo (0 % = haut / gauche, 100 % = bas / droite). Tu peux le sortir un peu du cadre.</small>
+        {point.fingerAt&&<button type="button" onClick={()=>onPatchPoint({fingerAt:undefined})}>Replacer sous la photo</button>}
+      </fieldset>}</>}
     <button type="button" onClick={()=>onChange({...e})}>Appliquer au point</button>
     <label className="toggle-row"><input type="checkbox" checked={all} onChange={ev=>setAll(ev.target.checked)}/> Appliquer aux points du même type</label>
     {all&&<button type="button" onClick={()=>onApplyAll(e)}>Appliquer à toute la visite (même type)</button>}

@@ -1,6 +1,7 @@
 import {ImmersiveZoom,ImmersiveZoomSettingsPanel} from './immersiveZoom';
 import {SettingsHub} from './SettingsHub';
 import {InteractiveEffectsPanel} from './interactiveEffects';
+import {ImageLinkSettings} from './ImageLinkSettings';
 import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
 import {barUsesIconImage} from './storage';
 import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
@@ -4746,7 +4747,7 @@ function App(){
                     <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span>
                       <input value={selected.title} onChange={e=>patchPoint({title:e.target.value})}/>
                     </label>
-                    <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
+                    <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               {navigationEditor()}
                     {selected.type==='navigation'&&<>
                       <label>Aller vers</label>
@@ -4810,6 +4811,7 @@ function App(){
                       <label className="nv-quick-check"><input type="checkbox" checked={selected.fadeOnClick!==false}
                         onChange={e=>patchPoint({fadeOnClick:e.target.checked})}/> Agrandir en fondu au clic</label>
                       {!isPopupMedia(selected)&&<ImmersiveZoomSettingsPanel hotspot={selected} onChange={patchPoint} onApply={(settings,scope)=>{setProject(p=>({...p,scenes:p.scenes.map(sc=>scope==='scene'&&sc.id!==activeId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.type==='image'&&h.mediaDisplay!=='popup'?{...h,immersiveZoom:{...settings}}:h)})}));setStatus(scope==='scene'?'Zoom immersif appliqué aux images du panorama':'Zoom immersif appliqué aux images de la visite');}} onTest={()=>{setPreview(true);setStatus('Clique sur l’image dans le panorama pour tester le zoom immersif 3D.');}}/>}
+                      <ImageLinkSettings hotspot={selected} onChange={patchPoint}/>
                        {!isPopupMedia(selected)&&<label className="nv-quick-check"><input type="checkbox" checked={selected.imageBounce!==false}
                         onChange={e=>patchPoint({imageBounce:e.target.checked})}/> Rebond de cette image en aperçu</label>}
                       {!isPopupMedia(selected)&&<label className="nv-quick-check">Signal de clic (cadre doré)
@@ -5344,7 +5346,7 @@ function App(){
               </div>
 
               <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span><input value={selected.title} placeholder="Nom du point…" onChange={e=>patchPoint({title:e.target.value})}/></label>
-              <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
+              <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               {navigationEditor()}
               <div className="nv-phase-pick" role="group" aria-label="Affichage jour ou nuit">
                 <small>Affiché en mode</small>
@@ -5434,6 +5436,7 @@ function App(){
                 </>}
                 <label className="toggle-row"><input type="checkbox" checked={selected.fadeOnClick??true} onChange={e=>patchPoint({fadeOnClick:e.target.checked})}/> Agrandir en fondu au clic</label>
                 {!isPopupMedia(selected)&&<ImmersiveZoomSettingsPanel hotspot={selected} onChange={patchPoint} onApply={(settings,scope)=>{setProject(p=>({...p,scenes:p.scenes.map(sc=>scope==='scene'&&sc.id!==activeId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.type==='image'&&h.mediaDisplay!=='popup'?{...h,immersiveZoom:{...settings}}:h)})}));setStatus(scope==='scene'?'Zoom immersif appliqué aux images du panorama':'Zoom immersif appliqué aux images de la visite');}} onTest={()=>{setPreview(true);setStatus('Clique sur l’image dans le panorama pour tester le zoom immersif 3D.');}}/>}
+                 <ImageLinkSettings hotspot={selected} onChange={patchPoint}/>
                  {!isPopupMedia(selected)&&<label className="toggle-row"><input type="checkbox" checked={selected.imageBounce!==false} onChange={e=>patchPoint({imageBounce:e.target.checked})}/> Rebond de cette image en aperçu</label>}
                 {!isPopupMedia(selected)&&<button className="style-reset" type="button" onClick={()=>patchPoint({frameCorners:defaultFrameCorners(),frameSphericalCorners:undefined})}>Réinitialiser les 4 coins</button>}
                 </div></details>

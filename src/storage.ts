@@ -69,6 +69,10 @@ export type Hotspot = {
   /** Flèche de retour : garde exactement la hauteur choisie (pas d'abaissement automatique près d'une flèche d'avancée). Posé dès que l'utilisateur la déplace. */
   pitchFixed?:boolean;
   fadeOnClick?:boolean;
+  /** Photo incrustée : le lien Internet (url / linkMode) s'ouvre au clic, sauf si désactivé ici. */
+  imageLinkOff?:boolean;
+  /** Photo incrustée avec « Doigt animé » : position du bout du doigt dans le cadre (x, y en %, 0 = haut gauche, 100 = bas droite ; peut dépasser). Absent = sous la photo, au centre. */
+  fingerAt?:{x:number;y:number};
   // Flèche de navigation : vue d'arrivée dans le panorama de destination, propre à CETTE flèche.
   arrivalYaw?:number;arrivalPitch?:number;arrivalZoom?:number;arrivalZoomModel?:'wide';
 };
@@ -533,6 +537,8 @@ export function validateProject(value:unknown):StudioProject {
         (h.interactiveEffect !== undefined && !validInteractiveEffect(h.interactiveEffect)) ||
         (h.immersiveZoom !== undefined && !validImmersiveZoom(h.immersiveZoom)) ||
         (h.imageBounce !== undefined && typeof h.imageBounce !== 'boolean') ||
+        (h.imageLinkOff !== undefined && typeof h.imageLinkOff !== 'boolean') ||
+        (h.fingerAt !== undefined && (typeof h.fingerAt !== 'object' || h.fingerAt === null || !Number.isFinite(h.fingerAt.x) || !Number.isFinite(h.fingerAt.y) || Math.abs(h.fingerAt.x) > 300 || Math.abs(h.fingerAt.y) > 300)) ||
         (h.imageFrameStyle !== undefined && !IMAGE_FRAME_STYLES.includes(h.imageFrameStyle)) ||
         (h.videoDataUrl !== undefined && (h.videoDataUrl.length > Math.ceil(VIDEO_MAX_BYTES/3)*4+64 || !isSafeVideoData(h.videoDataUrl))) ||
         (h.videoUrl !== undefined && h.videoUrl !== '' && !isSafeMediaUrl(h.videoUrl)) ||
