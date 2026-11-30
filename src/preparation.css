@@ -18,7 +18,7 @@
 .nv-bar-dimensions>.toggle-row{flex-direction:row;align-items:center}
 .nv-bar-dimensions input[type=range]{width:100%;accent-color:#4dd2c3}
 .nv-bar-dimensions small{font-size:11px;line-height:1.5;color:#8daebc}
-.nv-preparation-overlay{position:fixed;inset:0;z-index:450;display:flex;align-items:center;justify-content:center;padding:24px;background:#04121bcb;backdrop-filter:blur(8px)}
+.nv-preparation-overlay{position:fixed;inset:0;z-index:100011;display:flex;align-items:center;justify-content:center;padding:24px;background:#04121bcb;backdrop-filter:blur(8px)}
 .nv-preparation-dialog{width:min(1040px,100%);max-height:calc(100dvh - 48px);display:flex;flex-direction:column;border:1px solid #3a6676;border-radius:18px;background:#0d2533;color:#d5e8ed;box-shadow:0 30px 100px #0008;outline:none;overflow:hidden;text-align:left;font-size:13px;line-height:1.5}
 .nv-preparation-dialog>header{display:flex;justify-content:space-between;align-items:center;padding:20px 26px;border-bottom:1px solid #2e4c5c;background:#112e3d;flex:none}
 .nv-preparation-dialog>header small{font-size:10px;letter-spacing:.17em;color:#65d2c4}
