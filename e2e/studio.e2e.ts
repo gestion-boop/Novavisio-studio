@@ -184,6 +184,12 @@ test('importe, édite et publie une visite que le lecteur peut ouvrir',async({pa
         revision=entry.revision;
       }else json=revision?[{revision}]:[];
     }
+    if(path.endsWith('/nvstudio_add_revision')){
+      const entry=request.postDataJSON();
+      snapshot=entry.p_snapshot;
+      revision=entry.p_revision;
+      json=entry.p_revision;
+    }
     if(path.endsWith('/nvstudio_publish')){
       published=true;
       json={token:shareToken,published_at:publishedAt,revision};
