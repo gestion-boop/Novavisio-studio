@@ -33,7 +33,14 @@ $('iframe.frame').forEach(f=>{const src=f.src||TOUR;f.removeAttribute('src');f.d
 const modal=document.createElement('div');modal.className='ol-modal';modal.hidden=true;modal.innerHTML='<button class="ol-x" aria-label="Fermer la visite">✕</button><iframe title="Visite immersive 360°" allow="fullscreen; autoplay; gyroscope; accelerometer; xr-spatial-tracking" allowfullscreen></iframe>';document.body.append(modal);
 const mf=modal.querySelector('iframe');const close=()=>{modal.hidden=true;mf.removeAttribute('src');document.documentElement.style.overflow=''};
 modal.querySelector('.ol-x').onclick=close;document.addEventListener('keydown',e=>{if(!modal.hidden&&e.key==='Escape')close()});
-const fab=document.createElement('button');fab.className='ol-fab';fab.type='button';fab.innerHTML='<i>360</i>Visite immersive';fab.onclick=()=>{mf.src=TOUR;modal.hidden=false;document.documentElement.style.overflow='hidden'};document.body.append(fab);
+const openTour=()=>{mf.src=TOUR;modal.hidden=false;document.documentElement.style.overflow='hidden'};
+const fab=document.createElement('button');fab.className='ol-fab';fab.type='button';fab.innerHTML='<i>360</i>Visite immersive';fab.onclick=openTour;document.body.append(fab);
+/* bouton « Visite 360° » sur chaque photo d'un bien (hébergements, emplacements, nuits insolites) : le lieu se visite en immersion */
+if(/(insolites|hebergements|emplacements)\.html$/.test(location.pathname)){
+ const scenery=/riviere-aude|minervois\.jpg|camping-olivigne-aude-1|baignade-bize|camping-riviere-amenagee|piscine/;
+ $('main .photo').forEach(ph=>{const im=ph.querySelector('img');if(!im||ph.closest('.band')||ph.closest('a')||scenery.test(im.getAttribute('src')||''))return;
+  const b=document.createElement('button');b.type='button';b.className='ol-v360';b.setAttribute('aria-label','Visiter ce bien en visite immersive 360°');b.innerHTML='<i>360°</i><span>Visite immersive</span>';
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openTour()});ph.append(b)})}
 /* navigation entre les pages : la maquette d'origine n'avait de lien que dans son cadre ; hors cadre, on navigue normalement (avec fondu) */
 if(window.parent===window){$('a[data-page]').forEach(a=>{a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();document.body.classList.add('page-exit');setTimeout(()=>{location.href=a.href},reduced?0:230)}});addEventListener('pageshow',()=>document.body.classList.remove('page-exit'))}
 })();

@@ -117,3 +117,10 @@ footer a:hover{color:var(--gold2)}
 @media(prefers-reduced-motion:reduce){.ol-rays,.ol-tour:before,.ol-play:before,.ol-play:after,.ol-fab i{animation:none!important}.ol-curtain{display:none}}
 
 .header,.header.ol-hide{transform:none!important}
+
+/* bouton « Visite immersive 360° » posé sur la photo d'un bien */
+.ol-v360{position:absolute;left:14px;top:14px;z-index:4;display:inline-flex;align-items:center;gap:9px;padding:7px 14px 7px 8px;border:1px solid var(--gold);background:#142018d9;color:var(--gold2);backdrop-filter:blur(8px);cursor:pointer;font:500 10.5px var(--sans);letter-spacing:.2em;text-transform:uppercase;box-shadow:0 8px 24px #0006;transition:background .3s,color .3s,transform .3s}
+.ol-v360 i{display:grid;place-items:center;min-width:34px;height:34px;padding:0 4px;border-radius:50%;border:1px solid currentColor;font:normal 600 11px var(--sans);letter-spacing:0;animation:olPulse2 2.6s infinite}
+.ol-v360:hover,.ol-v360:focus-visible{background:var(--gold);color:#1b2a1f;transform:translateY(-2px);outline:none}
+.photo:hover .ol-v360{transform:translateY(-1px)}
+@media(max-width:760px){.ol-v360{left:8px;top:8px;padding:5px 10px 5px 5px;font-size:9px;letter-spacing:.14em}.ol-v360 i{min-width:28px;height:28px;font-size:10px}}
