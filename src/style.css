@@ -6564,3 +6564,67 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-media-download:hover:not(:disabled){transform:translateX(-50%) translateY(-2px)}
 .nv-media-download:disabled{opacity:.6;cursor:progress}
 .nv-video-dialog .nv-media-download{bottom:52px}
+
+/* Édition tactile sur téléphone, y compris en paysage. */
+@media (max-width: 600px), (pointer: coarse) and (max-height: 500px) and (max-width: 1000px) {
+  .nv-studio-pro .topbar.nv-topbar-v3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nv-topbar-v3 .nv-v3-left { grid-row: 1; }
+  .nv-topbar-v3 .nv-v3-center { grid-row: 2; justify-self: stretch; }
+  .nv-topbar-v3 .nv-v3-right {
+    grid-row: 3;
+    width: 100%;
+    min-width: 0;
+    justify-self: stretch;
+    overflow-x: auto;
+  }
+  .nv-topbar-v3 .nv-v3-right > button,
+  .nv-topbar-v3 .nv-v3-right .nv-v3-icon-btn {
+    flex-shrink: 0;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .nv-topbar-v3 .nv-v3-undo,
+  .nv-topbar-v3 .nv-v3-redo { display: inline-flex; }
+  .nv-studio-pro.nv-sheet-open .workspace > .right.panel {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    z-index: 100001;
+    box-sizing: border-box;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .nv-studio-pro .right.panel .nv-inspector-resize,
+  .nv-studio-pro .right.panel .nv-inspector-top .nv-wide-toggle { display: none; }
+  .nv-studio-pro .right.panel .nv-inspector-top > button[aria-label="Fermer les réglages"] {
+    position: static;
+    translate: none;
+    margin-left: auto;
+    flex: 0 0 44px;
+    height: 44px;
+  }
+  .nv-studio-pro .right.panel .nv-right-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    flex: none;
+  }
+  .nv-studio-pro .right.panel .nv-right-tabs > button {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+  .nv-studio-pro .right.panel .properties {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nv-studio-pro .right.panel :is(input:not([type]),input[type="text"], input[type="number"], input[type="search"], input[type="url"], input[type="email"],select,textarea),
+  .nv-topbar-v3 .nv-v3-name input {
+    font-size: 16px;
+  }
+}
