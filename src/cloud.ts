@@ -333,8 +333,17 @@ export async function saveToCloud(project:StudioProject,link:CloudLink|null,onPr
   await uploadMedia(snapshot,projectId!,uid,onProgress);
   onProgress('Enregistrement de la révision…');
   const revision=base+1;
-  const {error}=await db.from('nvstudio_revisions').insert({project_id:projectId,revision,name:project.name.slice(0,200)||'Visite',snapshot});
-  if(error){const denied=writeDenied(error);if(denied)throw denied;throw new Error('Révision refusée (rien n’a été écrasé) : '+error.message);}
+  // La révision est enregistrée au nom du PROJET (fonction Cloud) : le propriétaire, un administrateur, une personne qui a le droit de publier
+  // ou le titulaire de la main peuvent la créer. Sans cette fonction (migration pas installée), on retombe sur l'ancien enregistrement direct.
+  let {error}=await db.rpc('nvstudio_add_revision',{p_project:projectId,p_revision:revision,p_name:project.name.slice(0,200)||'Visite',p_snapshot:snapshot});
+  if(error&&/nvstudio_add_revision|Could not find the function|schema cache/i.test(error.message)){
+    ({error}=await db.from('nvstudio_revisions').insert({project_id:projectId,revision,name:project.name.slice(0,200)||'Visite',snapshot}));
+  }
+  if(error){
+    const denied=writeDenied(error);if(denied)throw denied;
+    if(/not_owner/.test(error.message))throw new Error('Tu n’as pas le droit de publier cette visite : demande au propriétaire ou à un administrateur de te donner le droit de publication.');
+    throw new Error('Révision refusée (rien n’a été écrasé) : '+error.message);
+  }
   return {...(link??{}),projectId:projectId!,revision};   // conserve la version de la copie de travail déjà connue
 }
 export async function cloudLatestRevision(projectId:string):Promise<number>{return latestRevision(projectId);}
@@ -500,7 +509,7 @@ export async function loadFromCloud(projectId:string,onProgress:(msg:string)=>vo
 }
 
 /* ---------- Travail à plusieurs (« lien privé ») ---------- */
-export type Member={email:string;created_at:string};
+export type Member={email:string;created_at:string;role?:'admin'|'collaborator';can_publish?:boolean};
 const collabFriendly=(m:string)=>
   /write_control_not_manager/.test(m)?'Seul le propriétaire, ou la personne qui a la main, peut la transmettre.':
   /write_control_conflict/.test(m)?'La main vient de changer ailleurs. Réessaie.':
@@ -511,9 +520,12 @@ const collabFriendly=(m:string)=>
   /nvstudio_add_member|nvstudio_remove_member|nvstudio_members|schema cache|Could not find the function|does not exist/i.test(m)?
     'Le travail à plusieurs n’est pas encore installé : exécute le fichier SQL « 20261110030000_nvstudio_collaboration » dans Supabase.':m;
 export async function listMembers(projectId:string):Promise<Member[]>{
-  const {data,error}=await supabase().from('nvstudio_members').select('email,created_at').eq('project_id',projectId).order('created_at',{ascending:true});
-  if(error)throw new Error(collabFriendly(error.message));
-  return (data??[]) as Member[];
+  let res=await supabase().from('nvstudio_members').select('email,created_at,role,can_publish').eq('project_id',projectId).order('created_at',{ascending:true});
+  if(res.error&&/can_publish|role/.test(res.error.message)){
+    res=await supabase().from('nvstudio_members').select('email,created_at').eq('project_id',projectId).order('created_at',{ascending:true}) as typeof res;
+  }
+  if(res.error)throw new Error(collabFriendly(res.error.message));
+  return (res.data??[]) as Member[];
 }
 export async function addMember(projectId:string,email:string,includeSpaces=true){
   let {error}=await supabase().rpc('nvstudio_invite_member',{p_project:projectId,p_email:email,p_include_spaces:includeSpaces});
@@ -543,6 +555,11 @@ export async function setMemberRole(projectId:string,email:string,role:'admin'|'
   const {data,error}=await supabase().rpc('nvstudio_set_member_role',{p_project:projectId,p_email:email,p_role:role});
   if(error)throw new Error(/Could not find the function|schema cache/i.test(error.message)?'Les rôles ne sont pas encore activés : exécute le fichier SQL « 20261113130000_nvstudio_admin_roles » dans Supabase.':collabFriendly(error.message));
   return data as WriteState;
+}
+/** Droit de publier (mettre à jour les liens publics) pour une personne invitée : réservé au propriétaire et aux administrateurs. */
+export async function setMemberPublish(projectId:string,email:string,canPublish:boolean):Promise<void>{
+  const {error}=await supabase().rpc('nvstudio_set_member_publish',{p_project:projectId,p_email:email,p_can_publish:canPublish});
+  if(error)throw new Error(/Could not find the function|schema cache/i.test(error.message)?'Le droit de publication n’est pas encore activé sur ton Cloud : migration « 20261130100000_nvstudio_publish_rights_project_bound ».':collabFriendly(error.message));
 }
 export type CloudSpace={project_id:string;space_id:string;name:string;panorama_count:number};
 export async function listCloudSpaces():Promise<CloudSpace[]>{

@@ -24,7 +24,9 @@ const probes:Probe[]=[
   {file:'20261119120000_nvstudio_publish_by_write_holder.sql',title:'Publication par le titulaire de la main',why:'Le titulaire de la main peut publier, pas seulement le propriétaire.',
     run:()=>db().rpc('nvstudio_can_publish',{p_project:ZERO})},
   {file:'20261119140000_nvstudio_delete_project.sql',title:'Suppression de projets',why:'Bouton ✕ de « Mes projets Cloud » et suppression des clients.',
-    run:()=>db().rpc('nvstudio_delete_project',{p_project:ZERO})}
+    run:()=>db().rpc('nvstudio_delete_project',{p_project:ZERO})},
+  {file:'20261130100000_nvstudio_publish_rights_project_bound.sql',title:'Droit de publication et liens liés au projet',why:'Donner le droit de publier ; les liens publics appartiennent au projet.',
+    run:()=>db().rpc('nvstudio_add_revision',{p_project:ZERO,p_revision:0,p_name:'x',p_snapshot:{}})}
 ];
 const MISSING=/Could not find the function|schema cache|does not exist|PGRST20[25]/i;
 
@@ -50,7 +52,8 @@ export async function migrationSql(file:string):Promise<string>{
     '20261113120000_nvstudio_notes.sql':()=>import('../supabase/migrations/20261113120000_nvstudio_notes.sql?raw'),
     '20261113130000_nvstudio_admin_roles.sql':()=>import('../supabase/migrations/20261113130000_nvstudio_admin_roles.sql?raw'),
     '20261119120000_nvstudio_publish_by_write_holder.sql':()=>import('../supabase/migrations/20261119120000_nvstudio_publish_by_write_holder.sql?raw'),
-    '20261119140000_nvstudio_delete_project.sql':()=>import('../supabase/migrations/20261119140000_nvstudio_delete_project.sql?raw')
+    '20261119140000_nvstudio_delete_project.sql':()=>import('../supabase/migrations/20261119140000_nvstudio_delete_project.sql?raw'),
+    '20261130100000_nvstudio_publish_rights_project_bound.sql':()=>import('../supabase/migrations/20261130100000_nvstudio_publish_rights_project_bound.sql?raw')
   };
   const load=loaders[file];
   if(!load)throw new Error('Migration inconnue');
