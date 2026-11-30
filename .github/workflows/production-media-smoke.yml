@@ -29,5 +29,10 @@ jobs:
             assert.equal(res.status,status,label);
             console.log('PASS '+label);
           }
+          const oversized=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({padding:'x'.repeat(5000)})});
+          assert.equal(oversized.status,413);
+          const malformed=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'f'.repeat(64),path:'-'.repeat(36)+'/'+path.split('/').slice(1).join('/')})});
+          assert.equal(malformed.status,400);
+          console.log('PASS bounded body and strict UUID');
           console.log('PASS production reader bundle and privacy header');
           JS
