@@ -219,6 +219,20 @@ function Share(){
     void drain(lane);
   },[drain]);
 
+  /** Téléchargement immédiat (3 à la fois) des médias visibles dès l'ouverture : logos, icônes de la barre et des points, photos incrustées. */
+  const warmVisible=useCallback((project:StudioProject,scene:StudioProject['scenes'][number])=>{
+    const refs=[...new Set(visibleMediaOrder(project,scene))].filter(ref=>!loaded.current.has(ref));
+    let next=0;
+    const worker=async()=>{
+      while(alive.current&&next<refs.length){
+        const ref=refs[next++];
+        if(loaded.current.has(ref))continue;
+        await fetchRef(ref);
+      }
+    };
+    for(let i=0;i<Math.min(3,refs.length);i++)void worker();
+  },[fetchRef]);
+
   const ensureScene=useCallback(async(id:string)=>{
     const project=snapshotRef.current;
     const scene=project?.scenes.find(candidate=>candidate.id===id);
@@ -239,7 +253,11 @@ function Share(){
         await Promise.race(pending.current.values());
       }
       if(!alive.current||request!==requestNumber.current)return;
-      ready=await fetchRef(panorama);
+      const download=fetchRef(panorama);
+      // Les logos, pictogrammes de la barre et photos visibles sont petits : on les télécharge EN MÊME TEMPS que le premier panorama
+      // (avant, ils attendaient la fin du panorama, plusieurs Mo, puis arrivaient un par un).
+      if(attempt===0)warmVisible(project,scene);
+      ready=await download;
     }
     if(!alive.current||request!==requestNumber.current)return;
     loadingSelected.current=false;
@@ -256,7 +274,7 @@ function Share(){
     void drain(panoramaLane.current);
     void drain(visibleLane.current);
     void drain(mediaLane.current);
-  },[drain,fetchRef]);
+  },[drain,fetchRef,warmVisible]);
 
   useEffect(()=>{
     alive.current=true;
