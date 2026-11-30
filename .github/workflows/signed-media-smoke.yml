@@ -26,7 +26,8 @@ jobs:
           const headers = {apikey:process.env.TEST_KEY};
           const payload = 'novastudio isolated fixture';
           const upload = await fetch(base+'/storage/v1/object/nvstudio-media/'+path,{method:'POST',headers:{...headers,'Content-Type':'image/jpeg'},body:payload});
-          assert.ok(upload.ok || upload.status===409, 'fixture upload status '+upload.status);
+          const uploadResult = await upload.json().catch(()=>({}));
+          assert.ok(upload.ok || upload.status===409 || (upload.status===400 && /duplicate|already exists/i.test(JSON.stringify(uploadResult))), 'fixture upload status '+upload.status);
           const sign = (token,path) => fetch(base+'/functions/v1/nvstudio-share-media',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({token,path})});
           const direct=await fetch(base+'/storage/v1/object/authenticated/nvstudio-media/'+path,{headers});
           assert.ok(!direct.ok,'direct anonymous download must fail');
