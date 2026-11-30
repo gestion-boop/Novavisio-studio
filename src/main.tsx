@@ -4808,7 +4808,7 @@ function App(){
                       </label>
                       <label className="nv-quick-check"><input type="checkbox" checked={selected.fadeOnClick!==false}
                         onChange={e=>patchPoint({fadeOnClick:e.target.checked})}/> Agrandir en fondu au clic</label>
-                      {!isPopupMedia(selected)&&<ImmersiveZoomSettingsPanel hotspot={selected} onChange={patchPoint} onTest={()=>{setPreview(true);setStatus('Clique sur l’image dans le panorama pour tester le zoom immersif 3D.');}}/>}
+                      {!isPopupMedia(selected)&&<ImmersiveZoomSettingsPanel hotspot={selected} onChange={patchPoint} onApply={(settings,scope)=>{setProject(p=>({...p,scenes:p.scenes.map(sc=>scope==='scene'&&sc.id!==activeId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.type==='image'&&h.mediaDisplay!=='popup'?{...h,immersiveZoom:{...settings}}:h)})}));setStatus(scope==='scene'?'Zoom immersif appliqué aux images du panorama':'Zoom immersif appliqué aux images de la visite');}} onTest={()=>{setPreview(true);setStatus('Clique sur l’image dans le panorama pour tester le zoom immersif 3D.');}}/>}
                        {!isPopupMedia(selected)&&<label className="nv-quick-check"><input type="checkbox" checked={selected.imageBounce!==false}
                         onChange={e=>patchPoint({imageBounce:e.target.checked})}/> Rebond de cette image en aperçu</label>}
                       {!isPopupMedia(selected)&&<label className="nv-quick-check">Signal de clic (cadre doré)
@@ -5432,7 +5432,7 @@ function App(){
                 </label>
                 </>}
                 <label className="toggle-row"><input type="checkbox" checked={selected.fadeOnClick??true} onChange={e=>patchPoint({fadeOnClick:e.target.checked})}/> Agrandir en fondu au clic</label>
-                {!isPopupMedia(selected)&&<ImmersiveZoomSettingsPanel hotspot={selected} onChange={patchPoint} onTest={()=>{setPreview(true);setStatus('Clique sur l’image dans le panorama pour tester le zoom immersif 3D.');}}/>}
+                {!isPopupMedia(selected)&&<ImmersiveZoomSettingsPanel hotspot={selected} onChange={patchPoint} onApply={(settings,scope)=>{setProject(p=>({...p,scenes:p.scenes.map(sc=>scope==='scene'&&sc.id!==activeId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.type==='image'&&h.mediaDisplay!=='popup'?{...h,immersiveZoom:{...settings}}:h)})}));setStatus(scope==='scene'?'Zoom immersif appliqué aux images du panorama':'Zoom immersif appliqué aux images de la visite');}} onTest={()=>{setPreview(true);setStatus('Clique sur l’image dans le panorama pour tester le zoom immersif 3D.');}}/>}
                  {!isPopupMedia(selected)&&<label className="toggle-row"><input type="checkbox" checked={selected.imageBounce!==false} onChange={e=>patchPoint({imageBounce:e.target.checked})}/> Rebond de cette image en aperçu</label>}
                 {!isPopupMedia(selected)&&<button className="style-reset" type="button" onClick={()=>patchPoint({frameCorners:defaultFrameCorners(),frameSphericalCorners:undefined})}>Réinitialiser les 4 coins</button>}
                 </div></details>
