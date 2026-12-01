@@ -174,7 +174,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     instance.addEventListener('before-render',()=>{
       if(loadedScene.current!==handlers.current.scene.id||transition.current?.pending)return;
       const ids=frameIdsOf(handlers.current.scene.hotspots);
-      if(ids.length)straightenFrames(plugin,ids);
+      if(ids.length)straightenFrames(plugin,ids,handlers.current.scene.hotspots);
     });
     plugin.addEventListener('select-marker',({marker})=>{
       const a=handlers.current;

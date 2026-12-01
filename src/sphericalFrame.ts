@@ -141,11 +141,12 @@ export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plug
  * distance de chaque sommet pour que le cadre soit un parallélogramme plan : l'image est alors en perspective exacte, sans cisaillement.
  * Le rapport largeur / hauteur réel sert aussi à ne rogner l'image que si son format diffère vraiment de celui du cadre.
  */
-export function straightenFrames(plugin:MarkersPlugin,ids:string[]){
+export function straightenFrames(plugin:MarkersPlugin,ids:string[],hotspots:Hotspot[]=[]){
+  const modes=new Map(hotspots.filter(h=>h.type==='video').map(h=>[h.id,h.videoFrameFit??'cover']));
   for(const id of ids){
     let marker:unknown;
     try{marker=plugin.getMarker(id);}catch{continue;}
-    const mesh=(marker as {threeMesh?:{geometry:{getAttribute:(n:string)=>{count:number;needsUpdate:boolean;setXYZ:(i:number,x:number,y:number,z:number)=>void;getX:(i:number)=>number;getY:(i:number)=>number;getZ:(i:number)=>number}|undefined;boundingSphere:unknown;boundingBox:unknown};material:{map?:{image?:{videoWidth?:number;videoHeight?:number;naturalWidth?:number;naturalHeight?:number;width?:number;height?:number}};repeat?:{set:(x:number,y:number)=>void};offset?:{set:(x:number,y:number)=>void}}}}).threeMesh;
+    const mesh=(marker as {threeMesh?:{geometry:{getAttribute:(n:string)=>{count:number;needsUpdate:boolean;setXYZ:(i:number,x:number,y:number,z:number)=>void;getX:(i:number)=>number;getY:(i:number)=>number;getZ:(i:number)=>number}|undefined;boundingSphere:unknown;boundingBox:unknown};material:{fragmentShader?:string;needsUpdate?:boolean;map?:{image?:{videoWidth?:number;videoHeight?:number;naturalWidth?:number;naturalHeight?:number;width?:number;height?:number}};repeat?:{set:(x:number,y:number)=>void};offset?:{set:(x:number,y:number)=>void}}}}).threeMesh;
     const pos=mesh?.geometry.getAttribute('position');
     if(!mesh||!pos||pos.count<4)continue;
     // Ordre des sommets du maillage : 0 = haut-gauche, 1 = haut-droit, 2 = bas-gauche, 3 = bas-droit
@@ -172,9 +173,22 @@ export function straightenFrames(plugin:MarkersPlugin,ids:string[]){
     const iw=img?.videoWidth||img?.naturalWidth||img?.width||0,ih=img?.videoHeight||img?.naturalHeight||img?.height||0;
     if(iw&&ih&&mesh.material.repeat&&mesh.material.offset){
       const imageRatio=iw/ih;
+      const isOcclusion=id.endsWith(':occ');
+      const mode=isOcclusion?'stretch':modes.get(id)??'cover';
       let rx=1,ry=1;
-      if(layerRatio<imageRatio)rx=layerRatio/imageRatio;else ry=imageRatio/layerRatio;
-      mesh.material.repeat.set(rx,ry);mesh.material.offset.set((1-rx)/2,(1-ry)/2);
+      if(Number.isFinite(layerRatio)&&layerRatio>1e-8){
+        if(mode==='cover'){if(layerRatio<imageRatio)rx=layerRatio/imageRatio;else ry=imageRatio/layerRatio;}
+        else if(mode==='contain'){if(layerRatio<imageRatio)ry=imageRatio/layerRatio;else rx=layerRatio/imageRatio;}
+      }
+      // PSV 5.15.1 uses ChromaKeyMaterial shader uniforms, not Texture.repeat.
+      // UVs outside the image are black in contain mode; preserve opacity/chroma key elsewhere.
+      const material=mesh.material;
+      if(mode==='contain'&&material.fragmentShader&&!material.fragmentShader.includes('NV_CONTAIN_BARS')){
+        const original=material.fragmentShader;
+        const updated=original.replace('gl_FragColor = texture2D(map, vUv);','// NV_CONTAIN_BARS\\n    if (vUv.x < 0.0 || vUv.x > 1.0 || vUv.y < 0.0 || vUv.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, alpha); return; }\\n    gl_FragColor = texture2D(map, vUv);');
+        if(updated!==original){material.fragmentShader=updated;material.needsUpdate=true;}
+      }
+      material.repeat!.set(rx,ry);material.offset!.set((1-rx)/2,(1-ry)/2);
     }
   }
 }

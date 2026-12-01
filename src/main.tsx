@@ -4853,6 +4853,7 @@ function App(){
                           void addVideo(e.target.files?.[0]);e.currentTarget.value='';
                         }}/>
                       </label>
+                      {!isPopupMedia(selected)&&<label>Format de la vidéo incrustée<select value={selected.videoFrameFit??'cover'} onChange={e=>patchPoint({videoFrameFit:e.target.value as 'cover'|'contain'|'stretch'})}><option value="cover">Remplir sans déformer (par défaut)</option><option value="contain">Respecter le format original (bandes noires)</option><option value="stretch">Étirer aux quatre coins</option></select><small>Les quatre coins et le contour de découpe restent inchangés.</small></label>}
                       {!isPopupMedia(selected)&&<label className="nv-quick-check"><input type="checkbox" checked={selected.videoAutoplay!==false}
                         onChange={e=>patchPoint({videoAutoplay:e.target.checked})}/> Lecture automatique</label>}
                       <label className="nv-quick-check"><input type="checkbox" checked={selected.videoLoop!==false}
@@ -5483,6 +5484,7 @@ function App(){
                   <input type="range" min="60" max="700" step="10" value={selected.frameHeight??200} onChange={e=>patchPoint({frameHeight:Number(e.target.value)})}/>
                 </label>
                 </>}
+                {!isPopupMedia(selected)&&<label>Format de la vidéo incrustée<select value={selected.videoFrameFit??'cover'} onChange={e=>patchPoint({videoFrameFit:e.target.value as 'cover'|'contain'|'stretch'})}><option value="cover">Remplir sans déformer (par défaut)</option><option value="contain">Respecter le format original (bandes noires)</option><option value="stretch">Étirer aux quatre coins</option></select><small>Les quatre coins et le contour de découpe restent inchangés.</small></label>}
                 {!isPopupMedia(selected)&&<label className="toggle-row"><input type="checkbox" checked={selected.videoAutoplay!==false} onChange={e=>patchPoint({videoAutoplay:e.target.checked})}/> Démarrer automatiquement (muet)</label>}
                 <label className="toggle-row"><input type="checkbox" checked={selected.videoLoop!==false} onChange={e=>patchPoint({videoLoop:e.target.checked})}/> Répéter la vidéo en boucle</label>
                 <ImageLinkSettings hotspot={selected} onChange={patchPoint}/>
