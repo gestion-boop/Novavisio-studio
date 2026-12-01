@@ -6628,3 +6628,9 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
     font-size: 16px;
   }
 }
+
+/* Embedded websites: maximize usable reading area without changing other dialogs. */
+.embed-overlay:has(>.embed-shell){padding:8px}
+.embed-overlay>.embed-shell{width:100%;height:100%;max-width:none;max-height:none;min-height:0}
+.embed-overlay:has(>.embed-shell.is-full){padding:0}
+@media(max-width:700px){.embed-overlay:has(>.embed-shell){padding:0}.embed-overlay>.embed-shell{border-radius:0}}
