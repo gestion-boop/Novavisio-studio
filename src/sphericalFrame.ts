@@ -129,7 +129,7 @@ export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plug
     }
     return [{id:h.id+':halo',position:{yaw:ref+cy,pitch:Math.min(cp,c[2].pitch+.012)},size:{width:30,height:32},anchor:'top center',className:'nv-poster-finger-marker',html:fingerHtml(effect,h.id)}];
   }
-  if(effect)return [{id:h.id+':halo',polygon,className:'nv-fx-frame nv-fx-frame-'+effect.kind,svgStyle:{...effectVars(effect,h.id),fill:'none',stroke:effect.color,strokeWidth:(1+effect.intensity*.04)+'px',strokeOpacity:String(effect.intensity/100)}}];
+  if(effect)return [{id:h.id+':halo',polygon,className:'nv-fx-frame nv-fx-frame-'+effect.kind,data:{cssVars:effectVars(effect,h.id)},svgStyle:{fill:'none',stroke:effect.color,strokeWidth:(1+effect.intensity*.04)+'px',strokeOpacity:String(effect.intensity/100)}}];
   return [{id:h.id+':halo',polygon,className:'nv-frame-halo nv-frame-halo-'+style,svgStyle:{fill:'none',stroke:style==='gold'?'rgba(215,177,102,.9)':'rgba(230,245,255,.85)',strokeWidth:style==='gold'?'1.5px':'2px'}}];
 }
 

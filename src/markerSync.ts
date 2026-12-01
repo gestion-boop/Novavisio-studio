@@ -24,11 +24,27 @@ const sameValue=(a:unknown,b:unknown):boolean=>{
 /** Un point sans aucun contenu (icône vide, image absente…) fait échouer toute la visite : on l'écarte plutôt que de tout bloquer. */
 const CONTENT_KEYS=['image','html','element','imageLayer','videoLayer','elementLayer','polygon','polygonPixels','polyline','polylinePixels','square','rect','circle','ellipse','path'];
 export const hasMarkerContent=(m:MarkerConfig)=>CONTENT_KEYS.some(k=>!!(m as unknown as Record<string,unknown>)[k]);
+/**
+ * Variables CSS d'un effet (--nv-fx-*) : elles ne peuvent PAS passer par `svgStyle`, car la bibliothèque les écrit avec
+ * setAttributeNS('--nv-fx-…'), nom d'attribut invalide que Safari (iPhone) refuse en plantant toute la visite.
+ * On les pose ici, comme propriétés de style de l'élément du marqueur.
+ */
+function applyCssVars(plugin:MarkersPlugin,configs:MarkerConfig[]){
+  for(const config of configs){
+    const vars=(config.data as {cssVars?:Record<string,string>}|undefined)?.cssVars;
+    if(!vars)continue;
+    try{
+      const el=plugin.getMarker(config.id).domElement as HTMLElement|SVGElement;
+      for(const [key,value] of Object.entries(vars))el.style.setProperty(key,value);
+    }catch{/* marqueur absent : rien à styler */}
+  }
+}
 export function resetMarkers(viewer:Viewer,all:MarkerConfig[]){
   const next=all.filter(hasMarkerContent);
   const plugin=viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
   plugin.setMarkers(next);
   applied.set(plugin,new Map(next.map(m=>[m.id,m])));
+  applyCssVars(plugin,next);
 }
 
 export function syncMarkers(viewer:Viewer,all:MarkerConfig[]){
@@ -72,6 +88,7 @@ export function syncMarkers(viewer:Viewer,all:MarkerConfig[]){
     }
     previous.set(config.id,config);
   }
+  applyCssVars(plugin,next);
   plugin.renderMarkers();
   // renderMarkers() only refreshes the DOM overlay: WebGL layers (photo / video frames) need an explicit repaint.
   viewer.needsUpdate();
