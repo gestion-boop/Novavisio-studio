@@ -5270,7 +5270,8 @@ function App(){
             onClick={()=>{
               setPickedSceneId(s.id);
               // Hors mode Auto : un clic ouvre une fenêtre pour tourner dans le panorama à 360° avant de décider (ouvrir ou supprimer).
-              if(!preview&&!autoNavigation){selectScene(s.id);setPanoNightPreview(false);return;}if(!preview){setPanoModalId(s.id);return;}
+              // Un clic sélectionne le panorama ET ouvre la fenêtre qui permet de changer son nom (aperçu 360°, nom, superficie).
+              if(!preview&&!autoNavigation){selectScene(s.id);setPanoNightPreview(false);setPanoModalId(s.id);return;}if(!preview){setPanoModalId(s.id);return;}
               selectScene(s.id);
               if(!autoNavigation){returnTo.current=null;setRightHidden(true);} // on va simplement au panorama choisi
               setMode(autoNavigation&&!preview?'navigation':null);
