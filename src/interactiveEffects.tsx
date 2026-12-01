@@ -1,5 +1,5 @@
 import {useState,type CSSProperties} from 'react';
-import {DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,type Hotspot,type InteractiveEffect} from './storage';
+import {frameSignalFor,DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,type Hotspot,type InteractiveEffect} from './storage';
 import './interactiveEffects.css';
 const labels={none:'Aucun effet',bounce:'Rebond lent',pulse:'Respiration',halo:'Halo lumineux',shine:'Reflet lumineux',outline:'Contour pulsé',dot:'Doigt animé (affiches) / indicateur'} as const;
 export function effectVars(e:InteractiveEffect,id=''):Record<string,string>{
@@ -19,12 +19,13 @@ export function effectHtml(h:Hotspot,content:string):string{
 }
 export function InteractiveEffectsPanel({point,onChange,onApplyAll,onPatchPoint}:{point:Hotspot;onChange:(e:InteractiveEffect|undefined)=>void;onApplyAll:(e:InteractiveEffect)=>void;onPatchPoint?:(patch:Partial<Hotspot>)=>void}){
   const [all,setAll]=useState(false);
-  const e=validInteractiveEffect(point.interactiveEffect)?point.interactiveEffect:DEFAULT_INTERACTIVE_EFFECT;
+  const quiet=point.type==='video'&&point.mediaDisplay!=='popup'&&frameSignalFor(point)==='none';
+  const e=validInteractiveEffect(point.interactiveEffect)?point.interactiveEffect:quiet?{...DEFAULT_INTERACTIVE_EFFECT,kind:'none' as const}:DEFAULT_INTERACTIVE_EFFECT;
   const patch=(p:Partial<InteractiveEffect>)=>onChange({...e,...p});
   const fixed=(point.type==='image'||point.type==='video')&&point.mediaDisplay!=='popup';
   const finger=fixed&&e.kind==='dot'; // doigt animé : photos ET vidéos incrustées
   return <div className="nv-fx-settings">
-    <label>Animation<select value={point.interactiveEffect?.kind??'legacy'} onChange={ev=>{const kind=ev.target.value;if(kind==='legacy')onChange(undefined);else patch({kind:kind as InteractiveEffect['kind']});}}><option value="legacy">Réglage historique</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <label>Animation<select value={point.interactiveEffect?.kind??(quiet?'none':'legacy')} onChange={ev=>{const kind=ev.target.value;if(kind==='legacy')onChange(undefined);else patch({kind:kind as InteractiveEffect['kind']});}}><option value="legacy">Réglage historique</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     {finger?<div className="nv-fx-demo nv-finger-demo" dangerouslySetInnerHTML={{__html:fingerHtml(e,point.id)}}/>:<div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?(point.type==='video'?'VIDÉO':'PHOTO'):point.sphere?'360°':'ⓘ'}</span></span></div>}
     <small>{fixed||point.sphere?'Aperçu du signal : ancrage 360° fixe.':'Aperçu de l’animation de l’icône.'}</small>
     <label>Durée : {e.duration} s<input type="range" min={1} max={10} step={.5} value={e.duration} onChange={ev=>patch({duration:Number(ev.target.value)})}/></label>

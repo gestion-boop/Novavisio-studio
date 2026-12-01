@@ -1,3 +1,4 @@
+import {frameSignalFor} from './storage';
 import {effectVars,fingerHtml} from './interactiveEffects';
 import {Vector3} from 'three';
 import type {MarkersPlugin} from '@photo-sphere-viewer/markers-plugin';
@@ -113,13 +114,13 @@ export function haloMarkers(h:Hotspot):import('@photo-sphere-viewer/markers-plug
   const clickable=h.type==='video'?(h.videoOpenFullscreen!==false||(!!h.url&&h.imageLinkOff!==true)):true;
   const effect=validInteractiveEffect(h.interactiveEffect)?h.interactiveEffect:undefined;
   if(!media||!isFrame(h)||!clickable)return [];
-  if(effect?(effect.kind==='none'||!effect.intensity):(h.frameHalo===false||h.frameSignalStyle==='none'))return [];
+  if(effect?(effect.kind==='none'||!effect.intensity):(frameSignalFor(h)==='none'))return [];
   const c=frameWorldCorners(h);
   const wrap=(a:number)=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
   const ref=c[0].yaw,rel=c.map(p=>({yaw:wrap(p.yaw-ref),pitch:p.pitch}));
   const cy=rel.reduce((a,p)=>a+p.yaw,0)/4,cp=rel.reduce((a,p)=>a+p.pitch,0)/4,k=1.07,lim=Math.PI/2-0.005;
   const polygon=rel.map(p=>[ref+cy+(p.yaw-cy)*k,Math.max(-lim,Math.min(lim,cp+(p.pitch-cp)*k))] as [number,number]);
-  const style=h.frameSignalStyle??'gold';
+  const style=frameSignalFor(h);
   if((h.type==='image'||h.type==='video')&&effect?.kind==='dot'){
     // Position choisie (fingerAt, en % du cadre) : interpolation entre les 4 coins ; sinon sous la photo, au centre.
     if(h.fingerAt){

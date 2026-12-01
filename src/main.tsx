@@ -1,3 +1,4 @@
+import {frameSignalFor} from './storage';
 import {ImmersiveZoom,ImmersiveZoomSettingsPanel} from './immersiveZoom';
 import {SettingsHub} from './SettingsHub';
 import {InteractiveEffectsPanel} from './interactiveEffects';
@@ -2653,10 +2654,17 @@ function App(){
     patchScene(sc=>({...sc,arrivalYaw:view.yaw,arrivalPitch:view.pitch,arrivalZoom:view.zoom,arrivalZoomModel:'wide'}));
     setStatus('Vue d’arrivée définie pour '+active.name+' · Enregistre le projet avec la disquette.');
   }
+  // Deleting an item is not a request to open the panorama settings sheet.
+  function dismissDeletedPoint(id:string){
+    if(selectedId!==id)return;
+    setRightHidden(true);setSelectedId('');setPointDetail(null);setMaskDraw(null);
+    setDestinationEditId(null);setClassicDestinationOpen(false);setNavigationPickerOpen(false);
+    setFullscreenToolsOpen(false);setMode(null);
+  }
   function removeAutoNavigationArrow(id:string){
     if(!active||!active.hotspots.some(h=>h.id===id))return;
     patchScene(sc=>({...sc,hotspots:sc.hotspots.filter(h=>h.id!==id)}));
-    setSelectedId('');setDestinationEditId(null);setMode(null);
+    dismissDeletedPoint(id);
     setStatus('Élément supprimé du panorama · Enregistre avec la disquette.');
   }
   function moveHotspot(id:string,yaw:number,pitch:number){
@@ -3526,7 +3534,7 @@ function App(){
     const sceneId=active.id;
     if(!await confirmAsk('Supprimer le point « '+(h.title||'Sans titre')+' » ?'))return;
     setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===sceneId?{...sc,hotspots:sc.hotspots.filter(x=>x.id!==h.id)}:sc)}));
-    setSelectedId(id=>id===h.id?'':id);setStatus('Point supprimé');
+    dismissDeletedPoint(h.id);setStatus('Point supprimé');
   }
   function patchPoint(update:Partial<Hotspot>){
     patchScene(s=>({...s,hotspots:s.hotspots.map(h=>h.id===selectedId?{...h,...update}:h)}));
@@ -4817,7 +4825,7 @@ function App(){
                        {!isPopupMedia(selected)&&<label className="nv-quick-check"><input type="checkbox" checked={selected.imageBounce!==false}
                         onChange={e=>patchPoint({imageBounce:e.target.checked})}/> Rebond de cette image en aperçu</label>}
                       {!isPopupMedia(selected)&&<label className="nv-quick-check">Signal de clic (cadre doré)
-                        <select value={selected.frameHalo===false?'none':(selected.frameSignalStyle??'gold')} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none'})}>
+                        <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
                           <option value="gold">Contour doré fin</option>
                           <option value="soft">Halo discret</option>
                           <option value="pulse">Pulsation légère</option>
@@ -4854,7 +4862,7 @@ function App(){
                         onChange={e=>patchPoint({videoOpenFullscreen:e.target.checked})}/> Agrandir au clic</label>}
                       <label className="nv-quick-check"><input type="checkbox" checked={selected.videoMasterSound!==false} onChange={e=>patchPoint({videoMasterSound:e.target.checked})}/> 🔊 Son de la télé prioritaire (la musique s'efface)</label>
                       {!isPopupMedia(selected)&&<label className="nv-quick-check">Signal de clic
-                        <select value={selected.frameHalo===false?'none':(selected.frameSignalStyle??'gold')} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none'})}>
+                        <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
                           <option value="gold">Contour doré fin</option>
                           <option value="soft">Halo discret</option>
                           <option value="pulse">Pulsation légère</option>
@@ -4897,7 +4905,7 @@ function App(){
                     <button type="button" className="nv-quick-delete" onClick={async ()=>{
                       if(!await confirmAsk('Supprimer ce point ?'))return;
                       patchScene(sc=>({...sc,hotspots:sc.hotspots.filter(h=>h.id!==selectedId)}));
-                      setSelectedId('');
+                      dismissDeletedPoint(selectedId);
                     }}><Trash2 size={14}/> Supprimer ce point</button>
                   </div>:<p className="nv-quick-hint">Sélectionne un point dans la liste ou clique sur son icône dans le panorama pour modifier ses paramètres et ses PNG.</p>}
                   <div className="nv-fullscreen-gallery-arrival nv-quick-arrival">
@@ -5421,7 +5429,7 @@ function App(){
                 {isPopupMedia(selected)&&applyAllButton()}
                 <PhotoFramePicker value={selected.imageFrameStyle} onChange={imageFrameStyle=>patchPoint({imageFrameStyle})}/>
                 {!isPopupMedia(selected)&&<label className="toggle-row">Signal visuel de l’image (cadre doré)
-                  <select value={selected.frameHalo===false?'none':(selected.frameSignalStyle??'gold')} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none'})}>
+                  <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
                     <option value="gold">Fin contour doré (conseillé)</option>
                     <option value="soft">Halo très discret</option>
                     <option value="pulse">Légère pulsation</option>
@@ -5481,7 +5489,7 @@ function App(){
                 {!isPopupMedia(selected)&&<label className="toggle-row"><input type="checkbox" checked={selected.videoOpenFullscreen!==false} onChange={e=>patchPoint({videoOpenFullscreen:e.target.checked})}/> Agrandir au clic avec le son</label>}
                 <label className="toggle-row"><input type="checkbox" checked={selected.videoMasterSound!==false} onChange={e=>patchPoint({videoMasterSound:e.target.checked})}/> 🔊 Son de la télé prioritaire : la musique de fond s’efface en fondu pendant la vidéo agrandie, puis revient vite à son niveau</label>
                 {!isPopupMedia(selected)&&<label className="toggle-row">Signal visuel de la vidéo / image
-                  <select value={selected.frameHalo===false?'none':(selected.frameSignalStyle??'gold')} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none'})}>
+                  <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
                     <option value="gold">Fin contour doré (conseillé)</option>
                     <option value="soft">Halo très discret</option>
                     <option value="pulse">Légère pulsation</option>
