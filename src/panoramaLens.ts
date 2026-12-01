@@ -29,3 +29,17 @@ export function panoramaArrivalZoom(arrival:ArrivalZoom):number{
     :arrival.arrivalZoom-LEGACY_ZOOM_OFFSET;
   return Math.max(0,Math.min(100,value));
 }
+
+/**
+ * Une flèche impose-t-elle sa propre vue d'arrivée ?
+ *  - réglée à la main (arrivalCustom === true) : oui ;
+ *  - explicitement « vue du panorama » (arrivalCustom === false) : non ;
+ *  - ancienne flèche ou flèche dont la destination a été choisie dans la galerie (arrivalCustom absent) : oui tant que le panorama de
+ *    destination n'a pas sa propre vue enregistrée. Avant, la vue choisie à la création était ignorée et la visite repartait de la vue initiale.
+ */
+export function arrowImposesArrival(arrow:{arrivalYaw?:number;arrivalCustom?:boolean}|null|undefined,destination?:{arrivalYaw?:number}|null):boolean{
+  if(!arrow||arrow.arrivalYaw===undefined)return false;
+  if(arrow.arrivalCustom===true)return true;
+  if(arrow.arrivalCustom===false)return false;
+  return destination?.arrivalYaw===undefined;
+}

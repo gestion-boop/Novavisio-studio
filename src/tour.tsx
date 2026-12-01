@@ -16,7 +16,7 @@ import {framedPhotoSource} from './photoFrame';
 import {useEffect,useRef,useState,type CSSProperties,useCallback} from 'react';
 import {ui,pick} from './i18n';
 import {Viewer} from '@photo-sphere-viewer/core';
-import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom} from './panoramaLens';
+import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
 import {MarkersPlugin,type MarkerConfig} from '@photo-sphere-viewer/markers-plugin';
 import {frameWorldCorners,haloMarkers,straightenFrames,frameIdsOf,visibleVideoFrames} from './sphericalFrame';
 import {syncMarkers,resetMarkers} from './markerSync';
@@ -448,7 +448,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const nightActive=nightSceneId===current.id&&!!nightTexture;
   const panoNightTexture=panoScene?.nightDataUrl??project.scenes.find(sc=>sc.id===panoScene?.nightSourceSceneId)?.dataUrl;
   const move=(id:string,via?:Hotspot)=>{if(project.scenes.some(s=>s.id===id)){onNeedScene?.(id);
-    setArrival(via&&via.arrivalCustom&&via.arrivalYaw!==undefined?{sceneId:id,yaw:via.arrivalYaw,pitch:via.arrivalPitch??0,zoom:panoramaArrivalZoom(via)}:null);
+    setArrival(via&&via.arrivalYaw!==undefined&&arrowImposesArrival(via,project.scenes.find(s=>s.id===id))?{sceneId:id,yaw:via.arrivalYaw,pitch:via.arrivalPitch??0,zoom:panoramaArrivalZoom(via)}:null);
     setSceneId(id);setModal(null);setPhoto(null);setVideo(null);}};
   /** Adresse d'une page intégrée (mini-site .vercel.app) avec la langue du visiteur au moment présent :
    *  si le visiteur change de langue pendant que la fenêtre est ouverte, la page se recharge dans la nouvelle langue. */

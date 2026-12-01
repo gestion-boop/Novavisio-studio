@@ -386,3 +386,14 @@
 .nv-minimap-eye{order:1!important;position:relative}
 .nv-minimap-body{order:2!important}
 .nv-minimap.is-hidden .nv-minimap-eye::after{content:"";position:absolute;left:50%;top:50%;width:64%;height:3px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%) rotate(-45deg);box-shadow:0 0 0 2px var(--nv-button-bg,#241d1f);pointer-events:none}
+
+/* Mini-plan agrandi : les numéros gardent leur taille grâce à la propriété `scale`. Combinée à transform:translate(-50%,-50%),
+   elle décalait les numéros vers le bas et la droite dès que le plan est agrandi (la translation était multipliée par l'échelle).
+   Le centrage passe donc par la propriété `translate` (appliquée AVANT l'échelle) : le centre du numéro reste exactement
+   sur l'emplacement choisi dans l'éditeur de plan, quelle que soit la taille du plan. */
+.nv-minimap .nv-plan-image>button.nv-plan-point,
+.nv-minimap .nv-plan-image>button.nv-plan-point:hover,
+.nv-minimap .nv-plan-image>button.nv-plan-point:active,
+.nv-minimap .nv-plan-image>button.nv-plan-point.is-current{translate:-50% -50%;transform:none!important}
+.nv-minimap .nv-plan-image>button.nv-plan-point:hover{scale:calc(var(--mm-pt,1) * 1.08)}
+.nv-minimap .nv-plan-image>button.nv-plan-point:active{scale:calc(var(--mm-pt,1) * .96)}

@@ -86,7 +86,7 @@ import {ui,pick} from './i18n';
 import {TranslationInputs} from './TranslationFields';
 import {SunFlareEditor} from './SunFlareEditor';
 const SunGlyph=({size=24}:{size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
-import {panoramaArrivalZoom} from './panoramaLens';
+import {panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
 const CloudPanel=lazyNamed(()=>import('./CloudPanel'),'CloudPanel');
 import {ClientPanel,type ClientLink} from './ClientPanel';
 const ClientsDirectory=lazyNamed(()=>import('./ClientsDirectory'),'ClientsDirectory');
@@ -2536,7 +2536,7 @@ function App(){
     if(!destination||!project.scenes.some(sc=>sc.id===destination&&!sc.excluded))return;
     if(space)setActiveSpaceId(space.id);
     else if(!visibleIds.has(destination))setActiveSpaceId(null);
-    nextArrivalRef.current=h.arrivalCustom&&h.arrivalYaw!==undefined?{sceneId:destination,yaw:h.arrivalYaw,pitch:h.arrivalPitch??0,zoom:panoramaArrivalZoom(h)}:null;
+    nextArrivalRef.current=h.arrivalYaw!==undefined&&arrowImposesArrival(h,project.scenes.find(sc=>sc.id===destination))?{sceneId:destination,yaw:h.arrivalYaw,pitch:h.arrivalPitch??0,zoom:panoramaArrivalZoom(h)}:null;
     setArrivedVia({sceneId:destination,hotspotId:h.id,fromSceneId});
     setActiveId(destination);setSelectedId('');setMode(null);
   }
@@ -3541,7 +3541,9 @@ function App(){
         {...h,target:targetId,targetSpaceId:spaceId,arrivalYaw:galleryOrientationRef.current[targetId]?.yaw??(h.target===targetId?h.arrivalYaw:undefined),
           arrivalPitch:galleryOrientationRef.current[targetId]?.pitch??(h.target===targetId?h.arrivalPitch:undefined),
           arrivalZoom:galleryOrientationRef.current[targetId]?.zoom??(h.target===targetId?h.arrivalZoom:undefined),
-          arrivalZoomModel:'wide' as const}:h)}:sc)}));
+          arrivalZoomModel:'wide' as const,
+          // La vue choisie dans l'aperçu de la destination est bien la vue d'arrivée de CETTE flèche.
+          ...(galleryOrientationRef.current[targetId]?{arrivalCustom:true}:{})}:h)}:sc)}));
     setNavigationPickerOpen(false);
     setClassicDestinationOpen(false);
     setNavigationPickerHover(null);
