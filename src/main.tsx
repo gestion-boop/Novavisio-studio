@@ -2654,10 +2654,17 @@ function App(){
     patchScene(sc=>({...sc,arrivalYaw:view.yaw,arrivalPitch:view.pitch,arrivalZoom:view.zoom,arrivalZoomModel:'wide'}));
     setStatus('Vue d’arrivée définie pour '+active.name+' · Enregistre le projet avec la disquette.');
   }
+  // Deleting an item is not a request to open the panorama settings sheet.
+  function dismissDeletedPoint(id:string){
+    if(selectedId!==id)return;
+    setRightHidden(true);setSelectedId('');setPointDetail(null);setMaskDraw(null);
+    setDestinationEditId(null);setClassicDestinationOpen(false);setNavigationPickerOpen(false);
+    setFullscreenToolsOpen(false);setMode(null);
+  }
   function removeAutoNavigationArrow(id:string){
     if(!active||!active.hotspots.some(h=>h.id===id))return;
     patchScene(sc=>({...sc,hotspots:sc.hotspots.filter(h=>h.id!==id)}));
-    setSelectedId('');setDestinationEditId(null);setMode(null);
+    dismissDeletedPoint(id);
     setStatus('Élément supprimé du panorama · Enregistre avec la disquette.');
   }
   function moveHotspot(id:string,yaw:number,pitch:number){
@@ -3527,7 +3534,7 @@ function App(){
     const sceneId=active.id;
     if(!await confirmAsk('Supprimer le point « '+(h.title||'Sans titre')+' » ?'))return;
     setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===sceneId?{...sc,hotspots:sc.hotspots.filter(x=>x.id!==h.id)}:sc)}));
-    setSelectedId(id=>id===h.id?'':id);setStatus('Point supprimé');
+    dismissDeletedPoint(h.id);setStatus('Point supprimé');
   }
   function patchPoint(update:Partial<Hotspot>){
     patchScene(s=>({...s,hotspots:s.hotspots.map(h=>h.id===selectedId?{...h,...update}:h)}));
@@ -4898,7 +4905,7 @@ function App(){
                     <button type="button" className="nv-quick-delete" onClick={async ()=>{
                       if(!await confirmAsk('Supprimer ce point ?'))return;
                       patchScene(sc=>({...sc,hotspots:sc.hotspots.filter(h=>h.id!==selectedId)}));
-                      setSelectedId('');
+                      dismissDeletedPoint(selectedId);
                     }}><Trash2 size={14}/> Supprimer ce point</button>
                   </div>:<p className="nv-quick-hint">Sélectionne un point dans la liste ou clique sur son icône dans le panorama pour modifier ses paramètres et ses PNG.</p>}
                   <div className="nv-fullscreen-gallery-arrival nv-quick-arrival">
