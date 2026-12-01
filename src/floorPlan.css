@@ -413,3 +413,14 @@
 .nv-minimap.is-zoomed .nv-plan-view,.nv-minimap.is-zoomed .nv-plan-image{background:#fff!important}
 .nv-minimap.is-zoomed .nv-plan-image>img{opacity:1}
 .nv-minimap.is-zoomed .nv-minimap-corner{opacity:1}
+
+/* Light gray reading surface behind the expanded map, scoped to the panorama. */
+.nv-minimap-backdrop{position:absolute;inset:0;z-index:23;background:#eeeeef;pointer-events:none;animation:nv-map-backdrop-in .22s ease-out}
+@keyframes nv-map-backdrop-in{from{opacity:0}to{opacity:1}}
+.nv-minimap.is-zoomed .nv-minimap-body{background:#e5e6e8!important;border-color:#cdd0d3!important;box-shadow:0 10px 28px #0002}
+.nv-minimap.is-zoomed .nv-plan-view,.nv-minimap.is-zoomed .nv-plan-image{background:white!important}
+.nv-plan-overlay:has(>.nv-plan-dialog-immersive){background:#eeeeef!important;backdrop-filter:none}
+.nv-plan-dialog.nv-plan-dialog-immersive{width:calc(100% - 8px);height:calc(100% - 8px);max-width:none;max-height:none;background:#eeeeef!important;border-color:#d4d5d8!important}
+.nv-plan-dialog-immersive .nv-plan-immersive-stage,.nv-plan-dialog-immersive .nv-plan-view{background:#eeeeef!important}
+.nv-plan-dialog-immersive .nv-plan-image{background:white}
+@media(prefers-reduced-motion:reduce){.nv-minimap-backdrop{animation:none}}

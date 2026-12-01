@@ -165,10 +165,10 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
     const left=frame?.left??0;
     const bottom=Math.min(frame?.bottom??window.innerHeight,window.innerHeight);
     const mobile=width<=700;
-    const controlsReserve=mobile?100:116;
-    const availableWidth=Math.min(width*(mobile?.90:.52),rect.right-left-12);
+    const controlsReserve=mobile?86:100;
+    const availableWidth=Math.min(width*(mobile?.96:.92),rect.right-left-12);
     const availableHeight=Math.max(0,bottom-rect.top-controlsReserve);
-    setZoom(Math.max(1,Math.min(availableWidth/rect.width,availableHeight/rect.height,6)));
+    setZoom(Math.max(1,Math.min(availableWidth/rect.width,availableHeight/rect.height,12)));
   };
   const enter=()=>{if(canHover&&zoom===1)unfold();};
   const leave=()=>{if(canHover)setZoom(1);};
@@ -177,7 +177,7 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
   const index=Math.max(0,Math.min(manual??(auto>=0?auto:Math.max(0,firstWithPoints)),usable.length-1));
   const plan=usable[index];
   const toggle=()=>{setZoom(1);setHidden(value=>{const next=!value;try{localStorage.setItem('nv-minimap-hidden',next?'1':'0');}catch{/* stockage indisponible */}return next;});};
-  return <aside ref={root} className={'nv-minimap'+(hidden?' is-hidden':'')+(zoom>1?' is-zoomed':'')} aria-label="Plan de la visite" onMouseEnter={enter} onMouseLeave={leave}
+  return <>{!hidden&&zoom>1&&<div className="nv-minimap-backdrop" aria-hidden="true"/>}<aside ref={root} className={'nv-minimap'+(hidden?' is-hidden':'')+(zoom>1?' is-zoomed':'')} aria-label="Plan de la visite" onMouseEnter={enter} onMouseLeave={leave}
     style={{'--mm-pt':String(Math.min(1,1.9/zoom).toFixed(3)),'--mm-corner':String(Math.min(1,1.7/zoom).toFixed(3)),'--mm-lvl':String(Math.min(1,1/zoom).toFixed(3))} as CSSProperties}>
     <button type="button" className="nv-minimap-eye" aria-pressed={!hidden} onClick={toggle}
       aria-label={hidden?'Afficher le plan':'Masquer le plan'} title={hidden?'Afficher le plan':'Masquer le plan'}>
@@ -191,7 +191,7 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
       <div className="nv-plan-view"><PlanImage key={plan.id??index} plan={plan} scenes={scenes} currentId={currentId} onPick={id=>{setZoom(1);onPick(id);}} lang={lang}/></div>
       {onExpand&&<button type="button" className="nv-minimap-corner" onClick={()=>{setZoom(1);onExpand();}} aria-label="Plan en plein écran" title="Plan en plein écran"><Maximize2 size={16}/></button>}
     </div>}
-  </aside>;
+  </aside></>;
 }
 
 export function FloorPlanDialog({plans,scenes,currentId,onPick,onClose,thumbs,lang='fr',shortcuts,onShortcut}:{
