@@ -143,16 +143,19 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
   const [manual,setManual]=useState<number|null>(null);
   // Survol (souris) : le plan grandit, depuis le coin haut droit ; il y revient dès que l'on sort ou que l'on choisit un numéro.
   const [zoom,setZoom]=useState(1);
+  const [offset,setOffset]=useState({x:0,y:0});
   const body=useRef<HTMLDivElement>(null);
   const root=useRef<HTMLElement>(null);
   const canHover=typeof window!=='undefined'&&!!window.matchMedia?.('(hover:hover) and (pointer:fine)').matches;
   useEffect(()=>{setManual(null);setZoom(1);},[currentId]);
   // Tablette / téléphone : un appui hors du plan le replie.
   useEffect(()=>{
-    if(zoom<=1||canHover)return;
+    if(zoom<=1)return;
     const outside=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setZoom(1);};
-    document.addEventListener('pointerdown',outside,true);
-    return ()=>document.removeEventListener('pointerdown',outside,true);
+    const key=(event:KeyboardEvent)=>{if(event.key==='Escape')setZoom(1);};
+    const resize=()=>setZoom(1);
+    document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',key);window.addEventListener('resize',resize);
+    return ()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',key);window.removeEventListener('resize',resize);};
   },[zoom,canHover]);
   if(!usable.length)return null;
   // Keep the preview below its own button and reserve the lower navigation zone.
@@ -165,25 +168,30 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
     const left=frame?.left??0;
     const bottom=Math.min(frame?.bottom??window.innerHeight,window.innerHeight);
     const mobile=width<=700;
-    const controlsReserve=mobile?86:100;
-    const availableWidth=Math.min(width*(mobile?.96:.92),rect.right-left-12);
-    const availableHeight=Math.max(0,bottom-rect.top-controlsReserve);
-    setZoom(Math.max(1,Math.min(availableWidth/rect.width,availableHeight/rect.height,12)));
+    const top=Math.max(frame?.top??0,0);
+    const height=bottom-top;
+    // The expanded reading surface is centered, using the full available height.
+    // The map button remains in its original top-right position.
+    const availableWidth=Math.max(1,width-(mobile?24:80));
+    const availableHeight=Math.max(1,height-(mobile?100:64));
+    const scale=Math.max(1,Math.min(availableWidth/rect.width,availableHeight/rect.height));
+    setOffset({x:left+width/2-(rect.right-rect.width*scale/2),y:top+height/2-(rect.top+rect.height*scale/2)});
+    setZoom(scale);
   };
   const enter=()=>{if(canHover&&zoom===1)unfold();};
-  const leave=()=>{if(canHover)setZoom(1);};
+  const leave=()=>{};
   const auto=usable.findIndex(plan=>plan.points.some(point=>point.sceneId===currentId));
   const firstWithPoints=usable.findIndex(plan=>visiblePoints(plan,scenes).length>0);
   const index=Math.max(0,Math.min(manual??(auto>=0?auto:Math.max(0,firstWithPoints)),usable.length-1));
   const plan=usable[index];
-  const toggle=()=>{setZoom(1);setHidden(value=>{const next=!value;try{localStorage.setItem('nv-minimap-hidden',next?'1':'0');}catch{/* stockage indisponible */}return next;});};
+  const toggle=()=>{if(zoom>1){setZoom(1);return;}setZoom(1);setHidden(value=>{const next=!value;try{localStorage.setItem('nv-minimap-hidden',next?'1':'0');}catch{/* stockage indisponible */}return next;});};
   return <>{!hidden&&zoom>1&&<div className="nv-minimap-backdrop" aria-hidden="true"/>}<aside ref={root} className={'nv-minimap'+(hidden?' is-hidden':'')+(zoom>1?' is-zoomed':'')} aria-label="Plan de la visite" onMouseEnter={enter} onMouseLeave={leave}
     style={{'--mm-pt':String(Math.min(1,1.9/zoom).toFixed(3)),'--mm-corner':String(Math.min(1,1.7/zoom).toFixed(3)),'--mm-lvl':String(Math.min(1,1/zoom).toFixed(3))} as CSSProperties}>
     <button type="button" className="nv-minimap-eye" aria-pressed={!hidden} onClick={toggle}
       aria-label={hidden?'Afficher le plan':'Masquer le plan'} title={hidden?'Afficher le plan':'Masquer le plan'}>
       <Map size={20}/>
     </button>
-    {!hidden&&<div className="nv-minimap-body" ref={body} style={zoom>1?{transform:'scale('+zoom.toFixed(3)+')'}:undefined}
+    {!hidden&&<div className="nv-minimap-body" ref={body} style={zoom>1?{transform:'translate('+offset.x+'px,'+offset.y+'px) scale('+zoom.toFixed(3)+')'}:undefined}
       onClickCapture={!canHover&&zoom===1?e=>{if((e.target as Element).closest('button'))return;e.preventDefault();e.stopPropagation();unfold();}:undefined}>
       {usable.length>1&&<div className="nv-minimap-head"><div className="nv-minimap-levels" role="group" aria-label="Étages">
         {usable.map((item,i)=><button type="button" key={item.id??i} aria-pressed={i===index} title={item.name||'Plan '+(i+1)} onClick={()=>setManual(i)}>{i+1}</button>)}
