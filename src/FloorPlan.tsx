@@ -155,27 +155,28 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
     return ()=>document.removeEventListener('pointerdown',outside,true);
   },[zoom,canHover]);
   if(!usable.length)return null;
-  // Dépliage calibré sur l'écran : le plan part du coin haut droit et ne dépasse jamais le cadre de la visite (haut, bas, gauche).
+  // Keep the preview below its own button and reserve the lower navigation zone.
   const unfold=()=>{
-    if(!body.current)return;
-    setZoom(z=>{
-      if(z>1)return z;
-      const rect=body.current!.getBoundingClientRect();
-      if(!rect.width||!rect.height)return z;
-      const frame=(root.current?.offsetParent as HTMLElement|null)?.getBoundingClientRect();
-      const left=frame?frame.left:0,bottom=frame?Math.min(frame.bottom,window.innerHeight):window.innerHeight;
-      const margin=14;
-      const k=Math.min((rect.right-left-margin)/rect.width,(bottom-rect.top-margin)/rect.height);
-      return Math.max(1,Math.min(k,7));
-    });
+    if(!body.current||hidden)return;
+    const rect=body.current.getBoundingClientRect();
+    const frame=(root.current?.offsetParent as HTMLElement|null)?.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const width=frame?.width??window.innerWidth;
+    const left=frame?.left??0;
+    const bottom=Math.min(frame?.bottom??window.innerHeight,window.innerHeight);
+    const mobile=width<=700;
+    const controlsReserve=mobile?100:116;
+    const availableWidth=Math.min(width*(mobile?.85:.35),rect.right-left-12);
+    const availableHeight=Math.max(0,bottom-rect.top-controlsReserve);
+    setZoom(Math.max(1,Math.min(availableWidth/rect.width,availableHeight/rect.height,4)));
   };
-  const enter=()=>{if(canHover)unfold();};
+  const enter=()=>{if(canHover&&zoom===1)unfold();};
   const leave=()=>{if(canHover)setZoom(1);};
   const auto=usable.findIndex(plan=>plan.points.some(point=>point.sceneId===currentId));
   const firstWithPoints=usable.findIndex(plan=>visiblePoints(plan,scenes).length>0);
   const index=Math.max(0,Math.min(manual??(auto>=0?auto:Math.max(0,firstWithPoints)),usable.length-1));
   const plan=usable[index];
-  const toggle=()=>setHidden(value=>{const next=!value;try{localStorage.setItem('nv-minimap-hidden',next?'1':'0');}catch{/* stockage indisponible */}return next;});
+  const toggle=()=>{setZoom(1);setHidden(value=>{const next=!value;try{localStorage.setItem('nv-minimap-hidden',next?'1':'0');}catch{/* stockage indisponible */}return next;});};
   return <aside ref={root} className={'nv-minimap'+(hidden?' is-hidden':'')+(zoom>1?' is-zoomed':'')} aria-label="Plan de la visite" onMouseEnter={enter} onMouseLeave={leave}
     style={{'--mm-pt':String(Math.min(1,1.9/zoom).toFixed(3)),'--mm-corner':String(Math.min(1,1.25/zoom).toFixed(3)),'--mm-lvl':String(Math.min(1,1/zoom).toFixed(3))} as CSSProperties}>
     <button type="button" className="nv-minimap-eye" aria-pressed={!hidden} onClick={toggle}
@@ -183,7 +184,7 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
       <Map size={20}/>
     </button>
     {!hidden&&<div className="nv-minimap-body" ref={body} style={zoom>1?{transform:'scale('+zoom.toFixed(3)+')'}:undefined}
-      onClickCapture={!canHover&&zoom===1?e=>{e.preventDefault();e.stopPropagation();unfold();}:undefined}>
+      onClickCapture={!canHover&&zoom===1?e=>{if((e.target as Element).closest('button'))return;e.preventDefault();e.stopPropagation();unfold();}:undefined}>
       {usable.length>1&&<div className="nv-minimap-head"><div className="nv-minimap-levels" role="group" aria-label="Étages">
         {usable.map((item,i)=><button type="button" key={item.id??i} aria-pressed={i===index} title={item.name||'Plan '+(i+1)} onClick={()=>setManual(i)}>{i+1}</button>)}
       </div></div>}
