@@ -407,3 +407,9 @@
 @media(max-width:700px){.nv-minimap{top:12px;right:10px}.nv-minimap-body{width:min(32vw,145px)!important}}
 @media(max-height:420px){.nv-minimap-body{width:min(18vw,110px)!important}}
 @media(prefers-reduced-motion:reduce){.nv-minimap-body{animation:none;transition:none}}
+
+/* Expanded plan: fully opaque neutral gray, no panorama bleeding through the map. */
+.nv-minimap.is-zoomed .nv-minimap-body{background:#62666b!important;border-color:#909398!important;backdrop-filter:none;box-shadow:0 12px 32px #0007}
+.nv-minimap.is-zoomed .nv-plan-view,.nv-minimap.is-zoomed .nv-plan-image{background:#fff!important}
+.nv-minimap.is-zoomed .nv-plan-image>img{opacity:1}
+.nv-minimap.is-zoomed .nv-minimap-corner{opacity:1}
