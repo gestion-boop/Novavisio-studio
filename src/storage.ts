@@ -783,3 +783,6 @@ export function roomNameVisible(project:Pick<StudioProject,'spaces'|'hideRoomNam
 export const refusesEmbedding = (url: string): boolean => {
   try { return /(^|\.)(instagram|facebook|fb|linkedin|x|twitter|tiktok|pinterest)\.com$/i.test(new URL(url).hostname); } catch { return false; }
 };
+
+/** Default signal for embedded video screens is deliberately quiet; photos keep their historical gold outline. */
+export function frameSignalFor(h:Hotspot):'gold'|'soft'|'pulse'|'none'{return h.frameHalo===false?'none':h.frameSignalStyle??(h.type==='video'&&h.mediaDisplay!=='popup'&&h.frameHalo!==true?'none':'gold');}

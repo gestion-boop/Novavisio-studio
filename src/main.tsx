@@ -1,3 +1,4 @@
+import {frameSignalFor} from './storage';
 import {ImmersiveZoom,ImmersiveZoomSettingsPanel} from './immersiveZoom';
 import {SettingsHub} from './SettingsHub';
 import {InteractiveEffectsPanel} from './interactiveEffects';
@@ -4817,7 +4818,7 @@ function App(){
                        {!isPopupMedia(selected)&&<label className="nv-quick-check"><input type="checkbox" checked={selected.imageBounce!==false}
                         onChange={e=>patchPoint({imageBounce:e.target.checked})}/> Rebond de cette image en aperçu</label>}
                       {!isPopupMedia(selected)&&<label className="nv-quick-check">Signal de clic (cadre doré)
-                        <select value={selected.frameHalo===false?'none':(selected.frameSignalStyle??'gold')} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none'})}>
+                        <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
                           <option value="gold">Contour doré fin</option>
                           <option value="soft">Halo discret</option>
                           <option value="pulse">Pulsation légère</option>
@@ -4854,7 +4855,7 @@ function App(){
                         onChange={e=>patchPoint({videoOpenFullscreen:e.target.checked})}/> Agrandir au clic</label>}
                       <label className="nv-quick-check"><input type="checkbox" checked={selected.videoMasterSound!==false} onChange={e=>patchPoint({videoMasterSound:e.target.checked})}/> 🔊 Son de la télé prioritaire (la musique s'efface)</label>
                       {!isPopupMedia(selected)&&<label className="nv-quick-check">Signal de clic
-                        <select value={selected.frameHalo===false?'none':(selected.frameSignalStyle??'gold')} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none'})}>
+                        <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
                           <option value="gold">Contour doré fin</option>
                           <option value="soft">Halo discret</option>
                           <option value="pulse">Pulsation légère</option>
@@ -5421,7 +5422,7 @@ function App(){
                 {isPopupMedia(selected)&&applyAllButton()}
                 <PhotoFramePicker value={selected.imageFrameStyle} onChange={imageFrameStyle=>patchPoint({imageFrameStyle})}/>
                 {!isPopupMedia(selected)&&<label className="toggle-row">Signal visuel de l’image (cadre doré)
-                  <select value={selected.frameHalo===false?'none':(selected.frameSignalStyle??'gold')} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none'})}>
+                  <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
                     <option value="gold">Fin contour doré (conseillé)</option>
                     <option value="soft">Halo très discret</option>
                     <option value="pulse">Légère pulsation</option>
@@ -5481,7 +5482,7 @@ function App(){
                 {!isPopupMedia(selected)&&<label className="toggle-row"><input type="checkbox" checked={selected.videoOpenFullscreen!==false} onChange={e=>patchPoint({videoOpenFullscreen:e.target.checked})}/> Agrandir au clic avec le son</label>}
                 <label className="toggle-row"><input type="checkbox" checked={selected.videoMasterSound!==false} onChange={e=>patchPoint({videoMasterSound:e.target.checked})}/> 🔊 Son de la télé prioritaire : la musique de fond s’efface en fondu pendant la vidéo agrandie, puis revient vite à son niveau</label>
                 {!isPopupMedia(selected)&&<label className="toggle-row">Signal visuel de la vidéo / image
-                  <select value={selected.frameHalo===false?'none':(selected.frameSignalStyle??'gold')} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none'})}>
+                  <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
                     <option value="gold">Fin contour doré (conseillé)</option>
                     <option value="soft">Halo très discret</option>
                     <option value="pulse">Légère pulsation</option>
