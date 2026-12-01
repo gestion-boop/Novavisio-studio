@@ -426,6 +426,6 @@
 @media(prefers-reduced-motion:reduce){.nv-minimap-backdrop{animation:none}}
 
 /* Centered expanded map: darker neutral background, full-height reading area. */
-.nv-minimap-backdrop{background:#aeb3b9}
+.nv-minimap-backdrop{background:rgba(71,75,80,.95)}
 .nv-minimap.is-zoomed .nv-minimap-body{background:#d6d9dc!important;border-color:#c3c7cc!important;box-shadow:0 10px 24px #0003}
 .nv-plan-overlay:has(>.nv-plan-dialog-immersive),.nv-plan-dialog.nv-plan-dialog-immersive,.nv-plan-dialog-immersive .nv-plan-immersive-stage,.nv-plan-dialog-immersive .nv-plan-view{background:#aeb3b9!important}
