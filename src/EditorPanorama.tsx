@@ -109,7 +109,7 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   const isMedia=(h.type==='image'||h.type==='video')&&!isPopupMedia(h);
   const isSphere=h.type==='navigation'&&!!h.sphere&&!!h.target;
   const back=isReturnLink(h);
-  const sz=(back?.8:1)*(isSphere?Math.max(40,Math.min(120,h.iconSize??90)):isPopupMedia(h)?Math.min(80,Math.max(16,h.iconSize??42)):Math.max(16,Math.min(80,h.iconSize??28)));
+  const sz=(back?.8:1)*(isSphere?Math.max(40,Math.min(120,h.iconSize??90)):isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.max(16,Math.min(120,h.iconSize??28)));
   const scaled=isMedia?responsiveFrameSize(h,viewerHeight,zoom):null;
   const width=scaled?.width??sz;
   const height=scaled?.height??sz;

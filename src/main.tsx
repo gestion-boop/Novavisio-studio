@@ -2698,7 +2698,7 @@ function App(){
         if(typeof v.iconId==='string')set={iconId:v.iconId,
           hoverIconId:typeof v.hoverIconId==='string'?v.hoverIconId:undefined,
           pressedIconId:typeof v.pressedIconId==='string'?v.pressedIconId:undefined,
-          size:typeof v.size==='number'&&Number.isFinite(v.size)?Math.max(16,Math.min(80,v.size)):undefined};
+          size:typeof v.size==='number'&&Number.isFinite(v.size)?Math.max(16,Math.min(120,v.size)):undefined};
       }catch{/* payload invalide : ignoré */}
     }else set={iconId:payload};
     const exists=(id?:string)=>!!id&&project.icons.some(i=>i.id===id);
@@ -3122,7 +3122,7 @@ function App(){
   function setNavigationIconFavorite(key:string){
     const chosen=allIconSets().find(set=>set.key===key);
     setProject(p=>({...p,favoriteNavigationIconSet:p.favoriteNavigationIconSet===key?undefined:key,
-      defaultNavigationIcon:p.favoriteNavigationIconSet===key||!chosen?undefined:{iconId:chosen.iconId,hoverIconId:chosen.hoverIconId,pressedIconId:chosen.pressedIconId,iconSize:Math.max(16,Math.min(80,chosen.size))}}));
+      defaultNavigationIcon:p.favoriteNavigationIconSet===key||!chosen?undefined:{iconId:chosen.iconId,hoverIconId:chosen.hoverIconId,pressedIconId:chosen.pressedIconId,iconSize:Math.max(16,Math.min(120,chosen.size))}}));
   }
   function collectIconSets():IconSet[]{
     const hidden=new Set(project.hiddenIconSets??[]);
@@ -3344,7 +3344,7 @@ function App(){
     }
     const current=selected.iconSize??(isPopupMedia(selected)?42:28);
     return <label className="nv-size-control">Taille de l’icône : <b>{current} px</b>
-      <input type="range" min="16" max="80" step="2" value={current} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/></label>;
+      <input type="range" min="16" max="120" step="2" value={current} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/></label>;
   }
   async function applyIconToAll(){
     if(!selected)return;
@@ -4901,7 +4901,7 @@ function App(){
                       </div>)}
                     </details>
                     <label>Taille de l’icône : {selected.iconSize??28} px
-                      <input type="range" min="16" max="80" value={selected.iconSize??28}
+                      <input type="range" min="16" max="120" value={selected.iconSize??28}
                         onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/>
                     </label>
                     <button type="button" className="nv-quick-delete" onClick={async ()=>{
@@ -5615,11 +5615,11 @@ function App(){
                     <button type="button" className="nv-test-anim" title="Tester l’animation" onClick={()=>{document.documentElement.dataset.windowAnim=selected.openAnimation??project.windowAnimation??'fade';setWindowDemo(false);window.setTimeout(()=>setWindowDemo(true),30);}}>▶ Tester</button></div>
                   {!['image','video'].includes(selected.type) && <>
                     <label>Taille de l'icône : {selected.iconSize??28} px
-                      <input type="range" min="16" max="80" step="2" value={selected.iconSize??28} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/>
+                      <input type="range" min="16" max="120" step="2" value={selected.iconSize??28} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/>
                     </label>
                     <div className="nv-qe-label">Icône du point</div>
                     <button type="button" className="tool" onClick={()=>{setSelectedBarId('');setLibraryFor(null);setIconSection('points');setPanel('icons');}}>Modifier l’icône dans le module Icônes</button>
-                    {iconSetPicker({...selected,size:selected.iconSize??28},set=>patchPoint({iconId:set.iconId,hoverIconId:set.hoverIconId,pressedIconId:set.pressedIconId,iconSize:Math.max(16,Math.min(80,set.size))}))}
+                    {iconSetPicker({...selected,size:selected.iconSize??28},set=>patchPoint({iconId:set.iconId,hoverIconId:set.hoverIconId,pressedIconId:set.pressedIconId,iconSize:Math.max(16,Math.min(120,set.size))}))}
                     {libraryPackPicker(selected.iconId,patch=>patchPoint(patch))}
                     {iconStateEditor('pt-normal','Icône personnalisée',selected.iconId,id=>patchPoint({iconId:id}),'Icône par défaut')}
                     {selected.iconId && <button type="button" className="style-reset" onClick={()=>requestReplaceIcon(selected.iconId!)}>Remplacer ce PNG partout</button>}
