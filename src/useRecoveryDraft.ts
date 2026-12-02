@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {listDrafts,recoveryScope,removeDraft,writeDraft,type DraftContext,type DraftSummary} from './recoveryDraft';
+import {describeDraftFailure,listDrafts,recoveryScope,removeDraft,writeDraft,type DraftContext,type DraftSummary} from './recoveryDraft';
 import type {StudioProject} from './storage';
 import {fetchWorkingMeta} from './cloud';
 
@@ -14,6 +14,7 @@ export function useRecoveryDraft(input:Input){
   const timer=useRef<number|undefined>(undefined);
   const [candidates,setCandidates]=useState<DraftSummary[]>([]);
   const [unavailable,setUnavailable]=useState(false);
+  const [unavailableReason,setUnavailableReason]=useState('');
   const candidatesRef=useRef<DraftSummary[]>([]);candidatesRef.current=candidates;
   const enqueue=useCallback((task:()=>Promise<void>)=>{
     const run=queue.current.then(task);
@@ -39,9 +40,9 @@ export function useRecoveryDraft(input:Input){
         // checkpoint only after its replacement is durable.
         if(previous?.summary.id===documentId&&previous.summary.scope!==scope)await removeDraft(previous.summary);
       });
-      setUnavailable(false);
+      setUnavailable(false);setUnavailableReason('');
       return true;
-    }catch{setUnavailable(true);return false;}
+    }catch(error){setUnavailable(true);void describeDraftFailure(error).then(setUnavailableReason);return false;}
   },[enqueue]);
 
   const confirmSaved=useCallback((project:StudioProject,documentId:string,clean:boolean)=>{
@@ -107,5 +108,5 @@ export function useRecoveryDraft(input:Input){
     setCandidates([]);
   },[]);
   const isProtected=(project:StudioProject,documentId:string)=>written.current?.project===project&&written.current.summary.id===documentId;
-  return {checkpoint,confirmSaved,candidates,unavailable,adopt,hide,discard,isProtected};
+  return {checkpoint,confirmSaved,candidates,unavailable,unavailableReason,adopt,hide,discard,isProtected};
 }

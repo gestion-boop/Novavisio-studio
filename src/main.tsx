@@ -4396,7 +4396,7 @@ function App(){
       </div>
     </section>}
     {recovery.unavailable&&hasUnsavedWork&&<div className="nv-banner" role="alert">
-      <p><b>Le brouillon local n’a pas pu être protégé.</b> Tu peux télécharger le projet ou réessayer de l’enregistrer.</p>
+      <p><b>Le brouillon local n’a pas pu être protégé.</b> Tu peux télécharger le projet ou réessayer de l’enregistrer.{recovery.unavailableReason&&<><br/><small>{recovery.unavailableReason} Cela ne touche pas à la version du Cloud : enregistre avec la disquette pour la mettre à jour.</small></>}</p>
       <div className="nv-banner-actions"><button type="button" className="quiet" onClick={download}>Télécharger ma copie</button></div>
     </div>}
     {lock&&<div className="nv-banner" role="alert">

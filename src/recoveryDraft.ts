@@ -56,3 +56,20 @@ export async function removeDraft(summary:DraftSummary):Promise<void>{
     return request;
   });
 }
+
+/** Explique en français pourquoi le brouillon local n'a pas pu être écrit (stockage plein, projet trop lourd, navigateur en navigation privée…). */
+export async function describeDraftFailure(error:unknown):Promise<string>{
+  const name=error instanceof Error?error.name:'';
+  const message=error instanceof Error?error.message:String(error??'');
+  let usage='';
+  try{
+    const estimate=await navigator.storage?.estimate?.();
+    if(estimate?.quota){
+      const mb=(n:number)=>Math.round(n/1048576).toLocaleString('fr-FR')+' Mo';
+      usage=' Stockage du navigateur : '+mb(estimate.usage??0)+' utilisés sur '+mb(estimate.quota)+' disponibles.';
+    }
+  }catch{/* estimation indisponible */}
+  if(/quota/i.test(name+' '+message))return 'Le navigateur n’a plus assez de place pour copier ce projet sur cet appareil (projet très lourd).'+usage;
+  if(/SecurityError|InvalidState|private|privée/i.test(name+' '+message))return 'Le stockage local est bloqué par le navigateur (navigation privée ou réglage de confidentialité).';
+  return 'Erreur du navigateur : '+(name||'inconnue')+(message?' — '+message.slice(0,160):'')+'.'+usage;
+}
