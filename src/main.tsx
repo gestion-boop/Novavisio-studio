@@ -104,7 +104,7 @@ import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
 import {SharePanel} from './SharePanel';
 import {PrivatePanel} from './PrivatePanel';
 import {ProjectUsers} from './ProjectUsers';
-import {PanoramaGallery,galleryEntries,galleryBackgroundSrc} from './gallery';
+import {PanoramaGallery,galleryEntries,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
 import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
@@ -579,6 +579,7 @@ function App(){
   const [iconDraft,setIconDraft]=useState<import('./generalIconDesign').GeneralIconDesign|null>(null);
   const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'|'spheres'|'glossy'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
+  const [pointGalleryId,setPointGalleryId]=useState<string|null>(null);   // point Information portant une galerie de panoramas
   const sceneThumbs=useSceneThumbs(project.scenes);
   const sortBusy=useRef(false);
   // Vue d'arrivée PAR FLÈCHE : on retient par quelle flèche on est arrivé dans le panorama affiché.
@@ -4495,7 +4496,7 @@ function App(){
         <div className={'view-area'+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
           {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {active.name}</span></div>}
-          {active?<Panorama photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation} night={nightActive} nightTexture={nightTexture} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setZoomFrom(from??null);setImageZoom(h);setInfo(null);setFrame(null);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
+          {active?<Panorama photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation} night={nightActive} nightTexture={nightTexture} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setZoomFrom(from??null);setImageZoom(h);setInfo(null);setFrame(null);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
             onWorldFrameChange={(id,corners,center)=>patchScene(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.id===id?
               {...h,frameSphericalCorners:corners,yaw:center?.yaw??h.yaw,pitch:center?.pitch??h.pitch}:h)}))}
             onSceneError={id=>{if(visibleIds.has(id))selectScene(id);setStatus('Impossible de charger ce panorama.');}}
@@ -5144,6 +5145,14 @@ function App(){
               entries={galleryEntries(item,preview?visibleScenes.filter(sc=>!sc.excluded):visibleScenes,project.spaces).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
               onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setGalleryOpen(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setGalleryOpen(null)}/>;
           })()}
+          {preview&&pointGalleryId&&(()=>{
+            const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
+            if(!point)return null;
+            const item=pointGalleryItem(point);
+            return <PanoramaGallery cardTheme={item.galleryCardTheme} title={item.galleryTitle||item.title||'Panoramas'} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
+              entries={galleryEntries(item,preview?visibleScenes.filter(sc=>!sc.excluded):visibleScenes,project.spaces).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
+              onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setPointGalleryId(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setPointGalleryId(null)}/>;
+          })()}
           {(imageZoom?.imageDataUrl||imageZoom?.imageUrl) && (zoomFrom?.immersive&&imageZoom.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={imageZoom.immersiveZoom} alt={imageZoom.title} onClose={()=>setImageZoom(null)}/>:<ZoomImage canDownload variant="studio" animation={imageZoom.openAnimation??project.windowAnimation} frameStyle={imageZoom.imageFrameStyle} closeShiftY={imageZoom.closeShiftY} src={(imageZoom.imageDataUrl||imageZoom.imageUrl)!} alt={imageZoom.title} origin={zoomFrom} animate={imageZoom.fadeOnClick!==false} onClose={()=>setImageZoom(null)}/>)}
           {frame && <div className="embed-overlay" role="presentation">
             <section className={'embed-shell'+(frame.full?' is-full':'')} aria-label={'Contenu intégré : '+frame.title} onClick={event=>event.stopPropagation()}>
@@ -5584,6 +5593,15 @@ function App(){
                     <button type="button" className="style-reset" onClick={()=>patchPoint({imageDataUrl:undefined})}>Supprimer la photo du popup</button>
                   </>}
                   <small className="hint-inline">Si une photo est importée, elle s’ouvre au clic sur l’icône Information dans la visite classique, avant la page web ou le texte.</small>
+                  </InspectorSection>
+                  <InspectorSection title="Galerie de panoramas (ex. : plusieurs parkings)" initiallyOpen={hasPointGallery(selected)}>
+                    <small className="hint-inline">Choisis des panoramas : au clic, ce point ouvre une galerie qui mène directement à chacun d’eux (à la place du texte). Les panoramas choisis restent dans la visite.</small>
+                    <BarGalleryEditor renderPreview={id=>{const scene=project.scenes.find(sc=>sc.id===id);return scene?<FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[id]}/>:null;}}
+                      item={pointGalleryItem(selected)} scenes={project.scenes} spaces={project.spaces??[]} thumbs={sceneThumbs} tab={barGalleryTab} onTabChange={setBarGalleryTab}
+                      onChange={patch=>{const keys=['gallery','gallerySpaceIds','galleryTitle','galleryBackground','galleryBackgroundImage','galleryCardTheme'] as const;
+                        const next:Record<string,unknown>={};for(const key of keys)if(key in patch)next[key]=(patch as Record<string,unknown>)[key];patchPoint(next as Partial<Hotspot>);}}
+                      onPreview={()=>{setPreview(true);setMode(null);setSelectedId('');setIntroVisible(false);setPointGalleryId(selected.id);}}/>
+                    {hasPointGallery(selected)&&<button type="button" className="style-reset" onClick={()=>patchPoint({gallery:undefined,gallerySpaceIds:undefined,galleryTitle:undefined,galleryBackground:undefined,galleryBackgroundImage:undefined,galleryCardTheme:undefined})}>Retirer la galerie de ce point</button>}
                   </InspectorSection>
                 </>
               )}

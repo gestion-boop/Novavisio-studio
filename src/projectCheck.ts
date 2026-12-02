@@ -32,7 +32,7 @@ export function checkProject(project:StudioProject):CheckIssue[]{
       if(h.type==='image'&&!h.imageDataUrl&&!h.imageUrl)out.push({level:'error',kind:'photo',hint:'Choisis ou importe la photo dans la fenêtre ouverte.',text:where+' : point photo sans photo.',...base});
       if(h.type==='video'&&!h.videoDataUrl&&!h.videoUrl&&!h.videoEmbed)out.push({level:'error',kind:'video',hint:'Choisis ou importe la vidéo dans la fenêtre ouverte.',text:where+' : point vidéo sans vidéo.',...base});
       if(h.type==='lien'&&!h.url)out.push({level:'error',kind:'link',hint:'Colle l’adresse du lien dans le champ ci-contre.',text:where+' : lien sans adresse.',...base});
-      if(h.type==='information'&&!h.text.trim()&&!h.url)out.push({level:'warn',kind:'info',hint:'Écris le texte de l’information dans le champ ci-contre.',text:where+' : point information vide.',...base});
+      if(h.type==='information'&&!h.text.trim()&&!h.url&&!((h.gallery?.length??0)>0||(h.gallerySpaceIds?.length??0)>0))out.push({level:'warn',kind:'info',hint:'Écris le texte de l’information dans le champ ci-contre.',text:where+' : point information vide.',...base});
     }
   }
   for(const item of project.bottomBar){

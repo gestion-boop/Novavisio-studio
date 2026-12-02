@@ -75,6 +75,12 @@ export type Hotspot = {
   fingerAt?:{x:number;y:number};
   // Flèche de navigation : vue d'arrivée dans le panorama de destination, propre à CETTE flèche.
   arrivalYaw?:number;arrivalPitch?:number;arrivalZoom?:number;arrivalZoomModel?:'wide';
+  /**
+   * Point Information « galerie de panoramas » : si des panoramas (ou des espaces) sont choisis, le clic ouvre une galerie de
+   * raccourcis vers ces panoramas, au lieu du texte. Mêmes réglages que le bouton Panoramas de la barre du bas.
+   */
+  gallery?:GalleryItem[];gallerySpaceIds?:string[];galleryTitle?:string;galleryBackground?:string;galleryBackgroundImage?:string;
+  galleryCardTheme?:{normal:string;hover:string;pressed:string;ink?:string};
 };
 /** Lien vers une photo ou une vidéo hébergée hors Supabase (Google Drive, kDrive…). */
 export type MediaLinkItem = {id:string;kind:'photo'|'video';name:string;url:string;provider:'local'|'gdrive'|'kdrive'|'web';/** Fichier importé depuis l'ordinateur (provider « local ») : données du média. */data?:string};
@@ -523,6 +529,15 @@ export function validateProject(value:unknown):StudioProject {
         (h.arrivalPitch !== undefined && (!Number.isFinite(h.arrivalPitch) || Math.abs(h.arrivalPitch) > Math.PI/2 + 0.001)) ||
         (h.arrivalZoom !== undefined && (!Number.isFinite(h.arrivalZoom) || h.arrivalZoom < 0 || h.arrivalZoom > 100)) ||
         (h.arrivalZoomModel !== undefined && h.arrivalZoomModel !== 'wide') ||
+        (h.gallery !== undefined && (!Array.isArray(h.gallery) || h.gallery.length > 200 ||
+          !h.gallery.every(g => g && typeof g.sceneId === 'string' && typeof g.label === 'string' && g.label.length <= 100))) ||
+        (h.gallerySpaceIds !== undefined && (!Array.isArray(h.gallerySpaceIds) || h.gallerySpaceIds.length > 80 || h.gallerySpaceIds.some(id => typeof id !== 'string'))) ||
+        (h.galleryTitle !== undefined && (typeof h.galleryTitle !== 'string' || h.galleryTitle.length > 100)) ||
+        (h.galleryBackground !== undefined && (typeof h.galleryBackground !== 'string' || h.galleryBackground.length > 120)) ||
+        (h.galleryBackgroundImage !== undefined && (h.galleryBackgroundImage.length > 3_000_000 || !isSafeFrameImage(h.galleryBackgroundImage))) ||
+        (h.galleryCardTheme !== undefined && (typeof h.galleryCardTheme !== 'object' || h.galleryCardTheme === null ||
+          !(['normal','hover','pressed'] as const).every(k => /^#[0-9a-f]{6}$/i.test(String(h.galleryCardTheme![k]))) ||
+          (h.galleryCardTheme.ink !== undefined && !/^#[0-9a-f]{6}$/i.test(String(h.galleryCardTheme.ink))))) ||
         (h.iconSize !== undefined && (typeof h.iconSize !== 'number' || h.iconSize < 16 || h.iconSize > 120)) ||
         (h.sphere !== undefined && typeof h.sphere !== 'boolean') ||
         (h.sphereZoom !== undefined && (typeof h.sphereZoom !== 'number' || !Number.isFinite(h.sphereZoom) || h.sphereZoom < 0 || h.sphereZoom > 100)) ||

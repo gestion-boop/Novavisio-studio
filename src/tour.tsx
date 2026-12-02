@@ -23,7 +23,7 @@ import {syncMarkers,resetMarkers} from './markerSync';
 import {attachSphereLayer} from './sphereLayer';
 import {setSphereNames,sphereLabelHtml,sphereNamesFor,createSphereNamesMemo} from './sphereLabel';
 import {startPosterBounce} from './posterBounce';
-import {PanoramaGallery,galleryEntries,galleryBackgroundSrc} from './gallery';
+import {PanoramaGallery,galleryEntries,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
@@ -301,6 +301,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const [photo,setPhoto]=useState<Hotspot|null>(null);
   const [zoomFrom,setZoomFrom]=useState<ZoomOrigin|null>(null);
   const [galleryId,setGalleryId]=useState<string|null>(null);
+  const [pointGalleryId,setPointGalleryId]=useState<string|null>(null);   // point Information portant une galerie de panoramas
   const [photosId,setPhotosId]=useState<string|null>(null);
   const [arrival,setArrival]=useState<{sceneId:string;yaw:number;pitch:number;zoom:number}|null>(null);
   const [video,setVideo]=useState<Hotspot|null>(null);
@@ -338,10 +339,10 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const [displayedSceneId,setDisplayedSceneId]=useState<string|null>(null);
   // Trim only after a committed 2D transition; keep full sources during gallery or VR sessions.
   useEffect(()=>{
-    if(!displayedSceneId||displayedSceneId!==sceneId||vrActive||vrEntry||galleryId||floorPlanOpen||showIntro)return;
+    if(!displayedSceneId||displayedSceneId!==sceneId||vrActive||vrEntry||galleryId||pointGalleryId||floorPlanOpen||showIntro)return;
     const timer=window.setTimeout(()=>onSceneSettled?.(displayedSceneId,false),1200);
     return ()=>window.clearTimeout(timer);
-  },[displayedSceneId,sceneId,vrActive,vrEntry,galleryId,floorPlanOpen,showIntro,onSceneSettled]);
+  },[displayedSceneId,sceneId,vrActive,vrEntry,galleryId,pointGalleryId,floorPlanOpen,showIntro,onSceneSettled]);
   const firstSceneId=project?.scenes[0]?.id??'';
   // Le projet public peut arriver après le premier rendu (chargement cloud).
   // L'introduction doit alors tout de même se lancer une seule fois.
@@ -472,7 +473,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   };
   /** Style d'ouverture de la fenêtre qui s'ouvre : propre au bouton ou au point, sinon réglage général. */
   const openWith=(own?:WindowAnimation)=>{document.documentElement.dataset.windowAnim=own??project.windowAnimation??'fade';};
-  const information=(h:Hotspot)=>{openWith(h.openAnimation);setModal({title:pick(h.title,h.titleTranslations,lang),text:lang==='fr'?h.text:(h.translations?.[lang]||h.text),fontFamily:h.fontFamily});};
+  const information=(h:Hotspot)=>{if(hasPointGallery(h)){setModal(null);setPointGalleryId(h.id);return;}openWith(h.openAnimation);setModal({title:pick(h.title,h.titleTranslations,lang),text:lang==='fr'?h.text:(h.translations?.[lang]||h.text),fontFamily:h.fontFamily});};
   const act=(item:BottomBarItem)=>{
     openWith(item.openAnimation);
     if(item.type==='plan'){setFloorPlanOpen(true);return;}
@@ -597,6 +598,14 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
       return <PanoramaGallery cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} title={item.galleryTitle||pick(item.title,item.titleTranslations,lang)||ui('panoramas',lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
         entries={galleryEntries(item,project.scenes,project.spaces).map(e=>{const sc=project.scenes.find(x=>x.id===e.sceneId);return {sceneId:e.sceneId,spaceId:e.spaceId,label:sc&&sc.name===e.label?pick(sc.name,sc.nameTranslations,lang):e.label,thumb:e.coverDataUrl??(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)};})}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setGalleryId(null);}} onClose={()=>setGalleryId(null)}/>;
+    })()}
+    {pointGalleryId&&(()=>{
+      const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
+      if(!point)return null;
+      const item=pointGalleryItem(point);
+      return <PanoramaGallery cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} title={item.galleryTitle||pick(item.title,item.titleTranslations,lang)||ui('panoramas',lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
+        entries={galleryEntries(item,project.scenes,project.spaces).map(e=>{const sc=project.scenes.find(x=>x.id===e.sceneId);return {sceneId:e.sceneId,spaceId:e.spaceId,label:sc&&sc.name===e.label?pick(sc.name,sc.nameTranslations,lang):e.label,thumb:e.coverDataUrl??(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)};})}
+        onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setPointGalleryId(null);}} onClose={()=>setPointGalleryId(null)}/>;
     })()}
     {(photo?.imageDataUrl||photo?.imageUrl)&&(zoomFrom?.immersive&&photo.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={photo.immersiveZoom} alt={photo.title} onClose={()=>setPhoto(null)}/>:<ZoomImage canDownload={project.allowMediaDownload===true} variant="tour" animation={photo.openAnimation??project.windowAnimation} frameStyle={photo.imageFrameStyle} closeShiftY={photo.closeShiftY} src={(photo.imageDataUrl||photo.imageUrl)!} alt={photo.title} origin={zoomFrom} animate={photo.fadeOnClick!==false} onClose={()=>setPhoto(null)}/>)}
     {!showIntro&&!firstPanoramaReady&&<div className="nv-tour-startup-mask" role="status" aria-live="polite">
