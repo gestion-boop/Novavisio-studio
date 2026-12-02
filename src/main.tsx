@@ -88,6 +88,7 @@ import {TranslationInputs} from './TranslationFields';
 import {SunFlareEditor} from './SunFlareEditor';
 const SunGlyph=({size=24}:{size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
 import {panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
+import {localDraftAllowed,setLocalDraftAllowed} from './localDraftPref';
 const CloudPanel=lazyNamed(()=>import('./CloudPanel'),'CloudPanel');
 import {ClientPanel,type ClientLink} from './ClientPanel';
 const ClientsDirectory=lazyNamed(()=>import('./ClientsDirectory'),'ClientsDirectory');
@@ -367,6 +368,10 @@ function App(){
   async function reloadToLatestVersion(){
     if(savingManually||savingRef.current){
       setStatus('Sauvegarde en cours : actualise NovaStudio une fois terminée.');
+      return;
+    }
+    if(hasUnsavedWork&&readLink()&&!localDraftAllowed()){
+      setStatus('Cloud seulement : enregistre d’abord avec la disquette, puis actualise (aucune copie locale n’est gardée).');
       return;
     }
     if(hasUnsavedWork&&!recovery.isProtected(projectRef.current,recoveryDocument)&&!await recovery.checkpoint()){
@@ -1792,8 +1797,11 @@ function App(){
   const draftOwner=draftLink&&recoveryOwner.current===sessionOwner?sessionOwner:null;
   const draftScope=lock?.kind==='unreadable'||(!ready&&!draftOwner)?null:recoveryScope(draftOwner,draftLink);
   const hasUnsavedWork=ready&&project!==savedRef.current&&(!!savedRef.current||project.scenes.length>0||histRef.current.ops>0||!!project.preparationComplete);
+  // « Cloud seulement » : pour un projet relié au Cloud, aucune copie de secours n'est écrite dans le navigateur.
+  const [localDraftOn,setLocalDraftOn]=useState(localDraftAllowed);
+  const changeLocalDraft=(on:boolean)=>{setLocalDraftAllowed(on);setLocalDraftOn(on);setStatus(on?'Copie de secours locale réactivée pour les projets Cloud.':'Cloud seulement : plus aucune copie n’est écrite dans le navigateur pour les projets Cloud. Enregistre avec la disquette.');};
   const recovery=useRecoveryDraft({
-    project,documentId:recoveryDocument,enabled:!!draftScope,dirty:hasUnsavedWork,scope:draftScope,cloudVersion:draftLink?.version,
+    project,documentId:recoveryDocument,enabled:!!draftScope&&!(draftLink&&!localDraftOn),dirty:hasUnsavedWork,scope:draftScope,cloudVersion:draftLink?.version,
     context:()=>({owner:draftOwner,link:draftLink,base:baseRef.current}),
   });
   const resumingDraft=useRef(false);
@@ -4397,7 +4405,7 @@ function App(){
     </section>}
     {recovery.unavailable&&hasUnsavedWork&&<div className="nv-banner" role="alert">
       <p><b>Le brouillon local n’a pas pu être protégé.</b> Tu peux télécharger le projet ou réessayer de l’enregistrer.{recovery.unavailableReason&&<><br/><small>{recovery.unavailableReason} Cela ne touche pas à la version du Cloud : enregistre avec la disquette pour la mettre à jour.</small></>}</p>
-      <div className="nv-banner-actions"><button type="button" className="quiet" onClick={download}>Télécharger ma copie</button></div>
+      <div className="nv-banner-actions"><button type="button" className="quiet" onClick={download}>Télécharger ma copie</button>{draftLink&&<button type="button" className="quiet" title="Plus aucune écriture dans le navigateur pour les projets Cloud : seule la disquette (Cloud) enregistre" onClick={()=>changeLocalDraft(false)}>Cloud seulement : ne plus écrire en local</button>}</div>
     </div>}
     {lock&&<div className="nv-banner" role="alert">
       {lock.kind==='conflict'&&<>
@@ -6638,7 +6646,7 @@ function App(){
     {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);backFrom();}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
     {shareOpen&&<SharePanel project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} onClose={()=>{setShareOpen(false);backFrom();}} onStatus={setStatus}/>}
     {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={projectRef.current!==savedRef.current} onStatus={setStatus}
-      autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
+      autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} localDraftOn={localDraftOn} onLocalDraftChange={changeLocalDraft} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
       onOpen={(p:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export')=>{
         if(spaceId&&intent)setPendingSpaceIntent({spaceId,intent});
         const applyOpened=(opened:StudioProject)=>{

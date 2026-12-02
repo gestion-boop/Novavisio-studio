@@ -20,9 +20,11 @@ type Props={
   autoEnabled:boolean;
   onAutoChange:(on:boolean)=>void;
   autoLabel:string;
+  /** Copie de secours dans le navigateur pour les projets Cloud (désactivée = « Cloud seulement »). */
+  localDraftOn?:boolean;onLocalDraftChange?:(on:boolean)=>void;
   manualMode?:boolean;
 };
-export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOpen,onStatus,autoEnabled,onAutoChange,autoLabel,manualMode=false}:Props){
+export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOpen,onStatus,autoEnabled,onAutoChange,autoLabel,manualMode=false,localDraftOn=true,onLocalDraftChange}:Props){
   const [userEmail,setUserEmail]=useState<string|null>(null);
   const [showPw,setShowPw]=useState(false);
   const [busy,setBusy]=useState('');
@@ -229,6 +231,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
           {m.state==='missing'&&<button type="button" className="quiet" onClick={()=>void copySql(m.file)}>{copiedSql===m.file?'Copié ✓':'Copier le SQL'}</button>}
         </li>)}</ul>}
       </div>}
+      {onLocalDraftChange&&<label className="toggle-row cloud-auto"><input type="checkbox" checked={localDraftOn} onChange={e=>onLocalDraftChange(e.target.checked)}/> <span><b>Copie de secours dans ce navigateur</b><small>{localDraftOn?'Un brouillon est gardé sur cet appareil entre deux enregistrements. Décoche pour passer en « Cloud seulement » (aucune écriture locale ; seule la disquette enregistre).':'« Cloud seulement » : rien n’est écrit dans le navigateur pour les projets Cloud. Enregistre avec la disquette pour ne rien perdre.'}</small></span></label>}
       {!manualMode&&<label className="toggle-row cloud-auto"><input type="checkbox" checked={autoEnabled} onChange={e=>onAutoChange(e.target.checked)}/> <span><b>Sauvegarde instantanée dans Supabase</b><small>{autoLabel}</small></span></label>}
       <div className="nv-cloud2-tools">
         <input className="nv-cloud2-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="🔍 Rechercher un projet, un client, un espace…" aria-label="Rechercher un projet"/>

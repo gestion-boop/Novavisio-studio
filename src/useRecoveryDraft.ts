@@ -108,5 +108,5 @@ export function useRecoveryDraft(input:Input){
     setCandidates([]);
   },[]);
   const isProtected=(project:StudioProject,documentId:string)=>written.current?.project===project&&written.current.summary.id===documentId;
-  return {checkpoint,confirmSaved,candidates,unavailable,unavailableReason,adopt,hide,discard,isProtected};
+  return {checkpoint,confirmSaved,candidates,unavailable:input.enabled&&unavailable,unavailableReason,adopt,hide,discard,isProtected};
 }
