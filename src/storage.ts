@@ -48,7 +48,7 @@ export type Hotspot = {
   /** Affichage du point : jour seulement (défaut), nuit seulement, ou les deux. */
   phase?:'day'|'night'|'both';
   imageFrameStyle?:ImageFrameStyle;
-  videoDataUrl?:string;videoUrl?:string;/** Volume de la vidéo en pourcentage (0 à 100, défaut 100). */videoVolume?:number;videoAutoplay?:boolean;videoLoop?:boolean;videoOpenFullscreen?:boolean;
+  videoDataUrl?:string;videoUrl?:string;/** Volume de la vidéo en pourcentage (0 à 100, défaut 100). */videoVolume?:number;videoAutoplay?:boolean;videoLoop?:boolean;videoOpenFullscreen?:boolean;videoFrameFit?:'cover'|'contain'|'stretch';
   /** Son de la télé prioritaire : la musique de fond s'efface (fondu) pendant la vidéo agrandie, puis revient. Actif par défaut. */
   videoMasterSound?:boolean;
   /** Auréole discrète autour d'un cadre cliquable (Aperçu et visite). Actif par défaut. */
@@ -558,6 +558,7 @@ export function validateProject(value:unknown):StudioProject {
         (h.videoDataUrl !== undefined && (h.videoDataUrl.length > Math.ceil(VIDEO_MAX_BYTES/3)*4+64 || !isSafeVideoData(h.videoDataUrl))) ||
         (h.videoUrl !== undefined && h.videoUrl !== '' && !isSafeMediaUrl(h.videoUrl)) ||
         (h.videoVolume !== undefined && (typeof h.videoVolume !== 'number' || !Number.isFinite(h.videoVolume) || h.videoVolume < 0 || h.videoVolume > 100)) ||
+        (h.videoFrameFit !== undefined && !['cover','contain','stretch'].includes(h.videoFrameFit)) ||
         (h.videoAutoplay !== undefined && typeof h.videoAutoplay !== 'boolean') ||
         (h.videoLoop !== undefined && typeof h.videoLoop !== 'boolean') ||
         (h.videoOpenFullscreen !== undefined && typeof h.videoOpenFullscreen !== 'boolean') ||
