@@ -21,6 +21,10 @@ Ces règles s'appliquent à toutes les sessions et à toutes les visites virtuel
 - Une arrivée sur un panorama ferme l'interface jaune.
 - Sélection à la télécommande : cadre VERT (couleur par défaut) autour de ce que vise le rayon ou le joystick, avant d'appuyer sur la gâchette (panoramas, galeries photo, icônes, plans). Les numéros du plan visés s'avancent en relief. Constante `SELECT_COLOR` dans `src/vr.ts`.
 
+## Journal des changements (« Nouveautés »)
+- Fichier `src/changelog.ts` (liste, plus récent en premier, une entrée par jour). À CHAQUE changement visible par l'utilisateur (nouveauté, correction, réglage), ajouter une ligne en français simple dans l'entrée du jour (la créer si absente), dans le même commit que le changement. Pas de jargon technique.
+- Affiché par `ChangelogDialog` (`src/ChangelogDialog.tsx`, styles `src/changelog.css`) : au clic sur le bouton « Nouvelle version » (barre du haut, menu cloche, bandeau « Nouvelle version disponible »), avec le bouton « Actualiser maintenant » ; consultable à tout moment en cliquant sur « Build … » dans le pied de page de l'éditeur.
+
 ## Git et déploiement
 - Pousser chaque changement UNIQUEMENT sur `main` (décision du 29/11 : plus de branche de travail `claude/...`, jusqu'à nouvel ordre de l'utilisateur).
 - Après chaque push sur `main`, l'action GitHub `.github/workflows/build.yml` lance les tests, le build puis déploie la production sur Vercel (`scripts/deploy-vercel.mjs`, projet `prj_DoDglHb9ubtymhaxvSMNr8pHOTSa`), en 2 à 4 minutes. NE PAS lancer de déploiement manuel en plus : il double le déploiement et consomme le quota de 100 par jour. Vérifier avec `list_deployments` que le déploiement du commit apparaît puis passe à READY ; ne déployer à la main que si l'action a échoué ou n'apparaît pas.
