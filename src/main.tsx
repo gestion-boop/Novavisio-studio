@@ -3477,7 +3477,10 @@ function App(){
       <div className="nv-action-tiles" role="toolbar" aria-label="Actions sur la flèche">
         <button type="button" className={'nv-act'+(selected.target?'':' is-todo')} onClick={openDestination} title="Choisir le panorama d’arrivée dans la galerie 360°">
           {target&&sceneThumbs[target.id]?<img src={sceneThumbs[target.id]} alt=""/>:<Images size={26}/>}<span>Destination</span></button>
-        <button type="button" className="nv-act" disabled={!canGo} onClick={()=>{if(active&&selected.target)goThroughArrow(selected,active.id);}} title="Tester : aller au panorama d’arrivée"><Play size={26}/><span>Tester</span></button>
+        <button type="button" className="nv-act" disabled={!canGo} onClick={()=>{if(active&&selected.target){goThroughArrow(selected,active.id);
+          // Le test montre le panorama d'arrivée tel que le verra le visiteur : le grand panneau de réglages ne doit pas le recouvrir.
+          returnTo.current=null;setRightHidden(true);
+          setStatus('Test : arrivée dans « '+(target?.name??'le panorama')+' »');}}} title="Tester : aller au panorama d’arrivée"><Play size={26}/><span>Tester</span></button>
         <button type="button" className="nv-act" disabled={!canGo} onClick={()=>reverseNavigation(selected)} title={hasBack?'Ouvrir la flèche retour existante':'Créer la flèche retour vers ce panorama'}><Undo2 size={26}/><span>{hasBack?'Voir le retour':'Créer le retour'}</span></button>
         <button type="button" className="nv-act" disabled={!canGo} onClick={()=>document.querySelector('.nv-arrival-inline')?.scrollIntoView({behavior:'smooth',block:'center'})} title="Régler la vue d’arrivée juste en dessous"><Eye size={26}/><span>Vue d’arrivée</span></button>
         <button type="button" className="nv-act" onClick={goIcon} title="Changer l’icône et la taille"><Star size={26}/><span>Icône</span></button>
