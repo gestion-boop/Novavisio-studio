@@ -89,6 +89,7 @@ import {SunFlareEditor} from './SunFlareEditor';
 const SunGlyph=({size=24}:{size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
 import {panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
 import {localDraftAllowed,setLocalDraftAllowed} from './localDraftPref';
+import {duplicateScene} from './duplicateScene';
 const CloudPanel=lazyNamed(()=>import('./CloudPanel'),'CloudPanel');
 import {ClientPanel,type ClientLink} from './ClientPanel';
 const ClientsDirectory=lazyNamed(()=>import('./ClientsDirectory'),'ClientsDirectory');
@@ -3771,11 +3772,15 @@ function App(){
     if(!source)return;
     if(projectRef.current.scenes.length>=500){setStatus('Limite de 500 panoramas atteinte.');return;}
     if(source.kind==='video360'&&localVideoFor(id)&&!source.video360Url&&!source.video360DataUrl){setStatus('Enregistre d’abord la vidéo dans le Cloud avant de la dupliquer.');return;}
-    const copyId=uid();
-    const copy:Scene={...structuredClone(source),id:copyId,name:source.name+' (copie)',hotspots:source.hotspots.map(h=>({...structuredClone(h),id:uid(),...(h.type==='navigation'&&h.target===id?{target:copyId}:{})}))};
-    setProject(p=>({...p,scenes:p.scenes.flatMap(sc=>sc.id===id?[sc,copy]:[sc]),spaces:p.spaces?.map(sp=>sp.id===currentSpace?.id?{...sp,sceneIds:sp.sceneIds.flatMap(sid=>sid===id?[sid,copyId]:[sid])}:sp)}));
+    // Copie indépendante : hors de tout espace, sur aucun plan, sans lien avec l'original (voir duplicateScene).
+    const made=duplicateScene(projectRef.current,id,uid);
+    if(!made)return;
+    const copyId=made.copy.id;
+    setProject(p=>({...p,scenes:p.scenes.flatMap(sc=>sc.id===id?[sc,made.copy]:[sc])}));
+    // La copie n'est dans aucun espace : si on regardait un espace, on revient au projet complet pour la voir et la sélectionner.
+    if(currentSpace)setActiveSpaceId(null);
     setActiveId(copyId);setPickedSceneId(copyId);setSelectedId('');setMode(null);setArrivedVia(null);nextArrivalRef.current=null;setPanoNightPreview(false);setSceneSearch('');setSceneFilter('all');
-    setStatus('Panorama dupliqué · original conservé. Vérifie les destinations des flèches puis enregistre.');
+    setStatus('Panorama dupliqué : la copie est indépendante (aucun espace, aucun lien avec l’original). Vérifie les destinations des flèches puis enregistre.');
   }
   async function deleteScene(id:string){
     const sc=project.scenes.find(x=>x.id===id);
@@ -5327,7 +5332,7 @@ function App(){
             {s.excluded?'':'✓'}</button>
           {!preview&&<button type="button" className="nv-scene-360-preview-btn" title={'Prévisualiser '+s.name+' en 360°'}
             onClick={()=>setPanoModalId(s.id)}>360°</button>}
-          {!preview&&<button type="button" className="nv-scene-duplicate" title={'Dupliquer '+s.name} aria-label={'Dupliquer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();void duplicatePanorama(s.id);}}>⧉</button>}
+          {!preview&&<button type="button" className="nv-scene-duplicate" title={'Dupliquer '+s.name+' : la copie est indépendante (aucun espace, aucun lien avec l’original)'} aria-label={'Dupliquer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();void duplicatePanorama(s.id);}}>⧉ Dupliquer</button>}
           {!preview&&project.scenes.length>1&&<button type="button" className="nv-scene-delete-project" title={'Supprimer définitivement '+s.name+' du projet (confirmation requise)'} aria-label={'Supprimer '+s.name+' du projet'} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();deleteScene(s.id);}}>✕</button>}
           {currentSpace?<button type="button" className="nv-space-exclude" title={'Retirer '+s.name+' de cet espace uniquement'}
              aria-label={'Retirer '+s.name+' de cet espace'}
