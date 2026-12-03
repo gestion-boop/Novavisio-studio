@@ -221,7 +221,7 @@
 .nv-audio-layer{z-index:65}
 .nv-sound-choice-backdrop{
   position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;
-  background:rgba(5,17,25,.64);backdrop-filter:blur(7px);padding:18px;
+  background:rgba(5,17,25,.78);padding:18px;/* pas de flou : il recalculait le panorama WebGL à chaque image */
 }
 .nv-sound-choice-dialog{
   width:min(440px,100%);padding:28px 24px 24px;text-align:center;

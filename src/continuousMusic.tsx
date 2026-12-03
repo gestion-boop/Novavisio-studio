@@ -22,7 +22,7 @@ function SoundGlyph({project,side}:{project:StudioProject;side:SoundSide}){
   const normal=sources[0]||sources[1]||sources[2];
   if(!normal)return side==='on'?<Volume2 size={22}/>:<VolumeX size={22}/>;
   return <span className="nv-sound-glyph" aria-hidden="true">
-    <img className="nv-sound-normal" src={normal} alt=""/>
+    <img className="nv-sound-normal" src={normal} alt="" decoding="async"/>
     {sources[1]&&<img className="nv-sound-hover" src={sources[1]} alt=""/>}
     {sources[2]&&<img className="nv-sound-pressed" src={sources[2]} alt=""/>}
   </span>;
