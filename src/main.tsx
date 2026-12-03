@@ -2052,6 +2052,7 @@ function App(){
     return ()=>{window.clearTimeout(fade);window.clearTimeout(finish);};
   },[introVisible,project.introEnabled,project.introUrl,project.introDuration]);
   const totalPoints=project.scenes.reduce((n,s)=>n+s.hotspots.length,0);
+  const navigationPointCount=project.scenes.reduce((n,s)=>n+s.hotspots.filter(h=>h.type==='navigation').length,0);
   const nightSource=project.scenes.find(sc=>sc.id===active?.nightSourceSceneId);
   const nightTexture=active?.nightDataUrl??nightSource?.dataUrl;
   const nightActive=nightSceneId===activeId && !!nightTexture;
@@ -3560,9 +3561,9 @@ function App(){
   function patchPoint(update:Partial<Hotspot>){
     patchScene(s=>({...s,hotspots:s.hotspots.map(h=>{if(h.id!==selectedId)return h;const next=update.title!==undefined?keepReturnFlag(h,update.title):h;return {...next,...update};})}));
   }
-  /** Donne le même nom à tous les points du projet (tous les panoramas, tous les types). */
-  function applyPointNameToAll(title:string){
-    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>keepReturnFlag(h,title))}))}));
+  /** Donne le même nom à tous les points du même type (flèches de navigation) dans tout le projet. */
+  function applyPointNameToAll(title:string,type:Hotspot['type']){
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?keepReturnFlag(h,title):h)}))}));
   }
   // Le choix d'une destination ne crée JAMAIS un point de retour implicitement.
   // L'utilisateur peut créer ce retour volontairement via reverseNavigation.
@@ -4784,7 +4785,7 @@ function App(){
                     {!active.hotspots.length&&<p className="nv-quick-hint">Ajoute un élément depuis la barre supérieure, puis clique dans le panorama.</p>}
                   </div>
                   {selected?<div className="nv-quick-fields">
-                    <PointNameField value={selected.title} total={totalPoints} onChange={title=>patchPoint({title})} onApplyAll={()=>applyPointNameToAll(selected.title)}/>
+                    <PointNameField value={selected.title} {...(selected.type==='navigation'?{total:navigationPointCount,onApplyAll:()=>applyPointNameToAll(selected.title,'navigation')}:{})} onChange={title=>patchPoint({title})}/>
                     <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               {navigationEditor()}
                     {selected.type==='navigation'&&<>
@@ -5394,7 +5395,7 @@ function App(){
                 </div>
               </div>
 
-              <PointNameField value={selected.title} total={totalPoints} placeholder="Nom du point…" onChange={title=>patchPoint({title})} onApplyAll={()=>applyPointNameToAll(selected.title)}/>
+              <PointNameField value={selected.title} {...(selected.type==='navigation'?{total:navigationPointCount,onApplyAll:()=>applyPointNameToAll(selected.title,'navigation')}:{})} placeholder="Nom du point…" onChange={title=>patchPoint({title})}/>
               <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               {navigationEditor()}
               <div className="nv-phase-pick" role="group" aria-label="Affichage jour ou nuit">
