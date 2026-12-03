@@ -1,0 +1,9 @@
+.nv-point-name-row{position:relative;display:flex;gap:6px;align-items:stretch}
+.nv-point-name-row>input{flex:1;min-width:0;box-sizing:border-box;border:1px solid #416471;border-radius:7px;background:#0c202c;color:#e6f4f7;padding:9px}
+.nv-point-name-row>input:focus{outline:2px solid #42c6b7;outline-offset:1px}
+.nv-point-name-menu-btn{flex:0 0 auto;display:grid;place-items:center;width:38px;border:1px solid #416471;border-radius:7px;background:#12414b;color:#e6f4f7;cursor:pointer;padding:0}
+.nv-point-name-menu-btn:hover,.nv-point-name-menu-btn[aria-expanded="true"]{background:#1d6373}
+.nv-point-name-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:260px;padding:5px;border:1px solid #5b8796;border-radius:10px;background:#102b39;box-shadow:0 12px 34px #000a}
+.nv-point-name-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:#eafaff;font:600 13px system-ui;text-align:left;cursor:pointer}
+.nv-point-name-menu button:hover:not(:disabled){background:#1d6373}
+.nv-point-name-menu button:disabled{opacity:.5;cursor:default}

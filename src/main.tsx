@@ -11,7 +11,7 @@ import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
 import {phaseOf} from './phase';
-import {isReturnLink} from './returnLink';
+import {isReturnLink,keepReturnFlag} from './returnLink';
 import {requestLoupeFull} from './FrameLoupe';
 import {fitCornersToAspect} from './frameOcclusion';
 import type {FrameSphericalCorners} from './storage';
@@ -142,6 +142,7 @@ initWindowAnimOrigin();
 import './media.css';
 import {XMark} from './XMark';
 import {ChangelogDialog} from './ChangelogDialog';
+import {PointNameField} from './PointNameField';
 
 type HeaderMenu='file'|'share'|'display'|null;
 type SceneFilter='all'|'with'|'without';
@@ -2313,7 +2314,7 @@ function App(){
     };
     const makeReturn=autoReturn&&!dest.hotspots.some(h=>h.type==='navigation'&&h.target===active.id);
     const backPoint:Hotspot|null=makeReturn?{
-      id:uid(),type:'navigation',title:'Retour vers '+active.name,text:'',target:active.id,
+      id:uid(),type:'navigation',title:'Aller vers…',isReturn:true,text:'',target:active.id,
       yaw:norm(arrival.yaw+Math.PI),pitch:-0.12,
       arrivalYaw:norm(yaw+Math.PI),arrivalPitch:0,arrivalZoom:panoramaArrivalZoom(active),arrivalZoomModel:'wide',arrivalCustom:true,
       ...(favorite?{iconId:favorite.iconId,hoverIconId:favorite.hoverIconId,pressedIconId:favorite.pressedIconId,iconSize:favorite.iconSize}:{})
@@ -2427,7 +2428,7 @@ function App(){
     const norm=(v:number)=>((v%twoPi)+twoPi)%twoPi;
     const makeReturn=autoReturn&&!draft.existingPointId&&!autoNavigation&&!destination.hotspots.some(h=>h.type==='navigation'&&h.target===source.id);
     const backPoint:Hotspot|null=makeReturn?{
-      id:uid(),type:'navigation',title:'Retour vers '+source.name,text:'',target:source.id,
+      id:uid(),type:'navigation',title:'Aller vers…',isReturn:true,text:'',target:source.id,
       yaw:norm(arrival.yaw+Math.PI),pitch:-0.12,
       arrivalYaw:norm(draft.sourceYaw+Math.PI),arrivalPitch:0,arrivalZoom:panoramaArrivalZoom(source),arrivalZoomModel:'wide',arrivalCustom:true,
       ...(favorite?{iconId:favorite.iconId,hoverIconId:favorite.hoverIconId,pressedIconId:favorite.pressedIconId,iconSize:favorite.iconSize}:{})
@@ -2500,7 +2501,7 @@ function App(){
     if(!origin||camera.sceneId!==active.id)return;
     const favorite=defaultNavigationIconSet();
     const point:Hotspot={
-      id:uid(),type:'navigation',title:'Retour vers '+origin.name,text:'',target:origin.id,
+      id:uid(),type:'navigation',title:'Aller vers…',isReturn:true,text:'',target:origin.id,
       yaw:camera.yaw,pitch:camera.pitch,
       // En revenant, on regarde à l'opposé de l'aller : on remonte l'allée.
       arrivalYaw:(guide.fwdYaw+Math.PI)%(2*Math.PI),arrivalPitch:0,arrivalZoom:panoramaArrivalZoom(origin),arrivalZoomModel:'wide',
@@ -3557,7 +3558,11 @@ function App(){
     dismissDeletedPoint(h.id);setStatus('Point supprimé');
   }
   function patchPoint(update:Partial<Hotspot>){
-    patchScene(s=>({...s,hotspots:s.hotspots.map(h=>h.id===selectedId?{...h,...update}:h)}));
+    patchScene(s=>({...s,hotspots:s.hotspots.map(h=>{if(h.id!==selectedId)return h;const next=update.title!==undefined?keepReturnFlag(h,update.title):h;return {...next,...update};})}));
+  }
+  /** Donne le même nom à tous les points du projet (tous les panoramas, tous les types). */
+  function applyPointNameToAll(title:string){
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>keepReturnFlag(h,title))}))}));
   }
   // Le choix d'une destination ne crée JAMAIS un point de retour implicitement.
   // L'utilisateur peut créer ce retour volontairement via reverseNavigation.
@@ -3590,7 +3595,7 @@ function App(){
   // Le point est placé devant la caméra à l'arrivée sur B ; ajustable ensuite.
   function reverseNavigation(h:Hotspot){
     if(!active||h.type!=='navigation'||!h.target||h.target===active.id)return;
-    const originId=active.id,originName=active.name;
+    const originId=active.id;
     const destination=project.scenes.find(sc=>sc.id===h.target);
     if(!destination){setStatus('Panorama de destination introuvable');return;}
     if(currentSpace&&!visibleIds.has(destination.id)){setStatus('Destination hors de cet espace');return;}
@@ -3603,7 +3608,7 @@ function App(){
     }
     const newId=uid();
     const reverse:Hotspot={
-      id:newId,type:'navigation',title:'Retour vers '+originName,text:'',target:originId,
+      id:newId,type:'navigation',title:'Aller vers…',isReturn:true,text:'',target:originId,
       yaw:(((h.arrivalYaw??destination.arrivalYaw??0)+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),
       pitch:-0.12,
       arrivalYaw:(((h.yaw)+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),arrivalPitch:0,arrivalZoom:panoramaArrivalZoom(active),arrivalZoomModel:'wide',arrivalCustom:true,
@@ -4779,9 +4784,7 @@ function App(){
                     {!active.hotspots.length&&<p className="nv-quick-hint">Ajoute un élément depuis la barre supérieure, puis clique dans le panorama.</p>}
                   </div>
                   {selected?<div className="nv-quick-fields">
-                    <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span>
-                      <input value={selected.title} onChange={e=>patchPoint({title:e.target.value})}/>
-                    </label>
+                    <PointNameField value={selected.title} total={totalPoints} onChange={title=>patchPoint({title})} onApplyAll={()=>applyPointNameToAll(selected.title)}/>
                     <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               {navigationEditor()}
                     {selected.type==='navigation'&&<>
@@ -5391,7 +5394,7 @@ function App(){
                 </div>
               </div>
 
-              <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du point</span><input value={selected.title} placeholder="Nom du point…" onChange={e=>patchPoint({title:e.target.value})}/></label>
+              <PointNameField value={selected.title} total={totalPoints} placeholder="Nom du point…" onChange={title=>patchPoint({title})} onApplyAll={()=>applyPointNameToAll(selected.title)}/>
               <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               {navigationEditor()}
               <div className="nv-phase-pick" role="group" aria-label="Affichage jour ou nuit">

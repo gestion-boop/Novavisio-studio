@@ -1,7 +1,10 @@
 import type {Hotspot} from './storage';
 
-/** Une flèche « retour » est créée par le studio avec le titre « Retour vers <panorama> » (retour automatique ou parcours Auto). */
-export const isReturnLink = (h: Pick<Hotspot, 'type' | 'title'>) => h.type === 'navigation' && /^Retour vers\b/i.test(h.title || '');
+/** Une flèche « retour » porte le drapeau `isReturn` (son nom par défaut est « Aller vers… ») ; les anciens projets la reconnaissent à son titre « Retour vers <panorama> ». */
+export const isReturnLink = (h: Pick<Hotspot, 'type' | 'title'> & {isReturn?: boolean}) => h.type === 'navigation' && (h.isReturn === true || /^Retour vers\b/i.test(h.title || ''));
+
+/** Renommer un ancien retour (reconnu à son titre) ne doit pas lui faire perdre son statut de retour. */
+export const keepReturnFlag = <T extends Pick<Hotspot, 'type' | 'title'> & {isReturn?: boolean}>(h: T, title: string): T => isReturnLink(h) && h.isReturn !== true ? {...h, title, isReturn: true} : {...h, title};
 
 /** Écart minimal (radians, ≈ 24°) en dessous duquel une flèche retour est jugée « confondue » avec une flèche d'avancée. */
 export const RETURN_CLOSE = 0.42;

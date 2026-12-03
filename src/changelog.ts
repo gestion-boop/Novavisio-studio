@@ -8,6 +8,8 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-03',items:[
+    'Nom d’un point : nouveau bouton à droite du champ, avec l’option « Appliquer à tous les points du projet ».',
+    'Flèche retour : elle garde le nom par défaut « Aller vers… » à sa création.',
     'Aperçu d’un panorama : la superficie saisie est maintenant bien enregistrée avec le nom.',
     'Aperçu : la liste des miniatures ne ralentit plus l’éditeur avec de gros panoramas.',
     'Fenêtre de choix du son : couleurs réglables dans la tuile Musique ; « Interface complète » s’ouvre aussi depuis l’Aperçu.',

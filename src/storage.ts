@@ -68,6 +68,8 @@ export type Hotspot = {
   closeShiftY?:number;
   /** Flèche de retour : garde exactement la hauteur choisie (pas d'abaissement automatique près d'une flèche d'avancée). Posé dès que l'utilisateur la déplace. */
   pitchFixed?:boolean;
+  /** Flèche « retour » créée par le studio (son nom par défaut est « Aller vers… ») : plus petite et descendue près d'une flèche d'avancée. Les anciens retours sont reconnus par leur nom « Retour vers … ». */
+  isReturn?:boolean;
   fadeOnClick?:boolean;
   /** Photo incrustée : le lien Internet (url / linkMode) s'ouvre au clic, sauf si désactivé ici. */
   imageLinkOff?:boolean;
@@ -574,6 +576,7 @@ export function validateProject(value:unknown):StudioProject {
         )) ||
         (h.fadeOnClick !== undefined && typeof h.fadeOnClick !== 'boolean') ||
         (h.pitchFixed !== undefined && typeof h.pitchFixed !== 'boolean') ||
+        (h.isReturn !== undefined && typeof h.isReturn !== 'boolean') ||
         (h.frameShape !== undefined && (!Array.isArray(h.frameShape)||h.frameShape.length<3||h.frameShape.length>40||
           !h.frameShape.every(pt=>Array.isArray(pt)&&pt.length===2&&Number.isFinite(pt[0])&&Number.isFinite(pt[1])&&Math.abs(pt[0])<100&&Math.abs(pt[1])<=Math.PI/2+0.001))) ||
         (h.closeShiftY !== undefined && (typeof h.closeShiftY !== 'number' || !Number.isFinite(h.closeShiftY) || h.closeShiftY < -120 || h.closeShiftY > 80)) ||
