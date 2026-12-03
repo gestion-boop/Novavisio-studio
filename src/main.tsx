@@ -99,7 +99,7 @@ import {useRecoveryDraft} from './useRecoveryDraft';
 import {PasswordBox} from './PasswordBox';
 import {ClientColorProposals} from './ClientSetupSteps';
 import {BarUniformPanel} from './BarUniformPanel';
-import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,cloudProjectName,sameProjectName,type CloudLink} from './cloud';
+import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,type CloudLink} from './cloud';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl,wrapperHtml} from './share';
 import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
 import {SharePanel} from './SharePanel';
@@ -1892,7 +1892,7 @@ function App(){
         const synced=await cloud.syncNow(snapshot);
         if(!synced){
           const reason=cloud.getLastError();
-          const message='Échec de la sauvegarde Cloud : '+(reason??'synchronisation non confirmée. Vérifie la connexion, les droits et le panneau Cloud.')+(draftProtected?' · Brouillon conservé sur cet appareil.':' · Télécharge ta copie avant de fermer cet onglet.');
+          const message='Échec de la sauvegarde Cloud : '+(reason?friendlyNetworkMessage(reason):'synchronisation non confirmée. Vérifie la connexion, les droits et le panneau Cloud.')+(draftProtected?' · Brouillon conservé sur cet appareil.':' · Télécharge ta copie avant de fermer cet onglet.');
           setStatus(message);setSaveWarning(message);
           return false;
         }

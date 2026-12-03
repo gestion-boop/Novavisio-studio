@@ -258,6 +258,25 @@ function cloneStructure<T>(value:T):T{
 const uploadedMedia=new Map<string,Map<string,string>>();
 /** Médias déjà présents en mémoire (envoyés ou téléchargés) : on ne les retélécharge pas quand une autre personne modifie la visite. */
 const mediaByRef=new Map<string,string>();
+/** Coupure réseau passagère (« Failed to fetch », « Load failed »…) : la requête n'a pas abouti, on peut la refaire sans risque pour un envoi de média identique. */
+export const isNetworkFailure=(message:string)=>/failed to fetch|networkerror|load failed|network request failed|fetch failed|err_network|connection (?:reset|closed)/i.test(message);
+/** Message clair à la place du texte brut du navigateur. */
+export const friendlyNetworkMessage=(message:string)=>isNetworkFailure(message)
+  ?'Connexion interrompue avec le Cloud ('+message+'). Rien n’a été remplacé : vérifie ta connexion (Wi-Fi, VPN, extension qui bloque les requêtes), puis réessaie avec la disquette.'
+  :message;
+async function withNetworkRetry<T>(run:()=>Promise<T>,attempts=3):Promise<T>{
+  for(let i=1;;i++){
+    try{
+      const result=await run();
+      const message=(result as {error?:{message?:string}|null}|null)?.error?.message;
+      if(message&&isNetworkFailure(message)&&i<attempts){await new Promise(r=>setTimeout(r,i*1200));continue;}
+      return result;
+    }catch(error){
+      if(isNetworkFailure(error instanceof Error?error.message:String(error))&&i<attempts){await new Promise(r=>setTimeout(r,i*1200));continue;}
+      throw error;
+    }
+  }
+}
 async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,onProgress:(msg:string)=>void){
   const db=supabase();
   const cache=uploadedMedia.get(projectId)??new Map<string,string>();
@@ -276,7 +295,7 @@ async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,on
     onProgress('Envoi des fichiers utiles '+n+'/'+todo+'…');
     const blob=await (await fetch(dataUrl)).blob();
     const path=uid+'/'+projectId+'/'+await sha256(blob)+'.'+(EXT[blob.type]??'bin');
-    const {error}=await db.storage.from(BUCKET).upload(path,blob,{upsert:false,contentType:blob.type});
+    const {error}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,blob,{upsert:false,contentType:blob.type}));
     // Un objet identique déjà présent (même hash) est un succès : on ne le réécrit jamais.
     if(error&&!/already exists|duplicate|409/i.test(error.message+' '+((error as {statusCode?:string}).statusCode??'')))
       throw new Error('Envoi d’un média impossible : '+error.message);
