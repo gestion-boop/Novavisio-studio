@@ -590,7 +590,7 @@ function App(){
   const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'|'spheres'|'glossy'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
   const [pointGalleryId,setPointGalleryId]=useState<string|null>(null);   // point Information portant une galerie de panoramas
-  const sceneThumbs=useSceneThumbs(project.scenes);
+  const sceneThumbs=useSceneThumbs(project.scenes,preview);
   const sortBusy=useRef(false);
   // Vue d'arrivée PAR FLÈCHE : on retient par quelle flèche on est arrivé dans le panorama affiché.
   const [arrivedVia,setArrivedVia]=useState<{sceneId:string;hotspotId:string;fromSceneId:string}|null>(null);
