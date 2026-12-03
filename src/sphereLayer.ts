@@ -18,7 +18,9 @@ const DEFAULT_ZOOM=25;  // réglage « Zoom vers nous » (0 à 100) : à 25, gro
 const HOVER_GROW=0.65;  // grossissement apparent au survol pour un zoom de 100
 const HOVER_PULL=3.6;   // et approche de la caméra pour un zoom de 100
 const SPHERE_ALPHA=0.98; // La destination reste nette dans la goutte ; seuls les reflets évoquent le verre.
-const SPIN=0.00035;     // radians / ms
+const SPIN=0.00035;
+/** Au-dessus de tous les calques 3D du lecteur (1000 + zIndex, zIndex ≤ 100 dans NovaStudio). */
+const SPHERE_RENDER_ORDER=10_000;     // radians / ms
 
 type Entry={group:Group;ball:Mesh;halo:Mesh;mat:ShaderMaterial;haloMat:MeshBasicMaterial;hover:number;spin:number;key:string;releaseTexture:()=>void};
 type TextureLease={promise:Promise<CanvasTexture|null>;users:number};
@@ -131,7 +133,8 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
     const haloMat=new MeshBasicMaterial({color:data.rim??DEFAULT_RIM,transparent:true,opacity:(data.glow??DEFAULT_GLOW)/100,side:BackSide,depthWrite:false,depthTest:false});
     const ball=new Mesh(geometry,mat),halo=new Mesh(geometry,haloMat);
     halo.scale.setScalar(1.09);
-    ball.renderOrder=10;halo.renderOrder=9;
+    // Les cadres photo / vidéo (calques 3D du lecteur) sont dessinés avec un ordre 1000 + zIndex : la sphère doit passer APRÈS eux, sinon elle disparaît sous la télé.
+    ball.renderOrder=SPHERE_RENDER_ORDER;halo.renderOrder=SPHERE_RENDER_ORDER-1;
     const group=new Group();group.add(ball,halo);
     viewer.renderer.addObject(group);
     const url=imageOf(data.target);
