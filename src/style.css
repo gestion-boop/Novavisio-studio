@@ -3082,6 +3082,9 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid #1a2e40;display:fle
 .nv-classic-destination-row img{width:82px;height:53px;flex:none;object-fit:cover;border-radius:7px}
 .nv-classic-destination-row>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .nv-classic-destination-row strong{font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nv-classic-destination-row strong.nv-mid-ellipsis{display:flex;overflow:hidden;text-overflow:clip}
+.nv-mid-ellipsis>span:first-child{min-width:0;overflow:hidden;white-space:pre;text-overflow:ellipsis}
+.nv-mid-ellipsis>span:last-child:not(:first-child){flex:none;white-space:pre}
 .nv-classic-destination-row small{font-size:10px;color:#a7c8cf}
 .nv-classic-destination-view-panel{display:flex;min-height:0;padding:12px;background:#0b202b}
 .nv-classic-destination-detail{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;gap:11px}

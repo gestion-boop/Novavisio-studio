@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-03',items:[
+    'Choix du panorama de destination : les noms longs sont raccourcis au milieu (« … ») pour toujours voir le numéro de fin.',
     'Lien public : la galerie du bouton Photos n’est plus vide quand les photos viennent de la bibliothèque Photos & Vidéos.',
     'Nom d’une flèche de navigation : nouveau bouton à droite du champ, avec l’option « Appliquer à tous les points de navigation » du projet.',
     'Flèche retour : elle garde le nom par défaut « Aller vers… » à sa création.',

@@ -4481,7 +4481,7 @@ function App(){
                     onClick={()=>setClassicDestinationPreviewId(sc.id)}
                     aria-pressed={classicDestinationPreviewId===sc.id}>
                     {sceneThumbs[sc.id]?<img src={sceneThumbs[sc.id]} alt="" draggable={false}/>:<span>◎</span>}{todoPin(sc.id)}
-                    <span><strong>{sc.name}</strong><small>{sc.id===classicDestinationPreviewId?'✓ Sélectionné'+(why?' · '+why.replace('⭐ Suggéré · ','suggéré : '):' · vue affichée'):sc.id===selected?.target?'✓ Destination actuelle':why??'Voir en 360°'}</small></span>
+                    <span><strong className="nv-mid-ellipsis" title={sc.name}><span>{sc.name.length>14?sc.name.slice(0,-12):sc.name}</span>{sc.name.length>14&&<span>{sc.name.slice(-12)}</span>}</strong><small>{sc.id===classicDestinationPreviewId?'✓ Sélectionné'+(why?' · '+why.replace('⭐ Suggéré · ','suggéré : '):' · vue affichée'):sc.id===selected?.target?'✓ Destination actuelle':why??'Voir en 360°'}</small></span>
                     <ChevronRight size={15}/>
                   </button>)}
               </div>
