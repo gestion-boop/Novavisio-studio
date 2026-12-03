@@ -59,4 +59,18 @@ describe('panoramas décochés',()=>{
     expect(out.scenes.some(s=>s.id==='night')).toBe(false);
     expect(out.scenes.find(s=>s.id==='a')?.nightDataUrl).toBe(img);
   });
+  it('recopie les photos de la bibliothèque dans le bouton Photos avant de la retirer (galerie non vide sur le lien public)',()=>{
+    const lib=[{id:'m1',kind:'photo',name:'Salon',provider:'local',url:'',data:img},{id:'m2',kind:'photo',name:'Cuisine',provider:'local',url:'',data:img}];
+    const p=project({mediaLibrary:lib,bottomBar:[{id:'ph',title:'Photos',type:'photos',target:'',photos:[]}]});
+    const whole=projectForSpaceExport(p,null,true);
+    expect(whole.mediaLibrary).toBeUndefined();
+    expect(whole.bottomBar[0].photos?.map(m=>m.id)).toEqual(['m1','m2']);
+    const space=projectForSpaceExport(p,(p as any).spaces[0],true);
+    expect(space.bottomBar[0].photos?.map(m=>m.id)).toEqual(['m1','m2']);
+  });
+  it('ne touche pas un bouton Photos qui a déjà ses propres photos',()=>{
+    const own=[{id:'own',kind:'photo',name:'A',provider:'local',url:'',data:img}];
+    const p=project({mediaLibrary:[{id:'m1',kind:'photo',name:'B',provider:'local',url:'',data:img}],bottomBar:[{id:'ph',title:'Photos',type:'photos',target:'',photos:own}]});
+    expect(projectForSpaceExport(p,null,true).bottomBar[0].photos?.map(m=>m.id)).toEqual(['own']);
+  });
 });
