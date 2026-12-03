@@ -29,13 +29,14 @@ function SoundGlyph({project,side}:{project:StudioProject;side:SoundSide}){
 }
 
 export function soundChoiceDefaults(theme:BarStyle):SoundChoiceStyle{
-  return {sync:true,panelColor:theme.button,panelOutline:theme.buttonOutline,buttonOutline:theme.buttonOutline,iconOutline:theme.buttonOutline,panelWidth:2,buttonWidth:1,iconWidth:1};
+  return {sync:true,panelColor:theme.button,panelOutline:theme.buttonOutline,buttonOutline:theme.buttonOutline,iconOutline:theme.buttonOutline,buttonColor:theme.button,buttonInk:readableInk(theme.button,theme.icon),panelInk:readableInk(theme.button,theme.icon),panelWidth:2,buttonWidth:1,iconWidth:1};
 }
 export function SoundChoiceCard({project,theme,onChoose,preview=false}:{project:StudioProject;theme:BarStyle;onChoose?:(side:SoundSide)=>void;preview?:boolean}){
   const s=project.soundChoiceStyle;
   const custom=s?.sync===false;
   const panel=custom?s.panelColor??theme.button:theme.button;
-  const soundTheme={'--nv-sound-bg':theme.button,'--nv-sound-ink':readableInk(theme.button,theme.icon),'--nv-sound-outline':custom?s.buttonOutline??theme.buttonOutline:theme.buttonOutline,'--nv-sound-panel':panel,'--nv-sound-panel-ink':readableInk(panel,theme.icon),...(custom?{'--nv-sound-panel-outline':s.panelOutline??theme.buttonOutline,'--nv-sound-panel-width':(s.panelWidth??2)+'px','--nv-sound-button-width':(s.buttonWidth??1)+'px','--nv-sound-icon-outline':s.iconOutline??theme.buttonOutline,'--nv-sound-icon-width':(s.iconWidth??1)+'px'}:{})} as CSSProperties;
+  const buttonBg=custom?s.buttonColor??theme.button:theme.button;
+  const soundTheme={'--nv-sound-bg':buttonBg,'--nv-sound-ink':custom&&s.buttonInk?s.buttonInk:readableInk(buttonBg,theme.icon),'--nv-sound-outline':custom?s.buttonOutline??theme.buttonOutline:theme.buttonOutline,'--nv-sound-panel':panel,'--nv-sound-panel-ink':custom&&s.panelInk?s.panelInk:readableInk(panel,theme.icon),...(custom?{'--nv-sound-panel-outline':s.panelOutline??theme.buttonOutline,'--nv-sound-panel-width':(s.panelWidth??2)+'px','--nv-sound-button-width':(s.buttonWidth??1)+'px','--nv-sound-icon-outline':s.iconOutline??theme.buttonOutline,'--nv-sound-icon-width':(s.iconWidth??1)+'px'}:{})} as CSSProperties;
   return <section className={'nv-sound-choice-dialog nv-sound-themed'+(custom?' nv-sound-custom':'')+(preview?' nv-sound-preview-card':'')} style={soundTheme}>
           <h2>Profitez de la visite immersive</h2>
           <p>Souhaitez-vous découvrir la visite avec de la musique ?</p>
@@ -58,7 +59,7 @@ export function SoundChoiceAppearance({project,theme,onChange}:{project:StudioPr
     <div className="nv-sound-inline-preview"><SoundChoiceCard project={project} theme={theme} preview/></div>
     <small className="hint-inline">Aperçu immédiat · survole ou presse les boutons pour tester les icônes, sans lancer de musique.</small>
     <fieldset disabled={s.sync} className="nv-sound-fields">
-      {([['panelColor','Fond de la fenêtre'],['panelOutline','Contour de la fenêtre'],['buttonOutline','Contour des boutons'],['iconOutline','Contour des icônes']] as const).map(([key,label])=><label key={key}>{label}<input type="color" value={s[key]} onChange={e=>patch({[key]:e.target.value})}/><small>{s[key]}</small></label>)}
+      {([['panelColor','Fond de la fenêtre'],['panelInk','Texte de la fenêtre'],['panelOutline','Contour de la fenêtre'],['buttonColor','Fond des boutons'],['buttonInk','Texte des boutons'],['buttonOutline','Contour des boutons'],['iconOutline','Contour des icônes']] as const).map(([key,label])=><label key={key}>{label}<input type="color" value={s[key]} onChange={e=>patch({[key]:e.target.value})}/><small>{s[key]}</small></label>)}
       {([['panelWidth','Épaisseur de la fenêtre'],['buttonWidth','Épaisseur des boutons'],['iconWidth','Épaisseur des icônes']] as const).map(([key,label])=><label key={key}>{label} : {s[key]} px<input type="range" min={0} max={8} step={1} value={s[key]} onChange={e=>patch({[key]:Number(e.target.value)})}/></label>)}
     </fieldset>
     <small className="hint-inline">Les contours ajoutés aux icônes PNG ne recolorent pas les pixels déjà présents dans l’image. Pour retirer un contour intégré, modifie le pack d’icônes.</small>

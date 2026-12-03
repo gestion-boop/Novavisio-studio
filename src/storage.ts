@@ -263,13 +263,13 @@ export type VrMenuConfig = {left:string[];right:string[];autoOpen?:boolean;/** C
 import type {BrandKit} from './brandKit';
 import {validateIntroDesign,type IntroDesign} from './introDesign';
 import type {InterestCategory,VerifiedInfo,Suggestion} from './interestPoints';
-export type SoundChoiceStyle={sync:boolean;panelColor?:string;panelOutline?:string;buttonOutline?:string;iconOutline?:string;panelWidth?:number;buttonWidth?:number;iconWidth?:number};
+export type SoundChoiceStyle={sync:boolean;panelColor?:string;panelOutline?:string;buttonOutline?:string;iconOutline?:string;/** Fond des boutons « Avec / Sans le son ». */buttonColor?:string;/** Couleur du texte des boutons. */buttonInk?:string;/** Couleur du titre et du texte de la fenêtre. */panelInk?:string;panelWidth?:number;buttonWidth?:number;iconWidth?:number};
 export function validateSoundChoiceStyle(value:unknown):SoundChoiceStyle|undefined{
   if(value===undefined)return undefined;
   if(!value||typeof value!=='object')throw Error('Style du choix du son invalide');
   const s=value as SoundChoiceStyle;
   if(typeof s.sync!=='boolean')throw Error('Synchronisation du choix du son invalide');
-  for(const color of [s.panelColor,s.panelOutline,s.buttonOutline,s.iconOutline])if(color!==undefined&&(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)))throw Error('Couleur du choix du son invalide');
+  for(const color of [s.panelColor,s.panelOutline,s.buttonOutline,s.iconOutline,s.buttonColor,s.buttonInk,s.panelInk])if(color!==undefined&&(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)))throw Error('Couleur du choix du son invalide');
   for(const width of [s.panelWidth,s.buttonWidth,s.iconWidth])if(width!==undefined&&(!Number.isFinite(width)||width<0||width>8))throw Error('Épaisseur du choix du son invalide');
   return {...s};
 }

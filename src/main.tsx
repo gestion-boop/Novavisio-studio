@@ -303,7 +303,11 @@ function App(){
   const [maskDraw,setMaskDraw]=useState<{id:string;points:[number,number][]}|null>(null);
   /** Réglages en grande fenêtre (navigation, réglages, aperçu) ; désactivable pour revenir à l'ancienne colonne. */
   const [wideSheet,setWideSheet]=useState(()=>{try{return window.localStorage.getItem('nvstudio-wide-sheet')!=='0';}catch{return true;}});
-  const toggleWideSheet=()=>setWideSheet(v=>{const n=!v;try{window.localStorage.setItem('nvstudio-wide-sheet',n?'1':'0');}catch{/* préférence non mémorisée */}return n;});
+  const toggleWideSheet=()=>{
+    // L'interface complète n'existe pas dans l'Aperçu ni pendant la pose d'un point : on en sort pour qu'elle s'ouvre vraiment.
+    if(!wideSheet){setPreview(false);setMode(null);}
+    setWideSheet(v=>{const n=!v;try{window.localStorage.setItem('nvstudio-wide-sheet',n?'1':'0');}catch{/* préférence non mémorisée */}return n;});
+  };
   const [vrMenuOpen,setVrMenuOpen]=useState(false);
   const [informationEdit,setInformationEdit]=useState<{sceneId:string;pointId:string}|null>(null);
   const [publishConfirm,setPublishConfirm]=useState(false);
@@ -6257,6 +6261,10 @@ function App(){
             </label>)}
           </InspectorSection>)}
           {!project.audioTracks?.length&&<p className="hint">Aucune musique importée. Commence par ajouter un fichier audio.</p>}
+          <InspectorSection title="Fenêtre de choix du son (couleurs)">
+          <p className="hint">C’est la fenêtre « Profitez de la visite immersive » qui s’affiche au début : règle ici ses couleurs (fond, texte, boutons, contours). Les mêmes réglages sont aussi dans l’onglet Intro.</p>
+          <SoundChoiceAppearance project={project} theme={effectiveBar} onChange={soundChoiceStyle=>setProject(p=>({...p,soundChoiceStyle}))}/>
+          </InspectorSection>
           <InspectorSection title="Boutons son de la visite">
           <p className="hint">À la fin de l’introduction, le visiteur choisit « Avec le son » ou « Sans le son ». Les mêmes boutons sont utilisés dans les liens publics, privés et les exports. Ils peuvent être personnalisés depuis ta bibliothèque d’icônes.</p>
           <button type="button" className="style-reset" onClick={()=>void addSoundIcons()}>＋ Ajouter les icônes Son à mes icônes (aux couleurs de la barre)</button>
