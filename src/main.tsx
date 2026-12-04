@@ -134,6 +134,7 @@ import {pngFromSvg} from './svgIcons';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
 import {updateBarStyle,refusesEmbedding,getFloorPlans,loadProject,newProject,readImage,readPanorama,saveProject,projectJsonParts,readProjectFile,SaveConflictError,WINDOW_ANIMATIONS,type WindowAnimation,barIconSize,barHeightFor,withBarSize,uid,validateProject,defaultBar,isSafeIconDataUrl,type Hotspot,type CustomIcon,type BottomBarItem,type Scene,type StudioProject,type ProjectComment,type StudioLanguage,STUDIO_LANGUAGES,type BarStyle,defaultBarStyle,defaultFrameCorners,isSafeFrameImage,isSafeVideoData,isSafeAudioData,isSafeMediaUrl,VIDEO_MAX_BYTES} from './storage';
+import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto,readReplacementPhoto} from './panoramaReplacement';
 import './style.css';
 import './windowAnim.css';
 import {initWindowAnimOrigin} from './windowAnimOrigin';
@@ -573,6 +574,7 @@ function App(){
   const audioInput=useRef<HTMLInputElement>(null);
   const nightInput=useRef<HTMLInputElement>(null);
   const upload=useRef<HTMLInputElement>(null);
+  const replacementPanoramasInput=useRef<HTMLInputElement>(null);
   const projectInput=useRef<HTMLInputElement>(null);
   const placedMediaInput=useRef<HTMLInputElement>(null);
   const pendingMediaPlacement=useRef<{sceneId:string;hotspotId:string;type:'image'|'video'}|null>(null);
@@ -3627,6 +3629,26 @@ function App(){
     setFullscreenToolsOpen(true);setMode(null);
     setStatus('Retour créé dans '+destination.name+' : déplace la flèche si nécessaire puis enregistre.');
   }
+  async function replacePanoramaImages(files:File[]){
+    if(!files.length)return;
+    const before=projectRef.current;
+    try{
+      if(files.length>20)throw new Error('Choisis 20 panoramas au maximum par envoi.');
+      const matched=matchPanoramaReplacements(before.scenes,files.map(file=>file.name));
+      if(matched.some(scene=>scene.kind==='video360'))throw new Error('Un fichier correspond à un panorama vidéo.');
+      await Promise.all(files.map(assertReplacementPhoto));
+      const allowed=await confirmAsk('Remplacer uniquement l’image de ces panoramas dans « '+before.name+' » ?\n\n'+
+        matched.map(scene=>scene.name).join('\n')+'\n\nLes points, les vues d’arrivée et les réglages seront conservés.');
+      if(!allowed)return;
+      const data=await Promise.all(files.map(readReplacementPhoto));
+      const urls=new Map(matched.map((scene,i)=>[scene.id,data[i]]));
+      if(projectRef.current!==before)throw new Error('Le projet a changé pendant l’import. Relance le remplacement.');
+      flushSync(()=>setProject(current=>current!==before?current:{...current,scenes:keepSceneSettings(current.scenes,urls)}));
+      if(!projectRef.current.scenes.every(scene=>!urls.has(scene.id)||scene.dataUrl===urls.get(scene.id)))
+        throw new Error('Le projet a changé pendant l’import. Relance le remplacement.');
+      setStatus(files.length+' image(s) remplacée(s). Points et réglages conservés. Enregistre avec la disquette.');
+    }catch(error){setStatus('Aucun panorama remplacé : '+(error instanceof Error?error.message:String(error)));}
+  }
   async function addImages(list:FileList|null,targetSpaceId?:string|null){
     if(!list?.length)return;
     const next:Scene[]=[];
@@ -5300,7 +5322,8 @@ function App(){
         </div>
         {!preview&&<div className="nv-panorama-manage-actions" role="group" aria-label="Gestion des panoramas du projet">
           <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace?.id??null;if(currentSpace)spacePanoramasInput.current?.click();else upload.current?.click();}}>＋ Importer des panoramas</button>
-          <span className="hint">Sélection multiple possible · suppression par panorama ci-dessous</span>
+          <button type="button" className="quiet" title="Remplacer l’image par un fichier portant le même nom, sans toucher aux points" onClick={()=>replacementPanoramasInput.current?.click()}>Remplacer les images</button>
+          <span className="hint">Les images de remplacement sont associées aux scènes par leur nom.</span>
         </div>}
         <div className="nv-scene-bulk" role="group" aria-label="Panoramas dans la visite">
           <span>✓ {visibleScenes.filter(sc=>!sc.excluded).length} / {visibleScenes.length} dans {currentSpace?'cet espace':'la visite'}</span>
@@ -6662,6 +6685,8 @@ function App(){
       pendingMediaPlacement.current=null;e.currentTarget.value='';if(!placement)return;
       if(placement.type==='image')void addFrameImage(file,placement);else void addVideo(file,placement);
     }}/>
+    <input ref={replacementPanoramasInput} hidden type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple
+      onChange={event=>{const files=Array.from(event.currentTarget.files??[]);event.currentTarget.value='';void replacePanoramaImages(files);}}/>
     <input ref={upload} hidden type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm" multiple onChange={e=>void addImages(e.target.files)}/>
     <input ref={spacePanoramasInput} hidden type="file" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm"
       aria-label="Importer plusieurs panoramas dans cet espace"

@@ -16,3 +16,20 @@ export function matchPanoramaReplacements<T extends {id:string;name:string}>(
 export function keepSceneSettings<T extends {id:string;dataUrl:string}>(scenes:readonly T[], urls:ReadonlyMap<string,string>):T[]{
   return scenes.map(scene=>urls.has(scene.id)?{...scene,dataUrl:urls.get(scene.id)!}:scene);
 }
+
+/** Validate dimensions without re-encoding or rotating the original pixels. */
+export async function assertReplacementPhoto(file:File):Promise<void>{
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<1||file.size>8*1024*1024)
+    throw new Error(file.name+' : choisis une image JPG, PNG ou WebP de moins de 8 Mo.');
+  const bitmap=await createImageBitmap(file);
+  try{if(Math.abs(bitmap.width-bitmap.height*2)>1)throw new Error(file.name+' : l’image 360° doit être au format 2:1.');}
+  finally{bitmap.close();}
+}
+export function readReplacementPhoto(file:File):Promise<string>{
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=()=>reject(new Error('Lecture impossible : '+file.name));
+    reader.readAsDataURL(file);
+  });
+}
