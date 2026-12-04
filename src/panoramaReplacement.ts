@@ -18,10 +18,12 @@ export function keepSceneSettings<T extends {id:string;dataUrl:string}>(scenes:r
   return scenes.map(scene=>urls.has(scene.id)?{...scene,dataUrl:urls.get(scene.id)!}:scene);
 }
 
+export const MAX_REPLACEMENT_PHOTO_BYTES=40*1024*1024;
+
 /** Validate dimensions without re-encoding or rotating the original pixels. */
 export async function assertReplacementPhoto(file:File):Promise<void>{
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<1||file.size>8*1024*1024)
-    throw new Error(file.name+' : choisis une image JPG, PNG ou WebP de moins de 8 Mo.');
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<1||file.size>MAX_REPLACEMENT_PHOTO_BYTES)
+    throw new Error(file.name+' : choisis une image JPG, PNG ou WebP de 40 Mo maximum.');
   const bitmap=await createImageBitmap(file);
   try{if(Math.abs(bitmap.width-bitmap.height*2)>1)throw new Error(file.name+' : l’image 360° doit être au format 2:1.');}
   finally{bitmap.close();}
