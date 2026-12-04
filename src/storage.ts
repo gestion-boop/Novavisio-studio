@@ -674,7 +674,7 @@ export async function readPanorama(file:File):Promise<string> {
   try {
     const bitmap = await createImageBitmap(file);
     try {
-      // Les fichiers 360° jusqu'à 40 Mo sont importés sans les conserver
+      // Les fichiers 360° sont importés sans les conserver
       // inutilement à leur poids d'origine dans les sauvegardes cloud.
       // Les petites images restent inchangées ; les grandes sont converties
       // en JPEG de qualité élevée, jusqu'à 8192 px, sans recadrage.

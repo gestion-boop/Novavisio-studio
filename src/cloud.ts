@@ -1,6 +1,6 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,type StudioProject,type ClientProfile} from './storage';
-import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
+import {matchPanoramaReplacements,keepSceneSettings,validateReplacementBatch} from './panoramaReplacement';
 
 /**
  * Cloud sync — ADDITIVE ONLY.
@@ -442,7 +442,7 @@ export async function replaceCloudPanoramaImages(
   const uid=await currentUserId();
   if(!files.length)return 0;
   if(files.length>20)throw new Error('Sélectionne 20 panoramas au maximum par envoi.');
-  await Promise.all(files.map(assertReplacementPhoto));
+  await validateReplacementBatch(files,(done,total)=>onProgress('Vérification des panoramas '+done+'/'+total+'…'));
   const {data,error}=await db.from('nvstudio_projects').select('name,working,working_version').eq('id',projectId).single();
   if(error||!data?.working||typeof data.working_version!=='number'||data.working_version<1)
     throw new Error('Aucune copie de travail accessible pour cette visite.');

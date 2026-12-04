@@ -134,7 +134,7 @@ import {pngFromSvg} from './svgIcons';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
 import {updateBarStyle,refusesEmbedding,getFloorPlans,loadProject,newProject,readImage,readPanorama,saveProject,projectJsonParts,readProjectFile,SaveConflictError,WINDOW_ANIMATIONS,type WindowAnimation,barIconSize,barHeightFor,withBarSize,uid,validateProject,defaultBar,isSafeIconDataUrl,type Hotspot,type CustomIcon,type BottomBarItem,type Scene,type StudioProject,type ProjectComment,type StudioLanguage,STUDIO_LANGUAGES,type BarStyle,defaultBarStyle,defaultFrameCorners,isSafeFrameImage,isSafeVideoData,isSafeAudioData,isSafeMediaUrl,VIDEO_MAX_BYTES} from './storage';
-import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto,readReplacementPhoto,panoramaReplacementName} from './panoramaReplacement';
+import {matchPanoramaReplacements,keepSceneSettings,validateReplacementBatch,readReplacementPhoto,panoramaReplacementName,MAX_PANORAMA_IMPORT_BYTES,MAX_PANORAMA_IMPORT_MB} from './panoramaReplacement';
 import './style.css';
 import './windowAnim.css';
 import {initWindowAnimOrigin} from './windowAnimOrigin';
@@ -2580,8 +2580,8 @@ function App(){
   async function importNightPanorama(file?:File){
     if(!file||!activeId)return;
     const sceneId=activeId;
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>40*1024*1024){
-      setStatus('Panorama nuit : JPG, PNG ou WebP, 40 Mo maximum');return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size>MAX_PANORAMA_IMPORT_BYTES){
+      setStatus('Panorama nuit : JPG, PNG ou WebP, '+MAX_PANORAMA_IMPORT_MB+' Mo maximum');return;
     }
     try{
       const data=await readPanorama(file);
@@ -3638,12 +3638,15 @@ function App(){
       if(files.length>20)throw new Error('Choisis 20 panoramas au maximum par envoi.');
       const matched=matchPanoramaReplacements(before.scenes,files.map(file=>file.name));
       if(matched.some(scene=>scene.kind==='video360'))throw new Error('Un fichier correspond à un panorama vidéo.');
-      await Promise.all(files.map(assertReplacementPhoto));
+      await validateReplacementBatch(files,(done,total)=>setStatus('Vérification des panoramas '+done+'/'+total+'…'));
       const allowed=await confirmAsk('Remplacer uniquement l’image de ces panoramas dans « '+before.name+' » ?\n\n'+
         matched.map(scene=>scene.name).join('\n')+'\n\nLes points, les vues d’arrivée et les réglages seront conservés.');
       if(!allowed)return;
-      const data=await Promise.all(files.map(readReplacementPhoto));
-      const urls=new Map(matched.map((scene,i)=>[scene.id,data[i]]));
+      const urls=new Map<string,string>();
+      for(let i=0;i<files.length;i++){
+        setStatus('Lecture des panoramas '+(i+1)+'/'+files.length+'…');
+        urls.set(matched[i].id,await readReplacementPhoto(files[i]));
+      }
       if(projectRef.current!==before)throw new Error('Le projet a changé pendant l’import. Relance le remplacement.');
       flushSync(()=>setProject(current=>current!==before?current:{...current,scenes:keepSceneSettings(current.scenes,urls)}));
       if(matched.some(scene=>projectRef.current.scenes.find(current=>current.id===scene.id)?.dataUrl!==urls.get(scene.id)))
@@ -3688,7 +3691,7 @@ function App(){
       }
       imported++;
       setStatus('Préparation du panorama '+imported+'/'+list.length+' : '+file.name+'…');
-      if(file.size>40*1024*1024){errors.push(file.name+' : limite 40 Mo par panorama.');continue;}
+      if(file.size>MAX_PANORAMA_IMPORT_BYTES){errors.push(file.name+' : limite '+MAX_PANORAMA_IMPORT_MB+' Mo par panorama.');continue;}
       try {
         next.push({id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100),dataUrl:await readPanorama(file),hotspots:[]});
       } catch(e) { errors.push(file.name+' : '+(e instanceof Error?e.message:'lecture impossible')); }
@@ -4293,13 +4296,13 @@ function App(){
           <input aria-label="Renommer cet espace" value={currentSpace.name}
             onChange={e=>renameSpace(currentSpace.id,e.target.value)} maxLength={100}/>
         </label>
-        <p>Panoramas 360° de cet espace : sélectionne plusieurs JPG, PNG ou WebP en une seule fois (40 Mo maximum par panorama). Les fichiers sont ajoutés à cet espace sans toucher aux autres espaces.</p>
+        <p>Panoramas 360° de cet espace : sélectionne plusieurs JPG, PNG ou WebP en une seule fois ({MAX_PANORAMA_IMPORT_MB} Mo maximum par panorama). Les fichiers sont ajoutés à cet espace sans toucher aux autres espaces.</p>
         <div className="nv-space-select-actions">
           <span>{currentSpace.sceneIds.length} / {project.scenes.length} panoramas inclus</span>
           <button type="button" className="primary" onClick={()=>{
             spacePanoramasTarget.current=currentSpace.id;
             spacePanoramasInput.current?.click();
-          }}>＋ Importer plusieurs panoramas (40 Mo chacun)…</button>
+          }}>＋ Importer plusieurs panoramas ({MAX_PANORAMA_IMPORT_MB} Mo chacun)…</button>
           <button type="button" onClick={()=>setProject(p=>({...p,spaces:(p.spaces??[]).map(sp=>sp.id===currentSpace.id?{
             ...sp,sceneIds:p.scenes.filter(sc=>sp.sceneIds.includes(sc.id)||!p.spaces?.some(other=>other.id!==sp.id&&other.sceneIds.includes(sc.id))).map(sc=>sc.id)
           }:sp)}))}>Ajouter les panoramas libres</button>
@@ -4316,7 +4319,7 @@ function App(){
           onDragLeave={e=>e.currentTarget.classList.remove('drag-hover')}
           onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-hover');void addImages(e.dataTransfer.files,currentSpace.id);}}>
           <strong>⬆ Glisse ici tous tes panoramas 360°</strong>
-          <small>Ou clique pour choisir · Photos 40 Mo · MP4/WebM 360° 250 Mo</small>
+          <small>Ou clique pour choisir · Photos {MAX_PANORAMA_IMPORT_MB} Mo · MP4/WebM 360° 250 Mo</small>
         </div>
         <p>Les panoramas déjà affectés à un autre espace restent séparés. Pour les réutiliser, utilise l'action de copie ou de transfert entre espaces.</p>
         <div className="nv-space-scene-picker">
@@ -5294,7 +5297,7 @@ function App(){
         {currentSpace&&<div className="nv-space-sidebar-context">
           <strong>{currentSpace.name}</strong>
           <small>Les originaux restent dans « Projet complet ».</small>
-          <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer photos / vidéos 360° (40 / 250 Mo)</button>
+          <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer photos / vidéos 360° ({MAX_PANORAMA_IMPORT_MB} / 250 Mo)</button>
           <button type="button" onClick={()=>setSpaceManagerOpen(true)}>＋ / − Choisir les panoramas existants</button>
         </div>}
         {!preview&&false&&<div className="nv-quick-link-mode nv-sidebar-quick-link">
@@ -5310,7 +5313,7 @@ function App(){
           onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-hover');addImages(e.dataTransfer.files);}}>
           <Plus size={15} style={{marginRight:6,verticalAlign:'-2px'}}/> Importer photos ou vidéos 360°
         </button>
-        <small>Photos : 40 Mo · MP4/WebM 360° : 250 Mo · Exporte en équirectangulaire (2:1).</small>
+        <small>Photos : {MAX_PANORAMA_IMPORT_MB} Mo · MP4/WebM 360° : 250 Mo · Exporte en équirectangulaire (2:1).</small>
         {active&&(active.kind==='video360'||!!localVideoFor(active.id))&&<div className="nv-scene-discovery">{video360Settings(active)}</div>}
         <div className="nv-scene-discovery">
           <label className="nv-scene-search">
@@ -5411,7 +5414,7 @@ function App(){
           <button className="help" onClick={()=>setHelp(true)}>Guide de démarrage →</button>
         </div>
         </div>}
-        {panel==='panoramas'&&panoSection==='import'&&<div className="properties"><div className="section-title">IMPORTER</div><button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace?.id??null;if(currentSpace)spacePanoramasInput.current?.click();else upload.current?.click();}}>＋ Importer plusieurs photos ou vidéos 360°</button><p className="hint">Photos : 40 Mo · MP4/WebM : 250 Mo · format équirectangulaire 2:1.</p></div>}
+        {panel==='panoramas'&&panoSection==='import'&&<div className="properties"><div className="section-title">IMPORTER</div><button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace?.id??null;if(currentSpace)spacePanoramasInput.current?.click();else upload.current?.click();}}>＋ Importer plusieurs photos ou vidéos 360°</button><p className="hint">Photos : {MAX_PANORAMA_IMPORT_MB} Mo · MP4/WebM : 250 Mo · format équirectangulaire 2:1.</p></div>}
         {panel==='panoramas'&&panoSection==='spaces'&&<div className="properties"><div className="section-title">ESPACES</div><p>Les espaces utilisent les panoramas du projet complet sans modifier les originaux.</p><button type="button" className="primary" onClick={createSpace}>＋ Créer un espace</button><label>Espace<select value={currentSpace?.id??''} onChange={e=>selectSpace(e.target.value||null)}><option value="">Projet complet</option>{(project.spaces??[]).map(sp=><option key={sp.id} value={sp.id}>{sp.name} ({sp.sceneIds.length})</option>)}</select></label>{currentSpace&&<><button type="button" onClick={()=>setSpaceManagerOpen(true)}>Gérer les panoramas de cet espace</button><button type="button" onClick={()=>setSpaceDelete({id:currentSpace.id,target:''})}>Supprimer cet espace…</button></>}{currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}</div>}
         {(panel==='points'||(panel==='panoramas'&&!['gallery','import','spaces'].includes(panoSection))) && <div className="properties">
           {!active?<div className="hint">Importe un panorama pour commencer à créer.</div>:panel==='points'&&selected ? (
@@ -5705,7 +5708,7 @@ function App(){
             <div className="scene-overview">
               <SectionHub id="scene" open={panel==='panoramas'?panoSection:hubOpen.scene??null} onOpenChange={k=>{if(panel==='panoramas')setPanoSection(k??'gallery');else setHubOpen(h=>({...h,scene:k}));}}
                 intro={currentSpace?<div className="nv-action-rectangles" style={{display:'flex',flexDirection:'column',gap:8}}>
-                  <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer photos / vidéos 360° (40 / 250 Mo)</button>
+                  <button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace.id;spacePanoramasInput.current?.click();}}>⬆ Importer photos / vidéos 360° ({MAX_PANORAMA_IMPORT_MB} / 250 Mo)</button>
                   <button type="button" onClick={()=>setSpaceManagerOpen(true)}>▦ Modifier l’espace « {currentSpace.name} »</button>
                 </div>:null}
                 sections={[
