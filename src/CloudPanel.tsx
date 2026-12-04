@@ -2,7 +2,7 @@ import './publicationState.css';
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useState} from 'react';
 import {overlayClose} from './overlayClose';
-import {cloudConfigured,supabase,signOut,listCloudProjects,listOwnedProjectRecipients,saveToCloud,openCloudProject,openCloudRevision,listCloudRevisions,listCloudSpaces,listActivePublicationIds,sameProjectName,deleteCloudProject,readLink,writeLink,type CloudProject,type CloudLink,type CloudRevision,type CloudSpace} from './cloud';
+import {cloudConfigured,supabase,signOut,listCloudProjects,listOwnedProjectRecipients,saveToCloud,replaceCloudPanoramaImages,openCloudProject,openCloudRevision,listCloudRevisions,listCloudSpaces,listActivePublicationIds,sameProjectName,deleteCloudProject,readLink,writeLink,type CloudProject,type CloudLink,type CloudRevision,type CloudSpace} from './cloud';
 import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import {PasswordBox} from './PasswordBox';
@@ -29,6 +29,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [showPw,setShowPw]=useState(false);
   const [busy,setBusy]=useState('');
   const [error,setError]=useState('');
+  const [replaced,setReplaced]=useState('');
   const [items,setItems]=useState<CloudProject[]>([]);
   const [recipients,setRecipients]=useState<Record<string,string[]>>({});
   const [historyFor,setHistoryFor]=useState<string|null>(null);
@@ -93,6 +94,17 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     onClose();
   });
 
+  const replacePhotos=(item:CloudProject,files:File[])=>run('Vérification des fichiers…',async()=>{
+    setReplaced('');
+    if(link?.projectId===item.id)throw new Error('Ferme la visite dans l’éditeur avant de remplacer ses images depuis le Cloud.');
+    const count=await replaceCloudPanoramaImages(item.id,files,names=>confirmAsk(
+      'Remplacer uniquement l’image de ces panoramas dans « '+item.name+' » ?\n\n'+names.join('\n')+
+      '\n\nLes points, zones et réglages restent en place. La visite publique ne change pas.'
+    ),setBusy);
+    if(!count)return;
+    const message=count+' image(s) remplacée(s) dans « '+item.name+' ». Points et réglages conservés.';
+    setReplaced(message);onStatus(message);await refresh();
+  });
   const confirmDelete=()=>{
     const item=toDelete;
     if(!item||deleteWord.trim().toLowerCase()!=='supprimer')return;
@@ -162,6 +174,11 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       <div className="nv-cloud2-tags">{published.has(item.id)?<span className="nv-tag t-pub">Lien public</span>:<span className="nv-tag t-priv">Privé</span>}{item.shared&&<span className="nv-tag t-share">Partagé</span>}</div>
       <div className="nv-cloud2-actions">
         <button className="is-open" disabled={!!busy||(!item.revision&&!item.autosave)} onClick={()=>void open(item)}>Ouvrir</button>
+        {item.autosave&&!item.shared&&link?.projectId!==item.id&&<label className="quiet" title="Remplacer uniquement les images des panoramas portant les mêmes noms">
+          Remplacer les images
+          <input aria-label={'Remplacer les images : '+item.name} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={!!busy}
+            onChange={event=>{const files=Array.from(event.currentTarget.files??[]);event.currentTarget.value='';if(files.length)void replacePhotos(item,files);}}/>
+        </label>}
         {item.revision>0&&<button disabled={!!busy} onClick={()=>void showHistory(item)}>{historyFor===item.id?'Masquer':'Sauvegardes'}</button>}
         {!item.shared&&<button type="button" className="nv-cloud-delete" disabled={!!busy} title={'Supprimer « '+item.name+' » du cloud'} aria-label={'Supprimer '+item.name} onClick={()=>{setDeleteWord('');setToDelete(item);}}>✕</button>}
       </div>
@@ -272,5 +289,6 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     </div>}
     {busy&&<p className="status-adding">{busy}</p>}
     {error&&<p className="warning">{error}</p>}
+    {replaced&&<p role="status">{replaced}</p>}
   </div></div>;
 }

@@ -237,6 +237,10 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       defaultTransition:{speed:260,rotation:false,effect:'fade'},
       plugins:[MarkersPlugin]
     });
+    // The viewer displays its WebGL error before returning, without initializing plugins.
+    // Leave that message visible rather than crashing the entire editor.
+    const markers = viewer.getPlugin(MarkersPlugin);
+    if(!markers)return ()=>{try{viewer.destroy();}catch{/* Viewer was not initialized. */}};
     viewerRef.current = viewer;
     currentTextureRef.current=initialTexture;
     const sceneTransition=createSceneTransition(viewer,box.current);
@@ -262,7 +266,6 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       });
     };
     viewer.addEventListener('zoom-updated',onZoom);
-    const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
     const detachSpheres=attachSphereLayer(viewer,id=>actions.current.sphereImage(id));
     viewer.addEventListener('before-render',()=>{if(loadedSceneRef.current!==actions.current.scene.id||transition.current?.pending)return;const ids=frameIdsOf(actions.current.scene.hotspots);if(ids.length)straightenFrames(markers,ids,actions.current.scene.hotspots);});
     // La loupe de précision (panneau de droite) rend le cadre quasi invisible pendant qu'on règle un coin.
