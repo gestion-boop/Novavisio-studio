@@ -2,8 +2,13 @@ import type {Viewer} from '@photo-sphere-viewer/core';
 
 type Destination = {texture:string;position:{yaw:number;pitch:number};zoom:number};
 
-/** Covers the whole panorama, including HTML markers and WebGL layers. */
-export function createSceneTransition(viewer:Viewer,host:HTMLElement){
+/** Explicit preview opt-in: the existing transition stays unchanged on normal links. */
+function previewCrossfade(){
+  return typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('fondu')==='enchaine';
+}
+
+/** Changes the panorama without committing an outdated request. */
+export function createSceneTransition(viewer:Viewer,host:HTMLElement,crossfade=previewCrossfade()){
   const veil=document.createElement('div');
   veil.setAttribute('aria-hidden','true');
   Object.assign(veil.style,{
@@ -28,7 +33,9 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
     async change(destination:Destination,duration:number,commit:()=>void,onError:()=>void){
       const request=++generation;
       pending=true;
-      const half=Math.round(duration/2);
+      const animate=duration>0&&!(crossfade&&typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      const blend=crossfade&&animate;
+      const half=animate&&!blend?Math.round(duration/2):0;
       if(half){
         // A subsequent request can supersede an in-flight load immediately: the veil is already opaque.
         const covering=moveVeil(1,loading?0:half);
@@ -40,11 +47,13 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
       if(request!==generation)return;
       loading=true;
       try{
-        // A fade with speed 0 still runs the viewer's minimum-length zoom animation.
+        // A crossfade blends the two textures directly without adding a dark veil.
         let success:boolean;
         try{
           success=await viewer.setPanorama(destination.texture,{
-            showLoader:false,transition:false,position:destination.position,zoom:destination.zoom,
+            showLoader:false,
+            transition:blend?{effect:'fade',rotation:false,speed:duration}:false,
+            position:destination.position,zoom:destination.zoom,
           });
         }catch{
           if(request===generation){
