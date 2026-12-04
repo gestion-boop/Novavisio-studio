@@ -239,7 +239,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
     });
     // The viewer displays its WebGL error before returning, without initializing plugins.
     // Leave that message visible rather than crashing the entire editor.
-    const markers = viewer.getPlugin(MarkersPlugin);
+    const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin|null|undefined;
     if(!markers)return ()=>{try{viewer.destroy();}catch{/* Viewer was not initialized. */}};
     viewerRef.current = viewer;
     currentTextureRef.current=initialTexture;
