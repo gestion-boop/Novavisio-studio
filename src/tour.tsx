@@ -54,7 +54,7 @@ import {nativeIntroActive,introDurationSec} from './introDesign';
 import './windowAnim.css';
 import {initWindowAnimOrigin} from './windowAnimOrigin';
 import {applyCloseColor} from './closeColor';
-import {getTransitionMs,setTransitionMs,warmPanoramas} from './transitionPrefs';
+import {getSceneTransition,setTransitionMs,warmPanoramas} from './transitionPrefs';
 import {createSceneTransition} from './sceneTransition';
 initWindowAnimOrigin();
 import {createSunFlare,type SunFlareHandle} from './sunFlare';
@@ -225,7 +225,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
     const zoom=returning?instance.getZoomLevel():arrivalFor?.zoom??panoramaArrivalZoom(scene);
     const texture=returning?currentTexture.current:night&&nightTexture?nightTexture:scene.dataUrl;
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?handlers.current.sphereImage(h.target):undefined));
-    void controller.change({texture,position,zoom},getTransitionMs(),()=>{
+    const {transitionMs,transitionStyle}=getSceneTransition(scene);
+    void controller.change({texture,position,zoom},transitionMs,()=>{
       const current=handlers.current;
       const destination=current.scene.id===scene.id?current.scene:scene;
       const isNight=!!(night&&nightTexture);
@@ -240,7 +241,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       current.onDisplayed(scene.id);
     },()=>{
       if(loadedScene.current)handlers.current.onSceneError(loadedScene.current);
-    });
+    },transitionStyle);
   },[scene.id,scene.dataUrl]);
   useEffect(()=>{
     const instance=viewer.current;
@@ -416,7 +417,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   // Animation d'ouverture des fenêtres : posée sur <html> pour toutes les fenêtres (info, photo, vidéo, galeries, plan).
   useEffect(()=>{applyCloseColor(project?.closeIconId?undefined:project?.closeButtonColor,project?.closeButtonInk);},[project?.closeButtonColor,project?.closeButtonInk,project?.closeIconId]);
   useEffect(()=>{document.documentElement.toggleAttribute('data-no-frame-halo',!!project?.hideFrameHalo);return ()=>document.documentElement.removeAttribute('data-no-frame-halo');},[project?.hideFrameHalo]);
-  useEffect(()=>{setTransitionMs(project?.transitionMs);},[project?.transitionMs]);
+  useEffect(()=>{setTransitionMs(project?.transitionMs,project?.transitionStyle);},[project?.transitionMs,project?.transitionStyle]);
   useEffect(()=>{document.documentElement.dataset.windowAnim=project?.windowAnimation??'fade';document.documentElement.style.setProperty('--nv-win-dur',(project?.windowAnimationMs??700)+'ms');},[project?.windowAnimation,project?.windowAnimationMs]);
   // Fluidité : on précharge en tâche de fond les panoramas atteignables depuis celui-ci (flèches, boutons de la barre, précédent / suivant).
   const warmCurrentId=(project?.scenes?.find(sc=>sc.id===sceneId)??project?.scenes?.[0])?.id;

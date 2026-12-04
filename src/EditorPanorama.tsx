@@ -20,7 +20,7 @@ import {createSunFlare,subscribeSunFlare,type SunFlareHandle} from './sunFlare';
 import {startPosterBounce} from './posterBounce';
 import {isFrame,straightenFrames,frameIdsOf,haloMarkers,frameWorldCorners,visibleVideoFrames,editingFrameControls,cornerMarkerId,centerMarkerId,FRAME_KEYS,type SphericalPoint} from './sphericalFrame';
 import {type Hotspot,type CustomIcon,type Scene,type StudioProject,defaultFrameCorners,type FrameSphericalCorners} from './storage';
-import {getTransitionMs,warmPanoramas} from './transitionPrefs';
+import {getSceneTransition,warmPanoramas} from './transitionPrefs';
 import {createSceneTransition} from './sceneTransition';
 import {glyphs} from './glyphSet';
 import {inPhase} from './phase';
@@ -323,7 +323,8 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
     const zoom=returning?viewer.getZoomLevel():arrivalFor?.zoom??panoramaArrivalZoom(scene);
     const texture=returning?currentTextureRef.current:night&&nightTexture?nightTexture:scene.dataUrl;
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?actions.current.sphereImage(h.target):undefined));
-    void controller.change({texture,position,zoom},getTransitionMs(),()=>{
+    const {transitionMs,transitionStyle}=getSceneTransition(scene);
+    void controller.change({texture,position,zoom},transitionMs,()=>{
       const a=actions.current;
       const destination=a.scene.id===scene.id?a.scene:scene;
       loadedSceneRef.current=scene.id;
@@ -335,7 +336,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       a.onCameraChange(camera.yaw,camera.pitch,viewer.getZoomLevel());
     },()=>{
       if(loadedSceneRef.current)actions.current.onSceneError?.(loadedSceneRef.current);
-    });
+    },transitionStyle);
   },[scene.id,scene.dataUrl]);
   useEffect(()=>{
     // Parcours guidé : tourne la vue (ex. demi-tour pour placer le retour) sans changer de panorama.

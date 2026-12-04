@@ -140,7 +140,7 @@ import './windowAnim.css';
 import {initWindowAnimOrigin} from './windowAnimOrigin';
 import {applyCloseColor} from './closeColor';
 import {useEffectiveBarTheme,popupThemeVars} from './barImageTheme';
-import {setTransitionMs} from './transitionPrefs';
+import {applyTransitionToAll,resolveSceneTransition,setTransitionMs} from './transitionPrefs';
 initWindowAnimOrigin();
 import './media.css';
 import {XMark} from './XMark';
@@ -2927,7 +2927,7 @@ function App(){
   const [windowDemo,setWindowDemo]=useState(false);
   useEffect(()=>{applyCloseColor(project.closeIconId?undefined:project.closeButtonColor,project.closeButtonInk);},[project.closeButtonColor,project.closeButtonInk,project.closeIconId]);
   useEffect(()=>{document.documentElement.toggleAttribute('data-no-frame-halo',!!project.hideFrameHalo);return ()=>document.documentElement.removeAttribute('data-no-frame-halo');},[project.hideFrameHalo]);
-  useEffect(()=>{setTransitionMs(project.transitionMs);},[project.transitionMs]);
+  useEffect(()=>{setTransitionMs(project.transitionMs,project.transitionStyle);},[project.transitionMs,project.transitionStyle]);
   useEffect(()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';document.documentElement.style.setProperty('--nv-win-dur',(project.windowAnimationMs??700)+'ms');},[project.windowAnimation,project.windowAnimationMs]);
   // La langue choisie dans « Paramètres » s'applique d'office à chaque fenêtre d'information qui s'ouvre (comme un clic sur le drapeau).
   useEffect(()=>{if(info)setInfoLanguage(effectiveLang(visitorPrefs,activeLanguages));},[info?.id,visitorPrefs.lang]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -5769,17 +5769,29 @@ function App(){
 
 
                   </>},
-                  {key:'transitions',title:'Transitions',hint:(project.transitionMs??200)===0?'Instantané':'Fondu '+(project.transitionMs??200)+' ms',icon:<Timer size={26}/>,tone:'#5fc9b4',content:<>
-              <div className="section-title">FONDU ENTRE DEUX PANORAMAS</div>
-              <p className="hint">Durée du fondu quand on passe d’un panorama à l’autre, pour toute la visite (éditeur et visite publiée). Plus c’est court, plus le passage est rapide. Les panoramas voisins sont aussi préchargés quand ils sont en ligne.</p>
-              <label>Durée : <b>{(project.transitionMs??200)===0?'instantané':(project.transitionMs??200)+' ms'}</b>
-                <input type="range" min={0} max={1500} step={50} value={project.transitionMs??200} onChange={e=>setProject(p=>({...p,transitionMs:Number(e.target.value)}))}/></label>
-              <div className="nv-close-colors">
-                {([['Instantané',0],['Rapide',150],['Normal',300],['Doux',600],['Lent',1000]] as const).map(([name,v])=>
-                  <button type="button" key={v} className={'nv-trans-preset'+((project.transitionMs??200)===v?' is-on':'')} onClick={()=>setProject(p=>({...p,transitionMs:v}))}>{name}</button>)}
-              </div>
-              <button type="button" className="nv-test-anim" onClick={()=>{const list=visibleScenes;const i=list.findIndex(sc=>sc.id===active.id);const next=list[(i+1)%Math.max(1,list.length)];if(next&&next.id!==active.id)selectScene(next.id);}}>▶ Tester : passer au panorama suivant</button>
-            </>},
+                  {key:'transitions',title:'Transitions',hint:resolveSceneTransition(active,project).transitionMs===0?'Instantané':'Fondu '+resolveSceneTransition(active,project).transitionMs+' ms',icon:<Timer size={26}/>,tone:'#5fc9b4',content:(()=>{
+              const settings=resolveSceneTransition(active,project);
+              return <>
+                <div className="section-title">FONDU ENTRE DEUX PANORAMAS</div>
+                <p className="hint">Règle l’arrivée sur ce panorama, ou applique le même réglage à toute la visite.</p>
+                <label>Type de fondu
+                  <select value={settings.transitionStyle} onChange={e=>patchScene(sc=>({...sc,transitionStyle:e.target.value==='crossfade'?'crossfade':'dark'}))}>
+                    <option value="dark">Fondu au sombre</option>
+                    <option value="crossfade">Fondu enchaîné (sans écran sombre)</option>
+                  </select>
+                </label>
+                <label>Durée : <b>{settings.transitionMs===0?'instantané':settings.transitionMs+' ms'}</b>
+                  <input aria-label="Durée du fondu" type="range" min={0} max={1500} step={50} value={settings.transitionMs} onChange={e=>patchScene(sc=>({...sc,transitionMs:Number(e.target.value)}))}/>
+                </label>
+                <div className="nv-close-colors">
+                  {([['Instantané',0],['Rapide',150],['Normal',300],['Doux',600],['Lent',1000]] as const).map(([name,v])=>
+                    <button type="button" key={v} className={'nv-trans-preset'+(settings.transitionMs===v?' is-on':'')} onClick={()=>patchScene(sc=>({...sc,transitionMs:v}))}>{name}</button>)}
+                </div>
+                <button type="button" className="primary" onClick={()=>{setProject(p=>applyTransitionToAll(p,settings));setStatus('Type et durée du fondu appliqués à tous les panoramas. Enregistre puis republie pour mettre à jour le lien public.');}}>Appliquer à tous les panoramas</button>
+                <button type="button" className="nv-test-anim" onClick={()=>{const list=visibleScenes;const i=list.findIndex(sc=>sc.id===active.id);const next=list[(i+1)%Math.max(1,list.length)];if(next&&next.id!==active.id)selectScene(next.id);}}>▶ Passer au panorama suivant</button>
+                <small className="hint-inline">Reviens ensuite à ce panorama pour tester son fondu d’arrivée.</small>
+              </>;
+            })()},
                   {key:'music',title:'Musique',hint:active.musicTrackId?(project.audioTracks??[]).find(t=>t.id===active.musicTrackId)?.name:'Aucune',icon:<Music size={26}/>,tone:'#ff6fa8',content:<>
               <div className="section-title">MUSIQUE DE CE PANORAMA</div>
               <label>Musique active
