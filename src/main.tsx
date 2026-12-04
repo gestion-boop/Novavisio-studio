@@ -1,3 +1,5 @@
+import {LinkPlaybackSettings} from './LinkPlaybackSettings';
+import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
 import {frameSignalFor} from './storage';
 import {ImmersiveZoom,ImmersiveZoomSettingsPanel} from './immersiveZoom';
 import {SettingsHub} from './SettingsHub';
@@ -2104,7 +2106,7 @@ function App(){
   function changeBarStyle(update:Partial<BarStyle>) {
     setProject(p=>({...p,barStyle:updateBarStyle(p.barStyle,update)}));
   }
-  function openLinkInTour(title:string,raw:string,mode?:'embed'|'tab',full?:boolean) {
+  function openLinkInTour(title:string,raw:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions) {
     const link=safeLink(raw);
     if (!link) {setStatus('Lien invalide : utilise https://, tel: ou mailto:');return;}
     setInfo(null);
@@ -2116,14 +2118,14 @@ function App(){
       try{
         const parsed=new URL(link);
         // Tous les mini-sites d'information hébergés sur Vercel reçoivent les langues du projet (?langs=) et la langue choisie par le visiteur (?lang=).
-        if(parsed.hostname.endsWith('.vercel.app')){
+        if(parsed.hostname.endsWith('.vercel.app')&&!isDirectVideoLink(parsed.href)){
           const codes=project.languages??['fr','es','de','en','nl'];
           parsed.searchParams.set('langs',codes.join(','));
           parsed.searchParams.set('lang',effectiveLang(visitorPrefs,codes));
           url=parsed.toString();
         }
       }catch{/* Conserver le lien original si l'URL ne peut pas être analysée. */}
-      setFrame({title,url,...(full?{full:true}:{})});
+      setFrame({title,url,...(full?{full:true}:{}),linkAutoplay:playback?.linkAutoplay,linkMuteMusic:playback?.linkMuteMusic});
     }else launchLink(link);
   }
   /** Exporte un dossier HTML. `spaceId` : un espace précis, `null` : projet complet, absent : l'espace actuellement ouvert. */
@@ -2939,15 +2941,15 @@ function App(){
     if(item.type==='plan'){setFloorPlanOpen(true);return;}
     if(item.type==='gallery'){setGalleryOpen(item.id);return;}
     if(item.type==='photos'&&!(item.url&&safeLink(item.url))){setPhotoGalleryId(item.id);return;}
-    if(item.type==='photos'){openLinkInTour(item.title,item.url,item.linkMode);return;}
+    if(item.type==='photos'){openLinkInTour(item.title,item.url,item.linkMode,undefined,item);return;}
     if(item.type==='navigation'){
       const dest=item.target && visibleIds.has(item.target)?item.target:visibleScenes[0]?.id;
       if(dest)selectScene(dest);
     }else if(item.type==='information') {
-      if (item.url && safeLink(item.url)) openLinkInTour(item.title,item.url,item.linkMode,true);
+      if (item.url && safeLink(item.url)) openLinkInTour(item.title,item.url,item.linkMode,true,item);
       else {setFrame(null);setInfoLanguage(activeLanguages[0]??'fr');setInfo({id:item.id,type:'information',title:item.title,titleTranslations:item.titleTranslations,text:item.text,translations:item.translations,target:'',yaw:0,pitch:0});}
     }
-    else if(item.url)openLinkInTour(item.title,item.url,item.linkMode);
+    else if(item.url)openLinkInTour(item.title,item.url,item.linkMode,undefined,item);
   }
   // Crée les 6 icônes Son (activé / coupé × normal, survol, clic) aux couleurs de la barre et les ajoute à « Mes icônes ».
   async function addSoundIcons(){
@@ -5158,7 +5160,7 @@ function App(){
                 <button type="button" key={l.code} title={l.name} aria-label={l.name} aria-pressed={effectiveLang(visitorPrefs,activeLanguages)===l.code} className={effectiveLang(visitorPrefs,activeLanguages)===l.code?'is-on':''} onClick={()=>setLang(l.code)}>{l.flag}</button>)}</div></>}
             </div>}
           </div>}
-          {active && <ContinuousMusic project={project} scene={active} paused={!preview||(!!videoZoom&&videoZoom.videoMasterSound!==false)||(!!frame&&embedSound)||introVisible} showToggle={false}/>}
+          {active && <ContinuousMusic project={project} scene={active} paused={!preview||(!!videoZoom&&videoZoom.videoMasterSound!==false)||(!!frame&&(embedSound||frame.linkMuteMusic===true))||introVisible} showToggle={false}/>}
           {preview&&!floorPlanOpen&&!introVisible&&active&&<PlanMiniMap lang={visitorLang} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} currentId={active.id} onPick={id=>selectScene(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
           {preview&&floorPlanOpen&&<FloorPlanDialog lang={visitorLang} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} currentId={active?.id} onClose={()=>setFloorPlanOpen(false)} onPick={id=>{selectScene(id);setFloorPlanOpen(false);}} thumbs={sceneThumbs}/>}
           {preview&&photoGalleryId&&(()=>{
@@ -5191,7 +5193,7 @@ function App(){
                   <button type="button" onClick={()=>setFrame(null)} aria-label="Fermer le contenu intégré"><XMark/></button>
                 </div>
               </div>
-              <EmbeddedPage url={frame.url} title={frame.title} onSound={setEmbedSound}/>
+              <EmbeddedPage url={frame.url} title={frame.title} playback={frame} onSound={setEmbedSound}/>
             </section>
           </div>}
           {windowDemo && <div className="overlay info-in-view" onClick={()=>setWindowDemo(false)}><div className="modal" onClick={e=>e.stopPropagation()}><h2>Test de l’animation</h2><p>Cette fenêtre s’ouvre avec le style et la durée choisis.</p><button className="primary" onClick={()=>setWindowDemo(false)}>Fermer</button></div></div>}
@@ -5586,12 +5588,13 @@ function App(){
                 <div className="nv-link-form">
                   <label>Adresse du lien<small>https://, tel: ou mailto:</small>
                     <span className="nv-link-row"><input type="text" placeholder="https://exemple.fr" value={selected.url??''} onChange={e=>patchPoint({url:e.target.value})}/>
-                      <button type="button" className="nv-link-test" disabled={!selected.url} title="Ouvrir le lien pour le tester" onClick={()=>selected.url&&openLinkInTour(selected.title,selected.url,selected.linkMode)}>Tester</button></span>
+                      <button type="button" className="nv-link-test" disabled={!selected.url} title="Ouvrir le lien pour le tester" onClick={()=>selected.url&&openLinkInTour(selected.title,selected.url,selected.linkMode,undefined,selected)}>Tester</button></span>
                   </label>
                   <div className="nv-link-seg" role="group" aria-label="Ouverture">
                     <button type="button" aria-pressed={(selected.linkMode??'embed')==='embed'} onClick={()=>patchPoint({linkMode:'embed'})}>Dans la visite</button>
                     <button type="button" aria-pressed={selected.linkMode==='tab'} onClick={()=>patchPoint({linkMode:'tab'})}>Nouvel onglet</button>
                   </div>
+                  {selected.linkMode!=='tab'&&/^https?:\/\//i.test(selected.url?.trim()??'')&&!refusesEmbedding(selected.url??'')&&<LinkPlaybackSettings value={selected} onChange={patchPoint}/>}
                 </div>
               ) : (
                 <>
@@ -5605,6 +5608,7 @@ function App(){
                     <input type="text" placeholder="https://… menu, réservations" value={selected.url??''} onChange={e=>patchPoint({url:e.target.value})}/>
                     <small className="hint-inline">Si renseignée, la page s'ouvre directement dans la visite à la place du texte.</small>
                   </label>
+                  {selected.linkMode!=='tab'&&/^https?:\/\//i.test(selected.url?.trim()??'')&&!refusesEmbedding(selected.url??'')&&<LinkPlaybackSettings value={selected} onChange={patchPoint}/>}
                   <button type="button" className="import" onClick={()=>{setMediaPicker({sceneId:activeId,hotspotId:selectedId,type:'image',fresh:false});}}>🖼 Choisir une photo déjà utilisée</button>
                 <label className="photo-upload-dropzone" onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag-hover');}}
                     onDragLeave={e=>e.currentTarget.classList.remove('drag-hover')}
@@ -5804,6 +5808,7 @@ function App(){
             {(selectedBar.type==='lien'||selectedBar.type==='information'||selectedBar.type==='photos')&&!!selectedBar.url&&<label>Ouverture
               <select value={selectedBar.linkMode??'embed'} onChange={e=>patchBar({linkMode:e.target.value as 'embed'|'tab'})}><option value="embed">Dans la visite</option><option value="tab">Nouvel onglet</option></select>
               {refusesEmbedding(selectedBar.url)&&<small className="hint-inline">Ce site refuse l’affichage intégré : ouverture dans un nouvel onglet.</small>}</label>}
+            {(selectedBar.type==='lien'||selectedBar.type==='information'||selectedBar.type==='photos')&&selectedBar.linkMode!=='tab'&&/^https?:\/\//i.test(selectedBar.url.trim())&&!refusesEmbedding(selectedBar.url)&&<LinkPlaybackSettings value={selectedBar} onChange={patchBar}/>}
             <details className="nv-more">
               <summary>Plus d’options <small>icône, taille, animation</small></summary>
               <div className="nv-more-body">

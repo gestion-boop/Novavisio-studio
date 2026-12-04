@@ -1,3 +1,4 @@
+import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
 import {ImmersiveZoom} from './immersiveZoom';
 import {immersiveOrigin} from './immersiveZoom';
 import {effectHtml} from './interactiveEffects';
@@ -112,7 +113,7 @@ type ViewerProps={
   navigate:(id:string,via?:Hotspot)=>void;
   arrival?:{sceneId:string;yaw:number;pitch:number;zoom:number}|null;
   info:(h:Hotspot)=>void;
-  linked:(title:string,url:string,mode?:'embed'|'tab')=>void;
+  linked:(title:string,url:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions)=>void;
   image:(h:Hotspot,from?:ZoomOrigin|null)=>void;
   video:(h:Hotspot,from?:ZoomOrigin|null)=>void;
   onReady:(sceneId:string)=>void;
@@ -183,11 +184,11 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       const h=a.scene.hotspots.find(x=>x.id===hid);
       if(!h)return;
       if(h.type==='navigation'){if(h.target)a.navigate(h.target,h);}
-      else if(h.type==='image'&&h.url&&h.imageLinkOff!==true&&checkedLink(h.url))a.linked(h.title,h.url,h.linkMode);
+      else if(h.type==='image'&&h.url&&h.imageLinkOff!==true&&checkedLink(h.url))a.linked(h.title,h.url,h.linkMode,undefined,h);
       else if(h.type==='image'||(h.type==='information'&&h.imageDataUrl))a.image(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(instance,container.current,h)}:lastPointer.current);
-      else if(h.type==='video'&&h.url&&h.imageLinkOff!==true&&checkedLink(h.url))a.linked(h.title,h.url,h.linkMode);
+      else if(h.type==='video'&&h.url&&h.imageLinkOff!==true&&checkedLink(h.url))a.linked(h.title,h.url,h.linkMode,undefined,h);
       else if(h.type==='video' && (isPopupMedia(h)||h.videoOpenFullscreen!==false))a.video(h,lastPointer.current);
-      else if(h.url && checkedLink(h.url))a.linked(h.title,h.url,h.linkMode);
+      else if(h.url && checkedLink(h.url))a.linked(h.title,h.url,h.linkMode,undefined,h);
       else if(h.type==='information')a.info(h);
     });
     const refreshMarkers=()=>{
@@ -296,7 +297,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const prefs=useVisitorPrefs();
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [floorPlanOpen,setFloorPlanOpen]=useState(false);
-  const [modal,setModal]=useState<{title:string;url?:string;text?:string;fontFamily?:string;full?:boolean}|null>(null);
+  const [modal,setModal]=useState<(LinkPlaybackOptions & {title:string;url?:string;text?:string;fontFamily?:string;full?:boolean})|null>(null);
   const [embedSound,setEmbedSound]=useState(false); // la page intégrée ouverte joue un son
   const [photo,setPhoto]=useState<Hotspot|null>(null);
   const [zoomFrom,setZoomFrom]=useState<ZoomOrigin|null>(null);
@@ -456,18 +457,18 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const withVisitorLang=(u:string)=>{
     try{
       const parsed=new URL(u);
-      if(parsed.hostname.endsWith('.vercel.app')){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
+      if(parsed.hostname.endsWith('.vercel.app')&&!isDirectVideoLink(parsed.href)){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
       return parsed.toString();
     }catch{return u;}
   };
-  const openLink=(title:string,url:string,mode?:'embed'|'tab',full?:boolean)=>{
+  const openLink=(title:string,url:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions)=>{
     const checked=checkedLink(url);
     if(!checked)return;
     if((mode==='tab'||refusesEmbedding(checked))&&/^https?:/.test(checked)){window.open(checked,'_blank','noopener,noreferrer');return;}
     if(/^https?:\/\//.test(checked)){
       const parsed=new URL(checked);
-      if(parsed.hostname.endsWith('.vercel.app')){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
-      setModal({title,url:parsed.toString(),...(full?{full:true}:{})});
+      if(parsed.hostname.endsWith('.vercel.app')&&!isDirectVideoLink(parsed.href)){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
+      setModal({title,url:parsed.toString(),...(full?{full:true}:{}),linkAutoplay:playback?.linkAutoplay,linkMuteMusic:playback?.linkMuteMusic});
     }
     else window.location.href=checked;
   };
@@ -482,7 +483,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
     if(item.type==='navigation'){
       move(item.target||project.scenes[0].id);
     }else if(item.url && checkedLink(item.url)){
-      openLink(item.title,item.url,item.linkMode,item.type==='information');
+      openLink(item.title,item.url,item.linkMode,item.type==='information',item);
     }else if(item.type==='information'){
       setModal({title:pick(item.title,item.titleTranslations,lang),text:lang==='fr'?item.text:(item.translations?.[lang]||item.text),fontFamily:item.fontFamily,full:true});
     }
@@ -574,12 +575,12 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
         {activeLanguages.length>1&&<><strong>{ui('language',lang)}</strong><div className="nv-vs-row nv-vs-flags">{STUDIO_LANGUAGES.filter(l=>activeLanguages.includes(l.code)).map(l=><button type="button" key={l.code} title={l.name} aria-label={l.name} aria-pressed={lang===l.code} className={lang===l.code?'is-on':''} onClick={()=>setLang(l.code)}>{l.flag}</button>)}</div></>}
       </div>}
     </div>}
-    <ContinuousMusic project={project} scene={(vrSceneId&&project.scenes.find(x=>x.id===vrSceneId))||current} paused={showIntro||!firstPanoramaReady||(!!video&&video.videoMasterSound!==false)||(!!modal?.url&&embedSound)} showToggle={false}/>
+    <ContinuousMusic project={project} scene={(vrSceneId&&project.scenes.find(x=>x.id===vrSceneId))||current} paused={showIntro||!firstPanoramaReady||(!!video&&video.videoMasterSound!==false)||(!!modal?.url&&(embedSound||modal.linkMuteMusic===true))} showToggle={false}/>
     {video&&<VideoPopup canDownload={project.allowMediaDownload===true} hotspot={video} animation={video.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideo(null)}/>}
     {modal&&<div className="tour-overlay" {...(modal.url?{}:overlayClose(()=>setModal(null)))}>{/* page intégrée (galerie, info…) : on ne la quitte qu'avec la croix du haut, pas en touchant le côté */}
       <section className={'tour-dialog'+(modal.full?' is-full':'')} onClick={e=>e.stopPropagation()} aria-label={modal.title}>
         <header><h2>{modal.title}</h2><button type="button" aria-label={ui('close',lang)} onClick={()=>setModal(null)}><X/></button></header>
-        {modal.url?<EmbeddedPage url={withVisitorLang(modal.url)} title={modal.title} onSound={setEmbedSound}/>:<p className="tour-dialog-text" style={{fontFamily:informationFont(modal.fontFamily)+', Arial, sans-serif'}}>{modal.text||ui('noInfo',lang)}</p>}
+        {modal.url?<EmbeddedPage url={withVisitorLang(modal.url)} title={modal.title} playback={modal} onSound={setEmbedSound}/>:<p className="tour-dialog-text" style={{fontFamily:informationFont(modal.fontFamily)+', Arial, sans-serif'}}>{modal.text||ui('noInfo',lang)}</p>}
 
       </section>
     </div>}

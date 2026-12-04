@@ -57,7 +57,7 @@
     }
 
     playButton.addEventListener('click', playWithSound);
-    playWithSound();
+    if (new URLSearchParams(location.search).get('nvAutoplay') !== '0') playWithSound();
   </script>
 </body>
 </html>

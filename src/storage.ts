@@ -1,3 +1,5 @@
+import {validLinkPlayback,type LinkPlaybackOptions} from './linkPlayback';
+
 export const VIDEO_MAX_BYTES = 250*1024*1024;
 export const VIDEO360_MAX_BYTES = VIDEO_MAX_BYTES;
 export type Corner = {x:number;y:number};
@@ -25,7 +27,7 @@ export function validImmersiveZoom(v:unknown):v is ImmersiveZoomSettings{
  const s=v as ImmersiveZoomSettings;
  return typeof s.enabled==='boolean'&&Number.isFinite(s.duration)&&s.duration>=200&&s.duration<=1500&&Number.isFinite(s.size)&&s.size>=30&&s.size<=100&&typeof s.shadow==='boolean'&&typeof s.darken==='boolean'&&typeof s.reverse==='boolean';
 }
-export type Hotspot = {
+export type Hotspot = LinkPlaybackOptions & {
   interactiveEffect?:InteractiveEffect;
   id:string;
   type:'navigation'|'information'|'lien'|'image'|'video';
@@ -125,7 +127,7 @@ export function updateBarStyle(style:BarStyle,update:Partial<BarStyle>):BarStyle
 export type GalleryItem = { sceneId: string; label: string };
 export const barUsesIconImage=(style:BarStyle,item:BottomBarItem)=>!style.useBarGlyphs||item.useCustomIcon===true;
 
-export type BottomBarItem = {
+export type BottomBarItem = LinkPlaybackOptions & {
   useCustomIcon?: boolean;
   id: string;
   /** Zoom de l'icône dans son bouton (100–250 %) : compense les marges transparentes de l'image. */
@@ -477,6 +479,7 @@ export function validateProject(value:unknown):StudioProject {
       (item.gallery !== undefined && (!Array.isArray(item.gallery) || item.gallery.length > 200 ||
         !item.gallery.every(g => g && typeof g.sceneId === 'string' && typeof g.label === 'string' && g.label.length <= 100))) ||
       (item.gallerySpaceIds!==undefined&&(!Array.isArray(item.gallerySpaceIds)||item.gallerySpaceIds.length>80||item.gallerySpaceIds.some(id=>typeof id!=='string'))) ||
+      !validLinkPlayback(item) ||
       (item.linkMode!==undefined&&!['embed','tab'].includes(item.linkMode)) ||
       (item.fontFamily!==undefined&&(typeof item.fontFamily!=='string'||item.fontFamily.length>50)) ||
       (item.galleryTitle !== undefined && (typeof item.galleryTitle !== 'string' || item.galleryTitle.length > 100)) ||
@@ -549,6 +552,7 @@ export function validateProject(value:unknown):StudioProject {
         (h.imageDataUrl !== undefined && (h.imageDataUrl.length > 12_000_000 || !isSafeFrameImage(h.imageDataUrl))) ||
         (h.fontFamily!==undefined&&(typeof h.fontFamily!=='string'||h.fontFamily.length>50)) ||
         (h.phase!==undefined&&!['day','night','both'].includes(h.phase)) ||
+        !validLinkPlayback(h) ||
         (h.linkMode!==undefined&&!['embed','tab'].includes(h.linkMode)) ||
         (h.mediaDisplay !== undefined && !['popup','inline'].includes(h.mediaDisplay)) ||
         (h.interactiveEffect !== undefined && !validInteractiveEffect(h.interactiveEffect)) ||

@@ -324,3 +324,39 @@ test('charge le panorama voisin avant une vidéo lente dans la scène de départ
     console.log('Fixture 360° · ouverture '+firstUsableMs+' ms · deuxième scène '+nextUsableMs+' ms');
   }finally{releaseVideo();}
 });
+
+test('un lien vidéo peut démarrer et mettre en pause la musique jusqu’à la fermeture',async({page,context})=>{
+  await page.goto('/visitor.html');
+  const image=await panorama(page);
+  // Piste PCM de deux secondes, en boucle, indépendante de la vidéo.
+  const tone=Buffer.alloc(44+32000);
+  tone.write('RIFF',0);tone.writeUInt32LE(tone.length-8,4);tone.write('WAVEfmt ',8);
+  tone.writeUInt32LE(16,16);tone.writeUInt16LE(1,20);tone.writeUInt16LE(1,22);
+  tone.writeUInt32LE(8000,24);tone.writeUInt32LE(16000,28);tone.writeUInt16LE(2,32);tone.writeUInt16LE(16,34);
+  tone.write('data',36);tone.writeUInt32LE(32000,40);
+  for(let i=0;i<16000;i++)tone.writeInt16LE(Math.round(600*Math.sin(i/8)),44+2*i);
+  const snapshot:StudioProject={...newProject(),name:'Lecture du lien',bottomBar:[],
+    scenes:[{id:'a',name:'Entrée',dataUrl:image,audioEnabled:true,audioLoop:true,
+      audioDataUrl:'data:audio/wav;base64,'+tone.toString('base64'),hotspots:[
+        {id:'link-video',title:'Présentation',type:'lien',target:'',text:'',yaw:0,pitch:0,linkMode:'embed',
+          url:new URL('/au-bureau-montage/au-bureau.mp4',page.url()).href,linkAutoplay:true,linkMuteMusic:true},
+      ]}],
+  };
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
+    json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
+  }));
+  await page.goto('/share.html?t='+shareToken);
+  await page.getByRole('button',{name:'Avec le son',exact:true}).click();
+  const music=page.locator('.nv-audio-layer audio');
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+  await page.locator('#psv-marker-link-video').click();
+  const video=page.locator('.nv-embedded-page video');
+  await expect(video).toBeVisible();
+  await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.paused)).toBe(false);
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
+  await video.evaluate((v:HTMLVideoElement)=>{v.pause();});
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
+  await page.locator('.tour-dialog header button').click();
+  await expect(video).toHaveCount(0);
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+});
