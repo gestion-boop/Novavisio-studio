@@ -1,5 +1,5 @@
 import {expect,test,type Page} from '@playwright/test';
-import {newProject,type StudioProject} from '../src/storage';
+import {DEFAULT_IMMERSIVE_ZOOM,newProject,type StudioProject} from '../src/storage';
 
 const supabase='https://novastudioe2e.supabase.co';
 const projectId='a1111111-1111-4111-8111-111111111111';
@@ -150,6 +150,32 @@ test('ouvre la visite publiée et passe dans la deuxième scène à 0 ms',async(
   await expect(page.locator('#psv-marker-sphere')).toBeVisible();
   await expect(page.getByText('Salon',{exact:true})).toBeVisible();
   await expect(page.locator('#psv-marker-navigation-a')).toHaveCount(0);
+});
+
+test('la croix du zoom 3D reprend le doré choisi dans le projet',async({page,context})=>{
+  await page.goto('/visitor.html');
+  const image=await panorama(page);
+  const snapshot:StudioProject={...newProject(),name:'Affiche et zoom 3D',bottomBar:[],
+    closeButtonColor:'#e6c17c',closeButtonInk:'#281b12',
+    scenes:[{id:'a',name:'Entrée',dataUrl:image,hotspots:[
+      {id:'poster-zoom',title:'Affiche du test',type:'image',target:'',text:'',imageDataUrl:image,yaw:0,pitch:0,
+        imageBounce:false,mediaDisplay:'inline',immersiveZoom:{...DEFAULT_IMMERSIVE_ZOOM,enabled:true,duration:200}},
+    ]}],
+  };
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
+    json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
+  }));
+  await page.goto('/share.html?t='+shareToken);
+  await expect(page.getByText('Entrée',{exact:true})).toBeVisible();
+  await page.locator('.tour-app canvas').first().click();
+  const dialog=page.getByRole('dialog',{name:'Affiche du test'});
+  const close=dialog.getByRole('button',{name:'Fermer l’image'});
+  await expect(close).toBeEnabled();
+  await page.mouse.move(0,0);
+  await expect(close).toHaveCSS('background-color','rgb(230, 193, 124)');
+  await expect(close).toHaveCSS('color','rgb(40, 27, 18)');
+  await close.click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test('importe, édite et publie une visite que le lecteur peut ouvrir',async({page,context})=>{
