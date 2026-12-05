@@ -5,6 +5,7 @@ import {galleryEntries} from './gallery';
 import {reorderItems,useGripSort} from './gripSort';
 import type {BottomBarItem,GalleryItem,Scene,StudioProject} from './storage';
 import {XMark} from './XMark';
+import './barGallerySort.css';
 
 const CARD_THEMES:{name:string;normal:string;hover:string;pressed:string}[]=[
   {name:'Or',normal:'#d3a43e',hover:'#f2c14e',pressed:'#4a2c15'},
@@ -34,7 +35,7 @@ export function BarGalleryEditor({item,scenes,spaces,thumbs,tab,onTabChange,onCh
   const availableSpaces=spaces.filter(space=>scenes.some(scene=>space.sceneIds.includes(scene.id)));
   const selectedSpaces=availableSpaces.filter(space=>item.gallerySpaceIds?.includes(space.id));
   const save=(gallery:GalleryItem[])=>onChange({gallery});
-  const gallerySort=useGripSort('nv-bar-gallery',raw.map(r=>r.sceneId),(from,to)=>save(reorderItems(raw,from,to,r=>r.sceneId)));
+  const gallerySort=useGripSort('nv-bar-gallery',raw.map(r=>r.sceneId),(from,to)=>save(reorderItems(raw,from,to,r=>r.sceneId)),'deferred');
   const move=(index:number,direction:number)=>{
     const next=[...raw],to=index+direction;
     if(to<0||to>=next.length)return;

@@ -1,0 +1,22 @@
+/* Une place se libère pendant le geste ; seul le lâcher enregistre l’ordre. */
+[data-sort-scope="nv-bar-gallery"].nv-gallery-preview-sorting>[data-sort-id]{
+  transform:translate3d(0,var(--nv-gallery-sort-y,0px),0);
+  transition:transform 155ms cubic-bezier(.2,.72,.28,1);
+}
+.nv-bar-gallery-ghost{
+  display:flex;align-items:center;gap:6px;padding:5px;color:#e7fff9;will-change:transform;
+}
+.nv-bar-gallery-ghost input{
+  flex:1;min-width:0;padding:6px 8px;border-radius:7px;border:1px solid #2c6c78;background:#0b1f2a;color:#e7fff9;font:inherit;font-size:12px;
+}
+.nv-bar-gallery-ghost button{
+  display:grid;place-items:center;flex:none;min-width:26px;min-height:26px;padding:0 6px;
+  border-radius:7px;border:1px solid #3c5a6d;background:#183142;color:#c7e5e7;font:inherit;font-size:12px;
+}
+.nv-bar-gallery-ghost button:disabled{opacity:.42}
+.nv-bar-gallery-ghost button.is-remove{border-color:#f08b8b;background:#4a1d24;color:#ffd7d7}
+.nv-bar-gallery-ghost .gallery-thumb{width:44px;height:30px;padding:0;overflow:hidden}
+.nv-bar-gallery-ghost .gallery-thumb img{width:100%;height:100%;object-fit:cover}
+@media(prefers-reduced-motion:reduce){
+  [data-sort-scope="nv-bar-gallery"].nv-gallery-preview-sorting>[data-sort-id]{transition:none}
+}
