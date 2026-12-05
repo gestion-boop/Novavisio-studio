@@ -244,8 +244,11 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
     background:var(--nv-set-bg,rgba(11,24,38,.88));color:var(--nv-set-fg,#fff);
     box-shadow:0 3px 14px #0005;
   }
-  .tour-app .nv-visitor-settings-btn>*{display:none!important}
-  .tour-app .nv-visitor-settings-btn::before{
+  .tour-app .nv-visitor-settings .nv-visitor-settings-btn.has-custom-png{
+    width:48px;height:48px;border:0;background:transparent;box-shadow:none;
+  }
+  .tour-app .nv-visitor-settings-btn:not(.has-custom-png)>*{display:none!important}
+  .tour-app .nv-visitor-settings-btn:not(.has-custom-png)::before{
     content:"";width:20px;height:2px;border-radius:2px;background:currentColor;
     box-shadow:0 -6px currentColor,0 6px currentColor;
   }
