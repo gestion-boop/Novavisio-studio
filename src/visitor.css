@@ -234,8 +234,10 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
 /* Mobile et tablette tactile : réglages accessibles immédiatement, hors du dock. */
 @media(max-width:700px), (pointer:coarse) and (hover:none){
   .tour-app:has(.tour-bottom-bar + .nv-visitor-settings) .tour-bottom-bar{max-width:calc(100% - 24px)}
+  /* L’enveloppe NovaTour positionne son plein écran à 24 px, sur 48 × 48. */
+  .tour-app.nv-tour-embedded{--nv-settings-mobile-top:24px}
   .tour-app .nv-visitor-settings{
-    top:max(10px,env(safe-area-inset-top));
+    top:max(var(--nv-settings-mobile-top,10px),env(safe-area-inset-top));
     left:max(10px,env(safe-area-inset-left));
     right:auto;bottom:auto;z-index:31;
     flex-direction:column;align-items:flex-start;
@@ -246,6 +248,7 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
     background:var(--nv-set-bg,rgba(11,24,38,.88));color:var(--nv-set-fg,#fff);
     box-shadow:0 3px 14px #0005;
   }
+  .tour-app.nv-tour-embedded .nv-visitor-settings .nv-visitor-settings-btn{width:48px;height:48px}
   .tour-app .nv-visitor-settings .nv-visitor-settings-btn.has-custom-png{
     width:48px;height:48px;border:0;background:transparent;box-shadow:none;
   }
@@ -256,11 +259,11 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
   }
   .tour-app .nv-visitor-settings-panel{
     min-width:0;width:min(280px,calc(100vw - 32px));
-    max-height:calc(100dvh - max(10px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)) - 64px);
+    max-height:calc(100dvh - max(var(--nv-settings-mobile-top,10px),env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)) - 64px);
     overflow-y:auto;overscroll-behavior:contain;
   }
   .tour-app:has(.nv-visitor-settings) .nv-tour-room-heading{
-    top:calc(max(10px,env(safe-area-inset-top)) + 4px);
+    top:calc(max(var(--nv-settings-mobile-top,10px),env(safe-area-inset-top)) + 4px);
     left:calc(max(10px,env(safe-area-inset-left)) + 52px);
     right:calc(max(10px,env(safe-area-inset-right)) + 52px);
     transform:none;width:auto;max-width:none;justify-content:center;
