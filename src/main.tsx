@@ -87,7 +87,7 @@ import {PhotoGallery} from './PhotoGallery';
 import {resolveLink} from './mediaLinks';
 import {settingsButtonBarStyle,settingsSize} from './settingsButton';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
-import {ui,pick} from './i18n';
+import {ui,pick,visitLabel} from './i18n';
 import {TranslationInputs} from './TranslationFields';
 import {SunFlareEditor} from './SunFlareEditor';
 const SunGlyph=({size=24}:{size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
@@ -110,7 +110,7 @@ import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
 import {SharePanel} from './SharePanel';
 import {PrivatePanel} from './PrivatePanel';
 import {ProjectUsers} from './ProjectUsers';
-import {PanoramaGallery,galleryEntries,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
+import {PanoramaGallery,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
 import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
@@ -5174,7 +5174,7 @@ function App(){
               const isUnavailable=preview && item.type==='lien' && !safeLink(item.url);
               return <div key={item.id} data-hsort-id={!preview?item.id:undefined} className={liveBarSort.drag===item.id?'nv-live-bar-dragging':undefined}><div className="nv-bar-sort-item">{!preview&&project.bottomBar.length>1&&liveBarSort.grip(item.id,item.title)}<button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px'} as CSSProperties} className={'visitor-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png ':'')+(selectedBarId===item.id&&!preview?'is-selected':'')} onClick={()=>triggerBar(item)} disabled={isUnavailable} title={isUnavailable?'Lien à configurer':item.title} aria-label={item.title}>
                 <span className="visitor-bar-icon">{icon?<IconStateVisual icons={project.icons} normal={item.iconId} hover={item.hoverIconId} pressed={item.pressedIconId} size={barIconSize(item)} zoom={(item.iconZoom??100)/100} trim={project.barIconTrim!==false}/>:<BarGlyph name={item.builtinIcon??'info'}/>}</span>
-                <span className="visitor-bar-label">{pick(item.title,item.titleTranslations,visitorLang)}</span>
+                <span className="visitor-bar-label">{visitLabel(item.title,item.titleTranslations,visitorLang)}</span>
               </button></div></div>;
             })}
           </nav>}
@@ -5183,8 +5183,9 @@ function App(){
           </div>}
           {videoZoom && <VideoPopup canDownload hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
           {active&&!introVisible&&<div className="nv-visitor-settings">
-            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?'Paramètres : plan, son et langue':'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
-            {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label="Paramètres">
+            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
+            {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label={ui('settings',visitorLang)}>
+              <h2 className="nv-vs-heading">{ui('settings',visitorLang)}</h2>
               <strong>{ui('sound',visitorLang)}</strong>
               <div className="nv-vs-row">
                 <button type="button" className={visitorPrefs.sound==='on'?'is-on':''} aria-pressed={visitorPrefs.sound==='on'} onClick={()=>setSound('on')}>🔊 {ui('soundOn',visitorLang)}</button>
@@ -5199,22 +5200,22 @@ function App(){
           {preview&&photoGalleryId&&(()=>{
             const item=project.bottomBar.find(b=>b.id===photoGalleryId&&b.type==='photos');
             const items=item?.photos?.length?item.photos:(resolveVrPhotosItem(project)?.photos??[]);
-            return item?<PhotoGallery title={item.title||'Photos'} items={items} onClose={()=>setPhotoGalleryId(null)}/>:null;
+            return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,visitorLang)||ui('photos',visitorLang)} items={items} onClose={()=>setPhotoGalleryId(null)}/>:null;
           })()}
           {preview&&galleryOpen&&(()=>{
             const raw=project.bottomBar.find(b=>b.id===galleryOpen&&b.type==='gallery');
             if(!raw)return null;
             const item=resolveVrGalleryItem({...project,bottomBar:[raw,...project.bottomBar.filter(b=>b.id!==raw.id)]});
-            return <PanoramaGallery cardTheme={item.galleryCardTheme} title={item.galleryTitle||item.title||'Panoramas'} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
-              entries={galleryEntries(item,preview?visibleScenes.filter(sc=>!sc.excluded):visibleScenes,project.spaces).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
+            return <PanoramaGallery cardTheme={item.galleryCardTheme} lang={visitorLang} title={localizedGalleryTitle(item,visitorLang)} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
+              entries={localizedGalleryEntries(item,visibleScenes.filter(sc=>!sc.excluded),project.spaces,visitorLang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
               onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setGalleryOpen(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setGalleryOpen(null)}/>;
           })()}
           {preview&&pointGalleryId&&(()=>{
             const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
             if(!point)return null;
             const item=pointGalleryItem(point);
-            return <PanoramaGallery cardTheme={item.galleryCardTheme} title={item.galleryTitle||item.title||'Panoramas'} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
-              entries={galleryEntries(item,preview?visibleScenes.filter(sc=>!sc.excluded):visibleScenes,project.spaces).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
+            return <PanoramaGallery cardTheme={item.galleryCardTheme} lang={visitorLang} title={localizedGalleryTitle(item,visitorLang)} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
+              entries={localizedGalleryEntries(item,visibleScenes.filter(sc=>!sc.excluded),project.spaces,visitorLang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
               onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setPointGalleryId(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setPointGalleryId(null)}/>;
           })()}
           {(imageZoom?.imageDataUrl||imageZoom?.imageUrl) && (zoomFrom?.immersive&&imageZoom.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={imageZoom.immersiveZoom} alt={imageZoom.title} closeTheme={barCss} customClose={!!closeIcon} onClose={()=>setImageZoom(null)}/>:<ZoomImage canDownload variant="studio" animation={imageZoom.openAnimation??project.windowAnimation} frameStyle={imageZoom.imageFrameStyle} closeShiftY={imageZoom.closeShiftY} src={(imageZoom.imageDataUrl||imageZoom.imageUrl)!} alt={imageZoom.title} origin={zoomFrom} animate={imageZoom.fadeOnClick!==false} onClose={()=>setImageZoom(null)}/>)}
