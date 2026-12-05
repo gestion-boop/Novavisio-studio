@@ -289,3 +289,32 @@
 /* Croix de la galerie : sans réglage « Croix de fermeture », mêmes couleurs que les boutons de la barre du bas (fond, contour, pictogramme). */
 :root:not([data-close-color]):not(#nv-x) .nv-gallery .nv-gallery-close:not(.nv-custom-close *){
   background-color:var(--nv-button-bg,#4f202c)!important;border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#d2b5af)!important;color:var(--nv-icon-color,#fff)!important}
+
+/* Maquette ivoire et laiton, galerie Espaces Au Bureau uniquement. */
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm{
+  position:relative;
+  background:radial-gradient(ellipse at 50% 4%,#fff5df 4%,transparent 72%),linear-gradient(145deg,#f8edda,#e9c997);
+  color:#380608;border:2px solid #b98a46;
+  box-shadow:0 24px 80px #17070199,0 0 0 2px #f7e5b7 inset,0 0 0 4px #b98a4675 inset;
+}
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm>header{
+  padding:0 44px 12px!important;min-height:44px
+}
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm>header>h2{
+  color:#380608;letter-spacing:normal;text-shadow:none;
+  font:700 clamp(25px,4vw,47px)/1.08 Georgia,serif
+}
+.nv-gallery.nv-gallery-warm .nv-gallery-subtitle{
+  margin:6px 0 0;text-align:center;color:#5d3523;
+  font:italic clamp(14px,1.8vw,19px)/1.35 Georgia,serif
+}
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm>header>.nv-gallery-close{
+  position:absolute!important;top:0!important;left:auto!important;right:0!important;
+  inset-inline-start:auto!important;inset-inline-end:0!important;transform:none!important;translate:none!important
+}
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm .nv-gallery-card{
+  border-color:#c49a58!important;box-shadow:0 4px 10px #3806083d
+}
+@media(max-width:540px){
+  :root:not(#nv-x) .nv-gallery.nv-gallery-warm>header{padding:0 38px 6px!important}
+}

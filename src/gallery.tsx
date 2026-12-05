@@ -26,6 +26,11 @@ export function galleryEntries(item:BottomBarItem,scenes:Scene[],spaces:StudioPr
 }
 
 /** Même rendu localisé dans l’aperçu et la visite publique. */
+/** Maquette validée pour le panneau Espaces d’Au Bureau, sans changer les thèmes des autres visites. */
+export function hasAuBureauGallerySkin(projectName:string,item:BottomBarItem):boolean{
+  return projectName.trim().toLocaleLowerCase('fr')==='au bureau narbonne' &&
+    (item.galleryTitle||item.title).trim().toLocaleLowerCase('fr')==='espaces';
+}
 export function localizedGalleryTitle(item:BottomBarItem,lang:string):string{
   const title=item.galleryTitle||item.title;
   return visitLabel(title,title===item.title?item.titleTranslations:undefined,lang)||ui('panoramas',lang);
@@ -53,7 +58,7 @@ export function galleryBackgroundSrc(item:BottomBarItem,scenes:Scene[],spaces:St
 }
 export type GalleryCard={sceneId:string;label:string;thumb?:string;spaceId?:string};
 /** Galerie de raccourcis vers les panoramas : un clic sur une vignette emmène directement au panorama. */
-export function PanoramaGallery({title,lang='fr',entries,currentId,background,cardTheme,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{cardTheme?:BottomBarItem['galleryCardTheme'];title:string;lang?:string;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
+export function PanoramaGallery({title,lang='fr',warmSkin=false,entries,currentId,background,cardTheme,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{cardTheme?:BottomBarItem['galleryCardTheme'];title:string;lang?:string;warmSkin?:boolean;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
   const [views,setViews]=useState<Record<string,string>>({});
   const completed=useRef(new Map<string,string>());
   const viewRef=useRef(viewSource),entriesRef=useRef(entries);viewRef.current=viewSource;entriesRef.current=entries;
@@ -101,9 +106,9 @@ export function PanoramaGallery({title,lang='fr',entries,currentId,background,ca
     return ()=>document.removeEventListener('keydown',onKey);
   },[onClose,look]);
   return <div className="nv-gallery-overlay" {...overlayClose(onClose)} role="presentation">
-    <section className={'nv-gallery'+(background?' has-bg':'')} role="dialog" aria-label={title} onClick={e=>e.stopPropagation()}
+    <section className={'nv-gallery'+(background?' has-bg':'')+(warmSkin&&!background?' nv-gallery-warm':'')} role="dialog" aria-label={title} onClick={e=>e.stopPropagation()}
       style={{...galleryThemeVars(cardTheme),...(background?{backgroundImage:'linear-gradient(rgba(4,14,20,.58),rgba(4,14,20,.84)),url("'+background.replace(/"/g,'%22')+'")',backgroundSize:'cover',backgroundPosition:'center'}:{})} as CSSProperties}>
-      <header><h2>{title}</h2><button type="button" className="nv-gallery-close" onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();onClose();}} aria-label={ui('close',lang)}><X size={20}/></button></header>
+      <header><h2>{title}</h2>{warmSkin&&!background&&<p className="nv-gallery-subtitle">{ui('gallerySubtitle',lang)}</p>}<button type="button" className="nv-gallery-close" onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();onClose();}} aria-label={ui('close',lang)}><X size={20}/></button></header>
       {entries.length?<div className="nv-gallery-grid" ref={grid}>{entries.map(e=><div className="nv-gallery-cell" data-preview-scene={onVisibleScenes?e.sceneId:undefined} key={e.spaceId??e.sceneId}>
         <button type="button" className={'nv-gallery-card'+(e.sceneId===currentId?' is-current':'')} onClick={()=>onPick(e.sceneId,e.spaceId)}>
           <span className="nv-gallery-thumb">{(views[e.sceneId]||e.thumb)?<img src={views[e.sceneId]||e.thumb} alt="" loading="lazy" decoding="async" draggable={false}/>:<span className="nv-gallery-ph"/>}</span>

@@ -59,6 +59,7 @@ export const UI_TEXTS = {
   galleryEmpty:{fr:"Aucun espace ni panorama dans ce panneau.",en:"No areas or panoramas in this panel.",es:"No hay zonas ni panorámicas en este panel.",de:"Keine Bereiche oder Panoramen in diesem Fenster.",nl:"Dit venster bevat geen ruimtes of panorama’s.",it:"Nessuna area o panorama in questo pannello."},
   galleryLook:{fr:"Aperçu 360° de {name}",en:"360° preview of {name}",es:"Vista previa de {name} en 360°",de:"360°-Vorschau von {name}",nl:"360°-voorbeeld van {name}",it:"Anteprima a 360° di {name}"},
   galleryDrag:{fr:"Glisse pour tourner à 360°",en:"Drag to look around",es:"Arrastra para mirar alrededor",de:"Ziehen, um sich umzusehen",nl:"Sleep om rond te kijken",it:"Trascina per guardarti intorno"},
+  gallerySubtitle:{fr:'Choisissez un panorama pour continuer la visite',en:'Choose a panorama to continue the tour',es:'Elige una panorámica para continuar la visita',de:'Wähle ein Panorama, um die Tour fortzusetzen',nl:'Kies een panorama om de rondleiding voort te zetten',it:'Scegli un panorama per proseguire la visita'},
   galleryGo:{fr:"Aller dans ce panorama",en:"Go to this panorama",es:"Ir a esta panorámica",de:"Zu diesem Panorama wechseln",nl:"Ga naar dit panorama",it:"Vai a questo panorama"},
 } as const;
 export type UiKey = keyof typeof UI_TEXTS;
