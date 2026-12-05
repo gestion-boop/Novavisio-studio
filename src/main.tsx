@@ -5187,8 +5187,8 @@ function App(){
             {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label="Paramètres">
               <strong>{ui('sound',visitorLang)}</strong>
               <div className="nv-vs-row">
-                <button type="button" className={visitorPrefs.sound==='on'?'is-on':''} onClick={()=>setSound('on')}>🔊 {ui('soundOn',visitorLang)}</button>
-                <button type="button" className={visitorPrefs.sound==='off'?'is-on':''} onClick={()=>setSound('off')}>🔇 {ui('soundOff',visitorLang)}</button>
+                <button type="button" className={visitorPrefs.sound==='on'?'is-on':''} aria-pressed={visitorPrefs.sound==='on'} onClick={()=>setSound('on')}>🔊 {ui('soundOn',visitorLang)}</button>
+                <button type="button" className={visitorPrefs.sound==='off'?'is-on':''} aria-pressed={visitorPrefs.sound==='off'} onClick={()=>setSound('off')}>🔇 {ui('soundOff',visitorLang)}</button>
               </div>
               <VisitorLanguageSelect label={ui('language',visitorLang)} active={activeLanguages} language={visitorLang} onSelect={setLang}/>
             </div>}
