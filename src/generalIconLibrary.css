@@ -41,3 +41,8 @@
 .nv-icon-target-symbol svg,.nv-sp-btn svg{width:60%;height:60%}
 .nv-sp-btn,.nv-sp-pt{cursor:pointer}
 .nv-sp-pt{padding:0}
+
+.nv-general-ready-pack{display:grid;justify-items:start;gap:8px;padding:10px 12px;border:1px solid #35707f;border-radius:10px;background:#102b36;color:#e4f1f4}
+.nv-general-ready-pack-states{display:flex;flex-wrap:wrap;gap:12px}
+.nv-general-ready-pack-states figure{min-width:52px;margin:0;display:grid;justify-items:center;gap:3px;font-size:.75rem}
+.nv-general-ready-pack-states img{display:block;object-fit:contain}

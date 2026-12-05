@@ -5,6 +5,26 @@ import type {IconSetImages} from './IconSetCreator';
 import {themeFromBarIcon} from './barIconTheme';
 import './generalIconLibrary.css';
 
+const BURGER_NAME='Burger bordeaux et or';
+const BURGER_STATES=[
+  {key:'normal',label:'Normal',path:'/icons/packs/burger-bordeaux/normal.png'},
+  {key:'hover',label:'Survol',path:'/icons/packs/burger-bordeaux/survol.png'},
+  {key:'pressed',label:'Pressé',path:'/icons/packs/burger-bordeaux/presse.png'},
+] as const;
+
+async function burgerImage(path:string):Promise<string>{
+  const response=await fetch(path);
+  if(!response.ok)throw Error('Impossible de charger le pack Burger bordeaux et or.');
+  const png=await response.blob();
+  if(png.type!=='image/png')throw Error('Le fichier du pack Burger n’est pas un PNG.');
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=()=>reject(Error('Impossible de lire l’image du pack Burger.'));
+    reader.readAsDataURL(png);
+  });
+}
+
 const STORAGE_KEY='nvstudio-general-icon-models';
 type Model={name:string;design:GeneralIconDesign};
 
@@ -81,6 +101,8 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
     setStatus('Thème de la barre appliqué aux icônes (fond, contour et pictogramme).');
   };
   const searchable=(s:string)=>s.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu,'');
+  const showBurger=(!category||category==='Commandes et accessibilité')&&
+    searchable('menu burger bordeaux et or paramètres').includes(searchable(query.trim()));
   const filtered=GENERAL_ICONS.filter(icon=>(!category||icon.category===category)&&
     searchable(icon.label).includes(searchable(query.trim())));
   const Selected=(GENERAL_ICONS.find(icon=>icon.label===design.motif)??GENERAL_ICONS[0]).Glyph;
@@ -102,6 +124,16 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
       setStatus(apply&&applyLabel
         ?'Icône « '+effectiveLabel+' » créée et appliquée '+applyLabel+'.'
         :'Les trois états de « '+effectiveLabel+' » ont été ajoutés à la visite.');
+    }catch(error){setStatus(error instanceof Error?error.message:String(error));}
+    finally{setBusy(false);}
+  }
+
+  async function addBurgerPack(){
+    setBusy(true);setStatus('');
+    try{
+      const [normal,hover,pressed]=await Promise.all(BURGER_STATES.map(({path})=>burgerImage(path)));
+      await onAdd(BURGER_NAME,{normal,hover,pressed},false);
+      setStatus('Pack « '+BURGER_NAME+' » ajouté : Normal, Survol et Pressé.');
     }catch(error){setStatus(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
   }
@@ -149,6 +181,18 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
         {GENERAL_ICON_GROUPS.map(group=><option key={group.name}>{group.name}</option>)}
       </select></label>
     </div>
+    {showBurger&&
+      <section className="nv-general-ready-pack" aria-label="Pack prêt à utiliser">
+        <strong>{BURGER_NAME}</strong>
+        <div className="nv-general-ready-pack-states">
+          {BURGER_STATES.map(({key,label,path})=><figure key={key}>
+            <img src={path} width={44} height={44} alt="" loading="lazy"/><figcaption>{label}</figcaption>
+          </figure>)}
+        </div>
+        <button type="button" className="import" disabled={busy} onClick={()=>void addBurgerPack()}>
+          Ajouter les 3 états à la visite
+        </button>
+      </section>}
     <div className="nv-general-icon-catalog" aria-label="Pictogrammes">
       {filtered.map(({label:itemLabel,Glyph})=><button type="button" key={itemLabel} aria-pressed={design.motif===itemLabel}
         onClick={()=>patch({motif:itemLabel})}
@@ -164,7 +208,7 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
         </span>
         <span>{itemLabel}</span>
       </button>)}
-      {!filtered.length&&<p className="hint">Aucun pictogramme trouvé.</p>}
+      {!filtered.length&&!showBurger&&<p className="hint">Aucun pictogramme trouvé.</p>}
     </div>
     <div className="nv-general-icon-editor">
       <div className="nv-general-icon-sample">
