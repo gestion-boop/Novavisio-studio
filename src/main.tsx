@@ -5189,9 +5189,9 @@ function App(){
                 <button type="button" className={visitorPrefs.sound==='on'?'is-on':''} onClick={()=>setSound('on')}>🔊 {ui('soundOn',visitorLang)}</button>
                 <button type="button" className={visitorPrefs.sound==='off'?'is-on':''} onClick={()=>setSound('off')}>🔇 {ui('soundOff',visitorLang)}</button>
               </div>
-              {activeLanguages.length>1&&<><strong>{ui('language',visitorLang)}</strong>
-              <div className="nv-vs-row nv-vs-flags">{STUDIO_LANGUAGES.filter(l=>activeLanguages.includes(l.code)).map(l=>
-                <button type="button" key={l.code} title={l.name} aria-label={l.name} aria-pressed={effectiveLang(visitorPrefs,activeLanguages)===l.code} className={effectiveLang(visitorPrefs,activeLanguages)===l.code?'is-on':''} onClick={()=>setLang(l.code)}>{l.flag}</button>)}</div></>}
+              {activeLanguages.length>0&&<><strong>{ui('language',visitorLang)}</strong>
+              <div className="nv-vs-row nv-vs-flags nv-vs-language-options" role="group" aria-label={ui('language',visitorLang)}>{STUDIO_LANGUAGES.filter(l=>activeLanguages.includes(l.code)).map(l=>
+                <button type="button" key={l.code} title={l.name} aria-label={l.name} aria-pressed={effectiveLang(visitorPrefs,activeLanguages)===l.code} className={effectiveLang(visitorPrefs,activeLanguages)===l.code?'is-on':''} onClick={()=>setLang(l.code)}><span aria-hidden="true">{l.flag}</span><span>{l.name}</span></button>)}</div></>}
             </div>}
           </div>}
           {active && <ContinuousMusic project={project} scene={active} paused={!preview||(!!videoZoom&&videoZoom.videoMasterSound!==false)||(!!frame&&(embedSound||frame.linkMuteMusic===true))||introVisible} showToggle={false}/>}
