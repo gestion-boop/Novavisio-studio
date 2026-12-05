@@ -70,18 +70,15 @@
   box-shadow:0 12px 30px #0007;gap:9px;overscroll-behavior:contain
 }
 .nv-visitor-settings-panel:not(#nv-x) strong{color:var(--nv-settings-ink);font-weight:750}
-.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-vs-fullscreen,.nv-open-floor-plan,.nv-vs-language-control select){
+.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan){
   min-height:40px;padding:7px 10px;border:1px solid var(--nv-settings-line);border-radius:9px;
   background:var(--nv-settings-control);color:var(--nv-settings-ink);opacity:1;
   box-shadow:none;font:650 13px/1.2 system-ui,sans-serif;transition:background .15s,border-color .15s
 }
-.nv-visitor-settings-panel:not(#nv-x) .nv-vs-fullscreen{
-  display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer
-}
-.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-vs-fullscreen,.nv-open-floor-plan,.nv-vs-language-control select):hover{
+.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan):hover{
   background:#2c4557;color:var(--nv-settings-ink);transform:none
 }
-.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-vs-fullscreen,.nv-open-floor-plan,.nv-vs-language-control select):focus-visible{
+.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan):focus-visible{
   outline:2px solid var(--nv-settings-accent);outline-offset:-3px
 }
 .nv-visitor-settings-panel:not(#nv-x) .nv-vs-row button.is-on{
@@ -91,24 +88,24 @@
   content:"✓";position:static;flex:none;margin-inline-start:auto;color:var(--nv-settings-accent);font-weight:800
 }
 .nv-visitor-settings-panel:not(#nv-x) .nv-vs-row:not(.nv-vs-language-options) button.is-on::after{margin-inline-start:1px}
-.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-control{position:relative;display:block;margin:0;color:var(--nv-settings-ink)}
-.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-control>span{
-  position:absolute;z-index:1;inset-inline-start:10px;top:50%;transform:translateY(-50%);
-  pointer-events:none;font-size:13px;font-weight:750
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-languages{display:grid;gap:6px;margin:0}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px
 }
-.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-control select{
-  display:block;width:100%;margin:0;padding-inline-start:86px;padding-inline-end:8px;
-  cursor:pointer;color-scheme:dark
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid button{
+  position:relative;display:grid;justify-items:center;gap:2px;min-width:0;min-height:48px;
+  padding:4px 2px;font:700 11px/1.1 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere
 }
-.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-control option{
-  color:var(--nv-settings-ink);background:var(--nv-settings-surface)
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid button.is-on::after{
+  position:absolute;inset-block-start:3px;inset-inline-end:4px;margin:0;font-size:10px
 }
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-flag{font-size:20px;line-height:1.04}
 @media(max-width:700px), (pointer:coarse) and (hover:none){
   .tour-app .nv-visitor-settings-panel:not(#nv-x){width:min(252px,calc(100vw - 32px));padding:10px}
-  .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-vs-fullscreen,.nv-open-floor-plan,.nv-vs-language-control select){min-height:44px}
+  .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan){min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){
-  .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-vs-fullscreen,.nv-open-floor-plan,.nv-vs-language-control select){transition:none}
+  .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan){transition:none}
 }
 
 /* Fenêtre « Espaces » / galeries : fond plus soigné, aux couleurs du projet */

@@ -29,7 +29,7 @@ import {PanoramaGallery,galleryEntries,galleryBackgroundSrc,hasPointGallery,poin
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
-import {Maximize,Minimize,X,ArrowRight,Globe,Home,Phone,CalendarDays,Info,Images,LayoutGrid,Utensils,MapPin,Menu,Star,Settings} from 'lucide-react';
+import {X,ArrowRight,Globe,Home,Phone,CalendarDays,Info,Images,LayoutGrid,Utensils,MapPin,Menu,Star,Settings} from 'lucide-react';
 import {barIconSize,barHeightFor,defaultBarStyle,defaultFrameCorners,STUDIO_LANGUAGES,type StudioProject,type Scene,type Hotspot,type BottomBarItem,type WindowAnimation,type CustomIcon} from './storage';
 import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,IconStateVisual,videoMarkerHtml,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
@@ -318,8 +318,6 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const [introFrameReady,setIntroFrameReady]=useState(false);
   const [firstPanoramaReady,setFirstPanoramaReady]=useState(false);
   const introInitialised=useRef(Boolean(project));
-  const [fullscreen,setFullscreen]=useState(false);
-  const [mobileExpanded,setMobileExpanded]=useState(false);
   // Étape 1 du pilote Quest 3 : détection WebXR explicite et non bloquante.
   // Une visite 360° classique reste utilisable si le navigateur refuse immersive-vr.
   const [vrCapability,setVrCapability]=useState<'checking'|'available'|'unavailable'>('checking');
@@ -377,28 +375,6 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
     // the intro timer itself does not depend on this event.
     if(window.parent!==window)window.parent.postMessage({type:'novavisio:tour-ready'},'*');
   };
-  const wrap=useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    const sync=()=>setFullscreen(document.fullscreenElement===wrap.current);
-    document.addEventListener('fullscreenchange',sync);
-    return ()=>document.removeEventListener('fullscreenchange',sync);
-  },[]);
-  useEffect(()=>{
-    // iOS Safari may not expose Element.requestFullscreen. In that case a
-    // fixed viewport mode expands to the usable screen (the browser chrome
-    // is still controlled by Safari). Keep scroll position intact on exit.
-    if(!mobileExpanded)return;
-    const before=document.body.style.overflow;
-    document.body.style.overflow='hidden';
-    document.documentElement.classList.add('nv-tour-mobile-expanded');
-    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setMobileExpanded(false);};
-    document.addEventListener('keydown',escape);
-    return ()=>{
-      document.body.style.overflow=before;
-      document.documentElement.classList.remove('nv-tour-mobile-expanded');
-      document.removeEventListener('keydown',escape);
-    };
-  },[mobileExpanded]);
   const theme=project?.barStyle??defaultBarStyle();
   const viewTheme=useEffectiveBarTheme(project,theme);
   const popupCloseIcon=project?.icons?.find(icon=>icon.id===project?.closeIconId);
@@ -511,22 +487,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
       setVrActive(true);
     }catch(error){setVrError(error instanceof Error?error.message:'Impossible de démarrer la VR.');}
   };
-  const toggleFull=async()=>{
-    if(mobileExpanded){setMobileExpanded(false);return;}
-    if(document.fullscreenElement){
-      try{await document.exitFullscreen();}catch{/* Browser-specific rejection */}
-      return;
-    }
-    const root=wrap.current;
-    if(!root)return;
-    // Prefer native fullscreen (Android Chrome / supporting iOS browsers).
-    // This call is made directly from a visitor click.
-    if(typeof root.requestFullscreen==='function'){
-      try{await root.requestFullscreen();return;}catch{/* Switch to mobile viewport fallback */}
-    }
-    setMobileExpanded(true);
-  };
-  return <main className={'tour-app'+(popupCloseIcon?' nv-custom-close':'')+(mobileExpanded?' nv-tour-viewport-expanded':'')+(window.parent!==window?' nv-tour-embedded':'')} ref={wrap} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id}>
+  return <main className={'tour-app'+(popupCloseIcon?' nv-custom-close':'')+(window.parent!==window?' nv-tour-embedded':'')} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id}>
     {!showIntro&&firstPanoramaReady&&roomNameVisible(project,current,'visit')&&<div className="nv-tour-room-heading" aria-label="Pièce actuellement visitée">
       <strong title={pick(current.name,current.nameTranslations,lang)}>{pick(current.name,current.nameTranslations,lang)}</strong>
       {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString('fr-FR',{maximumFractionDigits:2})} m²</span>}
@@ -567,12 +528,9 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
         {hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<Settings size={Math.round(settingsSize(project)*0.42)}/>}
       </button>
       {settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label={ui('settings',lang)}>
-        <button type="button" className="nv-vs-fullscreen" onClick={()=>void toggleFull()} aria-label={(fullscreen||mobileExpanded)?'Réduire la visite':'Agrandir la visite'}>
-          {(fullscreen||mobileExpanded)?<Minimize size={18}/>:<Maximize size={18}/>} {(fullscreen||mobileExpanded)?'Réduire la visite':'Plein écran'}
-        </button>
         <strong>{ui('sound',lang)}</strong><div className="nv-vs-row">
-          <button type="button" className={prefs.sound==='on'?'is-on':''} onClick={()=>setSound('on')}>🔊 {ui('soundOn',lang)}</button>
-          <button type="button" className={prefs.sound==='off'?'is-on':''} onClick={()=>setSound('off')}>🔇 {ui('soundOff',lang)}</button>
+          <button type="button" className={prefs.sound==='on'?'is-on':''} aria-pressed={prefs.sound==='on'} onClick={()=>setSound('on')}>🔊 {ui('soundOn',lang)}</button>
+          <button type="button" className={prefs.sound==='off'?'is-on':''} aria-pressed={prefs.sound==='off'} onClick={()=>setSound('off')}>🔇 {ui('soundOff',lang)}</button>
         </div>
         <VisitorLanguageSelect label={ui('language',lang)} active={activeLanguages} language={lang} onSelect={setLang}/>
       </div>}
