@@ -128,12 +128,12 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
     finally{setBusy(false);}
   }
 
-  async function addBurgerPack(){
+  async function addBurgerPack(apply:boolean){
     setBusy(true);setStatus('');
     try{
       const [normal,hover,pressed]=await Promise.all(BURGER_STATES.map(({path})=>burgerImage(path)));
-      await onAdd(BURGER_NAME,{normal,hover,pressed},false);
-      setStatus('Pack « '+BURGER_NAME+' » ajouté : Normal, Survol et Pressé.');
+      await onAdd(BURGER_NAME,{normal,hover,pressed},apply);
+      setStatus('Pack « '+BURGER_NAME+' » '+(apply?'appliqué au bouton Paramètres.':'ajouté : Normal, Survol et Pressé.'));
     }catch(error){setStatus(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
   }
@@ -189,9 +189,12 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
             <img src={path} width={44} height={44} alt="" loading="lazy"/><figcaption>{label}</figcaption>
           </figure>)}
         </div>
-        <button type="button" className="import" disabled={busy} onClick={()=>void addBurgerPack()}>
+        <button type="button" className="import" disabled={busy} onClick={()=>void addBurgerPack(false)}>
           Ajouter les 3 états à la visite
         </button>
+        {applyLabel==='au bouton Paramètres'&&<button type="button" className="primary" disabled={busy} onClick={()=>void addBurgerPack(true)}>
+          Appliquer les 3 états au bouton Paramètres
+        </button>}
       </section>}
     <div className="nv-general-icon-catalog" aria-label="Pictogrammes">
       {filtered.map(({label:itemLabel,Glyph})=><button type="button" key={itemLabel} aria-pressed={design.motif===itemLabel}
