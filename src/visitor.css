@@ -252,8 +252,8 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
   .tour-app .nv-visitor-settings .nv-visitor-settings-btn.has-custom-png{
     width:48px;height:48px;border:0;background:transparent;box-shadow:none;
   }
-  .tour-app .nv-visitor-settings-btn:not(.has-custom-png)>*{display:none!important}
-  .tour-app .nv-visitor-settings-btn:not(.has-custom-png)::before{
+  .tour-app .nv-visitor-settings-btn:not(.has-custom-png,.nv-editable-burger)>*{display:none!important}
+  .tour-app .nv-visitor-settings-btn:not(.has-custom-png,.nv-editable-burger)::before{
     content:"";width:20px;height:2px;border-radius:2px;background:currentColor;
     box-shadow:0 -6px currentColor,0 6px currentColor;
   }

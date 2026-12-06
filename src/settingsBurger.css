@@ -1,0 +1,22 @@
+.nv-settings-burger-glyph{display:block;width:100%;height:100%;transition:filter .15s ease,transform .15s ease}
+.nv-visitor-settings .nv-visitor-settings-btn.nv-editable-burger,
+.tour-app .nv-visitor-settings .nv-visitor-settings-btn.nv-editable-burger{
+  padding:0;border:0;border-radius:50%;background:none;box-shadow:none;backdrop-filter:none;
+}
+.nv-visitor-settings-btn.nv-editable-burger:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.nv-visitor-settings-btn.nv-editable-burger:hover .nv-settings-burger-glyph,.nv-settings-burger-glyph.is-hover{
+  filter:brightness(1.16);transform:scale(1.04);
+}
+.nv-visitor-settings-btn.nv-editable-burger:active .nv-settings-burger-glyph,.nv-settings-burger-glyph.is-pressed{
+  filter:brightness(.91);transform:scale(.94);
+}
+.nv-burger-control{min-width:0;margin:0 0 14px;padding:12px;border:1px solid #65909c55;border-radius:12px}
+.nv-burger-control legend{padding:0 5px;font-weight:650}
+.nv-burger-control select{display:block;width:100%;margin-top:5px}
+.nv-burger-control-preview{display:flex;justify-content:center;gap:14px;margin:12px 0}
+.nv-burger-control-preview>div{display:grid;justify-items:center;gap:4px}
+.nv-burger-control-preview .nv-settings-burger-glyph{width:44px;height:44px}
+.nv-burger-control .nv-vs-colors label small{display:block;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.nv-settings-burger-glyph{transition:none}}
+
+.nv-settings-panel-color{margin-top:12px;padding-top:10px;border-top:1px solid #65909c55}

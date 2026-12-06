@@ -39,7 +39,8 @@ import {installPhotoGrade,type GradeHandle} from './photoGrade';
 import {occluderMarkers} from './frameOcclusion';
 import {PhotoGallery} from './PhotoGallery';
 import {closeIconCssVars} from './closeIconVars';
-import {settingsButtonBarStyle,settingsSize} from './settingsButton';
+import {settingsButtonBarStyle,settingsPanelStyle,settingsSize} from './settingsButton';
+import {SettingsBurger} from './SettingsBurger';
 import {useEffectiveBarTheme,popupThemeVars} from './barImageTheme';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
 /** Test léger de disponibilité du casque : le gros module VR (three, menus 3D) n'est chargé qu'au clic sur « Visite VR ». */
@@ -420,6 +421,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
   // Libellé sous les sphères (nom du panorama de destination, dans la langue du visiteur).
   const sphereNames=sphereNamesMemo(sphereNamesFor(project.sphereLabels,project.scenes,sc=>visitLabel(sc.name,sc.nameTranslations,lang)));
   const settingsIcon=project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId;
+  const editableBurger=project.settingsBurger?.enabled?project.settingsBurger:null;
   const hasSettingsIcon=!!project.icons?.find(i=>i.id===settingsIcon&&i.dataUrl);
   const garageSettings=studioPreview&&topLeftSettings;
   const SettingsGlyph=garageSettings?Menu:Settings;
@@ -529,10 +531,10 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
       top:'max(14px, env(safe-area-inset-top))',left:'max(14px, env(safe-area-inset-left))',
       right:'auto',bottom:'auto',flexDirection:'column',alignItems:'flex-start'
     }:undefined}>
-      <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
-        {hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
+      <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
+        {editableBurger?<SettingsBurger {...editableBurger}/>:hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
       </button>
-      {settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label={ui('settings',lang)}>
+      {settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project)} role="dialog" aria-label={ui('settings',lang)}>
         <h2 className="nv-vs-heading">{ui('settings',lang)}</h2>
         <strong>{ui('sound',lang)}</strong><div className="nv-vs-row">
           <button type="button" className={prefs.sound==='on'?'is-on':''} aria-pressed={prefs.sound==='on'} onClick={()=>setSound('on')}>🔊 {ui('soundOn',lang)}</button>

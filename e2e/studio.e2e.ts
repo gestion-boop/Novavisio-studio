@@ -442,3 +442,51 @@ test('anime le changement de taille entre ordinateur, tablette et mobile',async(
   await expect(visitor.locator('.tour-app canvas').first()).toBeVisible();
   expect(await page.evaluate(()=>document.getAnimations().some(a=>(a as CSSAnimation).animationName?.includes('nv-device-shape')))).toBe(false);
 });
+
+test('personnalise le burger et le panneau via le bouton Paramètres de la scène',async({page,context})=>{
+  test.skip(test.info().project.name!=='Chromium','Vérifie les trois rendus depuis le Studio sur ordinateur');
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await importPanoramas(page,await panorama(page));
+  await page.locator('.nv-welcome').getByRole('button',{name:'OK',exact:true}).click();
+
+  const settings=page.locator('.view-area .nv-visitor-settings-btn');
+  await settings.click();
+  const chooser=page.getByLabel('Icône du bouton Paramètres');
+  await chooser.selectOption('burger');
+  await expect(settings.locator('svg circle')).toHaveAttribute('fill','#380608');
+  const controls=page.locator('.nv-burger-control');
+  await controls.getByLabel(/Fond du menu burger/).fill('#103c4a');
+  await controls.getByLabel(/Traits et contour du menu burger/).fill('#f8e179');
+  await controls.getByLabel(/Fond du panneau/).fill('#f0ead4');
+  await expect(settings.locator('svg circle')).toHaveAttribute('fill','#103c4a');
+  await expect(settings.locator('svg path')).toHaveAttribute('stroke','#f8e179');
+
+  const assertPanel=async(panel:import('@playwright/test').Locator)=>{
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS('background-color','rgb(240, 234, 212)');
+    await expect(panel.locator('.nv-vs-heading')).toHaveCSS('color','rgb(0, 0, 0)');
+    await expect(panel.locator('.nv-vs-row button').first()).toHaveCSS('background-color','rgb(244, 214, 154)');
+  };
+  await page.getByRole('button',{name:'Fermer les réglages',exact:true}).click();
+  await page.getByRole('button',{name:'Aperçu',exact:true}).click();
+  await settings.click();
+  await assertPanel(page.locator('.view-area .nv-visitor-settings-panel'));
+  for(const device of ['Tablette','Mobile']){
+    await page.getByRole('button',{name:'Aperçu '+device,exact:true}).click();
+    const frame=page.frameLocator('iframe[title^="Visite 360° ·"]');
+    const burger=frame.locator('.nv-visitor-settings-btn');
+    await expect(burger.locator('svg circle')).toHaveAttribute('fill','#103c4a');
+    await expect(burger.locator('svg path')).toHaveAttribute('stroke','#f8e179');
+    if(!await frame.locator('.nv-visitor-settings-panel').isVisible())await burger.click();
+    await assertPanel(frame.locator('.nv-visitor-settings-panel'));
+  }
+
+  await page.getByRole('button',{name:'Éditer',exact:true}).click();
+  if(!await chooser.isVisible())await settings.click();
+  await chooser.selectOption('existing');
+  await expect(settings.locator('.nv-settings-burger-glyph')).toHaveCount(0);
+  await chooser.selectOption('burger');
+  await expect(settings.locator('svg circle')).toHaveAttribute('fill','#103c4a');
+});

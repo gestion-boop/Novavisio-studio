@@ -87,7 +87,8 @@ import {autoIconZoom} from './iconFit';
 import {MediaLibraryPanel} from './MediaLibraryPanel';
 import {PhotoGallery} from './PhotoGallery';
 import {resolveLink} from './mediaLinks';
-import {settingsButtonBarStyle,settingsSize} from './settingsButton';
+import {settingsButtonBarStyle,settingsPanelStyle,settingsSize} from './settingsButton';
+import {SettingsBurger,SettingsBurgerControls} from './SettingsBurger';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
 import {ui,pick,visitLabel} from './i18n';
 import {TranslationInputs} from './TranslationFields';
@@ -415,7 +416,8 @@ function App(){
   const sphereImage=(id:string)=>projectRef.current.scenes.find(sc=>sc.id===id)?.dataUrl;
   // Option « Libellé sous les sphères » (onglet Panoramas) : nom du panorama de destination affiché sous chaque sphère.
   const sphereNames=sphereNamesMemo(sphereNamesFor(project.sphereLabels,project.scenes));
-  const settingsIconSrc=project.icons.find(i=>i.id===(project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId))?.dataUrl;
+  const editableBurger=project.settingsBurger?.enabled?project.settingsBurger:null;
+  const settingsIconSrc=!editableBurger&&project.icons.find(i=>i.id===(project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId))?.dataUrl;
   const [activeSpaceId,setActiveSpaceId]=useState<string|null>(null);
   async function toggleLive(){
     if(liveProjectId){setLiveProjectId(null);return;}
@@ -1585,6 +1587,10 @@ function App(){
     returnTo.current=null;setToolsMenuOpen(false);
     setSelectedId('');setSelectedBarId('');setMode(null);
     setPanoSection('name');setPanel('panoramas');setRightHidden(false);
+  }
+  function settingsBurgerControls(){
+    return <SettingsBurgerControls value={project.settingsBurger} onChange={settingsBurger=>setProject(p=>({...p,settingsBurger}))}
+      panelColor={project.settingsPanelColor} onPanelChange={settingsPanelColor=>setProject(p=>({...p,settingsPanelColor}))}/>;
   }
   function editSettingsButton(){
     const open=()=>{
@@ -3135,7 +3141,8 @@ function App(){
         closeIconId:patch.iconId,closeIconHoverId:patch.hoverIconId,closeIconPressedId:patch.pressedIconId
       }:{}),
       ...(generalTarget&&'settings' in generalTarget?{
-        settingsIconId:patch.iconId,settingsHoverIconId:patch.hoverIconId,settingsPressedIconId:patch.pressedIconId
+        settingsIconId:patch.iconId,settingsHoverIconId:patch.hoverIconId,settingsPressedIconId:patch.pressedIconId,
+        settingsBurger:p.settingsBurger?{...p.settingsBurger,enabled:false}:undefined
       }:{}),
       ...(generalTarget&&'soundOn' in generalTarget?{
         soundOnIconId:patch.iconId,soundOnHoverIconId:patch.hoverIconId,soundOnPressedIconId:patch.pressedIconId
@@ -5235,8 +5242,8 @@ function App(){
           </div>}
           {videoZoom && <VideoPopup canDownload hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
           {active&&!introVisible&&<div className="nv-visitor-settings" style={project.name.trim().toLowerCase()==='garage gt auto service narbonne'?{top:'max(14px, env(safe-area-inset-top))',left:'max(14px, env(safe-area-inset-left))',right:'auto',bottom:'auto',flexDirection:'column',alignItems:'flex-start'}:undefined}>
-            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
-            {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label={ui('settings',visitorLang)}>
+            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{editableBurger?<SettingsBurger {...editableBurger}/>:settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
+            {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project)} role="dialog" aria-label={ui('settings',visitorLang)}>
               <h2 className="nv-vs-heading">{ui('settings',visitorLang)}</h2>
               <strong>{ui('sound',visitorLang)}</strong>
               <div className="nv-vs-row">
@@ -6195,8 +6202,10 @@ function App(){
 </>},
 {key:'button',title:"Personnaliser le bouton Paramètres",hint:"Packs, taille et couleurs",icon:<SettingsIcon size={26}/>,tone:'#637e95',content:<>
 
-          <p className="hint">Choisis les icônes normales, au survol et au clic. Les modifications sont visibles immédiatement sur le bouton en bas à droite. Passe en aperçu pour tester son menu son et langue.</p>
-          <div className="section-title">BOUTON PARAMÈTRES (EN BAS À DROITE) — 3 ICÔNES</div>
+          <p className="hint">Les changements sont visibles immédiatement. Passe en aperçu pour tester le menu son et langue.</p>
+          {settingsBurgerControls()}
+          {!editableBurger&&<>
+          <div className="section-title">PACK D’ICÔNES — NORMAL, SURVOL, PRESSÉ</div>
           <button type="button" className="import" disabled={project.icons.length>147} onClick={()=>{
             if(project.icons.length>147){setStatus('Bibliothèque pleine : supprime un ancien pack avant d’en ajouter un autre.');return;}
             try{
@@ -6323,17 +6332,18 @@ function App(){
             id=>setProject(p=>({...p,settingsHoverIconId:id})),'⚙')}
           {iconStateEditor('settings-pressed','Paramètres · Clic',project.settingsPressedIconId,
             id=>setProject(p=>({...p,settingsPressedIconId:id})),'⚙')}
-          <div className="section-title">TAILLE ET COULEURS</div>
+          </>}
+          <div className="section-title">{editableBurger?'TAILLE DU BOUTON':'TAILLE ET COULEURS'}</div>
           <label className="nv-size-control">Taille du bouton : <b>{settingsSize(project)} px</b>
             <input type="range" min="32" max="120" step="2" value={settingsSize(project)} onChange={e=>setProject(p=>({...p,settingsIconSize:Number(e.target.value)}))}/></label>
           {settingsIconSrc&&<label className="nv-size-control">Zoom de l’icône : <b>{project.settingsIconZoom??100} %</b>
             <input type="range" min="100" max="300" step="5" value={project.settingsIconZoom??100} onChange={e=>setProject(p=>({...p,settingsIconZoom:Number(e.target.value)}))}/>
             <small className="hint-inline">Agrandit l’image dans le bouton si ton icône a des marges transparentes et paraît trop petite.</small></label>}
-          {!settingsIconSrc&&<div className="nv-vs-colors">
+          {!editableBurger&&!settingsIconSrc&&<div className="nv-vs-colors">
             <label>Fond du bouton <input type="color" value={project.settingsColor??'#0b1826'} onChange={e=>setProject(p=>({...p,settingsColor:e.target.value}))}/></label>
             <label>Roue crantée <input type="color" value={project.settingsIconColor??'#ffffff'} onChange={e=>setProject(p=>({...p,settingsIconColor:e.target.value}))}/></label>
           </div>}
-          <button type="button" className="style-reset" onClick={()=>setProject(p=>({...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined}))}>Réinitialiser taille et couleurs</button>
+          <button type="button" className="style-reset" onClick={()=>setProject(p=>editableBurger?{...p,settingsIconSize:undefined}:{...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined})}>{editableBurger?'Réinitialiser la taille':'Réinitialiser taille et couleurs'}</button>
           
 </>},
 {key:'vr',title:"Visite immersive 360° et VR (facultatif)",hint:"Casque et hauteur du regard",icon:<Eye size={26}/>,tone:'#9b68e0',content:<>
@@ -6474,6 +6484,8 @@ function App(){
             </>}
           </div>}
           {iconSection==='settings'&&<div className="nv-close-config-box"><div className="section-title">ICÔNE PARAMÈTRES</div>
+          {settingsBurgerControls()}
+          {!editableBurger&&<>
           {project.settingsIconId&&<div className="nv-settings-three-previews">
             {([['Normal',project.settingsIconId],['Survol',project.settingsHoverIconId],['Pressé',project.settingsPressedIconId]] as const).map(([label,id])=>
               <div key={label}><span>{id&&project.icons.some(i=>i.id===id)?<img src={project.icons.find(i=>i.id===id)!.dataUrl} alt={'Paramètres '+label}/>:<i>⚙</i>}</span><small>{label}</small></div>)}
@@ -6490,17 +6502,18 @@ function App(){
             id=>setProject(p=>({...p,settingsHoverIconId:id})),'⚙')}
           {iconStateEditor('settings-pressed','Paramètres · Clic',project.settingsPressedIconId,
             id=>setProject(p=>({...p,settingsPressedIconId:id})),'⚙')}
-          <div className="section-title">TAILLE ET COULEURS</div>
+          </>}
+          <div className="section-title">{editableBurger?'TAILLE DU BOUTON':'TAILLE ET COULEURS'}</div>
           <label className="nv-size-control">Taille du bouton : <b>{settingsSize(project)} px</b>
             <input type="range" min="32" max="120" step="2" value={settingsSize(project)} onChange={e=>setProject(p=>({...p,settingsIconSize:Number(e.target.value)}))}/></label>
           {settingsIconSrc&&<label className="nv-size-control">Zoom de l’icône : <b>{project.settingsIconZoom??100} %</b>
             <input type="range" min="100" max="300" step="5" value={project.settingsIconZoom??100} onChange={e=>setProject(p=>({...p,settingsIconZoom:Number(e.target.value)}))}/>
             <small className="hint-inline">Agrandit l’image dans le bouton si ton icône a des marges transparentes et paraît trop petite.</small></label>}
-          {!settingsIconSrc&&<div className="nv-vs-colors">
+          {!editableBurger&&!settingsIconSrc&&<div className="nv-vs-colors">
             <label>Fond du bouton <input type="color" value={project.settingsColor??'#0b1826'} onChange={e=>setProject(p=>({...p,settingsColor:e.target.value}))}/></label>
             <label>Roue crantée <input type="color" value={project.settingsIconColor??'#ffffff'} onChange={e=>setProject(p=>({...p,settingsIconColor:e.target.value}))}/></label>
           </div>}
-          <button type="button" className="style-reset" onClick={()=>setProject(p=>({...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined}))}>Réinitialiser taille et couleurs</button>
+          <button type="button" className="style-reset" onClick={()=>setProject(p=>editableBurger?{...p,settingsIconSize:undefined}:{...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined})}>{editableBurger?'Réinitialiser la taille':'Réinitialiser taille et couleurs'}</button>
           </div>}
           {iconSection==='sound'&&<div className="nv-close-config-box"><div className="section-title">ICÔNES DU SON</div>
           <p className="hint">À la fin de l’introduction, le visiteur choisit « Avec le son » ou « Sans le son ». Les mêmes boutons sont utilisés dans les liens publics, privés et les exports. Ils peuvent être personnalisés depuis ta bibliothèque d’icônes.</p>
