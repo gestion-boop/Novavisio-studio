@@ -489,4 +489,21 @@ test('personnalise le burger et le panneau via le bouton Paramètres de la scèn
   await expect(settings.locator('.nv-settings-burger-glyph')).toHaveCount(0);
   await chooser.selectOption('burger');
   await expect(settings.locator('svg circle')).toHaveAttribute('fill','#103c4a');
+
+  const follow=page.getByRole('checkbox',{name:'Reprendre les couleurs de la barre'});
+  await follow.check();
+  await expect(settings.locator('svg circle')).toHaveAttribute('fill','#5d131a');
+  await expect(settings.locator('svg path')).toHaveAttribute('stroke','#f4d69a');
+  await page.getByRole('button',{name:'Fermer les réglages',exact:true}).click();
+  await page.getByRole('button',{name:'Aperçu',exact:true}).click();
+  await settings.click();
+  const linkedPanel=page.locator('.view-area .nv-visitor-settings-panel');
+  await expect(linkedPanel).toHaveCSS('background-color','rgb(194, 197, 198)');
+  await expect(linkedPanel.locator('.nv-vs-row button').first()).toHaveCSS('background-color','rgb(93, 19, 26)');
+  await page.getByRole('button',{name:'Aperçu Mobile',exact:true}).click();
+  const mobileFrame=page.frameLocator('iframe[title^="Visite 360° ·"]');
+  const mobileBurger=mobileFrame.locator('.nv-visitor-settings-btn');
+  await expect(mobileBurger.locator('svg circle')).toHaveAttribute('fill','#5d131a');
+  await mobileBurger.click();
+  await expect(mobileFrame.locator('.nv-visitor-settings-panel')).toHaveCSS('background-color','rgb(194, 197, 198)');
 });

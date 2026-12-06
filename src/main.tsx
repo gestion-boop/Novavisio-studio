@@ -87,7 +87,7 @@ import {autoIconZoom} from './iconFit';
 import {MediaLibraryPanel} from './MediaLibraryPanel';
 import {PhotoGallery} from './PhotoGallery';
 import {resolveLink} from './mediaLinks';
-import {settingsButtonBarStyle,settingsPanelStyle,settingsSize} from './settingsButton';
+import {settingsBurgerAppearance,settingsButtonBarStyle,settingsFollowBar,settingsPanelStyle,settingsSize} from './settingsButton';
 import {SettingsBurger,SettingsBurgerControls} from './SettingsBurger';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
 import {ui,pick,visitLabel} from './i18n';
@@ -1589,7 +1589,7 @@ function App(){
     setPanoSection('name');setPanel('panoramas');setRightHidden(false);
   }
   function settingsBurgerControls(){
-    return <SettingsBurgerControls value={project.settingsBurger} onChange={settingsBurger=>setProject(p=>({...p,settingsBurger}))}
+    return <SettingsBurgerControls palette={settingsBar} value={project.settingsBurger} onChange={settingsBurger=>setProject(p=>({...p,settingsBurger}))}
       panelColor={project.settingsPanelColor} onPanelChange={settingsPanelColor=>setProject(p=>({...p,settingsPanelColor}))}/>;
   }
   function editSettingsButton(){
@@ -2144,6 +2144,7 @@ function App(){
   const spaceSort=useHorizontalSort((project.spaces??[]).map(sp=>sp.id),(from,to)=>setProject(p=>({...p,spaces:reorderItems(p.spaces??[],from,to,sp=>sp.id)})));
   // Couleurs RÉELLES de la barre du bas (images du pack d'icônes comprises), pas seulement barStyle.
   const effectiveBar=useEffectiveBarTheme(project,project.barStyle);
+  const settingsBar=useEffectiveBarTheme(settingsFollowBar(project)?project:null,project.barStyle,true);
   const barCss = {
     ...closeIconCssVars(project.icons,{normal:project.closeIconId,hover:project.closeIconHoverId,pressed:project.closeIconPressedId}),
     '--nv-bar-bg':project.barStyle.background,
@@ -5242,8 +5243,8 @@ function App(){
           </div>}
           {videoZoom && <VideoPopup canDownload hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
           {active&&!introVisible&&<div className="nv-visitor-settings" style={project.name.trim().toLowerCase()==='garage gt auto service narbonne'?{top:'max(14px, env(safe-area-inset-top))',left:'max(14px, env(safe-area-inset-left))',right:'auto',bottom:'auto',flexDirection:'column',alignItems:'flex-start'}:undefined}>
-            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{editableBurger?<SettingsBurger {...editableBurger}/>:settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
-            {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project)} role="dialog" aria-label={ui('settings',visitorLang)}>
+            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
+            {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',visitorLang)}>
               <h2 className="nv-vs-heading">{ui('settings',visitorLang)}</h2>
               <strong>{ui('sound',visitorLang)}</strong>
               <div className="nv-vs-row">

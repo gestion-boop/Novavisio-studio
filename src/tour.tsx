@@ -39,7 +39,7 @@ import {installPhotoGrade,type GradeHandle} from './photoGrade';
 import {occluderMarkers} from './frameOcclusion';
 import {PhotoGallery} from './PhotoGallery';
 import {closeIconCssVars} from './closeIconVars';
-import {settingsButtonBarStyle,settingsPanelStyle,settingsSize} from './settingsButton';
+import {settingsBurgerAppearance,settingsButtonBarStyle,settingsFollowBar,settingsPanelStyle,settingsSize} from './settingsButton';
 import {SettingsBurger} from './SettingsBurger';
 import {useEffectiveBarTheme,popupThemeVars} from './barImageTheme';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
@@ -378,6 +378,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
   };
   const theme=project?.barStyle??defaultBarStyle();
   const viewTheme=useEffectiveBarTheme(project,theme);
+  const settingsBar=useEffectiveBarTheme(project&&settingsFollowBar(project)?project:null,theme,true);
   const popupCloseIcon=project?.icons?.find(icon=>icon.id===project?.closeIconId);
   const cssVars={
     ...closeIconCssVars(project?.icons,{normal:project?.closeIconId,hover:project?.closeIconHoverId,pressed:project?.closeIconPressedId}),
@@ -532,9 +533,9 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
       right:'auto',bottom:'auto',flexDirection:'column',alignItems:'flex-start'
     }:undefined}>
       <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
-        {editableBurger?<SettingsBurger {...editableBurger}/>:hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
+        {editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
       </button>
-      {settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project)} role="dialog" aria-label={ui('settings',lang)}>
+      {settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',lang)}>
         <h2 className="nv-vs-heading">{ui('settings',lang)}</h2>
         <strong>{ui('sound',lang)}</strong><div className="nv-vs-row">
           <button type="button" className={prefs.sound==='on'?'is-on':''} aria-pressed={prefs.sound==='on'} onClick={()=>setSound('on')}>🔊 {ui('soundOn',lang)}</button>

@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {DEFAULT_SETTINGS_BURGER,settingsPanelStyle} from '../src/settingsButton';
+import {DEFAULT_SETTINGS_BURGER,settingsBurgerAppearance,settingsPanelStyle} from '../src/settingsButton';
 import {newProject,validateProject} from '../src/storage';
 import {applySkin,captureSkin} from '../src/skins';
 import {projectForSpaceExport} from '../src/spaces';
@@ -25,4 +25,21 @@ describe('Réglages du menu burger',()=>{
     expect(()=>validateProject({...newProject(),settingsPanelColor:'transparent'})).toThrow();
     expect(()=>validateProject({...newProject(),settingsBurger:{...DEFAULT_SETTINGS_BURGER,ink:'none'}})).toThrow();
   });
+  it('suit les changements de barre sans écraser les couleurs manuelles',()=>{
+    const project=newProject();
+    const settingsBurger={...DEFAULT_SETTINGS_BURGER,enabled:true,followBar:true,menuControl:'#444400'};
+    const updated=validateProject({...project,settingsBurger,settingsPanelColor:'#eeeeff'});
+    const palette={...project.barStyle,background:'#eeeeee',button:'#222222',icon:'#eeeeee',buttonOutline:'#ff0000'};
+    expect(settingsBurgerAppearance(settingsBurger,palette)).toEqual({background:'#222222',ink:'#eeeeee',outline:'#ff0000'});
+    expect(settingsPanelStyle(updated,palette)).toMatchObject({
+      '--nv-settings-custom-surface':'#eeeeee','--nv-settings-custom-control':'#222222','--nv-settings-custom-control-ink':'#eeeeee',
+    });
+    expect(settingsPanelStyle(updated,{...palette,button:'#333333'})).toMatchObject({'--nv-settings-custom-control':'#333333'});
+    expect(settingsPanelStyle({...updated,settingsBurger:{...settingsBurger,followBar:false}},palette)).toMatchObject({
+      '--nv-settings-custom-surface':'#eeeeff','--nv-settings-custom-control':'#444400',
+    });
+    expect(projectForSpaceExport(updated,null,true)).toMatchObject({settingsBurger});
+    expect(()=>validateProject({...updated,settingsBurger:{...settingsBurger,followBar:'true'}})).toThrow();
+  });
+
 });

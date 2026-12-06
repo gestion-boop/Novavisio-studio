@@ -1,5 +1,5 @@
 import type {CSSProperties} from 'react';
-import type {StudioProject} from './storage';
+import type {BarStyle,StudioProject} from './storage';
 
 export const DEFAULT_SETTINGS_BURGER={enabled:false,background:'#380608',ink:'#f4d69a'};
 
@@ -23,14 +23,43 @@ export function settingsButtonBarStyle(p:Pick<StudioProject,'settingsIconSize'|'
   return s as CSSProperties;
 }
 
-/** Ne modifie que le panneau : les cases dorées gardent leur propre contraste. */
-export function settingsPanelStyle(p:Pick<StudioProject,'settingsPanelColor'>):CSSProperties|undefined{
-  const c=p.settingsPanelColor;
-  if(!c||!/^#[0-9a-f]{6}$/i.test(c))return undefined;
+type Burger=NonNullable<StudioProject['settingsBurger']>;
+type SettingsPalette=Pick<BarStyle,'background'|'outline'|'button'|'buttonOutline'|'icon'>;
+export const settingsFollowBar=(p:Pick<StudioProject,'settingsBurger'>)=>p.settingsBurger?.enabled===true&&p.settingsBurger.followBar===true;
+const hexColor=(value?:string):value is string=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+function luminosity(c:string){
   const [r,g,b]=[1,3,5].map(i=>{
     const v=parseInt(c.slice(i,i+2),16)/255;
     return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
   });
-  const ink=.2126*r+.7152*g+.0722*b>.179?'#000000':'#ffffff';
-  return {'--nv-settings-custom-surface':c,'--nv-settings-custom-ink':ink} as CSSProperties;
+  return .2126*r+.7152*g+.0722*b;
+}
+function readableOn(background:string,preferred?:string){
+  const surface=luminosity(background);
+  if(hexColor(preferred)){
+    const ink=luminosity(preferred);
+    if((Math.max(surface,ink)+.05)/(Math.min(surface,ink)+.05)>=4.5)return preferred;
+  }
+  return surface>.179?'#000000':'#ffffff';
+}
+export function settingsBurgerAppearance(burger:Burger,palette:SettingsPalette){
+  return burger.followBar?{
+    background:palette.button,ink:palette.icon,outline:palette.buttonOutline,
+  }:{background:burger.background,ink:burger.ink};
+}
+export function settingsPanelStyle(p:Pick<StudioProject,'settingsPanelColor'|'settingsBurger'>,palette?:SettingsPalette):CSSProperties|undefined{
+  const linked=settingsFollowBar(p)?palette:undefined;
+  const surface=linked?.background??p.settingsPanelColor;
+  const control=linked?.button??p.settingsBurger?.menuControl;
+  const style:Record<string,string>={};
+  if(hexColor(surface)){
+    style['--nv-settings-custom-surface']=surface;
+    style['--nv-settings-custom-ink']=readableOn(surface);
+  }
+  if(hexColor(control)){
+    style['--nv-settings-custom-control']=control;
+    style['--nv-settings-custom-control-ink']=readableOn(control,linked?.icon);
+  }
+  if(linked)style['--nv-settings-custom-line']=linked.outline;
+  return Object.keys(style).length?style as CSSProperties:undefined;
 }

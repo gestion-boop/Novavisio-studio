@@ -1,4 +1,5 @@
 import {SettingsBurger} from './SettingsBurger';
+import {settingsBurgerAppearance,settingsFollowBar} from './settingsButton';
 import {GENERAL_ICONS} from './generalIconCatalog';
 import type {GeneralIconDesign} from './generalIconDesign';
 import {useEffectiveBarTheme} from './barImageTheme';
@@ -16,6 +17,7 @@ import {pick} from './i18n';
 export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId,onSelectBar,onSelectPoint,section,sphereThumb,iconDraft}:{project:StudioProject;scene?:Scene;thumb?:string;selectedBarId?:string;selectedPointId?:string;onSelectBar?:(id:string)=>void;onSelectPoint?:(id:string)=>void;section?:string;sphereThumb?:string;iconDraft?:GeneralIconDesign|null}){
   const bar=project.bottomBar??[];
   const sphereTheme=useEffectiveBarTheme(project,project.barStyle);
+  const settingsBar=useEffectiveBarTheme(settingsFollowBar(project)?project:null,project.barStyle,true);
   const night=false;
   const points=(scene?.hotspots??[]).filter(h=>h.type!=='navigation'||true);
   const selectedBar=bar.find(b=>b.id===selectedBarId);
@@ -45,7 +47,7 @@ export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId
       {section&&<div style={{position:'absolute',inset:'12px 10px 90px',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:10,overflow:'hidden'}}>
         {section==='spheres'?<><strong>Sphère de navigation</strong>{showSphere?<div ref={host} className="nv-no-fx" role="button" tabIndex={0} aria-label="Tester le survol de la sphère" onPointerEnter={()=>setState('hover')} onPointerLeave={()=>setState('normal')} onPointerDown={()=>setState('pressed')} onPointerUp={()=>setState('hover')} onPointerCancel={()=>setState('normal')} onFocus={()=>setState('hover')} onBlur={()=>setState('normal')} style={{width:'100%',height:200,minHeight:100,flex:'0 1 200px',cursor:'pointer'}}/>:<small>Sélectionne une sphère 3D.</small>}{webglError&&<small>WebGL indisponible sur cet appareil.</small>}{selectedPoint&&<small>{selectedPoint.iconSize??90} px · Contour {selectedPoint.sphereRimIntensity??7}%</small>}</>:
         section==='sound'?<><strong>Choix du son</strong><div style={{display:'flex',gap:12}}>{pack([project.soundOnIconId,project.soundOnHoverIconId,project.soundOnPressedIconId],'volume2')}{pack([project.soundOffIconId,project.soundOffHoverIconId,project.soundOffPressedIconId],'volumeX')}</div></>:
-        section==='settings'?<><strong>Paramètres</strong>{project.settingsBurger?.enabled?<span style={{width:72,height:72}}><SettingsBurger {...project.settingsBurger} state={state}/></span>:pack([project.settingsIconId,project.settingsHoverIconId,project.settingsPressedIconId],'settings')}</>:
+        section==='settings'?<><strong>Paramètres</strong>{project.settingsBurger?.enabled?<span style={{width:72,height:72}}><SettingsBurger {...settingsBurgerAppearance(project.settingsBurger,settingsBar)} state={state}/></span>:pack([project.settingsIconId,project.settingsHoverIconId,project.settingsPressedIconId],'settings')}</>:
         section==='close'?<><strong>Croix de fermeture</strong>{pack([project.closeIconId,project.closeIconHoverId,project.closeIconPressedId],'x')}</>:
         section==='general'&&iconDraft&&DraftGlyph?<><strong>{iconDraft.motif}</strong><div className={'nv-general-icon-swatch '+iconDraft.shape+' '+iconDraft.finish+' '+state} style={{backgroundColor:iconDraft.finish==='clear'?'transparent':iconDraft.background,borderWidth:iconDraft.outlineWidth,borderColor:iconDraft.finish==='clear'?'transparent':iconDraft.outline,color:iconDraft.foreground}}><DraftGlyph size={44}/></div></>:
         selectedBar?<><strong>{selectedBar.title}</strong>{pack([selectedBar.iconId,selectedBar.hoverIconId,selectedBar.pressedIconId],selectedBar.builtinIcon??'info')}</>:
