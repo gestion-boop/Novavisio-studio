@@ -282,7 +282,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
+export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false,topLeftSettings=false}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;topLeftSettings?:boolean;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -294,7 +294,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const chosenSpace=sourceProject?.spaces?.find(space=>space.id===gallerySpace);
   const project=sourceProject&&chosenSpace?projectForSpaceExport(sourceProject,chosenSpace):sourceProject;
   const vrAllowed=project?.vrEnabled!==false; // Compatibilité des projets publiés avant l'option VR
-  const [sceneId,setSceneId]=useState(()=>project?.scenes[0]?.id??'');
+  const firstSceneId=project?.scenes.find(sc=>sc.id===initialSceneId)?.id??project?.scenes[0]?.id??'';
+  const [sceneId,setSceneId]=useState(firstSceneId);
   const [nightSceneId,setNightSceneId]=useState<string|null>(null);
   const prefs=useVisitorPrefs();
   const [settingsOpen,setSettingsOpen]=useState(false);
@@ -308,11 +309,11 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const [photosId,setPhotosId]=useState<string|null>(null);
   const [arrival,setArrival]=useState<{sceneId:string;yaw:number;pitch:number;zoom:number}|null>(null);
   const [video,setVideo]=useState<Hotspot|null>(null);
-  const [showIntro,setShowIntro]=useState(()=>Boolean(project && nativeIntroActive(project)) || Boolean(
+  const [showIntro,setShowIntro]=useState(()=>!studioPreview&&(Boolean(project && nativeIntroActive(project)) || Boolean(
     project?.introEnabled && project.introUrl?.startsWith('https://') &&
     // A generated Scaleway wrapper already starts the intro at HTML first paint.
     !(window.parent!==window && new URLSearchParams(window.location.search).get('external_intro')==='1')
-  ));
+  )));
   const endNativeIntro=useCallback(()=>setShowIntro(false),[]);
   const [introEnding,setIntroEnding]=useState(false);
   const [introFrameReady,setIntroFrameReady]=useState(false);
@@ -344,11 +345,10 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
     const timer=window.setTimeout(()=>onSceneSettled?.(displayedSceneId,false),1200);
     return ()=>window.clearTimeout(timer);
   },[displayedSceneId,sceneId,vrActive,vrEntry,galleryId,pointGalleryId,floorPlanOpen,showIntro,onSceneSettled]);
-  const firstSceneId=project?.scenes[0]?.id??'';
   // Le projet public peut arriver après le premier rendu (chargement cloud).
   // L'introduction doit alors tout de même se lancer une seule fois.
   useEffect(()=>{
-    if(introInitialised.current||!project)return;
+    if(studioPreview||introInitialised.current||!project)return;
     introInitialised.current=true;
     if(!vrEntry&&project&&nativeIntroActive(project)){setShowIntro(true);return;}
     if(!vrEntry&&project.introEnabled&&project.introUrl?.startsWith('https://')&&
@@ -373,7 +373,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
     setFirstPanoramaReady(true);
     // The external wrapper can use this to know the viewer is ready;
     // the intro timer itself does not depend on this event.
-    if(window.parent!==window)window.parent.postMessage({type:'novavisio:tour-ready'},'*');
+    if(!studioPreview&&window.parent!==window)window.parent.postMessage({type:'novavisio:tour-ready'},'*');
   };
   const theme=project?.barStyle??defaultBarStyle();
   const viewTheme=useEffectiveBarTheme(project,theme);
@@ -421,6 +421,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
   const sphereNames=sphereNamesMemo(sphereNamesFor(project.sphereLabels,project.scenes,sc=>visitLabel(sc.name,sc.nameTranslations,lang)));
   const settingsIcon=project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId;
   const hasSettingsIcon=!!project.icons?.find(i=>i.id===settingsIcon&&i.dataUrl);
+  const garageSettings=studioPreview&&topLeftSettings;
+  const SettingsGlyph=garageSettings?Menu:Settings;
   const current=project.scenes.find(s=>s.id===sceneId)??project.scenes[0];
   const panoScene=current.dataUrl?current:project.scenes.find(sc=>sc.id===displayedSceneId&&sc.dataUrl);
   const nightSource=project.scenes.find(sc=>sc.id===current.nightSourceSceneId);
@@ -523,9 +525,12 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled}:
         </button>;
       })}
     </nav>}
-    {!showIntro&&firstPanoramaReady&&<div className="nv-visitor-settings">
+    {!showIntro&&firstPanoramaReady&&<div className="nv-visitor-settings" style={garageSettings?{
+      top:'max(14px, env(safe-area-inset-top))',left:'max(14px, env(safe-area-inset-left))',
+      right:'auto',bottom:'auto',flexDirection:'column',alignItems:'flex-start'
+    }:undefined}>
       <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
-        {hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<Settings size={Math.round(settingsSize(project)*0.42)}/>}
+        {hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
       </button>
       {settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label={ui('settings',lang)}>
         <h2 className="nv-vs-heading">{ui('settings',lang)}</h2>

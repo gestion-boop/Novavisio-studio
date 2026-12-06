@@ -360,3 +360,40 @@ test('un lien vidéo peut démarrer et mettre en pause la musique jusqu’à la 
   await expect(video).toHaveCount(0);
   await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
 });
+
+test('prévisualise le brouillon aux dimensions tablette et mobile sans modifier le projet',async({page,context})=>{
+  test.skip(test.info().project.name!=='Chromium','Vérifie les points de rupture depuis un ordinateur');
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await importPanoramas(page,await panorama(page));
+  const projectName=await page.getByRole('textbox',{name:'Nom du projet'}).inputValue();
+  const mobile=page.getByRole('button',{name:'Aperçu Mobile',exact:true});
+  await mobile.click();
+  await expect(mobile).toHaveAttribute('aria-pressed','true');
+  const visitor=page.frameLocator('iframe[title^="Visite 360° ·"]');
+  await expect(visitor.locator('.tour-app canvas').first()).toBeVisible();
+  expect(await visitor.locator('html').evaluate(el=>[el.ownerDocument.defaultView?.innerWidth,el.ownerDocument.defaultView?.innerHeight])).toEqual([390,844]);
+  expect(await visitor.locator('.nv-visitor-settings').evaluate(el=>el.getBoundingClientRect().top)).toBeLessThan(80);
+  const tablet=page.getByRole('button',{name:'Aperçu Tablette',exact:true});
+  await tablet.click();
+  await expect(tablet).toHaveAttribute('aria-pressed','true');
+  expect(await visitor.locator('html').evaluate(el=>[el.ownerDocument.defaultView?.innerWidth,el.ownerDocument.defaultView?.innerHeight])).toEqual([820,1180]);
+  expect(await visitor.locator('.nv-visitor-settings').evaluate(el=>el.getBoundingClientRect().top)).toBeGreaterThan(1000);
+  await page.getByRole('button',{name:'Aperçu Ordinateur',exact:true}).click();
+  await expect(page.locator('iframe[title^="Visite 360° ·"]')).toHaveCount(0);
+  await expect(page.locator('.panorama canvas').first()).toBeVisible();
+  await page.getByRole('button',{name:'Éditer',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Éditer',exact:true})).toHaveAttribute('aria-pressed','true');
+  const title=page.getByRole('textbox',{name:'Nom du projet'});
+  await expect(title).toHaveValue(projectName);
+
+  // L'exception G.T. Auto ne doit pas retomber à droite sur une tablette de 820 px.
+  await title.fill('Garage GT Auto Service Narbonne');
+  await tablet.click();
+  const settings=visitor.locator('.nv-visitor-settings');
+  await expect(settings).toBeVisible();
+  expect(await settings.evaluate(el=>[el.getBoundingClientRect().left,el.getBoundingClientRect().top])).toEqual([14,14]);
+  await settings.getByRole('button').first().click();
+  await expect(settings.getByRole('dialog')).toBeVisible();
+});

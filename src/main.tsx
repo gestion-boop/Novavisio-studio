@@ -22,6 +22,8 @@ import {withClientAutomation} from './clientAutomation';
 import {AgentPicker,AgentsDialog} from './AgentsDialog';
 import {applyAgent,emptyAgent} from './agents';
 import {StudioPreview} from './StudioPreview';
+import {DevicePreviewFrame} from './DevicePreviewFrame';
+import {previewDevices,type PreviewDevice} from './devicePreview';
 import {GradePanel} from './GradePanel';
 import {ZoomPanel} from './ZoomPanel';
 import {normalizeGrade} from './photoGrade';
@@ -112,7 +114,7 @@ import {PrivatePanel} from './PrivatePanel';
 import {ProjectUsers} from './ProjectUsers';
 import {PanoramaGallery,hasAuBureauGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
-import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2} from 'lucide-react';
+import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
@@ -517,6 +519,7 @@ function App(){
   },[ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const [turnRequest,setTurnRequest]=useState<{n:number;yaw:number;pitch:number;zoom?:number;fast?:boolean}|null>(null);
   const [preview,setPreview]=useState(false);
+  const [previewDevice,setPreviewDevice]=useState<PreviewDevice>('desktop');
   useEffect(()=>{if(preview||panel!=='panoramas')setPanoModalId(null);},[preview,panel]);
 
   const [clientVideoPlacement,setClientVideoPlacement]=useState<(ImportedClientVideo&{sceneId:string})|null>(null);
@@ -1185,6 +1188,14 @@ function App(){
     const l=look[key]??{icon:<Layers size={ic}/>,tone:'#4f7cff'};
     return {label:key==='points'?'Scène & Points':option.label,icon:l.icon,tone:l.tone,active:!rightHidden&&panel===key,run:()=>toggleToolPanel(key as PanelTab)};
   }
+  function showPreview(device:PreviewDevice){
+    setToolsMenuOpen(false);
+    setIntroVisible(false);
+    setPreviewDevice(device);
+    setPreview(true);
+    setMode(null);
+    setSelectedId('');
+  }
   // Éditer · tous les outils · Aperçu (en-tête, et en haut du plein écran de création)
   function modeSwitch(fs:boolean){
     return (
@@ -1204,11 +1215,14 @@ function App(){
         <button type="button" className={'mode-btn '+(preview?'is-active':'')}
           aria-pressed={preview}
           title="Visualiser la visite depuis la scène affichée"
-          onClick={()=>{
-            if(!preview){setIntroVisible(false);setPreview(true);setMode(null);setSelectedId('');}
-          }}>
+          onClick={()=>{if(!preview)showPreview('desktop');}}>
           <Eye size={15}/> Aperçu
         </button>
+        <div className="nv-device-switch" role="group" aria-label="Appareil de prévisualisation">
+          {([['desktop','Ordinateur',Monitor],['tablet',previewDevices.tablet.label,Tablet],['mobile',previewDevices.mobile.label,Smartphone]] as const).map(([device,label,Icon])=>
+            <button type="button" className="nv-device-icon" key={device} title={'Aperçu '+label} aria-label={'Aperçu '+label}
+              aria-pressed={preview&&previewDevice===device} onClick={()=>showPreview(device)}><Icon size={16} aria-hidden="true"/></button>)}
+        </div>
       </div>
     );
   }
@@ -2027,6 +2041,17 @@ function App(){
   const sceneSortEnabled=!currentSpace&&!sceneSearch.trim()&&sceneFilter==='all';
   const visibleIds=new Set(visibleScenes.map(scene=>scene.id));
   const active=visibleScenes.find(s=>s.id===activeId) ?? null;
+  const devicePreviewProject=useMemo(()=>{
+    if(!preview||previewDevice==='desktop'||!active)return null;
+    const scoped=projectForSpaceExport(project,currentSpace,true);
+    return {...scoped,scenes:scoped.scenes.map(scene=>{
+      const local=localVideoFor(scene.id);
+      return local?{...scene,kind:'video360' as const,video360DataUrl:local}:scene;
+    })};
+  },[preview,previewDevice,active,project,currentSpace]);
+  const devicePreviewData=useMemo(()=>devicePreviewProject?{
+    project:devicePreviewProject,sceneId:activeId,topLeftSettings:project.name.trim().toLowerCase()==='garage gt auto service narbonne'
+  }:null,[devicePreviewProject,activeId,project.name]);
   // Aperçu : les flèches vers les panoramas décochés disparaissent (ils ne font pas partie de la visite)
   const tourActive=useMemo(()=>{
     if(!active||!preview||!project.scenes.some(sc=>sc.excluded))return active;
@@ -4560,7 +4585,13 @@ function App(){
         </section>}
       <main className="editor">
         {(()=>{const splitAuto=autoNavigation&&!preview&&!!active&&visibleScenes.length>=2;const splitTarget=splitAuto?(visibleScenes.find(sc=>sc.id===splitTargetId&&sc.id!==active.id)??defaultSplitTarget(active.id)):undefined;return (
-        <div className={'view-area'+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
+        <div className={'view-area'+(devicePreviewData?' nv-device-preview-active':'')+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
+          {creationFullscreen&&<div className="nv-fs-topbar" ref={fsToolsRef}>
+            {modeSwitch(true)}
+            <button type="button" className="nv-fs-exit" onClick={()=>void toggleCreationFullscreen()} aria-label="Quitter le plein écran" title="Revenir à l’écran classique"><Minimize2 size={20}/></button>
+            {toolsCurtain(true)}
+          </div>}
+          {devicePreviewData&&previewDevice!=='desktop'?<DevicePreviewFrame device={previewDevice} data={devicePreviewData}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
           {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {active.name}</span></div>}
           {active?<Panorama photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation} night={nightActive} nightTexture={nightTexture} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setZoomFrom(from??null);setImageZoom(h);setInfo(null);setFrame(null);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
@@ -4655,11 +4686,6 @@ function App(){
             <button type="button" className="nv-split-quit" onClick={stopAutoNavigation}>✕ Quitter</button>
           </div>}
           {creationFullscreen&&mediaPickerEl()}
-          {creationFullscreen&&<div className="nv-fs-topbar" ref={fsToolsRef}>
-            {modeSwitch(true)}
-            <button type="button" className="nv-fs-exit" onClick={()=>void toggleCreationFullscreen()} aria-label="Quitter le plein écran" title="Revenir à l’écran classique"><Minimize2 size={20}/></button>
-            {toolsCurtain(true)}
-          </div>}
           {active&&!preview&&!splitAuto&&creationFullscreen&&<button type="button"
             className={'nv-panorama-settings-toggle'+(creationFullscreen?' is-fullscreen':'')}
             aria-label="Réglages du panorama" title="Réglages du panorama : vue d’arrivée, nom, jour/nuit et musique"
@@ -5241,6 +5267,7 @@ function App(){
               <button className="primary" onClick={()=>setInfo(null)}>{ui('close',infoLanguage)}</button>
             </div>
           </div>}
+          </>}
         </div>
         );})()}
         {active && !preview && <CreationToolbar selected={mode??(!rightHidden?(panel==='bar'?'bar':panel==='tool'?toolSettings:panel==='points'?selected?.type??null:null):null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
