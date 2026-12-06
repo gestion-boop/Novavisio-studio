@@ -407,23 +407,24 @@ test('anime le changement de taille entre ordinateur, tablette et mobile',async(
   const desktop=page.getByRole('button',{name:'Aperçu Ordinateur',exact:true});
   await desktop.click();
   const visitor=page.frameLocator('iframe[title^="Visite 360° ·"]');
-  for(const [label,expected] of [
-    ['Tablette',[820,1180]],['Mobile',[390,844]],['Ordinateur',null],
+  for(const [label,expected,duration] of [
+    ['Tablette',[820,1180],860],['Mobile',[390,844],560],
+    ['Tablette',[820,1180],560],['Ordinateur',null,860],
   ] as const){
     const button=page.getByRole('button',{name:'Aperçu '+label,exact:true});
-    const animated=await button.evaluate((el:HTMLButtonElement)=>new Promise<boolean>(resolve=>{
+    const animationDuration=await button.evaluate((el:HTMLButtonElement)=>new Promise<number|null>(resolve=>{
       let frames=0;
       const observe=()=>{
         // Only the shared frame’s generated geometry animation counts.
         const effect=document.getAnimations().find(a=>(a as CSSAnimation).animationName?.includes('nv-device-shape'));
-        if(effect)return resolve(true);
-        if(++frames>100)return resolve(false);
+        if(effect)return resolve(Number(effect.effect?.getTiming().duration));
+        if(++frames>100)return resolve(null);
         requestAnimationFrame(observe);
       };
       el.click();
       requestAnimationFrame(observe);
     }));
-    expect(animated,label).toBe(true);
+    expect(animationDuration,label).toBe(duration);
     await expect(button).toHaveAttribute('aria-pressed','true');
     if(expected){
       await expect(visitor.locator('.tour-app canvas').first()).toBeVisible();

@@ -1207,9 +1207,17 @@ function App(){
       update();
       return;
     }
+    const desktopTablet=(previewDevice==='desktop'&&device==='tablet')||
+      (previewDevice==='tablet'&&device==='desktop');
+    const root=document.documentElement;
+    root.classList.toggle('nv-device-shape-soft',desktopTablet);
     const transition=document.startViewTransition(()=>flushSync(update));
     deviceTransitionRef.current=transition;
-    const reset=()=>{if(deviceTransitionRef.current===transition)deviceTransitionRef.current=null;};
+    const reset=()=>{
+      if(deviceTransitionRef.current!==transition)return;
+      deviceTransitionRef.current=null;
+      root.classList.remove('nv-device-shape-soft');
+    };
     void transition.finished.then(reset,reset);
     void transition.ready.catch(()=>{}); // Skipping an in-flight transition is normal on fast clicks.
   }

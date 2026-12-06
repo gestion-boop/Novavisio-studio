@@ -41,3 +41,18 @@
 }
 ::view-transition-old(nv-device-shape){animation-duration:400ms}
 ::view-transition-new(nv-device-shape){animation-duration:480ms;animation-delay:80ms;animation-fill-mode:both}
+
+/* The largest aspect-ratio change needs a gentler start and longer visual overlap. */
+:root.nv-device-shape-soft::view-transition-group(nv-device-shape){
+  animation-duration:860ms;
+  animation-timing-function:cubic-bezier(.39,.03,.24,1);
+}
+:root.nv-device-shape-soft::view-transition-old(nv-device-shape){
+  animation:nv-device-shape-hold 860ms linear both;
+}
+:root.nv-device-shape-soft::view-transition-new(nv-device-shape){
+  animation-duration:680ms;
+  animation-delay:180ms;
+  animation-timing-function:ease-in-out;
+}
+@keyframes nv-device-shape-hold{0%,75%{opacity:1}100%{opacity:0}}
