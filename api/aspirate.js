@@ -17,15 +17,37 @@ const normalizeSite=(raw)=>{
   try{const u=new URL(v);return u.hostname.includes('.')?u.href:'';}catch{return '';}
 };
 
+async function boundedText(response,maxBytes){
+  const encoding=(response.headers.get('content-encoding')||'identity').toLowerCase();
+  if(encoding!=='identity'||Number(response.headers.get('content-length')||0)>maxBytes){
+    await response.body?.cancel().catch(()=>{});
+    throw new Error(encoding==='identity'?'page trop volumineuse':'encodage non pris en charge');
+  }
+  if(!response.body)return '';
+  const reader=response.body.getReader();
+  const parts=[];
+  let bytes=0;
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      bytes+=value.byteLength;
+      if(bytes>maxBytes)throw new Error('page trop volumineuse');
+      parts.push(Buffer.from(value));
+    }
+    return Buffer.concat(parts,bytes).toString('utf8');
+  }catch(error){
+    await reader.cancel().catch(()=>{});
+    throw error;
+  }finally{reader.releaseLock();}
+}
+
 async function fetchPage(url,sink){
   const {response,finalUrl}=await safeFetch(url,{accept:'text/html,application/xhtml+xml',timeout:9000,allowHttp:true});
-  if(!response.ok)throw new Error('HTTP '+response.status);
+  if(!response.ok){await response.body?.cancel().catch(()=>{});throw new Error('HTTP '+response.status);}
   const type=(response.headers.get('content-type')||'').toLowerCase();
-  if(type&&!/text\/html|application\/xhtml/.test(type))throw new Error('pas une page web');
-  if(Number(response.headers.get('content-length')||0)>MAX_BYTES)throw new Error('page trop volumineuse');
-  const buffer=Buffer.from(await response.arrayBuffer());
-  if(buffer.length>MAX_BYTES)throw new Error('page trop volumineuse');
-  const html=buffer.toString('utf8');
+  if(type&&!/text\/html|application\/xhtml/.test(type)){await response.body?.cancel().catch(()=>{});throw new Error('pas une page web');}
+  const html=await boundedText(response,MAX_BYTES);
   sink.push(html);
   return {html,finalUrl};
 }
@@ -36,9 +58,8 @@ async function fetchStylesheets(html,baseUrl){
   for(const href of collectStylesheetUrls(html,baseUrl,3)){
     try{
       const {response}=await safeFetch(href,{accept:'text/css,*/*;q=0.1',timeout:6000,allowHttp:true});
-      if(!response.ok)continue;
-      const buf=Buffer.from(await response.arrayBuffer());
-      if(buf.length<=MAX_CSS_BYTES)css+='\n'+buf.toString('utf8');
+      if(!response.ok){await response.body?.cancel().catch(()=>{});continue;}
+      css+='\n'+await boundedText(response,MAX_CSS_BYTES);
     }catch{/* feuille illisible : on continue */}
   }
   return css;
@@ -70,7 +91,7 @@ export default async function handler(req,res){
     }
     let brand=null;
     try{
-      const css=pageHtml[0]&&site&&!social?await fetchStylesheets(pageHtml[0],result.pages[0]||site):'';
+      const css=uploaded===null&&pageHtml[0]&&site&&!social?await fetchStylesheets(pageHtml[0],result.pages[0]||site):'';
       if(!social||uploaded!==null)brand=analyzeSiteBrand(pageHtml.join('\n'),css);
     }catch{brand=null;}
     return res.status(200).json({fiche:result.fiche,photos:result.photos,logos:result.logos,videos:result.videos,notes:result.notes,pages:result.pages,brand});

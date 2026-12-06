@@ -145,6 +145,16 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   const [analyzing, setAnalyzing] = useState(false);
   const [detected, setDetected] = useState<DetectedInfo | null>(null);
   const [analysisError, setAnalysisError] = useState('');
+  const [sourceDescription, setSourceDescription] = useState('');
+  const [excludedPhotos, setExcludedPhotos] = useState<Set<string>>(new Set());
+  const sourcePhotos = useMemo(() => (detected?.photoUrls ?? []).filter(isSafeMediaUrl).slice(0, 60), [detected]);
+  const selectedPhotos = useMemo(() => sourcePhotos.filter(url => !excludedPhotos.has(url)), [sourcePhotos, excludedPhotos]);
+  const toggleSourcePhoto = (url: string) => setExcludedPhotos(current => {
+    const next = new Set(current);
+    if (next.has(url)) next.delete(url);
+    else next.add(url);
+    return next;
+  });
 
   // ==========================================
   // Module 2 — Charte graphique
@@ -229,12 +239,14 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       phone: phone || undefined,
       email: email || undefined,
       website: website || undefined,
-      address: address ? `${address}${city ? ', ' + city : ''}` : undefined,
+      address: address || city ? [address, city].filter(Boolean).join(', ') : undefined,
+      sourceDescription: detected ? sourceDescription : undefined,
+      hasSource: !!detected,
       services: detected?.services,
       openingHours: detected?.openingHours,
-      hasPhotos: (detected?.photoUrls?.length ?? 0) > 0 || (project.scenes?.length ?? 0) > 0,
+      hasPhotos: selectedPhotos.length > 0 || (project.scenes?.length ?? 0) > 0,
     });
-  }, [activityCategory, clientName, project.name, bookingUrl, phone, email, website, address, city, detected, project.scenes]);
+  }, [activityCategory, clientName, project.name, bookingUrl, phone, email, website, address, city, detected, sourceDescription, selectedPhotos, project.scenes]);
 
   const recommendedMenuKeys = useMemo(
     () => new Set(menuProposals.filter(p => p.recommended).map(p => p.key)),
@@ -279,6 +291,8 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
         ? await analyzeSourceImage(palettePhoto).catch(() => null)
         : null);
       setDetected(data);
+      setSourceDescription(data.description || '');
+      setExcludedPhotos(new Set());
       const detectedName = data.name;
       if (detectedName) setClientName(current => current.trim() ? current : detectedName);
       if (!address && data.address) setAddress(data.address);
@@ -290,7 +304,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
         const hostname = new URL(data.website).hostname;
         if (/(^|\.)(facebook\.com|fb\.com)$/.test(hostname)) setFacebook(data.website);
         else if (/(^|\.)instagram\.com$/.test(hostname)) setInstagram(data.website);
-        else setWebsite(data.website);
+        else setWebsite(current => current.trim() ? current : data.website || '');
       }
       if (data.facebook && !facebook) setFacebook(data.facebook);
       if (data.instagram && !instagram) setInstagram(data.instagram);
@@ -549,12 +563,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       facebook: facebook.trim(),
       instagram: instagram.trim(),
       otherLinks: '',
-      description: detected?.description || '',
+      description: sourceDescription.trim(),
       bookingUrl: bookingUrl.trim() || undefined,
       openingHours: detected?.openingHours || project.clientProfile?.openingHours || undefined,
       services: detected?.services?.length ? detected.services.join(', ') : project.clientProfile?.services || undefined,
       logoUrl: logoUrl.trim() || undefined,
-      photoUrls: detected?.photoUrls?.length ? detected.photoUrls.slice(0, 30) : project.clientProfile?.photoUrls || [],
+      photoUrls: detected ? selectedPhotos.slice(0, 30) : project.clientProfile?.photoUrls || [],
       sourceNotes: detected?.notes?.length ? detected.notes : project.clientProfile?.sourceNotes || [],
       activityCategory,
       stylePreference: styleId,
@@ -598,6 +612,16 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       }
     }
 
+    const mediaLibrary = (['photo', 'video'] as const).flatMap(kind =>
+      (kind === 'photo' ? selectedPhotos : detected?.videoUrls)?.filter(isSafeMediaUrl).map((url, index) => ({
+        id: crypto.randomUUID(),
+        kind,
+        name: kind === 'photo' ? 'Photo ' + (index + 1) : 'Vidéo ' + (index + 1),
+        url,
+        provider: 'web' as const,
+      })) ?? [],
+    );
+
     // Construction de la barre du bas avec les boutons automatiques sélectionnés
     const selectedProposals = menuProposals.filter((p) => selectedMenuKeys.has(p.key));
     const newBottomBar: BottomBarItem[] = selectedProposals.map((proposal) => {
@@ -606,6 +630,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
         id: crypto.randomUUID(),
         title: menuCustomTitles[proposal.key] || proposal.title,
         type: proposal.type,
+        ...(proposal.type === 'photos' ? {photos: mediaLibrary.filter(media => media.kind === 'photo')} : {}),
         url: proposal.url || '',
         text: proposal.text || '',
         target: '',
@@ -635,16 +660,6 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
 
     // Configuration du style de la barre (Module 7)
     const appliedBarStyle = buildBarStyle(colors, barLayout, project.barStyle);
-
-    const mediaLibrary = (['photo', 'video'] as const).flatMap(kind =>
-      (kind === 'photo' ? detected?.photoUrls : detected?.videoUrls)?.filter(isSafeMediaUrl).map((url, index) => ({
-        id: crypto.randomUUID(),
-        kind,
-        name: kind === 'photo' ? 'Photo ' + (index + 1) : 'Vidéo ' + (index + 1),
-        url,
-        provider: 'web' as const,
-      })) ?? [],
-    );
 
     const visit: StudioProject = {
       ...project,
@@ -836,7 +851,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                   onClick={runSourceAnalysis}
                 >
                   <Sparkles size={16} />
-                  {analyzing ? 'Analyse en cours…' : 'Analyser la source'}
+                  {analyzing ? 'Import en cours…' : 'Importer depuis le site'}
                 </button>
               </div>
 
@@ -851,9 +866,9 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                 <div className="nv-ai-alert nv-ai-alert-success is-full">
                   <CheckCircle2 size={16} />
                   <div>
-                    <strong>Médias détectés</strong>
+                    <strong>Informations et médias détectés</strong>
                     <ul>
-                      <li>{detected.photoUrls.length} photo(s)</li>
+                      <li>{selectedPhotos.length} / {sourcePhotos.length} photo(s) retenue(s)</li>
                       <li>{detected.logoUrls.length} logo(s)</li>
                       <li>{detected.videoUrls?.length ?? 0} vidéo(s)</li>
                     </ul>
@@ -866,6 +881,39 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                       )}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {detected && (
+                <div className="nv-ai-field is-full nv-ai-source-review">
+                  <label htmlFor="nv-ai-source-description">Description pour le point Informations</label>
+                  <textarea id="nv-ai-source-description" className="nv-ai-input" rows={3}
+                    value={sourceDescription} onChange={(e) => setSourceDescription(e.target.value)} />
+                  <small>Vérifie les informations récupérées. Rien n’est publié depuis cet écran.</small>
+                  {detected.colors.length > 0 && (
+                    <small>Couleurs détectées : {detected.colors.slice(0, 6).join(', ')}</small>
+                  )}
+                  {detected.fonts.length > 0 && (
+                    <small>Polices détectées : {detected.fonts.join(', ')}</small>
+                  )}
+                  {sourcePhotos.length > 0 && (
+                    <fieldset>
+                      <legend>Photos de la galerie</legend>
+                      <small>Décoche les photos à exclure. Garde uniquement celles que tu peux réutiliser.</small>
+                      <div className="nv-ai-source-photos">
+                        {sourcePhotos.map((url, index) => (
+                          <label key={url} className="nv-ai-source-photo">
+                            <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                            <span>
+                              <input type="checkbox" checked={!excludedPhotos.has(url)}
+                                onChange={() => toggleSourcePhoto(url)} />
+                              Photo {index + 1}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
                 </div>
               )}
 

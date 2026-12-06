@@ -10,6 +10,14 @@ export function normalizeHex(raw) {
 }
 
 /** Saturation et luminosité (0–100) : une couleur « utile » n'est ni un gris quasi neutre ni un blanc/noir. */
+function rgbHex(raw) {
+  const match = /^\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})\s*$/.exec(raw);
+  if (!match) return '';
+  const channels = match.slice(1).map(Number);
+  return channels.every(c => c >= 0 && c <= 255)
+    ? '#' + channels.map(c => c.toString(16).padStart(2, '0')).join('') : '';
+}
+
 function satLight(hex) {
   const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
@@ -27,18 +35,21 @@ export function isUsefulColor(hex) {
 
 export function extractColors(css) {
   const counts = new Map();
-  for (const m of String(css || '').matchAll(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g)) {
-    const hex = normalizeHex(m[0]);
-    if (!hex || !isUsefulColor(hex)) continue;
-    counts.set(hex, (counts.get(hex) || 0) + 1);
-  }
+  const add = (hex, weight = 1) => {
+    if (hex && isUsefulColor(hex)) counts.set(hex, (counts.get(hex) || 0) + weight);
+  };
+  const styles = String(css || '');
+  for (const m of styles.matchAll(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g)) add(normalizeHex(m[0]));
+  for (const m of styles.matchAll(/\brgb\(\s*([^)]{1,48})\)/gi)) add(rgbHex(m[1]));
+  for (const m of styles.matchAll(/--(?:wix-)?(?:color|palette)[\w-]*\s*:\s*([\d, ]{4,24})\s*(?=[;}])/gi)) add(rgbHex(m[1]), 3);
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([hex, count]) => ({hex, count, source: 'css'}));
 }
 
 export function extractThemeColor(html) {
   const m = String(html || '').match(/<meta[^>]+name=["']theme-color["'][^>]*content=["']([^"']+)["']/i)
     || String(html || '').match(/<meta[^>]+content=["']([^"']+)["'][^>]*name=["']theme-color["']/i);
-  const hex = m ? normalizeHex(m[1]) : '';
+  const rgb = m ? /^rgb\(([^)]{1,48})\)$/i.exec(m[1].trim()) : null;
+  const hex = m ? (normalizeHex(m[1]) || (rgb ? rgbHex(rgb[1]) : '')) : '';
   return isUsefulColor(hex) ? hex : '';
 }
 
@@ -65,9 +76,11 @@ export function extractFonts(html, css) {
 
 export function analyzeSiteBrand(html, css = '') {
   const themeColor = extractThemeColor(html);
-  const colors = extractColors(css + ' ' + html);
+  const inline = [...String(html || '').matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n');
+  const styles = css + '\n' + inline;
+  const colors = extractColors(styles);
   const all = themeColor ? [{hex: themeColor, count: 999, source: 'theme-color'}, ...colors.filter((c) => c.hex !== themeColor)] : colors;
-  return {colors: all.slice(0, 10), fonts: extractFonts(html, css), themeColor};
+  return {colors: all.slice(0, 10), fonts: extractFonts(html, styles), themeColor};
 }
 
 /** Feuilles de style liées par une page, résolues par rapport à son adresse (au plus `limit`). */

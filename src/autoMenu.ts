@@ -79,6 +79,8 @@ export function generateAutoMenuProposals(params: {
   website?: string;
   address?: string;
   services?: string[];
+  sourceDescription?: string;
+  hasSource?: boolean;
   openingHours?: string;
   hasPhotos?: boolean;
 }): AutoButtonItem[] {
@@ -91,6 +93,8 @@ export function generateAutoMenuProposals(params: {
     website,
     address,
     services,
+    sourceDescription,
+    hasSource,
     openingHours,
     hasPhotos
   } = params;
@@ -234,6 +238,26 @@ export function generateAutoMenuProposals(params: {
         recommended: true,
         text: services?.length ? `Nos services :\n• ${services.join('\n• ')}` : `Découvrez les services proposés par ${clientName}.`,
       });
+  }
+
+  const importedInfo = [
+    sourceDescription?.trim(),
+    address && `Adresse : ${address}`,
+    phone && `Téléphone : ${phone}`,
+    email && `E-mail : ${email}`,
+    openingHours && `Horaires : ${openingHours}`,
+    services?.length ? `Prestations : ${services.slice(0, 12).join(', ')}` : '',
+  ].filter(Boolean).join('\n\n');
+  if (hasSource && importedInfo) {
+    proposals.unshift({
+      key: 'source-informations',
+      title: 'Informations',
+      description: 'Présentation et coordonnées issues de la source, à vérifier avant publication',
+      type: 'information',
+      iconKey: 'informations',
+      recommended: true,
+      text: importedInfo.slice(0, 3500),
+    });
   }
 
   // 3. Galerie Photos (si photos disponibles ou très pertinent)

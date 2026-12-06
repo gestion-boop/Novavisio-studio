@@ -55,7 +55,16 @@ export function bestFromSrcset(srcset, base) {
 }
 
 /** Retire les suffixes de miniature WordPress (-300x200) pour regrouper les versions d'une même photo. */
-const imageKey = (url) => url.replace(/[?#].*$/, '').replace(/-\d{2,4}x\d{2,4}(?=\.[a-z]+$)/i, '').toLowerCase();
+const wixAsset = (value) => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.hostname !== 'static.wixstatic.com' || url.username || url.password) return '';
+    const match = /^\/media\/([\w.%~-]+\.(?:jpe?g|png|webp|avif))(?:\/|$)/i.exec(url.pathname);
+    return match ? new URL('/media/' + match[1], url.origin).href : '';
+  } catch { return ''; }
+};
+
+const imageKey = (url) => (wixAsset(url) || url).replace(/[?#].*$/, '').replace(/-\d{2,4}x\d{2,4}(?=\.[a-z]+$)/i, '').toLowerCase();
 
 function jsonLdBlocks(html) {
   const out = [];
@@ -198,6 +207,22 @@ export function parsePage(html, pageUrl) {
   for (const m of text.matchAll(/background(?:-image)?\s*:[^;"']*url\(\s*['"]?([^'")\s]+)['"]?\s*\)/gi)) {
     const u = absolute(m[1], pageUrl);
     if (u && GOOD_EXT.test(u) && !BAD_IMAGE.test(u)) found.images.push({url: u, score: 35});
+  }
+  // Wix Harmony charge les photos depuis les attributs des composants, sans src sur img.
+  for (const match of text.matchAll(/<(?:wix-image|wix-media-image|wow-image|img|div)\b[^>]{0,16000}>/gi)) {
+    const tag = match[0];
+    if (!tag.includes('static.wixstatic.com/media/')) continue;
+    const context = [attr(tag, 'aria-label'), attr(tag, 'alt'), attr(tag, 'data-testid'),
+      attr(tag, 'class'), attr(tag, 'id')].join(' ');
+    for (const m of decode(tag).matchAll(/https:\/\/static\.wixstatic\.com\/media\/[\w.%~-]+\.(?:jpe?g|png|webp|avif)(?=[\/?#\s"'<>]|$)/gi)) {
+      const url = wixAsset(m[0]);
+      if (!url || BAD_IMAGE.test(url)) continue;
+      if (/logo/i.test(context) && !/(partenaire|partner|sponsor|client|label|certif)/i.test(context)) {
+        found.logos.push({url, score: 70});
+      } else {
+        found.images.push({url, score: 45});
+      }
+    }
   }
   for (const t of tags(html, 'link')) {
     const rel = attr(t, 'rel').toLowerCase();
