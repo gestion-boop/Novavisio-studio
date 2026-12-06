@@ -507,3 +507,36 @@ test('personnalise le burger et le panneau via le bouton Paramètres de la scèn
   await mobileBurger.click();
   await expect(mobileFrame.locator('.nv-visitor-settings-panel')).toHaveCSS('background-color','rgb(194, 197, 198)');
 });
+
+test('le fichier HTML NovaVisio affiche le burger G.T Auto à gauche et suit sa publication',async({page,context})=>{
+  test.skip(test.info().project.name!=='Chromium','Vérifie le placement bureau du lecteur public');
+  await page.goto('/visitor.html');
+  const dataUrl=await panorama(page);
+  let snapshot:StudioProject={...newProject(),name:'Garage GT auto service Narbonne',barStyle:{
+    ...newProject().barStyle,background:'#c2c5c6',button:'#242424',buttonOutline:'#ff0000',icon:'#ffffff',
+  },settingsBurger:{enabled:true,background:'#380608',ink:'#f4d69a',followBar:true},scenes:[
+    {id:'garage',name:'Extérieur',dataUrl,hotspots:[]},
+  ]};
+  // Le fichier HTML importé dans NovaTour pointe vers le lecteur /share.html.
+  const shareUrl=new URL('/share.html?t='+shareToken,page.url()).href;
+  const html=`<!doctype html><iframe id="nv-visit" src="${shareUrl}" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`;
+  await context.route('**/gt-auto-novatour.html',route=>route.fulfill({contentType:'text/html',body:html}));
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
+    json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
+  }));
+  await page.goto('/gt-auto-novatour.html');
+  const frame=page.frameLocator('#nv-visit');
+  const menu=frame.locator('.nv-visitor-settings');
+  const button=menu.locator('button.nv-visitor-settings-btn');
+  await expect(button).toBeVisible();
+  expect(await menu.evaluate(el=>[el.getBoundingClientRect().left,el.getBoundingClientRect().top])).toEqual([14,14]);
+  await expect(button.locator('circle')).toHaveAttribute('fill','#242424');
+  await button.click();
+  await expect(menu.getByRole('dialog')).toHaveCSS('background-color','rgb(194, 197, 198)');
+
+  // Le fichier HTML reste le même ; seule la version publiée de sa visite change.
+  snapshot={...snapshot,barStyle:{...snapshot.barStyle,button:'#143c40'}};
+  await page.reload();
+  await expect(button.locator('circle')).toHaveAttribute('fill','#143c40');
+  expect(await menu.evaluate(el=>[el.getBoundingClientRect().left,el.getBoundingClientRect().top])).toEqual([14,14]);
+});

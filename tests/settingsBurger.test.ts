@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {DEFAULT_SETTINGS_BURGER,settingsBurgerAppearance,settingsPanelStyle} from '../src/settingsButton';
+import {DEFAULT_SETTINGS_BURGER,settingsAtTopLeft,settingsBurgerAppearance,settingsPanelStyle} from '../src/settingsButton';
 import {newProject,validateProject} from '../src/storage';
 import {applySkin,captureSkin} from '../src/skins';
 import {projectForSpaceExport} from '../src/spaces';
@@ -40,6 +40,17 @@ describe('Réglages du menu burger',()=>{
     });
     expect(projectForSpaceExport(updated,null,true)).toMatchObject({settingsBurger});
     expect(()=>validateProject({...updated,settingsBurger:{...settingsBurger,followBar:'true'}})).toThrow();
+  });
+
+  it('garde le placement G.T Auto dans les exports complets et par espace',()=>{
+    const project={...newProject(),name:'  Garage GT Auto Service Narbonne  '};
+    const space={id:'espace',name:'Atelier',sceneIds:[]};
+    expect(settingsAtTopLeft(project)).toBe(true);
+    expect(projectForSpaceExport(project,null,true).settingsPosition).toBe('top-left');
+    const exported=projectForSpaceExport(project,space,true);
+    expect(exported.name).toContain('Atelier');
+    expect(settingsAtTopLeft(exported)).toBe(true);
+    expect(settingsAtTopLeft(newProject())).toBe(false);
   });
 
 });

@@ -39,7 +39,7 @@ import {installPhotoGrade,type GradeHandle} from './photoGrade';
 import {occluderMarkers} from './frameOcclusion';
 import {PhotoGallery} from './PhotoGallery';
 import {closeIconCssVars} from './closeIconVars';
-import {settingsBurgerAppearance,settingsButtonBarStyle,settingsFollowBar,settingsPanelStyle,settingsSize} from './settingsButton';
+import {settingsAtTopLeft,settingsBurgerAppearance,settingsButtonBarStyle,settingsFollowBar,settingsPanelStyle,settingsSize,topLeftSettingsStyle} from './settingsButton';
 import {SettingsBurger} from './SettingsBurger';
 import {useEffectiveBarTheme,popupThemeVars} from './barImageTheme';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
@@ -283,7 +283,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false,topLeftSettings=false}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;topLeftSettings?:boolean;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
+export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -424,8 +424,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
   const settingsIcon=project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId;
   const editableBurger=project.settingsBurger?.enabled?project.settingsBurger:null;
   const hasSettingsIcon=!!project.icons?.find(i=>i.id===settingsIcon&&i.dataUrl);
-  const garageSettings=studioPreview&&topLeftSettings;
-  const SettingsGlyph=garageSettings?Menu:Settings;
+  const topLeftSettings=settingsAtTopLeft(project);
+  const SettingsGlyph=topLeftSettings?Menu:Settings;
   const current=project.scenes.find(s=>s.id===sceneId)??project.scenes[0];
   const panoScene=current.dataUrl?current:project.scenes.find(sc=>sc.id===displayedSceneId&&sc.dataUrl);
   const nightSource=project.scenes.find(sc=>sc.id===current.nightSourceSceneId);
@@ -528,10 +528,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
         </button>;
       })}
     </nav>}
-    {!showIntro&&firstPanoramaReady&&<div className="nv-visitor-settings" style={garageSettings?{
-      top:'max(14px, env(safe-area-inset-top))',left:'max(14px, env(safe-area-inset-left))',
-      right:'auto',bottom:'auto',flexDirection:'column',alignItems:'flex-start'
-    }:undefined}>
+    {!showIntro&&firstPanoramaReady&&<div className="nv-visitor-settings" style={topLeftSettings?topLeftSettingsStyle:undefined}>
       <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
         {editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
       </button>

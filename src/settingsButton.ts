@@ -63,3 +63,12 @@ export function settingsPanelStyle(p:Pick<StudioProject,'settingsPanelColor'|'se
   if(linked)style['--nv-settings-custom-line']=linked.outline;
   return Object.keys(style).length?style as CSSProperties:undefined;
 }
+
+/** Le placement du projet s'applique à l'éditeur et à tous les lecteurs, y compris les anciens instantanés G.T Auto. */
+export function settingsAtTopLeft(p:Pick<StudioProject,'settingsPosition'|'name'>){
+  return p.settingsPosition==='top-left'||p.name.trim().toLowerCase()==='garage gt auto service narbonne';
+}
+export const topLeftSettingsStyle:CSSProperties={
+  top:'max(14px, env(safe-area-inset-top))',left:'max(14px, env(safe-area-inset-left))',
+  right:'auto',bottom:'auto',flexDirection:'column',alignItems:'flex-start',
+};

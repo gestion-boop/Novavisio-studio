@@ -1,6 +1,7 @@
 import {getFloorPlans,withFloorPlans,type StudioProject,type Scene,type BottomBarItem,type FloorPlan} from './storage';
 import type {CloudLink} from './cloud';
 import {resolveVrPhotosItem} from './vrMenu';
+import {settingsAtTopLeft} from './settingsButton';
 
 export type StudioSpace={id:string;name:string;sceneIds:string[];coverDataUrl?:string;showRoomName?:boolean;showRoomNameVr?:boolean};
 /** Plans visibles dans le contexte ouvert : les anciens plans non rattachés
@@ -73,6 +74,7 @@ export function bottomBarWithPhotos(project:Pick<StudioProject,'bottomBar'|'medi
 }
 export function projectForSpaceExport(project:StudioProject,space:StudioSpace|null,slim=false):StudioProject{
   if(slim)project=stripExcluded(project);
+  if(settingsAtTopLeft(project)&&!project.settingsPosition)project={...project,settingsPosition:'top-left'};
   if(!space){
     if(!slim)return project;
     return {...project,

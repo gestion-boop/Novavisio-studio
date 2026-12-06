@@ -87,7 +87,7 @@ import {autoIconZoom} from './iconFit';
 import {MediaLibraryPanel} from './MediaLibraryPanel';
 import {PhotoGallery} from './PhotoGallery';
 import {resolveLink} from './mediaLinks';
-import {settingsBurgerAppearance,settingsButtonBarStyle,settingsFollowBar,settingsPanelStyle,settingsSize} from './settingsButton';
+import {settingsAtTopLeft,settingsBurgerAppearance,settingsButtonBarStyle,settingsFollowBar,settingsPanelStyle,settingsSize,topLeftSettingsStyle} from './settingsButton';
 import {SettingsBurger,SettingsBurgerControls} from './SettingsBurger';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
 import {ui,pick,visitLabel} from './i18n';
@@ -2082,8 +2082,8 @@ function App(){
     })};
   },[hasDeviceFrame,active,project,currentSpace]);
   const devicePreviewData=useMemo(()=>devicePreviewProject?{
-    project:devicePreviewProject,sceneId:activeId,topLeftSettings:project.name.trim().toLowerCase()==='garage gt auto service narbonne'
-  }:null,[devicePreviewProject,activeId,project.name]);
+    project:devicePreviewProject,sceneId:activeId
+  }:null,[devicePreviewProject,activeId]);
   // Aperçu : les flèches vers les panoramas décochés disparaissent (ils ne font pas partie de la visite)
   const tourActive=useMemo(()=>{
     if(!active||!preview||!project.scenes.some(sc=>sc.excluded))return active;
@@ -5242,7 +5242,7 @@ function App(){
             <iframe title="Introduction de la visite" src={project.introUrl} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="strict-origin-when-cross-origin"/>
           </div>}
           {videoZoom && <VideoPopup canDownload hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
-          {active&&!introVisible&&<div className="nv-visitor-settings" style={project.name.trim().toLowerCase()==='garage gt auto service narbonne'?{top:'max(14px, env(safe-area-inset-top))',left:'max(14px, env(safe-area-inset-left))',right:'auto',bottom:'auto',flexDirection:'column',alignItems:'flex-start'}:undefined}>
+          {active&&!introVisible&&<div className="nv-visitor-settings" style={settingsAtTopLeft(project)?topLeftSettingsStyle:undefined}>
             <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
             {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',visitorLang)}>
               <h2 className="nv-vs-heading">{ui('settings',visitorLang)}</h2>
