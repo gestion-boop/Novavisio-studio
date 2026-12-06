@@ -31,14 +31,30 @@ h1 em{font-style:normal;color:var(--green)}
 @media(max-height:760px){.cycle{width:clamp(78px,17vmin,132px)}}
 .sig{margin-top:clamp(20px,4vmin,34px);color:#9aa5a0;font-size:.9rem;letter-spacing:.06em}
 @media(prefers-reduced-motion:reduce){.cycle{animation:none}.chips span{animation:none;opacity:1}}
-/* nv-lang-css */
-.nv-langbar{position:fixed;top:12px;right:12px;z-index:80;display:flex;gap:6px;padding:6px 8px;border-radius:99px;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.nv-langbar button{width:32px;height:22px;padding:0;border:2px solid transparent;border-radius:5px;overflow:hidden;cursor:pointer;background:none;opacity:.65;transition:opacity .15s,transform .15s}
-.nv-langbar button:hover{opacity:1;transform:scale(1.08)}
-.nv-langbar button[aria-pressed="true"]{border-color:#fff;opacity:1}
-.nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.nv-langbar svg{width:100%;height:100%;display:block}
-/* /nv-lang-css */
+
+/* Compact presentation for the embedded recycling panel. */
+.panel:has(.waste){width:min(1020px,100%);padding:clamp(22px,4vmin,44px) clamp(14px,4vw,48px)}
+.logo{height:clamp(40px,6vmin,56px);margin-bottom:10px}
+.cycle{width:clamp(52px,10vmin,94px)}
+.kicker{margin-top:11px}
+h1{font-size:clamp(1.65rem,5.5vmin,3.55rem);margin-top:6px}
+.phrase{font-size:clamp(.94rem,2.1vmin,1.14rem);margin-top:10px;line-height:1.42}
+.chips{gap:7px;margin-top:12px}
+.chips span{font-size:clamp(.77rem,1.65vmin,.93rem);padding:6px 12px;letter-spacing:0}
+.waste{width:min(100%,52rem);margin-top:clamp(16px,3vmin,26px);padding:clamp(10px,2.4vmin,22px);border:1px solid #456357;border-radius:22px;background:linear-gradient(145deg,rgba(86,148,116,.15),rgba(22,33,28,.76));box-shadow:0 12px 34px rgba(0,0,0,.18)}
+.waste h2{display:flex;align-items:center;gap:10px;color:#b1ebc7;font-size:clamp(.95rem,2.25vmin,1.24rem);margin:0 0 11px;text-align:left}
+.waste h2::before{content:"";height:8px;width:8px;flex:0 0 8px;border-radius:50%;background:#7fd1a0;box-shadow:0 0 0 4px rgba(127,209,160,.12)}
+.waste-list{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
+.waste-list li{grid-column:span 3;display:flex;align-items:center;gap:9px;min-height:53px;padding:8px;text-align:left;font-size:clamp(.78rem,1.65vmin,.99rem);font-weight:650;line-height:1.18;background:#22342c;border-color:#466455;border-radius:12px;transition:background .18s,border-color .18s}
+.waste-list li:nth-child(-n+3){grid-column:span 4}
+.waste-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:8px;background:#314f3f;color:#a6e8be}
+.waste-icon svg{width:20px;height:20px}
+.waste-list li:nth-child(3n+2) .waste-icon{background:#453335;color:#f6bac4}
+.waste-text{overflow-wrap:anywhere}
+@media(hover:hover){.waste-list li:hover{background:#2b4436;border-color:#82cda0}}
+.sig{margin-top:12px}
+@media(max-width:600px){.waste-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.waste-list li,.waste-list li:nth-child(-n+3){grid-column:span 1}.waste-list li:last-child{grid-column:1/-1}.waste-list li{padding:6px;min-height:46px;gap:6px}.waste-icon{width:28px;height:28px;flex-basis:28px}.waste-icon svg{width:17px;height:17px}}
+@media(prefers-reduced-motion:reduce){.waste-list li{transition:none}}
 </style>
 </head>
 <body>
@@ -56,45 +72,32 @@ h1 em{font-style:normal;color:var(--green)}
   <section class="waste" aria-labelledby="waste-title">
     <h2 id="waste-title" data-i="w0">Déchets pris en charge</h2>
     <ul class="waste-list" role="list">
-      <li data-i="w1">Métaux</li>
-      <li data-i="w2">Batteries</li>
-      <li data-i="w3">Huiles usagées</li>
-      <li data-i="w4">Pneumatiques</li>
-      <li data-i="w5">Liquide de refroidissement</li>
-      <li data-i="w6">Matériel souillé</li>
-      <li data-i="w7">Filtres usagés</li>
+      <li><span class="waste-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="waste-text" data-i="w1">Métaux</span></li>
+      <li><span class="waste-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="17" height="12" rx="2"/><path d="M22 10v4M7 12h4m-2-2v4m5-2h3"/></svg></span><span class="waste-text" data-i="w2">Batteries</span></li>
+      <li><span class="waste-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-3 4.2-6 7.3-6 11a6 6 0 0 0 12 0c0-3.7-3-6.8-6-11Zm-3 11a3 3 0 0 0 3 3"/></svg></span><span class="waste-text" data-i="w3">Huiles usagées</span></li>
+      <li><span class="waste-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m7 5 2 3m6 8 2 3M5 17l3-2m8-6 3-2"/></svg></span><span class="waste-text" data-i="w4">Pneumatiques</span></li>
+      <li><span class="waste-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15V5a3 3 0 0 1 6 0v10a4 4 0 1 1-6 0Zm3-7v9m6-10h3m-3 4h2"/><circle cx="12" cy="18" r="1"/></svg></span><span class="waste-text" data-i="w5">Liquide de refroidissement</span></li>
+      <li><span class="waste-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m4 8 4-4h11v12l-4 4H4V8Zm0 0h4V4m7 16v-4h4"/><path d="M10 11h5m-5 3h2"/></svg></span><span class="waste-text" data-i="w6">Matériel souillé</span></li>
+      <li><span class="waste-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7v5l-4 2v-7L4 5Zm3-2h10"/></svg></span><span class="waste-text" data-i="w7">Filtres usagés</span></li>
     </ul>
   </section>
   <p class="sig" data-i="s"></p>
 </main>
 <script id="nv-lang">
-(function(){
- const FL={
-  fr:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>',
-  en:'<svg viewBox="0 0 60 30"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg>',
-  es:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
-  de:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#000"/><rect y=".667" width="3" height="1.333" fill="#dd0000"/><rect y="1.333" width="3" height=".667" fill="#ffce00"/></svg>',
-  nl:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#ae1c28"/><rect y=".667" width="3" height=".667" fill="#fff"/><rect y="1.333" width="3" height=".667" fill="#21468b"/></svg>',
-  it:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>'};
- const NAMES={fr:'Français',en:'English',es:'Español',de:'Deutsch',nl:'Nederlands',it:'Italiano'};
- window.NVLang=function(D,onChange){
-  const q=new URLSearchParams(location.search),all=Object.keys(D);
-  /* ?langs=fr,en limite les langues proposées ; ?lang=xx impose la langue de départ (sinon langue du navigateur) */
-  const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>D[x]);
-  const list=allowed.length?allowed:all,nav=(navigator.language||'fr').slice(0,2).toLowerCase();
-  let cur=list.includes(q.get('lang'))?q.get('lang'):list.includes(nav)?nav:list[0];
-  const bar=document.createElement('div');bar.className='nv-langbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Langue');
-  function apply(k){cur=k;document.documentElement.lang=k;const d=D[k];
-   document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.textContent=v});
-   document.querySelectorAll('[data-ih]').forEach(e=>{const v=d[e.dataset.ih];if(v!==undefined)e.innerHTML=v});
-   document.querySelectorAll('[data-ia]').forEach(e=>e.dataset.ia.split(';').forEach(pair=>{const [a,key]=pair.split(':'),v=d[key];if(v!==undefined)e.setAttribute(a,v)}));
-   if(d._title)document.title=d._title;
-   [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
-   if(onChange)onChange(k,d);}
-  if(list.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
-  document.body.appendChild(bar);apply(cur);
- };
-})();
+function NVLang(translations) {
+  const q = new URLSearchParams(location.search);
+  const supported = Object.keys(translations);
+  const allowed = (q.get('langs') || '').toLowerCase().split(',').map(s => s.trim()).filter(k => supported.includes(k));
+  const options = allowed.length ? allowed : supported;
+  const requested = (q.get('lang') || '').toLowerCase().split('-')[0];
+  const browser = (navigator.language || 'fr').toLowerCase().split('-')[0];
+  const lang = options.includes(requested) ? requested : options.includes(browser) ? browser : options[0];
+  const copy = translations[lang];
+  document.documentElement.lang = lang;
+  document.title = copy._title;
+  document.querySelectorAll('[data-i]').forEach(el => { if (copy[el.dataset.i] !== undefined) el.textContent = copy[el.dataset.i]; });
+  document.querySelectorAll('[data-ih]').forEach(el => { if (copy[el.dataset.ih] !== undefined) el.innerHTML = copy[el.dataset.ih]; });
+}
 
 NVLang({"fr":{"_title":"GT Auto Service – Recyclage","k":"Notre engagement","t":"Le recyclage est dans notre <em>ADN</em>","p":"Chez GT Auto Service, chaque pièce mérite une seconde vie : réparer, réutiliser, recycler, pour votre voiture et pour la planète.","c1":"Réparer","c2":"Réutiliser","c3":"Recycler","s":"Garage indépendant · Narbonne","w0":"Déchets pris en charge","w1":"Métaux","w2":"Batteries","w3":"Huiles usagées","w4":"Pneumatiques","w5":"Liquide de refroidissement","w6":"Matériel souillé","w7":"Filtres usagés"},"en":{"_title":"GT Auto Service – Recycling","k":"Our commitment","t":"Recycling is in our <em>DNA</em>","p":"At GT Auto Service, every part deserves a second life: repair, reuse, recycle, for your car and for the planet.","c1":"Repair","c2":"Reuse","c3":"Recycle","s":"Independent garage · Narbonne","w0":"Waste we handle","w1":"Metals","w2":"Batteries","w3":"Used oils","w4":"Tyres","w5":"Coolant","w6":"Contaminated materials","w7":"Used filters"},"es":{"_title":"GT Auto Service – Reciclaje","k":"Nuestro compromiso","t":"El reciclaje está en nuestro <em>ADN</em>","p":"En GT Auto Service, cada pieza merece una segunda vida: reparar, reutilizar, reciclar, por su coche y por el planeta.","c1":"Reparar","c2":"Reutilizar","c3":"Reciclar","s":"Taller independiente · Narbona","w0":"Residuos gestionados","w1":"Metales","w2":"Baterías","w3":"Aceites usados","w4":"Neumáticos","w5":"Líquido refrigerante","w6":"Materiales contaminados","w7":"Filtros usados"},"de":{"_title":"GT Auto Service – Recycling","k":"Unser Versprechen","t":"Recycling steckt in unserer <em>DNA</em>","p":"Bei GT Auto Service verdient jedes Teil ein zweites Leben: reparieren, wiederverwenden, recyceln – für Ihr Auto und für den Planeten.","c1":"Reparieren","c2":"Wiederverwenden","c3":"Recyceln","s":"Unabhängige Werkstatt · Narbonne","w0":"Erfasste Abfälle","w1":"Metalle","w2":"Batterien","w3":"Altöle","w4":"Reifen","w5":"Kühlmittel","w6":"Verunreinigte Materialien","w7":"Gebrauchte Filter"},"nl":{"_title":"GT Auto Service – Recycling","k":"Onze belofte","t":"Recycling zit in ons <em>DNA</em>","p":"Bij GT Auto Service verdient elk onderdeel een tweede leven: repareren, hergebruiken, recyclen, voor uw auto en voor de planeet.","c1":"Repareren","c2":"Hergebruiken","c3":"Recyclen","s":"Onafhankelijke garage · Narbonne","w0":"Afvalstromen","w1":"Metalen","w2":"Accu’s","w3":"Afgewerkte olie","w4":"Banden","w5":"Koelvloeistof","w6":"Verontreinigde materialen","w7":"Gebruikte filters"},"it":{"_title":"GT Auto Service – Riciclo","k":"Il nostro impegno","t":"Il riciclo è nel nostro <em>DNA</em>","p":"Da GT Auto Service ogni ricambio merita una seconda vita: riparare, riutilizzare, riciclare, per la tua auto e per il pianeta.","c1":"Riparare","c2":"Riutilizzare","c3":"Riciclare","s":"Officina indipendente · Narbona","w0":"Rifiuti gestiti","w1":"Metalli","w2":"Batterie","w3":"Oli esausti","w4":"Pneumatici","w5":"Liquido refrigerante","w6":"Materiali contaminati","w7":"Filtri usati"}});
 </script>
