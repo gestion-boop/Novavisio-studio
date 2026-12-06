@@ -397,3 +397,47 @@ test('prévisualise le brouillon aux dimensions tablette et mobile sans modifier
   await settings.getByRole('button').first().click();
   await expect(settings.getByRole('dialog')).toBeVisible();
 });
+
+test('anime le changement de taille entre ordinateur, tablette et mobile',async({page,context})=>{
+  test.skip(test.info().project.name!=='Chromium','Vérifie les transitions de vue prises en charge par Chromium');
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await importPanoramas(page,await panorama(page));
+  const desktop=page.getByRole('button',{name:'Aperçu Ordinateur',exact:true});
+  await desktop.click();
+  const visitor=page.frameLocator('iframe[title^="Visite 360° ·"]');
+  for(const [label,expected] of [
+    ['Tablette',[820,1180]],['Mobile',[390,844]],['Ordinateur',null],
+  ] as const){
+    const button=page.getByRole('button',{name:'Aperçu '+label,exact:true});
+    const animated=await button.evaluate((el:HTMLButtonElement)=>new Promise<boolean>(resolve=>{
+      let frames=0;
+      const observe=()=>{
+        // Only the shared frame’s generated geometry animation counts.
+        const effect=document.getAnimations().find(a=>(a as CSSAnimation).animationName?.includes('nv-device-shape'));
+        if(effect)return resolve(true);
+        if(++frames>100)return resolve(false);
+        requestAnimationFrame(observe);
+      };
+      el.click();
+      requestAnimationFrame(observe);
+    }));
+    expect(animated,label).toBe(true);
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    if(expected){
+      await expect(visitor.locator('.tour-app canvas').first()).toBeVisible();
+      await expect.poll(()=>visitor.locator('html').evaluate(el=>[
+        el.ownerDocument.defaultView?.innerWidth,el.ownerDocument.defaultView?.innerHeight,
+      ])).toEqual(expected);
+    }else{
+      await expect(page.locator('iframe[title^="Visite 360° ·"]')).toHaveCount(0);
+    }
+    await expect.poll(()=>page.evaluate(()=>document.getAnimations().some(a=>
+      (a as CSSAnimation).animationName?.includes('nv-device-shape')))).toBe(false);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.getByRole('button',{name:'Aperçu Mobile',exact:true}).click();
+  await expect(visitor.locator('.tour-app canvas').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.getAnimations().some(a=>(a as CSSAnimation).animationName?.includes('nv-device-shape')))).toBe(false);
+});

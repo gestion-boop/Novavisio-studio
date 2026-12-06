@@ -1188,13 +1188,30 @@ function App(){
     const l=look[key]??{icon:<Layers size={ic}/>,tone:'#4f7cff'};
     return {label:key==='points'?'Scène & Points':option.label,icon:l.icon,tone:l.tone,active:!rightHidden&&panel===key,run:()=>toggleToolPanel(key as PanelTab)};
   }
+  const deviceTransitionRef=useRef<ViewTransition|null>(null);
+  const deviceTransitionRevision=useRef(0);
   function showPreview(device:PreviewDevice){
-    setToolsMenuOpen(false);
-    setIntroVisible(false);
-    setPreviewDevice(device);
-    setPreview(true);
-    setMode(null);
-    setSelectedId('');
+    const revision=++deviceTransitionRevision.current;
+    deviceTransitionRef.current?.skipTransition();
+    const update=()=>{
+      if(revision!==deviceTransitionRevision.current)return;
+      setToolsMenuOpen(false);
+      setIntroVisible(false);
+      setPreviewDevice(device);
+      setPreview(true);
+      setMode(null);
+      setSelectedId('');
+    };
+    if(!preview||previewDevice===device||!document.startViewTransition||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      update();
+      return;
+    }
+    const transition=document.startViewTransition(()=>flushSync(update));
+    deviceTransitionRef.current=transition;
+    const reset=()=>{if(deviceTransitionRef.current===transition)deviceTransitionRef.current=null;};
+    void transition.finished.then(reset,reset);
+    void transition.ready.catch(()=>{}); // Skipping an in-flight transition is normal on fast clicks.
   }
   // Éditer · tous les outils · Aperçu (en-tête, et en haut du plein écran de création)
   function modeSwitch(fs:boolean){
@@ -1202,7 +1219,7 @@ function App(){
         <div className="mode-switch-group" role="group" aria-label="Mode de l'éditeur">
         <button type="button" className={'mode-btn '+(!preview?'is-active':'')}
           aria-pressed={!preview}
-          onClick={()=>{if(preview){setPreview(false);setIntroVisible(false);}}}>
+          onClick={()=>{if(preview){++deviceTransitionRevision.current;deviceTransitionRef.current?.skipTransition();setPreview(false);setIntroVisible(false);}}}>
           <Edit3 size={15}/> Éditer
         </button>
         <button type="button" className={'mode-btn nv-v3-grid-btn'+(toolsMenuOpen?' is-open':'')}
@@ -2041,14 +2058,15 @@ function App(){
   const sceneSortEnabled=!currentSpace&&!sceneSearch.trim()&&sceneFilter==='all';
   const visibleIds=new Set(visibleScenes.map(scene=>scene.id));
   const active=visibleScenes.find(s=>s.id===activeId) ?? null;
+  const hasDeviceFrame=preview&&previewDevice!=='desktop';
   const devicePreviewProject=useMemo(()=>{
-    if(!preview||previewDevice==='desktop'||!active)return null;
+    if(!hasDeviceFrame||!active)return null;
     const scoped=projectForSpaceExport(project,currentSpace,true);
     return {...scoped,scenes:scoped.scenes.map(scene=>{
       const local=localVideoFor(scene.id);
       return local?{...scene,kind:'video360' as const,video360DataUrl:local}:scene;
     })};
-  },[preview,previewDevice,active,project,currentSpace]);
+  },[hasDeviceFrame,active,project,currentSpace]);
   const devicePreviewData=useMemo(()=>devicePreviewProject?{
     project:devicePreviewProject,sceneId:activeId,topLeftSettings:project.name.trim().toLowerCase()==='garage gt auto service narbonne'
   }:null,[devicePreviewProject,activeId,project.name]);
@@ -4585,7 +4603,7 @@ function App(){
         </section>}
       <main className="editor">
         {(()=>{const splitAuto=autoNavigation&&!preview&&!!active&&visibleScenes.length>=2;const splitTarget=splitAuto?(visibleScenes.find(sc=>sc.id===splitTargetId&&sc.id!==active.id)??defaultSplitTarget(active.id)):undefined;return (
-        <div className={'view-area'+(devicePreviewData?' nv-device-preview-active':'')+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
+        <div className={'view-area'+(devicePreviewData?' nv-device-preview-active':preview&&active?' nv-device-preview-desktop':'')+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
           {creationFullscreen&&<div className="nv-fs-topbar" ref={fsToolsRef}>
             {modeSwitch(true)}
             <button type="button" className="nv-fs-exit" onClick={()=>void toggleCreationFullscreen()} aria-label="Quitter le plein écran" title="Revenir à l’écran classique"><Minimize2 size={20}/></button>

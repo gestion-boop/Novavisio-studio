@@ -24,3 +24,20 @@
   .nv-studio-pro .nv-device-switch .nv-device-icon{width:28px}
   .nv-studio-pro .nv-device-preview-active:has(.nv-fs-topbar) .nv-fs-topbar{justify-content:flex-start;padding-inline:5px}
 }
+
+/* Morph the shared preview surface, while keeping each real CSS viewport intact. */
+.nv-device-preview-desktop,.nv-device-preview-shell{view-transition-name:nv-device-shape}
+::view-transition{pointer-events:none}
+::view-transition-old(root){display:none}
+::view-transition-new(root){animation:none}
+::view-transition-group(nv-device-shape){
+  animation-duration:560ms;
+  animation-timing-function:cubic-bezier(.22,.74,.24,1);
+  overflow:hidden;
+  border-radius:12px;
+}
+::view-transition-old(nv-device-shape),::view-transition-new(nv-device-shape){
+  width:100%;height:100%;object-fit:cover;mix-blend-mode:normal;
+}
+::view-transition-old(nv-device-shape){animation-duration:400ms}
+::view-transition-new(nv-device-shape){animation-duration:480ms;animation-delay:80ms;animation-fill-mode:both}
