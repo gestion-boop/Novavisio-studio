@@ -108,3 +108,18 @@ export function toBarPatch(c: BrandColors): { background: string; outline: strin
     icon: readableOn(c.btnRest), dayNightColor: c.primary
   };
 }
+
+/** Applique seulement les couleurs relevées, avec les neutres de lisibilité si nécessaire. */
+export function sourceBrandColors(found: readonly string[]): BrandColors | undefined {
+  const values = [...new Set(found.filter(isHex).map(value => value.toLowerCase()))];
+  const primary = values[0];
+  if (!primary) return undefined;
+  const secondary = values[1] || primary;
+  const accent = values[2] || secondary;
+  const background = values.find(value => contrastRatio(primary, value) >= 4.5) || readableOn(primary);
+  const text = values.find(value => contrastRatio(background, value) >= 4.5) || readableOn(background);
+  return {
+    primary, secondary, accent, text, background,
+    border: primary, glow: accent, btnRest: primary, btnHover: secondary, btnPressed: accent,
+  };
+}

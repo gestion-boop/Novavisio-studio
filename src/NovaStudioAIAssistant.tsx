@@ -30,7 +30,6 @@ import {
   analyzeWebsite,
   analyzeLogoColors,
   analyzeSourceImage,
-  buildInitialBrandKit,
   inferCategory
 } from './novaStudioAI';
 import {
@@ -40,6 +39,7 @@ import {
   checkContrast,
   contrastRatio,
   readableOn,
+  sourceBrandColors,
   isHex,
   type BrandColors,
   type BrandKit,
@@ -89,6 +89,17 @@ import {
 } from './autoMenu';
 import { NativeIntro } from './nativeIntro';
 
+const BRAND_PRESENTATIONS = [
+  {id:'signature', label:'Signature', detail:'Logo centré, composition symétrique, boutons ronds.', intro:'premium', animation:'fade', bar:'discrete', icons:'circle'},
+  {id:'plein-cadre', label:'Plein cadre', detail:'Photo mise en avant, titre en bas, barre intégrée.', intro:'cinematic', animation:'zoom', bar:'full', icons:'rounded'},
+  {id:'editorial', label:'Éditorial', detail:'Texte et photo côte à côte, bouton rectangulaire.', intro:'moderne', animation:'slide', bar:'full', icons:'minimal'},
+  {id:'atelier', label:'Atelier', detail:'Photo encadrée, espaces généreux et boutons flottants.', intro:'nature', animation:'fade', bar:'floating', icons:'rounded'},
+  {id:'essentiel', label:'Essentiel', detail:'Logo aligné à gauche, photo en vignette et menu compact.', intro:'minimal', animation:'fade', bar:'minimal', icons:'minimal'},
+] as const satisfies readonly {
+  id:string; label:string; detail:string; intro:IntroStyleId; animation:IntroAnimation; bar:AutoBarLayout; icons:IconShape;
+}[];
+type BrandPresentation = (typeof BRAND_PRESENTATIONS)[number];
+
 export type NovaStudioAIProps = {
   onApply: (visit: StudioProject) => Promise<void>;
   onClose: () => void;
@@ -137,6 +148,8 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   );
   const [logoUrl, setLogoUrl] = useState<string>(project.clientProfile?.logoUrl || '');
   const [logoColors, setLogoColors] = useState<{primary: string; accent: string} | null>(null);
+  const [presentationId, setPresentationId] = useState<BrandPresentation['id'] | null>(null);
+  const [manualColorKeys, setManualColorKeys] = useState<Set<keyof BrandColors>>(new Set());
 
   // Données détectées
   const [htmlInputKey, setHtmlInputKey] = useState(0);
@@ -229,6 +242,21 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // Module 7 — Interface & Menus automatiques (Phase 3)
   // ==========================================
   const [barLayout, setBarLayout] = useState<AutoBarLayout>('discrete');
+  const applyBrandPresentation = (presentation: BrandPresentation) => {
+    setPresentationId(presentation.id);
+    setIntroStyleId(presentation.intro);
+    setIntroAnimation(presentation.animation);
+    setBarLayout(presentation.bar);
+    setIconShape(presentation.icons);
+  };
+  const reviewedColors = [...manualColorKeys].map(key => colors[key]).filter(isHex);
+  const officialColors = [
+    ...(logoColors ? [logoColors.primary, logoColors.accent] : []),
+    ...(detected?.colors ?? []),
+  ].filter(isHex);
+  const comparisonColors = [...new Set([...reviewedColors, ...officialColors])].slice(0, 8);
+  const previewAccent = comparisonColors[0] || '#f4f4f4';
+  const previewPhoto = selectedPhotos[0];
   const [menuCustomTitles, setMenuCustomTitles] = useState<Record<string, string>>({});
 
   const menuProposals: AutoButtonItem[] = useMemo(() => {
@@ -286,10 +314,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       const detectedLogoColors = logoColors || (isSafeMediaUrl(selectedLogo)
         ? await analyzeSourceImage(selectedLogo).catch(() => null)
         : null);
-      const palettePhoto = !detectedLogoColors && !data.colors.length && data.photoUrls.find(isSafeMediaUrl);
-      const palette = detectedLogoColors || (palettePhoto
-        ? await analyzeSourceImage(palettePhoto).catch(() => null)
-        : null);
+      const palette = detectedLogoColors;
       setDetected(data);
       setSourceDescription(data.description || '');
       setExcludedPhotos(new Set());
@@ -317,15 +342,21 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       const category = activityCategory === 'autre' ? inferCategory(name, data.description, data.services) : activityCategory;
       setActivityCategory(category);
       if (!introTitle.trim()) setIntroTitle(name);
-      const initial = buildInitialBrandKit(category, data, palette, styleId);
-      setSeedColor(initial.seed);
-      setColors(initial.kit.colors);
+      const sourceColors = sourceBrandColors([
+        ...(palette ? [palette.primary, palette.accent] : []), ...data.colors,
+      ]);
+      if (sourceColors) {
+        setSeedColor(sourceColors.primary);
+        setColors(current => ({...sourceColors, ...Object.fromEntries([...manualColorKeys].map(key => [key, current[key]]))}));
+      }
 
-      const intro = generateAutoIntroPreset({category, clientName: name, colors: initial.kit.colors, logoUrl: selectedLogo});
+      const intro = generateAutoIntroPreset({category, clientName: name, colors: sourceColors ?? colors, logoUrl: selectedLogo});
       setIntroSubtitle(intro.subtitle);
       setIntroButtonLabel(intro.buttonLabel);
-      setIntroStyleId(intro.styleId);
-      setIntroAnimation(intro.animation);
+      if (!presentationId) {
+        setIntroStyleId(intro.styleId);
+        setIntroAnimation(intro.animation);
+      }
     } catch (err) {
       setAnalysisError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -343,7 +374,10 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       const extracted = await analyzeLogoColors(dataUrl);
       setLogoColors(extracted);
       setSeedColor(extracted.primary);
-      setColors(generateBrand(extracted.primary, styleId));
+      const sourceColors = sourceBrandColors([extracted.primary, extracted.accent, ...(detected?.colors ?? [])]);
+      if (sourceColors) setColors(current => ({
+        ...sourceColors, ...Object.fromEntries([...manualColorKeys].map(key => [key, current[key]])),
+      }));
     } catch (err) {
       setAnalysisError('Échec de la lecture du logo : ' + String(err));
     }
@@ -352,11 +386,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // Recalculer les couleurs en changeant de style prédéfini
   const handleStyleChange = (newStyle: StyleId) => {
     setStyleId(newStyle);
-    setColors(generateBrand(seedColor, newStyle));
+    setColors(current => ({...generateBrand(seedColor, newStyle), ...Object.fromEntries([...manualColorKeys].map(key => [key, current[key]]))}));
   };
 
   // Modification manuelle d'une couleur dans la palette
   const handleColorUpdate = (key: keyof BrandColors, val: string) => {
+    setManualColorKeys(current => new Set([...current, key]));
     setColors((prev) => ({...prev, [key]: val}));
   };
 
@@ -789,7 +824,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                     if (cfg) {
                       setStyleId(cfg.defaultStyle);
                       setSeedColor(cfg.defaultSeed);
-                      setColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle));
+                      if (!detected && !logoUrl && manualColorKeys.size === 0) setColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle));
                     }
                   }}
                 >
@@ -1049,31 +1084,50 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
           {/* ONGLET 2 : Charte & Couleurs */}
           {activeTab === 'brand' && (
             <div className="nv-ai-brand-section">
-              <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '0.5rem'}}>
-                Sélectionnez un style prédéfini adapté au client :
-              </label>
-              <div className="nv-ai-styles-grid">
-                {STYLES.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    className={`nv-ai-style-card ${styleId === st.id ? 'is-active' : ''}`}
-                    onClick={() => handleStyleChange(st.id)}
-                  >
-                    <div className="nv-ai-style-card-head">
-                      <strong>{st.label}</strong>
-                    </div>
-                    <div className="nv-ai-style-swatches">
-                      <span style={{background: colors.primary}} />
-                      <span style={{background: colors.secondary}} />
-                      <span style={{background: colors.accent}} />
-                    </div>
-                  </button>
-                ))}
-              </div>
+              <section className="nv-ai-brand-presentations" aria-labelledby="nv-brand-presentations-title">
+                <h3 id="nv-brand-presentations-title">Une charte, cinq présentations</h3>
+                <p>Mêmes logo, contenus et couleurs repérées : seules la composition et la forme des boutons changent.</p>
+                {comparisonColors.length > 0 ? (
+                  <div className="nv-ai-brand-source-colors">
+                    <small>{reviewedColors.length > 0 ? 'Couleurs saisies et repérées, à vérifier' : 'Couleurs relevées dans le logo ou le site, à vérifier'}</small>
+                    {comparisonColors.map(color => <span key={color}><i style={{background: color}} />{color}</span>)}
+                  </div>
+                ) : <p>Aucune couleur de marque détectée. Compare les mises en page en neutre, puis saisis les couleurs officielles ci-dessous.</p>}
+                <div className="nv-ai-brand-present-grid">
+                  {BRAND_PRESENTATIONS.map(variant => (
+                    <button key={variant.id} type="button" aria-pressed={presentationId === variant.id}
+                      className="nv-ai-brand-present-card" onClick={() => applyBrandPresentation(variant)}>
+                      <div className={'nv-ai-brand-mock is-' + variant.id}
+                        style={{'--nv-brand-ink': previewAccent, '--nv-brand-on': readableOn(previewAccent)} as React.CSSProperties}>
+                        <span className="nv-ai-brand-mock-logo">{logoUrl ? <img src={logoUrl} alt="Logo original" loading="lazy" referrerPolicy="no-referrer" /> : 'Logo non fourni'}</span>
+                        <span className="nv-ai-brand-mock-photo">{previewPhoto ? <img src={previewPhoto} alt="" loading="lazy" referrerPolicy="no-referrer" /> : 'Photo à ajouter'}</span>
+                        <span className="nv-ai-brand-mock-title">{clientName || 'Nom de l’établissement'}</span>
+                        <span className="nv-ai-brand-mock-cta">{introButtonLabel || 'Découvrir'}</span>
+                        <span className="nv-ai-brand-mock-menu"><span>Informations</span><span>Galerie photos</span></span>
+                      </div>
+                      <strong>{variant.label}</strong>
+                      <small>{variant.detail}</small>
+                      {presentationId === variant.id && <span className="nv-ai-brand-present-chosen">Sélectionnée</span>}
+                    </button>
+                  ))}
+                </div>
+                <small>Le choix règle l’introduction, la forme des icônes et le style de la barre. Il ne modifie ni le logo, ni les couleurs, ni les textes. Les réglages restent modifiables dans les étapes suivantes.</small>
+                {comparisonColors.length > 0 && <small>Les neutres servent uniquement à la lisibilité et ne font pas partie des couleurs relevées.</small>}
+              </section>
+
+              {!detected && !logoUrl && comparisonColors.length === 0 && (
+                <details className="nv-ai-brand-generic">
+                  <summary>Styles génériques (sans charte client)</summary>
+                  <div className="nv-ai-styles-grid">
+                    {STYLES.map(st => <button key={st.id} type="button"
+                      className={`nv-ai-style-card ${styleId === st.id ? 'is-active' : ''}`}
+                      onClick={() => handleStyleChange(st.id)}>{st.label}</button>)}
+                  </div>
+                </details>
+              )}
 
               <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1', display: 'block', marginTop: '1.25rem', marginBottom: '0.5rem'}}>
-                Palette personnalisée des 10 couleurs (cliquez pour ajuster) :
+                Couleurs de la visite (modifiables) :
               </label>
               <div className="nv-ai-colors-grid">
                 {(Object.keys(BRAND_COLOR_LABELS) as (keyof BrandColors)[]).map((key) => (
