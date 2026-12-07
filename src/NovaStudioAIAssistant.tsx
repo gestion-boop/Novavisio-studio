@@ -83,6 +83,7 @@ import {
 import {
   generateAutoIntroPreset,
   generateAutoMenuProposals,
+  fiveButtonMenu, replaceMenuButton, menuSectorForCategory, type MenuSector,
   buildBarStyle,
   AUTO_BAR_LAYOUTS,
   type AutoBarLayout,
@@ -251,36 +252,34 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   const [barLayout, setBarLayout] = useState<AutoBarLayout>('discrete');
   const [menuCustomTitles, setMenuCustomTitles] = useState<Record<string, string>>({});
 
-  const menuProposals: AutoButtonItem[] = useMemo(() => {
-    return generateAutoMenuProposals({
-      category: activityCategory,
-      clientName: clientName || project.name || 'Établissement',
-      bookingUrl: bookingUrl || undefined,
-      phone: phone || undefined,
-      email: email || undefined,
-      website: website || undefined,
-      address: address ? `${address}${city ? ', ' + city : ''}` : undefined,
-      services: detected?.services,
-      openingHours: detected?.openingHours,
-      hasPhotos: (detected?.photoUrls?.length ?? 0) > 0 || (project.scenes?.length ?? 0) > 0,
+  const [pickedMenuSector,setPickedMenuSector]=useState<MenuSector|'custom'|null>(null);
+  const [menuUrl,setMenuUrl]=useState('');
+  const sector=pickedMenuSector??menuSectorForCategory(activityCategory);
+  const menuModel = useMemo(() => {
+    const location=[address,city].filter(Boolean).join(', ');
+    const suggestions=generateAutoMenuProposals({
+      category:activityCategory,clientName:clientName||project.name||'Établissement',bookingUrl,
+      phone,email,website,address:location,sourceDescription:detected?.description,
+      hasSource:!!detected,services:detected?.services,openingHours:detected?.openingHours,
+      hasPhotos:(detected?.photoUrls?.length??0)>0||(project.scenes?.length??0)>0,
     });
-  }, [activityCategory, clientName, project.name, bookingUrl, phone, email, website, address, city, detected, project.scenes]);
-
-  const recommendedMenuKeys = useMemo(
-    () => new Set(menuProposals.filter(p => p.recommended).map(p => p.key)),
-    [menuProposals],
-  );
-  const [customMenuKeys, setSelectedMenuKeys] = useState<Set<string> | null>(null);
-  const selectedMenuKeys = customMenuKeys ?? recommendedMenuKeys;
-
-  const toggleMenuProposal = (key: string) => {
-    setSelectedMenuKeys(previous => {
-      const next = new Set(previous ?? recommendedMenuKeys);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
+    return fiveButtonMenu(sector==='custom'?null:sector,suggestions,{
+      menuUrl,bookingUrl,phone,email,website,address:location,
+      description:detected?.description,hours:detected?.openingHours,
     });
+  }, [sector,menuUrl,activityCategory,clientName,project.name,bookingUrl,phone,email,website,address,city,detected,project.scenes]);
+  const [customMenuSlots,setCustomMenuSlots]=useState<string[]|null>(null);
+  const menuChoices=new Map(menuModel.options.map(proposal=>[proposal.key,proposal]));
+  const validCustomKeys=(customMenuSlots??[]).filter(key=>menuChoices.has(key));
+  const menuSlotKeys=customMenuSlots
+    ? [...new Set([...validCustomKeys,...menuModel.defaultKeys])].slice(0,5)
+    : menuModel.defaultKeys;
+  const selectedProposals=menuSlotKeys.map(key=>menuChoices.get(key)!);
+  const chooseMenuButton=(index:number,key:string)=>{
+    if(menuChoices.has(key))setCustomMenuSlots(replaceMenuButton(menuSlotKeys,index,key));
   };
+  const proposalTitle=(proposal:AutoButtonItem)=>menuCustomTitles[proposal.key]?.trim()||proposal.title;
+  const catalogIconKey=(key:string)=>key==='galerie'?'galerie-photos':key==='siteweb'?'site-internet':key;
 
   // Ratios et alertes WCAG
   const contrastIssues = useMemo(() => checkContrast(colors), [colors]);
@@ -613,9 +612,8 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     const iconIdMap: Record<string, {normal: string; hover: string; pressed: string}> = {};
 
     // Si le pack d'icônes est activé ou pour alimenter les boutons automatiques
-    const selectedProposals = menuProposals.filter(p => selectedMenuKeys.has(p.key));
     const catalogKeys=new Set(allIconSpecs.map(spec=>spec.key));
-    const keyFor=(key:string)=>catalogKeys.has(key)?key:key==='galerie'?'galerie-photos':key==='siteweb'?'site-internet':'informations';
+    const keyFor=(key:string)=>catalogKeys.has(catalogIconKey(key))?catalogIconKey(key):'informations';
     const selectedIcons = new Set(selectedProposals.map(p=>keyFor(p.iconKey)));
     for (const spec of allIconSpecs) {
       if(!appliedPack&&!selectedIcons.has(spec.key))continue;
@@ -649,20 +647,31 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       }
     }
 
+    const mediaLibrary = (['photo', 'video'] as const).flatMap(kind =>
+      (kind === 'photo' ? detected?.photoUrls : detected?.videoUrls)?.filter(isSafeMediaUrl).map((url, index) => ({
+        id: crypto.randomUUID(),
+        kind,
+        name: kind === 'photo' ? 'Photo ' + (index + 1) : 'Vidéo ' + (index + 1),
+        url,
+        provider: 'web' as const,
+      })) ?? [],
+    );
+
     // Construction de la barre du bas avec les boutons automatiques sélectionnés
     const newBottomBar: BottomBarItem[] = selectedProposals.map((proposal) => {
       const iconIds = iconIdMap[keyFor(proposal.iconKey)];
       return {
         id: crypto.randomUUID(),
-        title: menuCustomTitles[proposal.key] || proposal.title,
+        title: proposalTitle(proposal),
         type: proposal.type,
+        ...(proposal.type==='photos'?{photos:mediaLibrary.filter(media=>media.kind==='photo')} : {}),
         url: proposal.url || '',
         text: proposal.text || '',
         target: '',
         iconId: iconIds?.normal,
         hoverIconId: iconIds?.hover,
         pressedIconId: iconIds?.pressed,
-        builtinIcon: proposal.iconKey,
+        builtinIcon: proposal.key==='carte'?'utensils':proposal.iconKey,
         useCustomIcon: !!iconIds,
         iconSize: 48,
       };
@@ -686,16 +695,6 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     // Configuration du style de la barre (Module 7)
     const appliedBarStyle = buildBarStyle(colors, barLayout, project.barStyle);
 
-    const mediaLibrary = (['photo', 'video'] as const).flatMap(kind =>
-      (kind === 'photo' ? detected?.photoUrls : detected?.videoUrls)?.filter(isSafeMediaUrl).map((url, index) => ({
-        id: crypto.randomUUID(),
-        kind,
-        name: kind === 'photo' ? 'Photo ' + (index + 1) : 'Vidéo ' + (index + 1),
-        url,
-        provider: 'web' as const,
-      })) ?? [],
-    );
-
     const visit: StudioProject = {
       ...project,
       mediaLibrary,
@@ -707,7 +706,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       introUrl: introEnabled && useExternalIntro ? externalIntroUrl : '',
       introEnabled: appliedIntro.enabled,
       introDuration,
-      bottomBar: newBottomBar.length > 0 ? newBottomBar : project.bottomBar,
+      bottomBar: newBottomBar,
       barStyle: appliedBarStyle,
       languages: selectedLanguages,
       vrEnabled: visitType === 'vr' || visitType === 'hybrid' || /immosphera/i.test((clientName + ' ' + projectName).normalize('NFD').replace(/[\u0300-\u036f]/g, '')),
@@ -1667,6 +1666,17 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                 </div>
               </div>
 
+              <div className="nv-ai-field">
+                <label htmlFor="nv-ai-menu-sector">Secteur de la visite</label>
+                <select id="nv-ai-menu-sector" className="nv-ai-select" value={sector||'custom'}
+                  onChange={event=>{setPickedMenuSector(event.target.value as MenuSector|'custom');setCustomMenuSlots(null);setMenuCustomTitles({});}}>
+                  <option value="custom">Autre secteur · menu personnalisé</option>
+                  <option value="restaurant">Se restaurer</option>
+                  <option value="hebergement">Hébergement</option>
+                </select>
+                <p>Cinq boutons sont prêts à l’emploi. Change un bouton pour le remplacer, ou choisis un bouton déjà présent pour échanger leurs places.</p>
+              </div>
+
               {/* Aperçu en direct de la barre de navigation */}
               <div>
                 <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '0.5rem'}}>
@@ -1674,7 +1684,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                 </label>
                 <div className="nv-ai-live-bar-preview">
                   <div
-                    className="nv-ai-simulated-bar"
+                    className="nv-ai-simulated-bar nv-ai-five-preview"
                     style={{
                       backgroundColor: colors.background,
                       borderColor: colors.border,
@@ -1684,8 +1694,8 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                       color: colors.text,
                     }}
                   >
-                    {menuProposals.filter((p) => selectedMenuKeys.has(p.key)).map((proposal) => {
-                      const spec = allIconSpecs.find((s) => s.key === proposal.iconKey) || allIconSpecs[0];
+                    {selectedProposals.map((proposal) => {
+                      const spec = allIconSpecs.find(s=>s.key===catalogIconKey(proposal.iconKey)) || allIconSpecs.find(s=>s.key==='informations')!;
                       const svgCode = iconSvg(spec, iconColors, iconShape, 'normal');
                       const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
 
@@ -1699,7 +1709,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                             />
                           </div>
                           <span style={{color: colors.text}}>
-                            {menuCustomTitles[proposal.key] || proposal.title}
+                            {proposalTitle(proposal)}
                           </span>
                         </div>
                       );
@@ -1708,77 +1718,46 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                 </div>
               </div>
 
-              {/* Liste des boutons intelligents proposés */}
               <div>
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem'}}>
-                  <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1'}}>
-                    Boutons intelligents recommandés par l’IA (cochez et personnalisez) :
-                  </label>
-                  <div className="nv-ai-proposals-actions">
-                    <button
-                      type="button"
-                      className="nv-ai-pill-btn"
-                      onClick={() => setSelectedMenuKeys(new Set(menuProposals.map((p) => p.key)))}
-                    >
-                      Tout cocher
-                    </button>
-                    <button
-                      type="button"
-                      className="nv-ai-pill-btn"
-                      onClick={() => setSelectedMenuKeys(null)}
-                    >
-                      Recommandés uniquement
-                    </button>
-                  </div>
+                <div className="nv-ai-five-heading">
+                  <strong>Vos cinq boutons</strong>
+                  <button type="button" className="nv-ai-pill-btn" onClick={()=>{setCustomMenuSlots(null);setMenuCustomTitles({});}}>
+                    Réinitialiser les cinq boutons
+                  </button>
                 </div>
-
                 <div className="nv-ai-proposals-list">
-                  {menuProposals.map((prop) => {
-                    const isSelected = selectedMenuKeys.has(prop.key);
-                    const spec = allIconSpecs.find((s) => s.key === prop.iconKey) || allIconSpecs[0];
-                    const svgCode = iconSvg(spec, iconColors, iconShape, isSelected ? 'hover' : 'normal');
-                    const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
-
-                    return (
-                      <div
-                        key={prop.key}
-                        className={`nv-ai-proposal-row ${isSelected ? 'is-selected' : ''}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleMenuProposal(prop.key)}
-                          style={{accentColor: '#38bdf8', width: 18, height: 18, cursor: 'pointer', flexShrink: 0}}
-                        />
-                        <div className="nv-ai-proposal-icon">
-                          <img
-                            src={svgUri}
-                            alt={prop.title}
-                            style={{width: 40, height: 40, maxWidth: 40, maxHeight: 40, objectFit: 'contain', display: 'block'}}
-                          />
+                  {selectedProposals.map((prop,index)=>{
+                    const spec=allIconSpecs.find(s=>s.key===catalogIconKey(prop.iconKey))||allIconSpecs.find(s=>s.key==='informations')!;
+                    const svgUri='data:image/svg+xml;utf8,'+encodeURIComponent(iconSvg(spec,iconColors,iconShape,'normal'));
+                    const fields={
+                      carte:{label:'Lien de la carte',type:'url',value:menuUrl,set:setMenuUrl},
+                      reservation:{label:'Lien de réservation',type:'url',value:bookingUrl,set:setBookingUrl},
+                      telephone:{label:'Numéro pour le bouton Appel',type:'tel',value:phone,set:setPhone},
+                      siteweb:{label:'Adresse du site internet',type:'url',value:website,set:setWebsite},
+                      email:{label:'Adresse e-mail',type:'email',value:email,set:setEmail},
+                    };
+                    const field=fields[prop.key as keyof typeof fields];
+                    return <div key={index} className="nv-ai-proposal-row is-selected nv-ai-five-row">
+                      <div className="nv-ai-proposal-icon"><img src={svgUri} alt=""/></div>
+                      <div className="nv-ai-proposal-info">
+                        <div className="nv-ai-five-fields">
+                          <label>Choix du bouton {index+1}
+                            <select className="nv-ai-select" value={prop.key} onChange={e=>chooseMenuButton(index,e.target.value)}>
+                              {menuModel.options.map(option=><option key={option.key} value={option.key}>{option.title}</option>)}
+                            </select>
+                          </label>
+                          <label>Libellé du bouton {index+1}
+                            <input type="text" className="nv-ai-proposal-input" maxLength={120}
+                              value={menuCustomTitles[prop.key]??prop.title}
+                              onChange={e=>setMenuCustomTitles(prev=>({...prev,[prop.key]:e.target.value}))}/>
+                          </label>
+                          {field&&<label>{field.label}
+                            <input className="nv-ai-input" type={field.type} value={field.value} onChange={e=>field.set(e.target.value)}/>
+                          </label>}
                         </div>
-                        <div className="nv-ai-proposal-info">
-                          <div className="nv-ai-proposal-info-top">
-                            <input
-                              type="text"
-                              className="nv-ai-proposal-input"
-                              value={menuCustomTitles[prop.key] ?? prop.title}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setMenuCustomTitles((prev) => ({...prev, [prop.key]: val}));
-                              }}
-                            />
-                            {prop.recommended && (
-                              <span className="nv-ai-proposal-badge is-rec">Recommandé</span>
-                            )}
-                            <span className="nv-ai-proposal-badge">
-                              {prop.type === 'lien' ? 'Lien externe' : prop.type === 'photos' ? 'Galerie' : prop.type === 'plan' ? 'Plan interactif' : 'Information'}
-                            </span>
-                          </div>
-                          <span className="nv-ai-proposal-desc">{prop.description}</span>
-                        </div>
+                        <small className="nv-ai-proposal-desc">{prop.description}{field&&!prop.url?' À renseigner ici ou dans l’éditeur.':''}</small>
                       </div>
-                    );
+                    </div>;
                   })}
                 </div>
               </div>
@@ -1792,7 +1771,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
             <span>NovaStudio AI · Assistant global</span>
             {hasContrastError && <span style={{color: '#f43f5e'}}> · ⚠️ Contrastes WCAG à surveiller</span>}
             {appliedPack && <span style={{color: '#34d399'}}> · ✓ Packs 3 états prêts</span>}
-            {selectedMenuKeys.size > 0 && <span style={{color: '#38bdf8'}}> · {selectedMenuKeys.size} boutons actifs</span>}
+            {activeTab==='menu' && <span style={{color:'#38bdf8'}}> · {selectedProposals.length} boutons actifs</span>}
           </div>
           <div className="nv-ai-footer-right">
             {activeTab === 'info' && (
