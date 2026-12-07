@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-07',items:[
+    'Nouveau point information Inaya.B : adresse, horaires, téléphone, Instagram, Facebook, Google Maps, Waze, Plans et carte.',
     'Nouvelle galerie Inaya.B : mise en page haut de gamme, photos en grand avec compteur et défilement au doigt.',
     'Sphères de navigation : le sélecteur de couleur libre du contour est de nouveau une pastille visible, à côté des couleurs rapides.',
     'Barre du bas : le bouton « Uniformiser » donne maintenant exactement la même taille visuelle à tous les boutons (plus de zoom en double).',
