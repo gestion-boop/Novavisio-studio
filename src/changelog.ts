@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-07',items:[
+    'Nouvelle galerie Maison Tiphaine : plateaux de fromages et charcuteries, mise en page haut de gamme.',
     'Point information Inaya.B : pastille verte « Ouvert maintenant » (ou « Fermé actuellement ») dans la carte Horaires.',
     'Point information Inaya.B plus design : bandeau sombre avec photo en arche, pastille ouvert/fermé, bande de photos et carte encadrée.',
     'Nouveau point information Inaya.B : adresse, horaires, téléphone, Instagram, Facebook, Google Maps, Waze, Plans et carte.',
