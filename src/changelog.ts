@@ -8,7 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-07',items:[
-    'Intro Maison Tiphaine : retour à l’iris bleu habituel, avec un logo rond qui arrive en pivotant légèrement (sans tour complet).',
+    'Intro Maison Tiphaine : iris bleu identique à celui de Gaïa, avec un logo rond qui arrive en pivotant légèrement (sans tour complet).',
     'Dans la barre de navigation, le bouton Carte peut afficher une fourchette et un couteau avec ses propres couleurs de fond, de contour et de pictogramme.',
   ]},
   {date:'2026-12-03',items:[
