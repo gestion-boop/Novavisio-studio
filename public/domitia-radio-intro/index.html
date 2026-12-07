@@ -3,7 +3,15 @@
 :root{--or:#f95b04;--bg:rgba(249,91,4,.8)}
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
-.bg{position:fixed;inset:0;background:var(--bg)}
+.bg{
+ position:fixed;inset:0;
+ background:
+  radial-gradient(ellipse at 18% 18%,rgba(255,230,206,.31),transparent 44%),
+  radial-gradient(ellipse at 83% 72%,rgba(80,24,16,.34),transparent 56%),
+  linear-gradient(125deg,rgba(47,24,34,.21),transparent 56%,rgba(46,25,32,.41)),
+  var(--bg);
+}
+.bg::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 15vmin rgba(33,16,24,.24);background:linear-gradient(155deg,rgba(255,255,255,.105),transparent 41%)}
 .c{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6vw;perspective:1000px}
 .badge{width:min(70vmin,540px);aspect-ratio:1;border-radius:50%;overflow:hidden;background:#fefefe;box-shadow:0 0 0 .9vmin #fff,0 0 0 1.3vmin var(--or),0 3vmin 7vmin rgba(249,91,4,.30);display:flex;align-items:center;justify-content:center;opacity:0;transform:translateZ(-700px) rotateY(-70deg);filter:blur(8px);animation:far 1.3s 1.3s cubic-bezier(.16,.9,.3,1) forwards;position:relative}
 .badge img{display:block;width:100%;height:auto}
