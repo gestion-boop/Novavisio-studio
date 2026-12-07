@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-07',items:[
+    'Dans la barre de navigation, le bouton Carte peut afficher une fourchette et un couteau avec ses propres couleurs de fond, de contour et de pictogramme.',
+  ]},
   {date:'2026-12-03',items:[
     'Choix du panorama de destination : les noms longs sont raccourcis au milieu (« … ») pour toujours voir le numéro de fin.',
     'Lien public : la galerie du bouton Photos n’est plus vide quand les photos viennent de la bibliothèque Photos & Vidéos.',

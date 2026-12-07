@@ -6455,6 +6455,8 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-visitor-bar-settings .bar-item-row.current{border-color:#9b68e0;background:#26374e;box-shadow:inset 3px 0 #9b68e0}
 .nv-visitor-bar-settings .bar-item-symbol{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:9px;background:#254354}
 .nv-visitor-bar-settings .nv-bar-action-choices button{border:1px solid #365867;border-radius:9px;background:#173642;color:#dcecf2;padding:8px}
+.nv-visitor-bar-settings .nv-menu-action-icon{display:inline-flex;vertical-align:middle;margin-right:.2em}
+.nv-visitor-bar-settings .nv-menu-action-icon svg{width:1em;height:1em}
 .nv-visitor-bar-settings .nv-bar-action-choices button[aria-pressed="true"]{border-color:#9b68e0;background:#43365d;color:#fff}
 .nv-visitor-bar-module .nv-studio-preview .nv-sp-btn{cursor:pointer}
 .nv-visitor-bar-module .nv-studio-preview .nv-sp-btn:focus-visible{outline:2px solid #c3a6ff}

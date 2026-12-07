@@ -6,7 +6,7 @@ import {effectHtml} from './interactiveEffects';
 import {watchWebGL} from './webglRecovery';
 import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
-import {barUsesIconImage} from './storage';
+import {barUsesIconImage,barButtonColorVars} from './storage';
 import {FloorPlanDialog,PlanMiniMap} from './FloorPlan';
 import {overlayClose} from './overlayClose';
 import {getFloorPlans,refusesEmbedding,roomNameVisible} from './storage';
@@ -523,7 +523,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
     {project.bottomBar?.length>0&&!nightActive&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} style={project.iconPaletteSource==='project'?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label="Navigation de la visite">
       {project.bottomBar.map(item=>{
         const icon=barUsesIconImage(theme,item)&&project.icons?.find(i=>i.id===item.iconId);
-        return <button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px'} as CSSProperties} className={'tour-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png':'')} key={item.id} onClick={()=>act(item)} aria-label={visitLabel(item.title,item.titleTranslations,lang)} title={visitLabel(item.title,item.titleTranslations,lang)}>
+        return <button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px',...barButtonColorVars(item.buttonColors)} as CSSProperties} className={'tour-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png':'')} key={item.id} onClick={()=>act(item)} aria-label={visitLabel(item.title,item.titleTranslations,lang)} title={visitLabel(item.title,item.titleTranslations,lang)}>
           <span className="tour-bar-icon">{icon?<IconStateVisual icons={project.icons??[]} normal={item.iconId} hover={item.hoverIconId} pressed={item.pressedIconId} size={barIconSize(item)} zoom={(item.iconZoom??100)/100} trim={project.barIconTrim!==false}/>:<Symbol name={item.builtinIcon??'info'}/>}</span>
         </button>;
       })}
