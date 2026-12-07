@@ -297,6 +297,21 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   }
   expect(formats[0]).toContain('fill="#380608"');
   expect(new Set(formats).size).toBe(3);
+  await assistant.getByRole('button',{name:/Introduction personnalisée/}).click();
+  await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveAttribute('aria-pressed','true');
+  await assistant.getByText('Prompt iris NovaTour à réutiliser').click();
+  const vercel=assistant.getByLabel('Lien Vercel de l’intro', {exact:false});
+  await vercel.fill('https://intro-test.vercel.app/');
+  await expect(assistant.getByLabel('Prompt à copier dans le chat')).toHaveValue(/Lien Vercel : https:\/\/intro-test\.vercel\.app\//);
+  await assistant.getByRole('button',{name:'Utiliser l’intro Vercel'}).click();
+  await expect(assistant.getByRole('link',{name:'Ouvrir l’introduction Vercel'})).toHaveAttribute('href','https://intro-test.vercel.app/');
+  await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveCount(0);
+  await vercel.fill('http://intro-test.vercel.app/');
+  await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
+  await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
+  await expect(assistant.getByRole('alert')).toContainText('Colle le lien HTTPS');
+  await assistant.getByRole('button',{name:'Utiliser l’iris NovaTour'}).click();
+  await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveAttribute('aria-pressed','true');
   await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
   await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
   await expect(assistant).toHaveCount(0);

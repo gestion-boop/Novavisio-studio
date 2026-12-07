@@ -109,6 +109,21 @@ async function iconStatesFor(spec: {label: string; nodes: ReadonlyArray<readonly
   return {normal, hover, pressed};
 }
 
+const NOVATOUR_IRIS_PROMPT = [
+  'Reprends notre intro iris NovaTour habituelle pour cette visite immersive. Reprends le modèle existant « Iris NovaTour » : l’ouverture bleue en diaphragme d’appareil photo. N’utilise pas d’intro générique ni de nouvelle animation.',
+  'Garde le mouvement et le rythme de notre iris. L’ouverture doit révéler le premier panorama de la visite. Reprends le vrai logo, le nom exact et les couleurs de l’établissement. N’invente ni texte ni visuel.',
+  'Ne modifie que l’intro : conserve les panoramas, les points interactifs, les menus, les langues, le son et les liens existants. Vérifie le rendu sur ordinateur et mobile avant publication.',
+].join('\n\n');
+
+function httpsIntroUrl(value: string) {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   const [project] = useState(() => ({...newProject(), name: '', introEnabled: true}) as StudioProject);
   const [activeTab, setActiveTab] = useState<'info' | 'brand' | 'icons' | 'intro' | 'menu'>('info');
@@ -205,7 +220,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     project.introDesign?.styleId || initialIntroPreset.styleId
   );
   const [introAnimation, setIntroAnimation] = useState<IntroAnimation>(
-    project.introDesign?.animation || initialIntroPreset.animation
+    project.introDesign?.animation ?? 'iris'
   );
   const [introTitle, setIntroTitle] = useState<string>(
     project.introDesign?.title || clientName || project.name || ''
@@ -223,6 +238,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     project.introDesign?.logoShape || 'original'
   );
   const [previewIntroActive, setPreviewIntroActive] = useState(false);
+  const [introVercelLink, setIntroVercelLink] = useState('');
+  const [useExternalIntro, setUseExternalIntro] = useState(false);
+  const [introLinkError, setIntroLinkError] = useState('');
+  const [promptCopyStatus, setPromptCopyStatus] = useState('');
+  const externalIntroUrl = httpsIntroUrl(introVercelLink);
+  const irisPrompt = NOVATOUR_IRIS_PROMPT + '\n\nLien Vercel : ' + (externalIntroUrl || '[coller le lien ici]');
 
   // ==========================================
   // Module 7 — Interface & Menus automatiques (Phase 3)
@@ -322,7 +343,6 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       setIntroSubtitle(intro.subtitle);
       setIntroButtonLabel(intro.buttonLabel);
       setIntroStyleId(intro.styleId);
-      setIntroAnimation(intro.animation);
     } catch (err) {
       setAnalysisError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -538,6 +558,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       return;
     }
 
+    if (introEnabled && useExternalIntro && !externalIntroUrl) {
+      setActiveTab('intro');
+      setIntroLinkError('Colle le lien HTTPS de l’introduction Vercel, ou choisis l’introduction NovaStudio.');
+      return;
+    }
+
     setCreating(true);
     try {
       await createVisit();
@@ -678,6 +704,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       clientProfile,
       brandKit,
       introDesign: appliedIntro,
+      introUrl: introEnabled && useExternalIntro ? externalIntroUrl : '',
       introEnabled: appliedIntro.enabled,
       introDuration,
       bottomBar: newBottomBar.length > 0 ? newBottomBar : project.bottomBar,
@@ -1398,7 +1425,57 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
 
               {introEnabled && (
                 <>
-                  <div className="nv-ai-intro-grid">
+                  <div className="nv-ai-intro-card">
+                    <h4><Sparkles size={16}/> Intro iris NovaTour</h4>
+                    <div className="nv-ai-anim-pills" role="group" aria-label="Source de l’introduction">
+                      <button type="button" className={`nv-ai-anim-pill ${!useExternalIntro ? 'is-active' : ''}`}
+                        aria-pressed={!useExternalIntro} onClick={() => {setUseExternalIntro(false); setIntroAnimation('iris'); setIntroLinkError('');}}>
+                        Utiliser l’iris NovaTour
+                      </button>
+                      <button type="button" className={`nv-ai-anim-pill ${useExternalIntro ? 'is-active' : ''}`}
+                        aria-pressed={useExternalIntro} onClick={() => setUseExternalIntro(true)}>
+                        Utiliser l’intro Vercel
+                      </button>
+                    </div>
+                    <div className="nv-ai-field">
+                      <label htmlFor="nv-ai-iris-vercel">Lien Vercel de l’intro (facultatif avec l’iris natif)</label>
+                      <input id="nv-ai-iris-vercel" className="nv-ai-input" type="url" placeholder="https://intro-….vercel.app/"
+                        value={introVercelLink} aria-invalid={!!introLinkError}
+                        onChange={event => {setIntroVercelLink(event.target.value); setIntroLinkError(''); setPromptCopyStatus('');}}/>
+                      {introLinkError && <p role="alert">{introLinkError}</p>}
+                      <small>{useExternalIntro
+                        ? 'Colle le lien public de la page d’introduction seule, pas le lien de la visite complète. L’intro Vercel remplace l’iris natif.'
+                        : 'L’iris natif reste actif. Le lien sert uniquement dans le prompt, sauf si tu choisis l’intro Vercel.'}</small>
+                      {useExternalIntro && externalIntroUrl && <a href={externalIntroUrl} target="_blank" rel="noopener noreferrer">Ouvrir l’introduction Vercel</a>}
+                    </div>
+                    <details>
+                      <summary>Prompt iris NovaTour à réutiliser</summary>
+                      <div className="nv-ai-field" style={{marginTop: '0.75rem'}}>
+                        <label htmlFor="nv-ai-iris-prompt">Prompt à copier dans le chat</label>
+                        <textarea id="nv-ai-iris-prompt" className="nv-ai-input" readOnly rows={8} value={irisPrompt}
+                          onFocus={event => event.currentTarget.select()}/>
+                        <div>
+                          <button type="button" className="nv-ai-btn-action" onClick={async () => {
+                            try {await navigator.clipboard.writeText(irisPrompt); setPromptCopyStatus('Prompt copié.');}
+                            catch {
+                              const field = document.getElementById('nv-ai-iris-prompt');
+                              if (field instanceof HTMLTextAreaElement) {field.focus(); field.select();}
+                              setPromptCopyStatus('Prompt sélectionné. Copie-le avec ton clavier.');
+                            }
+                          }}>Copier le prompt</button>
+                        </div>
+                        {promptCopyStatus && <span role="status">{promptCopyStatus}</span>}
+                      </div>
+                    </details>
+                    {useExternalIntro && <div className="nv-ai-duration-row">
+                      <label htmlFor="nv-ai-vercel-duration">Durée avant le premier panorama</label>
+                      <input id="nv-ai-vercel-duration" type="range" min={2} max={60} value={introDuration}
+                        className="nv-ai-duration-slider" onChange={event => setIntroDuration(Number(event.target.value))}/>
+                      <span className="nv-ai-duration-val">{introDuration} s</span>
+                    </div>}
+                  </div>
+
+                  {!useExternalIntro && <div className="nv-ai-intro-grid">
                     {/* Bloc Styles & Animations */}
                     <div className="nv-ai-intro-card">
                       <h4>
@@ -1428,6 +1505,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                             key={anim.id}
                             type="button"
                             className={`nv-ai-anim-pill ${introAnimation === anim.id ? 'is-active' : ''}`}
+                            aria-pressed={introAnimation === anim.id}
                             onClick={() => setIntroAnimation(anim.id)}
                           >
                             {anim.label}
@@ -1459,7 +1537,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                         <input
                           type="range"
                           min={2}
-                          max={15}
+                          max={60}
                           value={introDuration}
                           className="nv-ai-duration-slider"
                           onChange={(e) => setIntroDuration(Number(e.target.value))}
@@ -1561,7 +1639,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </div>}
                 </>
               )}
             </div>
