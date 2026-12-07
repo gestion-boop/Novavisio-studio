@@ -9,7 +9,7 @@ import {ImageLinkSettings} from './ImageLinkSettings';
 import {MediaDownloadSettings} from './MediaDownloadSettings';
 import {closeIconCssVars} from './closeIconVars';
 import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
-import {barUsesIconImage} from './storage';
+import {barUsesIconImage, barButtonColorVars, BAR_BUTTON_COLORS, isRestaurantMenuButton} from './storage';
 import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
@@ -2938,7 +2938,7 @@ function App(){
       setSelectedBarId(item.id);setHubOpen(h=>({...h,bar:'buttons'}));setPanel('bar');setSelectedId('');setRightHidden(false);
       // Bouton encore vide : on règle tout de suite le bon type d'action d'après son titre (panorama, appel, site, infos…).
       const rec=recommendedType(barKind(item));
-      if(item.type!=='plan'&&rec&&rec!==item.type&&!item.url&&!item.text&&!(item.gallery?.length))setProject(p=>({...p,bottomBar:p.bottomBar.map(b=>b.id===item.id?{...b,type:rec,...(rec==='gallery'?{gallery:b.gallery??[]}:{})}:b)}));
+      if(item.type!=='plan'&&!isRestaurantMenuButton(item)&&rec&&rec!==item.type&&!item.url&&!item.text&&!(item.gallery?.length))setProject(p=>({...p,bottomBar:p.bottomBar.map(b=>b.id===item.id?{...b,type:rec,...(rec==='gallery'?{gallery:b.gallery??[]}:{})}:b)}));
       if(creationFullscreen){setFullscreenToolsTab('bar');setFullscreenToolsOpen(true);setFullscreenGalleryOpen(false);}
       return;
     }
@@ -5172,7 +5172,7 @@ function App(){
             {project.bottomBar.map(item=>{
               const icon=barUsesIconImage(project.barStyle,item)&&project.icons.find(i=>i.id===item.iconId);
               const isUnavailable=preview && item.type==='lien' && !safeLink(item.url);
-              return <div key={item.id} data-hsort-id={!preview?item.id:undefined} className={liveBarSort.drag===item.id?'nv-live-bar-dragging':undefined}><div className="nv-bar-sort-item">{!preview&&project.bottomBar.length>1&&liveBarSort.grip(item.id,item.title)}<button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px'} as CSSProperties} className={'visitor-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png ':'')+(selectedBarId===item.id&&!preview?'is-selected':'')} onClick={()=>triggerBar(item)} disabled={isUnavailable} title={isUnavailable?'Lien à configurer':item.title} aria-label={item.title}>
+              return <div key={item.id} data-hsort-id={!preview?item.id:undefined} className={liveBarSort.drag===item.id?'nv-live-bar-dragging':undefined}><div className="nv-bar-sort-item">{!preview&&project.bottomBar.length>1&&liveBarSort.grip(item.id,item.title)}<button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px',...barButtonColorVars(item.buttonColors)} as CSSProperties} className={'visitor-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png ':'')+(selectedBarId===item.id&&!preview?'is-selected':'')} onClick={()=>triggerBar(item)} disabled={isUnavailable} title={isUnavailable?'Lien à configurer':item.title} aria-label={item.title}>
                 <span className="visitor-bar-icon">{icon?<IconStateVisual icons={project.icons} normal={item.iconId} hover={item.hoverIconId} pressed={item.pressedIconId} size={barIconSize(item)} zoom={(item.iconZoom??100)/100} trim={project.barIconTrim!==false}/>:<BarGlyph name={item.builtinIcon??'info'}/>}</span>
                 <span className="visitor-bar-label">{visitLabel(item.title,item.titleTranslations,visitorLang)}</span>
               </button></div></div>;
@@ -5818,7 +5818,7 @@ function App(){
 
           <div className="bar-items-list" data-sort-scope="visit-bar">{project.bottomBar.map(item=><div key={item.id} {...barSort.itemProps(item.id)}><div className="nv-bar-list-sort">{barSort.grip(item.id,item.title)}<button className={'bar-item-row '+(selectedBarId===item.id?'current':'')} aria-expanded={selectedBarId===item.id} onClick={()=>{setHubOpen(h=>({...h,bar:'buttons'}));setSelectedBarId(current=>current===item.id?'':item.id);}}>
             <span className="bar-item-symbol">{project.icons.find(i=>i.id===item.iconId)?<img src={project.icons.find(i=>i.id===item.iconId)!.dataUrl} alt=""/>:<BarGlyph name={item.builtinIcon??'info'}/>}</span>
-            <span>{item.title}</span><small>{item.type==='plan'?'Plan':item.type==='navigation'?'Scène':item.type==='information'?'Info':item.type==='gallery'?'Galerie':'Lien'}</small>
+            <span>{item.title}</span><small>{isRestaurantMenuButton(item)?'Carte':item.type==='plan'?'Plan':item.type==='navigation'?'Scène':item.type==='information'?'Info':item.type==='gallery'?'Galerie':'Lien'}</small>
           </button></div></div>)}</div>
           <div className="nv-qe-row"><button className="import" onClick={()=>addBar('information')}>＋ Ajouter un bouton</button>
           <button className="preset-button" title="Remplacer la barre par le modèle bordeaux à 5 icônes" onClick={async ()=>{if(await confirmAsk('Remplacer la barre actuelle par le modèle bordeaux à 5 icônes ? Les icônes importées resteront disponibles.')){setProject(p=>({...p,bottomBar:defaultBar()}));setSelectedBarId('');}}}>↻ Modèle 5 icônes</button></div>
@@ -5841,14 +5841,30 @@ function App(){
               <button type="button" aria-pressed={selectedBar.type==='gallery'&&barGalleryTab==='spaces'} onClick={()=>chooseBarAction('gallery','spaces')}>▦ Espaces</button>
               <button type="button" aria-pressed={selectedBar.type==='plan'} onClick={()=>chooseBarAction('plan')}>⌖ Plan</button>
               <button type="button" aria-pressed={selectedBar.type==='photos'} onClick={()=>chooseBarAction('photos')}>▣ Photos</button>
-              <button type="button" aria-pressed={selectedBar.type==='information'} onClick={()=>chooseBarAction('information')}>ⓘ Info</button>
+              <button type="button" aria-pressed={isRestaurantMenuButton(selectedBar)} onClick={()=>{
+                if(!isRestaurantMenuButton(selectedBar))patchBar({title:'Carte',titleTranslations:undefined,type:'information',builtinIcon:'utensils',iconId:undefined,hoverIconId:undefined,pressedIconId:undefined,useCustomIcon:false});
+                else patchBar({iconId:undefined,hoverIconId:undefined,pressedIconId:undefined,useCustomIcon:false});
+              }}><span className="nv-menu-action-icon"><BarGlyph name="utensils"/></span> Carte</button>
+              <button type="button" aria-pressed={selectedBar.type==='information'&&!isRestaurantMenuButton(selectedBar)} onClick={()=>isRestaurantMenuButton(selectedBar)?patchBar({builtinIcon:'info'}):chooseBarAction('information')}>ⓘ Info</button>
               <button type="button" aria-pressed={selectedBar.type==='lien'} onClick={()=>chooseBarAction('lien')}>↗ Lien</button>
             </div>
+            {isRestaurantMenuButton(selectedBar)&&<fieldset className="nv-more-body">
+              <legend>Couleurs du bouton Carte</legend>
+              <div className="style-colors">{BAR_BUTTON_COLORS.map(({key,label,field})=>{
+                const color=selectedBar.buttonColors?.[key]??effectiveBar[field];
+                return <label className="style-color-field" key={key}><span>{label}</span>
+                  <span className="style-picker"><input type="color" aria-label={label} value={color}
+                    onChange={e=>patchBar({buttonColors:{...selectedBar.buttonColors,[key]:e.target.value}})}/><small>{color}</small></span>
+                </label>;
+              })}</div>
+              <small className="hint-inline">Ces couleurs ne changent pas les autres boutons. Si une image masque le pictogramme, reclique sur Carte pour retrouver la fourchette et le couteau.</small>
+              {selectedBar.buttonColors&&<button type="button" className="style-reset" onClick={()=>patchBar({buttonColors:undefined})}>Reprendre les couleurs de la barre</button>}
+            </fieldset>}
             {selectedBar.type==='plan'?<>
               {!plansInSpace(project,currentSpace).length&&<p role="status" className="hint-inline">Importe d’abord un plan dans l’outil Plan.</p>}
               <button type="button" className="tool" onClick={()=>{setPanel('plan');setRightHidden(false);}}>⌖ Configurer le plan</button></>:selectedBar.type==='gallery'?<BarGalleryEditor renderPreview={id=>{const scene=project.scenes.find(sc=>sc.id===id);return scene?<FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[id]}/>:null;}} item={selectedBar} scenes={project.scenes} spaces={project.spaces??[]} thumbs={sceneThumbs} tab={barGalleryTab} onTabChange={setBarGalleryTab} onChange={patchBar} onPreview={()=>{setPreview(true);setMode(null);setSelectedId('');setIntroVisible(false);setGalleryOpen(selectedBar.id);}}/>:selectedBar.type==='navigation'?<label>Scène de destination<select value={selectedBar.target} onChange={e=>patchBar({target:e.target.value})}><option value="">Première scène (accueil)</option>{project.scenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select></label>
             : selectedBar.type==='information'?<>
-              <label>Texte<textarea rows={4} value={selectedBar.text} onChange={e=>patchBar({text:e.target.value})} placeholder="Horaires, description, informations utiles…"/></label>
+              <label>Texte<textarea rows={4} value={selectedBar.text} onChange={e=>patchBar({text:e.target.value})} placeholder={isRestaurantMenuButton(selectedBar)?'Plats, boissons, tarifs…':'Horaires, description, informations utiles…'}/></label>
               <label>Ou page web intégrée<input type="text" value={selectedBar.url} placeholder="https://… (remplace le texte)" onChange={e=>patchBar({url:e.target.value})}/></label></>
             :<label>Lien<input type="text" value={selectedBar.url} placeholder={selectedBar.type==='photos'?'Facultatif : https://… galerie en ligne':'https://… ou tel:+33…'} onChange={e=>patchBar({url:e.target.value})}/>{selectedBar.url && !safeLink(selectedBar.url)&&<small className="warning-inline">Adresse invalide : https://, mailto: ou tel: requis</small>}</label>}
             {selectedBar.type!=='plan'&&<BarSmartCard item={selectedBar} onPatch={patchBar} onChooseGallery={()=>chooseBarAction('gallery','panoramas')} library={project.mediaLibrary??[]} onOpenLibrary={()=>{setPanel('medialib');setRightHidden(false);}}/>}

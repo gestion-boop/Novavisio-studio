@@ -129,7 +129,20 @@ export function updateBarStyle(style:BarStyle,update:Partial<BarStyle>):BarStyle
 export type GalleryItem = { sceneId: string; label: string };
 export const barUsesIconImage=(style:BarStyle,item:BottomBarItem)=>!style.useBarGlyphs||item.useCustomIcon===true;
 
+export const BAR_BUTTON_COLORS = [
+  {key:'background', label:'Fond du bouton', field:'button', css:'--nv-button-bg'},
+  {key:'ink', label:'Fourchette et couteau', field:'icon', css:'--nv-icon-color'},
+  {key:'outline', label:'Contour du bouton', field:'buttonOutline', css:'--nv-button-outline'},
+] as const;
+export type BarButtonColors = Partial<Record<typeof BAR_BUTTON_COLORS[number]['key'],string>>;
+const isHexColor=(value:unknown):value is string=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+export const barButtonColorVars=(colors?:BarButtonColors):Record<string,string>=>Object.fromEntries(
+  BAR_BUTTON_COLORS.flatMap(({key,css})=>isHexColor(colors?.[key])?[[css,colors[key]]]:[])
+);
+export const isRestaurantMenuButton=(item:Pick<BottomBarItem,'type'|'builtinIcon'>)=>item.type==='information'&&item.builtinIcon==='utensils';
+
 export type BottomBarItem = LinkPlaybackOptions & {
+  buttonColors?: BarButtonColors;
   useCustomIcon?: boolean;
   id: string;
   /** Zoom de l'icône dans son bouton (100–250 %) : compense les marges transparentes de l'image. */
@@ -495,6 +508,7 @@ export function validateProject(value:unknown):StudioProject {
       typeof item.target !== 'string' || typeof item.text !== 'string' || typeof item.url !== 'string' ||
       item.url.length > 2048 || item.text.length > 8000 ||
       (item.translations!==undefined && (typeof item.translations!=='object' || item.translations===null || Object.entries(item.translations).some(([lang,txt])=>!['en','es','de','nl'].includes(lang)||typeof txt!=='string'||txt.length>8000))) ||
+      (item.buttonColors!==undefined&&(!item.buttonColors||typeof item.buttonColors!=='object'||Array.isArray(item.buttonColors)||!Object.entries(item.buttonColors).every(([key,value])=>BAR_BUTTON_COLORS.some(field=>field.key===key)&&isHexColor(value)))) ||
       (item.useCustomIcon!==undefined&&typeof item.useCustomIcon!=='boolean') ||
       (item.iconId !== undefined && (typeof item.iconId !== 'string' || !icons.some(icon => icon.id === item.iconId))) ||
       (item.hoverIconId !== undefined && (typeof item.hoverIconId !== 'string' || !icons.some(icon => icon.id === item.hoverIconId))) ||

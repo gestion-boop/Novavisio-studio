@@ -405,3 +405,40 @@ test('un lien vidéo peut démarrer et mettre en pause la musique jusqu’à la 
   await expect(video).toHaveCount(0);
   await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
 });
+
+test('Carte dans la barre : ouvre le menu, conserve ses couleurs propres et respecte les autres boutons',async({page,context})=>{
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await importPanoramas(page,await panorama(page));
+
+  const bar=page.getByRole('navigation',{name:'Barre interactive de la visite'});
+  const carte=bar.getByRole('button',{name:'Carte',exact:true});
+  const photo=bar.getByRole('button',{name:'Photos',exact:true});
+  const getColor=(button:typeof carte)=>button.locator('.visitor-bar-icon svg').evaluate(svg=>getComputedStyle(svg).stroke);
+  const photoBefore=await getColor(photo);
+  await carte.click();
+  const panel=page.locator('#nv-bar-button-settings');
+  const menuAction=panel.getByRole('button',{name:'Carte',exact:true});
+  await expect(menuAction).toHaveAttribute('aria-pressed','true');
+  await expect(carte.locator('svg.lucide-utensils')).toBeVisible();
+
+  for(const [label,color] of [['Fourchette et couteau','#4ac3fe'],['Fond du bouton','#143546'],['Contour du bouton','#fdc455']]){
+    const picker=panel.getByLabel(label,{exact:true});
+    await picker.fill(color);
+    await expect(picker).toHaveValue(color);
+  }
+  await expect.poll(()=>getColor(carte)).toBe('rgb(74, 195, 254)');
+  expect(await getColor(photo)).toBe(photoBefore);
+  expect(await carte.evaluate(el=>getComputedStyle(el).getPropertyValue('--nv-button-outline'))).toBe('#fdc455');
+  expect(await carte.evaluate(el=>getComputedStyle(el).getPropertyValue('--nv-button-bg'))).toBe('#143546');
+  await panel.getByRole('textbox',{name:'Texte',exact:true}).fill('Pâtes du jour');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByRole('status').filter({hasText:'Sauvegardé localement'})).toBeVisible();
+  await page.reload();
+  await expect.poll(()=>getColor(carte)).toBe('rgb(74, 195, 254)');
+  await page.getByRole('button',{name:'Aperçu',exact:true}).press('Enter');
+  await expect(carte).toHaveCSS('border-top-color','rgb(253, 196, 85)');
+  await carte.click();
+  await expect(page.getByText('Pâtes du jour',{exact:true})).toBeVisible();
+});
