@@ -1,280 +1,54 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
-  <title>Maison Tiphaine · Visite immersive</title>
-  <style>
-    :root {
-      --peche: #fee2d4;
-      --bleu: #1b2a9c;
-      --or: #b98f3f;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
-
-    .intro {
-      position: fixed;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      padding: 1rem;
-      background: var(--peche);
-      animation: extinction .8s ease-in-out 4.2s both;
-    }
-
-    .composition {
-      display: grid;
-      justify-items: center;
-      gap: clamp(.85rem, 3vmin, 1.8rem);
-      text-align: center;
-    }
-
-    .badge {
-      position: relative;
-      width: min(70vmin, 540px);
-      aspect-ratio: 1;
-      overflow: hidden;
-      isolation: isolate;
-      border-radius: 50%;
-      background: var(--peche);
-      box-shadow: 0 1.9vmin 5vmin #7e422a35, 0 .45vmin 1.2vmin #96593028;
-      opacity: 0;
-      animation: arrivee-logo 1.45s cubic-bezier(.22, .61, .36, 1) .9s both;
-    }
-
-    .badge::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      box-shadow: inset 0 0 0 clamp(1px, .34vmin, 3px) #fff8f1,
-                  inset 0 0 0 clamp(4px, 1.24vmin, 10px) var(--or);
-      pointer-events: none;
-    }
-
-    .badge img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-    }
-
-    .signature {
-      color: var(--bleu);
-      opacity: 0;
-      animation: arrivee-signature .65s cubic-bezier(.16, 1, .3, 1) 2.75s both;
-    }
-
-    .signature-titre {
-      margin: 0;
-      font: 700 clamp(.85rem, 2.75vmin, 1.75rem)/1.2 system-ui, sans-serif;
-      letter-spacing: .22em;
-      text-transform: uppercase;
-    }
-
-    .credit {
-      display: flex;
-      align-items: baseline;
-      justify-content: center;
-      gap: .35em;
-      margin: .35em 0 0;
-      font: clamp(1rem, 3.2vmin, 2rem)/1.1 system-ui, sans-serif;
-    }
-
-    .credit em { font-family: Georgia, "Times New Roman", serif; }
-
-    .credit strong {
-      font-weight: 850;
-      color: var(--bleu);
-      background: linear-gradient(105deg, #1b2a9c 20%, #13858d 44%, #4f9bd2 51%, #1b2a9c 74%);
-      background-size: 250% 100%;
-      background-clip: text;
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      animation: balayage 1.45s ease-in-out 2.85s both;
-    }
-
-    .iris {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      display: block;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-
-    @media (orientation: portrait) {
-      .badge { width: min(80vw, 540px, 68vh); }
-    }
-
-    @media (max-height: 400px) {
-      .badge { width: min(64vmin, 540px); }
-      .composition { gap: .65rem; }
-    }
-
-    @keyframes arrivee-logo {
-      from { opacity: 0; transform: scale(.93); filter: blur(4px); }
-      to   { opacity: 1; transform: scale(1); filter: blur(0); }
-    }
-
-    @keyframes arrivee-signature {
-      from { opacity: 0; transform: translateY(10px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes balayage {
-      from { background-position: 100% 50%; }
-      to   { background-position: 0% 50%; }
-    }
-
-    @keyframes extinction {
-      from { opacity: 1; }
-      to   { opacity: 0; }
-    }
-
-    @keyframes apparition-douce {
-      from { opacity: 0; }
-      to   { opacity: 1; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .iris { display: none; }
-      .badge { animation: apparition-douce .25s .9s both; }
-      .signature { animation: apparition-douce .25s 2.75s both; }
-      .credit strong { animation: none; background-position: 50% 50%; }
-    }
-  </style>
-</head>
-<body>
-  <main class="intro" id="intro">
-    <div class="composition">
-      <div class="badge">
-        <img src="assets/img/logo.webp" width="540" height="540" alt="Maison Tiphaine" fetchpriority="high" decoding="async">
-      </div>
-      <div class="signature">
-        <p class="signature-titre" id="titre">Visite immersive</p>
-        <p class="credit"><em>by</em> <strong>NovaVisio</strong></p>
-      </div>
-    </div>
-
-    <svg class="iris" id="iris" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"
-         xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="iris-bleu" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#345C95"/>
-          <stop offset="52%" stop-color="#2B899D"/>
-          <stop offset="100%" stop-color="#125C68"/>
-        </linearGradient>
-        <mask id="iris-masque" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
-          <rect width="1000" height="1000" fill="#fff"/>
-          <polygon id="iris-trou" fill="#000"/>
-        </mask>
-      </defs>
-      <g mask="url(#iris-masque)">
-        <rect width="1000" height="1000" fill="url(#iris-bleu)"/>
-        <g id="iris-lames" stroke="#A8DBE5" stroke-width="2.1" stroke-linejoin="round"></g>
-      </g>
-      <polygon id="iris-contour" fill="none" stroke="#A8DBE5" stroke-width="2.6" stroke-linejoin="round"/>
-    </svg>
-  </main>
-
-  <script>
-    (() => {
-      const traductions = {
-        fr: 'Visite immersive',
-        en: 'Immersive tour',
-        es: 'Visita inmersiva',
-        de: 'Immersive Tour',
-        nl: 'Immersieve tour'
-      };
-      const codeLangue = (valeur) => (valeur || '').trim().toLowerCase().split(/[-_]/)[0];
-      const candidats = [
-        new URLSearchParams(location.search).get('lang'),
-        ...(navigator.languages || []),
-        navigator.language
-      ];
-      const langue = candidats.map(codeLangue)
-        .find((code) => Object.prototype.hasOwnProperty.call(traductions, code)) || 'fr';
-      document.documentElement.lang = langue;
-      document.getElementById('titre').textContent = traductions[langue];
-
-      const intro = document.getElementById('intro');
-      const iris = document.getElementById('iris');
-      const trou = document.getElementById('iris-trou');
-      const contour = document.getElementById('iris-contour');
-      const lames = document.getElementById('iris-lames');
-      const mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)');
-      const ns = 'http://www.w3.org/2000/svg';
-      const quart = Math.PI / 4;
-      const origine = -Math.PI / 2 + quart / 2;
-      const point = (angle, rayon) => [
-        500 + Math.cos(angle) * rayon,
-        500 + Math.sin(angle) * rayon
-      ];
-      const coordonnees = (points) => points
-        .map(([x, y]) => x.toFixed(2) + ',' + y.toFixed(2)).join(' ');
-      const pales = [];
-
-      function dessinerIris(progression) {
-        const ouverture = progression * progression * (3 - 2 * progression);
-        const rayon = 2 + ouverture * 828;
-        const rotation = (12 - 23 * ouverture) * Math.PI / 180;
-        const sommets = Array.from({ length: 8 }, (_, i) =>
-          point(origine + i * quart + rotation, rayon)
-        );
-        const polygone = coordonnees(sommets);
-        trou.setAttribute('points', polygone);
-        contour.setAttribute('points', polygone);
-
-        pales.forEach((pale, i) => {
-          const bord = origine + i * quart + rotation - .47;
-          pale.setAttribute('points', coordonnees([
-            sommets[i], sommets[(i + 1) % 8],
-            point(bord + quart, 1250), point(bord, 1250)
-          ]));
-        });
-      }
-
-      if (mouvementReduit.matches) {
-        iris.remove();
-      } else {
-        for (let i = 0; i < 8; i++) {
-          const pale = document.createElementNS(ns, 'polygon');
-          pale.setAttribute('fill', i % 2 ? '#0c344f' : '#dcf8ff');
-          pale.setAttribute('fill-opacity', i % 2 ? '.12' : '.09');
-          pale.setAttribute('stroke-opacity', '.66');
-          lames.append(pale);
-          pales.push(pale);
-        }
-
-        dessinerIris(0);
-        const depart = performance.now();
-
-        function animerIris(temps) {
-          if (!iris.isConnected) return;
-          const progression = Math.max(0, Math.min(1, (temps - depart) / 2200));
-          dessinerIris(progression);
-          if (progression < 1 && !mouvementReduit.matches) {
-            requestAnimationFrame(animerIris);
-          } else {
-            iris.remove();
-          }
-        }
-
-        requestAnimationFrame(animerIris);
-      }
-
-      const vider = () => intro.remove();
-      intro.addEventListener('animationend', (event) => {
-        if (event.target === intro && event.animationName === 'extinction') vider();
-      });
-      setTimeout(vider, 5100);
-    })();
-  </script>
-</body>
-</html>
+<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Maison Tiphaine</title>
+<style>
+:root{--gold:#b98f3f;--blue:#1b2a9c;--bg:#fee2d4}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#fee2d4;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.bg{position:fixed;inset:0;background:#fee2d4}
+.c{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6vw;perspective:1000px}
+.badge{width:min(70vmin,540px);aspect-ratio:1;border-radius:50%;overflow:hidden;background:#fee2d4;box-shadow:0 0 0 .9vmin #fff6ee,0 0 0 1.3vmin var(--gold),0 3vmin 7vmin rgba(120,70,40,.28);display:flex;align-items:center;justify-content:center;opacity:0;transform:translateZ(-2200px) rotateY(-540deg);filter:blur(12px);animation:far 1.1s .9s cubic-bezier(.16,.9,.3,1) forwards;position:relative}
+.badge img{display:block;width:100%;height:auto}
+h1{margin-top:3vmin;font-size:clamp(26px,5.2vmin,54px);color:#f6e8d6;font-family:Georgia,"Times New Roman",serif;font-weight:700;opacity:0;animation:up .8s cubic-bezier(.2,.8,.2,1) 2.1s forwards}
+.sub{margin-top:1.2vmin;font-size:clamp(11px,1.8vmin,17px);letter-spacing:.3em;text-transform:uppercase;color:var(--gold2);font-weight:700;opacity:0;animation:up .8s 2.35s forwards}
+.line{width:clamp(60px,9vmin,110px);height:3px;border-radius:3px;background:var(--gold);margin:2.6vmin 0 3vmin;opacity:0;animation:up .8s 2.55s forwards}
+.sig{margin-top:3vmin;display:flex;align-items:center;gap:16px;opacity:0;animation:up .8s 2.75s forwards}
+.sig .v{font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:var(--blue);font-size:clamp(12px,1.9vmin,20px)}
+.sig .n i{font-style:italic;font-weight:400;font-family:Georgia,serif;margin-right:.25em}.sig .n{font-weight:700;font-size:clamp(22px,3.4vmin,36px);background-image:linear-gradient(100deg,#345C95 0%,#2B899D 38%,#A8DBE5 50%,#2B899D 62%,#125C68 100%);background-size:320% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine2 1s ease 3.2s forwards}
+@keyframes far{55%{opacity:1;filter:blur(2px)}80%{transform:translateZ(60px) rotateY(10deg);filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes shine2{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (orientation:portrait){.badge{width:80vw}h1{font-size:7.6vmin}.sub{font-size:3vmin;letter-spacing:.2em}.sig{flex-direction:column;gap:2vmin}.sig .v{font-size:3vmin}.sig .n{font-size:6.4vmin}}
+body.fin{animation:fin .8s forwards}@keyframes fin{to{opacity:0}}
+</style></head><body>
+<div class="bg"></div>
+<div class="c">
+ <div class="badge"><img src="assets/img/logo.webp" alt="Maison Tiphaine – Fromages fermiers &amp; sélection gourmande"></div>
+ <div class="sig"><span class="v" id="v">Visite immersive</span><span class="n"><i>by</i> NovaVisio</span></div>
+</div>
+<svg id="iris" style="position:fixed;inset:0;width:100%;height:100%;z-index:50;pointer-events:none"><defs>
+<linearGradient id="ng" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#345C95"/><stop offset=".55" stop-color="#2B899D"/><stop offset="1" stop-color="#125C68"/></linearGradient>
+<mask id="mk"><rect id="mr" fill="#fff"/><polygon id="hole" fill="#000"/></mask></defs>
+<rect id="cov" fill="url(#ng)" mask="url(#mk)"/><polygon id="edge" fill="none" stroke="#A8DBE5" stroke-width="4"/><g id="blades" stroke="#A8DBE5" stroke-width="3" opacity=".8"></g></svg>
+<script>
+/* Langue du visiteur (?lang= ou langue du navigateur) */
+(function(){const L={
+ fr:["Visite immersive"],
+ en:["Immersive tour"],
+ es:["Visita inmersiva"],
+ de:["Immersive Tour"],
+ nl:["Immersieve tour"]};
+ const q=new URLSearchParams(location.search).get('lang'),nav=(navigator.language||'fr').slice(0,2).toLowerCase(),k=L[q]?q:(L[nav]?nav:'fr');
+ document.documentElement.lang=k;document.getElementById('v').textContent=L[k][0];})();
+/* Iris NovaTour (ouverture appareil photo bleu) — standard de toutes les intros */
+(function(){const sv=document.getElementById('iris'),NB=8,ns='http://www.w3.org/2000/svg',bl=document.getElementById('blades');
+ for(let i=0;i<NB;i++)bl.appendChild(document.createElementNS(ns,'line'));
+ const W=innerWidth,H=innerHeight,cx=W/2,cy=H/2,Rmax=Math.hypot(W,H)*.62;sv.setAttribute('viewBox','0 0 '+W+' '+H);
+ ['mr','cov'].forEach(i=>{const r=document.getElementById(i);r.setAttribute('width',W);r.setAttribute('height',H)});
+ const eio=x=>{x=Math.max(0,Math.min(1,x));return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2},D=1200,t0=performance.now()+150;
+ (function f(now){const t=(now-t0)/D,o=eio(t),r=Rmax*o,rot=-60*(1-o)*Math.PI/180,p=[];
+  for(let i=0;i<NB;i++){const a=rot+i*2*Math.PI/NB;p.push((cx+r*Math.cos(a)).toFixed(1)+','+(cy+r*Math.sin(a)).toFixed(1))}
+  document.getElementById('hole').setAttribute('points',p.join(' '));const e=document.getElementById('edge');e.setAttribute('points',p.join(' '));e.style.opacity=1-o*.6;
+  [...bl.children].forEach((l,i)=>{const a=rot+i*2*Math.PI/NB,a2=a+2*Math.PI/NB*1.8;l.setAttribute('x1',cx+r*Math.cos(a));l.setAttribute('y1',cy+r*Math.sin(a));l.setAttribute('x2',cx+Rmax*1.6*Math.cos(a2));l.setAttribute('y2',cy+Rmax*1.6*Math.sin(a2))});
+  bl.style.opacity=.8*(1-o);if(t<1.02)requestAnimationFrame(f);else sv.remove()})(performance.now());})();
+/* durée totale 5 s, sans bouton : fondu à 4,2 s */
+setTimeout(()=>{document.body.classList.add('fin');setTimeout(()=>{document.documentElement.style.background='transparent';document.body.innerHTML=''},850)},4200);
+</script></body></html>
