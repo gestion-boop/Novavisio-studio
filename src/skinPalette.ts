@@ -1,13 +1,13 @@
 import type {BarStyle} from './storage';
 import {paletteFromLogo} from './svgIcons';
+import {readableOn} from './brandKit';
 import {cloudConfigured,supabase} from './cloud';
 
 /** Propositions de couleurs pour le skin de la barre, calculées à partir du logo (ou, à défaut, d'une photo) de l'établissement. */
 const toRgb=(hex:string):[number,number,number]=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)) as [number,number,number];
 const toHex=(rgb:number[])=>'#'+rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
 const mix=(a:string,b:string,t:number)=>{const [x,y]=[toRgb(a),toRgb(b)];return toHex(x.map((v,i)=>v*(1-t)+y[i]*t));};
-const luminance=(hex:string)=>{const [r,g,b]=toRgb(hex).map(v=>{const c=v/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
-const readable=(bg:string)=>luminance(bg)>.45?'#1b1b1f':'#ffffff';
+const readable=readableOn;
 
 export type SkinProposal={name:string;style:Pick<BarStyle,'background'|'outline'|'button'|'buttonOutline'|'icon'>};
 export function proposalsFrom(primary:string,accent:string):SkinProposal[]{

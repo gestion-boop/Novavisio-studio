@@ -1,5 +1,5 @@
 import {expect,test,type Page} from '@playwright/test';
-import {newProject,type StudioProject} from '../src/storage';
+import {DEFAULT_IMMERSIVE_ZOOM,newProject,type StudioProject} from '../src/storage';
 
 const supabase='https://novastudioe2e.supabase.co';
 const projectId='a1111111-1111-4111-8111-111111111111';
@@ -152,6 +152,32 @@ test('ouvre la visite publiée et passe dans la deuxième scène à 0 ms',async(
   await expect(page.locator('#psv-marker-navigation-a')).toHaveCount(0);
 });
 
+test('la croix du zoom 3D reprend le doré choisi dans le projet',async({page,context})=>{
+  await page.goto('/visitor.html');
+  const image=await panorama(page);
+  const snapshot:StudioProject={...newProject(),name:'Affiche et zoom 3D',bottomBar:[],
+    closeButtonColor:'#e6c17c',closeButtonInk:'#281b12',
+    scenes:[{id:'a',name:'Entrée',dataUrl:image,hotspots:[
+      {id:'poster-zoom',title:'Affiche du test',type:'image',target:'',text:'',imageDataUrl:image,yaw:0,pitch:0,
+        imageBounce:false,mediaDisplay:'inline',immersiveZoom:{...DEFAULT_IMMERSIVE_ZOOM,enabled:true,duration:200}},
+    ]}],
+  };
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
+    json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
+  }));
+  await page.goto('/share.html?t='+shareToken);
+  await expect(page.getByText('Entrée',{exact:true})).toBeVisible();
+  await page.locator('.tour-app canvas').first().click();
+  const dialog=page.getByRole('dialog',{name:'Affiche du test'});
+  const close=dialog.getByRole('button',{name:'Fermer l’image'});
+  await expect(close).toBeEnabled();
+  await page.mouse.move(0,0);
+  await expect(close).toHaveCSS('background-color','rgb(230, 193, 124)');
+  await expect(close).toHaveCSS('color','rgb(40, 27, 18)');
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test('importe, édite et publie une visite que le lecteur peut ouvrir',async({page,context})=>{
   await seedSession(page);
   const name='Parcours de publication';
@@ -250,6 +276,56 @@ test('NovaStudio AI démarre une visite vierge et conserve le brouillon précéd
   await expect(page.getByRole('button',{name:/Reprendre « Visite précédente »/})).toBeVisible();
 });
 
+test('NovaStudio AI conserve le logo dans les trois états et applique les boutons sans importer le catalogue',async({page,context})=>{
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await page.getByRole('button',{name:'Ouvrir le menu de navigation'}).click();
+  await page.getByRole('navigation',{name:'Navigation NovaStudio'}).getByRole('button',{name:'NovaStudio AI',exact:true}).click();
+  const assistant=page.getByRole('dialog',{name:'NovaStudio AI'});
+  await assistant.getByPlaceholder(/Le Mas des Oliviers/).fill('Identité du client');
+  const logo=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><path fill="#380608" d="M0 0h75v100H0z"/><path fill="#f4d69a" d="M75 0h25v100H75z"/></svg>');
+  await assistant.locator('input[accept*="image/svg+xml"]').setInputFiles({name:'logo-client.svg',mimeType:'image/svg+xml',buffer:logo});
+  await expect(assistant.getByText('Couleurs du logo :', {exact:false})).toContainText('#380608');
+  await assistant.getByRole('button',{name:/Icônes & Boutons/}).click();
+  await expect(assistant.getByText(/Palette des boutons issue du logo client/)).toContainText('#f4d69a');
+  const sample=assistant.locator('.nv-ai-icon-card img').first();
+  const formats=[];
+  for(const name of ['Normal','Survol','Pressé']){
+    await assistant.locator('.nv-ai-state-switcher').getByRole('button',{name:new RegExp(name)}).click();
+    formats.push(decodeURIComponent(await sample.getAttribute('src')||''));
+  }
+  expect(formats[0]).toContain('fill="#380608"');
+  expect(new Set(formats).size).toBe(3);
+  await assistant.getByRole('button',{name:/Introduction personnalisée/}).click();
+  await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveAttribute('aria-pressed','true');
+  await assistant.getByText('Prompt iris NovaTour à réutiliser').click();
+  const vercel=assistant.getByLabel('Lien Vercel de l’intro', {exact:false});
+  await vercel.fill('https://intro-test.vercel.app/');
+  await expect(assistant.getByLabel('Prompt à copier dans le chat')).toHaveValue(/Lien Vercel : https:\/\/intro-test\.vercel\.app\//);
+  await assistant.getByRole('button',{name:'Utiliser l’intro Vercel'}).click();
+  await expect(assistant.getByRole('link',{name:'Ouvrir l’introduction Vercel'})).toHaveAttribute('href','https://intro-test.vercel.app/');
+  await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveCount(0);
+  await vercel.fill('http://intro-test.vercel.app/');
+  await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
+  await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
+  await expect(assistant.getByRole('alert')).toContainText('Colle le lien HTTPS');
+  await assistant.getByRole('button',{name:'Utiliser l’iris NovaTour'}).click();
+  await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveAttribute('aria-pressed','true');
+  await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
+  await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
+  await expect(assistant).toHaveCount(0);
+  const panoramaFile=page.waitForEvent('filechooser');
+  await page.getByRole('button',{name:'Importer les panoramas',exact:true}).click();
+  const chooser=await panoramaFile;
+  await expect(page.getByRole('button',{name:'Fermer la préparation'})).toHaveCount(0);
+  const buffer=Buffer.from((await panorama(page)).split(',')[1],'base64');
+  await chooser.setFiles([{name:'Entrée.jpg',mimeType:'image/jpeg',buffer}]);
+  await expect(page.locator('.panorama canvas').first()).toBeVisible();
+  const bar=page.getByRole('navigation',{name:'Barre interactive de la visite'});
+  await expect(bar.locator('img[src^="data:image/png"]').first()).toBeVisible();
+});
+
 test('charge le panorama voisin avant une vidéo lente dans la scène de départ',async({page,context})=>{
   await page.goto('/visitor.html');
   const image=await panorama(page);
@@ -297,4 +373,220 @@ test('charge le panorama voisin avant une vidéo lente dans la scène de départ
     await expect.poll(()=>requested.includes('near-poster.jpg')).toBe(true);
     console.log('Fixture 360° · ouverture '+firstUsableMs+' ms · deuxième scène '+nextUsableMs+' ms');
   }finally{releaseVideo();}
+});
+
+test('un lien vidéo peut démarrer et mettre en pause la musique jusqu’à la fermeture',async({page,context})=>{
+  await page.goto('/visitor.html');
+  const image=await panorama(page);
+  // Piste PCM de deux secondes, en boucle, indépendante de la vidéo.
+  const tone=Buffer.alloc(44+32000);
+  tone.write('RIFF',0);tone.writeUInt32LE(tone.length-8,4);tone.write('WAVEfmt ',8);
+  tone.writeUInt32LE(16,16);tone.writeUInt16LE(1,20);tone.writeUInt16LE(1,22);
+  tone.writeUInt32LE(8000,24);tone.writeUInt32LE(16000,28);tone.writeUInt16LE(2,32);tone.writeUInt16LE(16,34);
+  tone.write('data',36);tone.writeUInt32LE(32000,40);
+  for(let i=0;i<16000;i++)tone.writeInt16LE(Math.round(600*Math.sin(i/8)),44+2*i);
+  const snapshot:StudioProject={...newProject(),name:'Lecture du lien',bottomBar:[],
+    scenes:[{id:'a',name:'Entrée',dataUrl:image,audioEnabled:true,audioLoop:true,
+      audioDataUrl:'data:audio/wav;base64,'+tone.toString('base64'),hotspots:[
+        {id:'link-video',title:'Présentation',type:'lien',target:'',text:'',yaw:0,pitch:0,linkMode:'embed',
+          url:new URL('/au-bureau-montage/au-bureau.mp4',page.url()).href,linkAutoplay:true,linkMuteMusic:true},
+      ]}],
+  };
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
+    json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
+  }));
+  await page.goto('/share.html?t='+shareToken);
+  await page.getByRole('button',{name:'Avec le son',exact:true}).click();
+  const music=page.locator('.nv-audio-layer audio');
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+  await page.locator('#psv-marker-link-video').click();
+  const video=page.locator('.nv-embedded-page video');
+  await expect(video).toBeVisible();
+  await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.paused)).toBe(false);
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
+  await video.evaluate((v:HTMLVideoElement)=>{v.pause();});
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
+  await page.locator('.tour-dialog header button').click();
+  await expect(video).toHaveCount(0);
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+});
+
+test('prévisualise le brouillon aux dimensions tablette et mobile sans modifier le projet',async({page,context})=>{
+  test.skip(test.info().project.name!=='Chromium','Vérifie les points de rupture depuis un ordinateur');
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await importPanoramas(page,await panorama(page));
+  const projectName=await page.getByRole('textbox',{name:'Nom du projet'}).inputValue();
+  const mobile=page.getByRole('button',{name:'Aperçu Mobile',exact:true});
+  await mobile.click();
+  await expect(mobile).toHaveAttribute('aria-pressed','true');
+  const visitor=page.frameLocator('iframe[title^="Visite 360° ·"]');
+  await expect(visitor.locator('.tour-app canvas').first()).toBeVisible();
+  expect(await visitor.locator('html').evaluate(el=>[el.ownerDocument.defaultView?.innerWidth,el.ownerDocument.defaultView?.innerHeight])).toEqual([390,844]);
+  expect(await visitor.locator('.nv-visitor-settings').evaluate(el=>el.getBoundingClientRect().top)).toBeLessThan(80);
+  const tablet=page.getByRole('button',{name:'Aperçu Tablette',exact:true});
+  await tablet.click();
+  await expect(tablet).toHaveAttribute('aria-pressed','true');
+  expect(await visitor.locator('html').evaluate(el=>[el.ownerDocument.defaultView?.innerWidth,el.ownerDocument.defaultView?.innerHeight])).toEqual([820,1180]);
+  expect(await visitor.locator('.nv-visitor-settings').evaluate(el=>el.getBoundingClientRect().top)).toBeGreaterThan(1000);
+  await page.getByRole('button',{name:'Aperçu Ordinateur',exact:true}).click();
+  await expect(page.locator('iframe[title^="Visite 360° ·"]')).toHaveCount(0);
+  await expect(page.locator('.panorama canvas').first()).toBeVisible();
+  await page.getByRole('button',{name:'Éditer',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Éditer',exact:true})).toHaveAttribute('aria-pressed','true');
+  const title=page.getByRole('textbox',{name:'Nom du projet'});
+  await expect(title).toHaveValue(projectName);
+
+  // L'exception G.T. Auto ne doit pas retomber à droite sur une tablette de 820 px.
+  await title.fill('Garage GT Auto Service Narbonne');
+  await tablet.click();
+  const settings=visitor.locator('.nv-visitor-settings');
+  await expect(settings).toBeVisible();
+  expect(await settings.evaluate(el=>[el.getBoundingClientRect().left,el.getBoundingClientRect().top])).toEqual([14,14]);
+  await settings.getByRole('button').first().click();
+  await expect(settings.getByRole('dialog')).toBeVisible();
+});
+
+test('anime le changement de taille entre ordinateur, tablette et mobile',async({page,context})=>{
+  test.skip(test.info().project.name!=='Chromium','Vérifie les transitions de vue prises en charge par Chromium');
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await importPanoramas(page,await panorama(page));
+  const desktop=page.getByRole('button',{name:'Aperçu Ordinateur',exact:true});
+  await desktop.click();
+  const visitor=page.frameLocator('iframe[title^="Visite 360° ·"]');
+  for(const [label,expected,duration] of [
+    ['Tablette',[820,1180],860],['Mobile',[390,844],560],
+    ['Tablette',[820,1180],560],['Ordinateur',null,860],
+  ] as const){
+    const button=page.getByRole('button',{name:'Aperçu '+label,exact:true});
+    const animationDuration=await button.evaluate((el:HTMLButtonElement)=>new Promise<number|null>(resolve=>{
+      let frames=0;
+      const observe=()=>{
+        // Only the shared frame’s generated geometry animation counts.
+        const effect=document.getAnimations().find(a=>(a as CSSAnimation).animationName?.includes('nv-device-shape'));
+        if(effect)return resolve(Number(effect.effect?.getTiming().duration));
+        if(++frames>100)return resolve(null);
+        requestAnimationFrame(observe);
+      };
+      el.click();
+      requestAnimationFrame(observe);
+    }));
+    expect(animationDuration,label).toBe(duration);
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    if(expected){
+      await expect(visitor.locator('.tour-app canvas').first()).toBeVisible();
+      await expect.poll(()=>visitor.locator('html').evaluate(el=>[
+        el.ownerDocument.defaultView?.innerWidth,el.ownerDocument.defaultView?.innerHeight,
+      ])).toEqual(expected);
+    }else{
+      await expect(page.locator('iframe[title^="Visite 360° ·"]')).toHaveCount(0);
+    }
+    await expect.poll(()=>page.evaluate(()=>document.getAnimations().some(a=>
+      (a as CSSAnimation).animationName?.includes('nv-device-shape')))).toBe(false);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.getByRole('button',{name:'Aperçu Mobile',exact:true}).click();
+  await expect(visitor.locator('.tour-app canvas').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.getAnimations().some(a=>(a as CSSAnimation).animationName?.includes('nv-device-shape')))).toBe(false);
+});
+
+test('personnalise le burger et le panneau via le bouton Paramètres de la scène',async({page,context})=>{
+  test.skip(test.info().project.name!=='Chromium','Vérifie les trois rendus depuis le Studio sur ordinateur');
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await importPanoramas(page,await panorama(page));
+  await page.locator('.nv-welcome').getByRole('button',{name:'OK',exact:true}).click();
+
+  const settings=page.locator('.view-area .nv-visitor-settings-btn');
+  await settings.click();
+  const chooser=page.getByLabel('Icône du bouton Paramètres');
+  await chooser.selectOption('burger');
+  await expect(settings.locator('svg circle')).toHaveAttribute('fill','#380608');
+  const controls=page.locator('.nv-burger-control');
+  await controls.getByLabel(/Fond du menu burger/).fill('#103c4a');
+  await controls.getByLabel(/Traits et contour du menu burger/).fill('#f8e179');
+  await controls.getByLabel(/Fond du panneau/).fill('#f0ead4');
+  await expect(settings.locator('svg circle')).toHaveAttribute('fill','#103c4a');
+  await expect(settings.locator('svg path')).toHaveAttribute('stroke','#f8e179');
+
+  const assertPanel=async(panel:import('@playwright/test').Locator)=>{
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS('background-color','rgb(240, 234, 212)');
+    await expect(panel.locator('.nv-vs-heading')).toHaveCSS('color','rgb(0, 0, 0)');
+    await expect(panel.locator('.nv-vs-row button').first()).toHaveCSS('background-color','rgb(244, 214, 154)');
+  };
+  await page.getByRole('button',{name:'Fermer les réglages',exact:true}).click();
+  await page.getByRole('button',{name:'Aperçu',exact:true}).click();
+  await settings.click();
+  await assertPanel(page.locator('.view-area .nv-visitor-settings-panel'));
+  for(const device of ['Tablette','Mobile']){
+    await page.getByRole('button',{name:'Aperçu '+device,exact:true}).click();
+    const frame=page.frameLocator('iframe[title^="Visite 360° ·"]');
+    const burger=frame.locator('.nv-visitor-settings-btn');
+    await expect(burger.locator('svg circle')).toHaveAttribute('fill','#103c4a');
+    await expect(burger.locator('svg path')).toHaveAttribute('stroke','#f8e179');
+    if(!await frame.locator('.nv-visitor-settings-panel').isVisible())await burger.click();
+    await assertPanel(frame.locator('.nv-visitor-settings-panel'));
+  }
+
+  await page.getByRole('button',{name:'Éditer',exact:true}).click();
+  if(!await chooser.isVisible())await settings.click();
+  await chooser.selectOption('existing');
+  await expect(settings.locator('.nv-settings-burger-glyph')).toHaveCount(0);
+  await chooser.selectOption('burger');
+  await expect(settings.locator('svg circle')).toHaveAttribute('fill','#103c4a');
+
+  const follow=page.getByRole('checkbox',{name:'Reprendre les couleurs de la barre'});
+  await follow.check();
+  await expect(settings.locator('svg circle')).toHaveAttribute('fill','#5d131a');
+  await expect(settings.locator('svg path')).toHaveAttribute('stroke','#f4d69a');
+  await page.getByRole('button',{name:'Fermer les réglages',exact:true}).click();
+  await page.getByRole('button',{name:'Aperçu',exact:true}).click();
+  await settings.click();
+  const linkedPanel=page.locator('.view-area .nv-visitor-settings-panel');
+  await expect(linkedPanel).toHaveCSS('background-color','rgb(194, 197, 198)');
+  await expect(linkedPanel.locator('.nv-vs-row button').first()).toHaveCSS('background-color','rgb(93, 19, 26)');
+  await page.getByRole('button',{name:'Aperçu Mobile',exact:true}).click();
+  const mobileFrame=page.frameLocator('iframe[title^="Visite 360° ·"]');
+  const mobileBurger=mobileFrame.locator('.nv-visitor-settings-btn');
+  await expect(mobileBurger.locator('svg circle')).toHaveAttribute('fill','#5d131a');
+  await mobileBurger.click();
+  await expect(mobileFrame.locator('.nv-visitor-settings-panel')).toHaveCSS('background-color','rgb(194, 197, 198)');
+});
+
+test('le fichier HTML NovaVisio affiche le burger G.T Auto à gauche et suit sa publication',async({page,context})=>{
+  test.skip(test.info().project.name!=='Chromium','Vérifie le placement bureau du lecteur public');
+  await page.goto('/visitor.html');
+  const dataUrl=await panorama(page);
+  let snapshot:StudioProject={...newProject(),name:'Garage GT auto service Narbonne',barStyle:{
+    ...newProject().barStyle,background:'#c2c5c6',button:'#242424',buttonOutline:'#ff0000',icon:'#ffffff',
+  },settingsBurger:{enabled:true,background:'#380608',ink:'#f4d69a',followBar:true},scenes:[
+    {id:'garage',name:'Extérieur',dataUrl,hotspots:[]},
+  ]};
+  // Le fichier HTML importé dans NovaTour pointe vers le lecteur /share.html.
+  const shareUrl=new URL('/share.html?t='+shareToken,page.url()).href;
+  const html=`<!doctype html><iframe id="nv-visit" src="${shareUrl}" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`;
+  await context.route('**/gt-auto-novatour.html',route=>route.fulfill({contentType:'text/html',body:html}));
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
+    json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
+  }));
+  await page.goto('/gt-auto-novatour.html');
+  const frame=page.frameLocator('#nv-visit');
+  const menu=frame.locator('.nv-visitor-settings');
+  const button=menu.locator('button.nv-visitor-settings-btn');
+  await expect(button).toBeVisible();
+  expect(await menu.evaluate(el=>[el.getBoundingClientRect().left,el.getBoundingClientRect().top])).toEqual([14,14]);
+  await expect(button.locator('circle')).toHaveAttribute('fill','#242424');
+  await button.click();
+  await expect(menu.getByRole('dialog')).toHaveCSS('background-color','rgb(194, 197, 198)');
+
+  // Le fichier HTML reste le même ; seule la version publiée de sa visite change.
+  snapshot={...snapshot,barStyle:{...snapshot.barStyle,button:'#143c40'}};
+  await page.reload();
+  await expect(button.locator('circle')).toHaveAttribute('fill','#143c40');
+  expect(await menu.evaluate(el=>[el.getBoundingClientRect().left,el.getBoundingClientRect().top])).toEqual([14,14]);
 });

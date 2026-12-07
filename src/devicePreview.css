@@ -1,0 +1,58 @@
+.nv-studio-pro .nv-device-switch{
+  display:flex;align-items:center;gap:2px;flex:none;margin-inline-start:3px;padding-inline-start:5px;
+  border-inline-start:1px solid #42606d;
+}
+.nv-studio-pro .nv-device-switch .nv-device-icon{
+  display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;
+  border:1px solid transparent;border-radius:8px;background:transparent;color:#a6c4ce;cursor:pointer;
+}
+.nv-studio-pro .nv-device-switch .nv-device-icon:hover{background:#1b4757;color:#fff}
+.nv-studio-pro .nv-device-switch .nv-device-icon[aria-pressed=true]{background:#1d6f7e;border-color:#4bebde;color:#fff}
+.nv-studio-pro .nv-device-switch .nv-device-icon:focus-visible{outline:2px solid #4bebde;outline-offset:1px}
+.nv-device-preview{
+  position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;
+  padding:12px;background:#0a1a23;
+}
+.nv-device-preview-label{margin:0;text-align:center;color:#c1d9e2;font:600 12px/1.35 system-ui}
+.nv-device-preview-viewport{position:relative;display:grid;place-items:center;min-width:0;min-height:0}
+.nv-device-preview-shell{position:relative;overflow:hidden;border-radius:12px;background:#071219;box-shadow:0 0 0 1px #477080,0 12px 40px #0009}
+.nv-device-preview-shell iframe{display:block;position:absolute;inset:0;max-width:none;max-height:none;border:0;transform-origin:top left;transform:scale(var(--nv-device-scale,1))}
+.nv-device-preview-error{position:absolute;inset:auto 0 0;text-align:center;background:#182f3a;color:white;padding:8px}
+.nv-device-preview-active:has(.nv-fs-topbar) .nv-device-preview{padding-top:62px}
+@media(max-width:450px){
+  .nv-studio-pro .mode-switch-group:has(.nv-device-switch)>.mode-btn,.nv-studio-pro .mode-switch-group:has(.nv-device-switch)>.nv-v3-grid-btn{padding-inline:6px;min-width:0;gap:4px}
+  .nv-studio-pro .nv-device-switch .nv-device-icon{width:28px}
+  .nv-studio-pro .nv-device-preview-active:has(.nv-fs-topbar) .nv-fs-topbar{justify-content:flex-start;padding-inline:5px}
+}
+
+/* Morph the shared preview surface, while keeping each real CSS viewport intact. */
+.nv-device-preview-desktop,.nv-device-preview-shell{view-transition-name:nv-device-shape}
+::view-transition{pointer-events:none}
+::view-transition-old(root){display:none}
+::view-transition-new(root){animation:none}
+::view-transition-group(nv-device-shape){
+  animation-duration:560ms;
+  animation-timing-function:cubic-bezier(.22,.74,.24,1);
+  overflow:hidden;
+  border-radius:12px;
+}
+::view-transition-old(nv-device-shape),::view-transition-new(nv-device-shape){
+  width:100%;height:100%;object-fit:cover;mix-blend-mode:normal;
+}
+::view-transition-old(nv-device-shape){animation-duration:400ms}
+::view-transition-new(nv-device-shape){animation-duration:480ms;animation-delay:80ms;animation-fill-mode:both}
+
+/* The largest aspect-ratio change needs a gentler start and longer visual overlap. */
+:root.nv-device-shape-soft::view-transition-group(nv-device-shape){
+  animation-duration:860ms;
+  animation-timing-function:cubic-bezier(.39,.03,.24,1);
+}
+:root.nv-device-shape-soft::view-transition-old(nv-device-shape){
+  animation:nv-device-shape-hold 860ms linear both;
+}
+:root.nv-device-shape-soft::view-transition-new(nv-device-shape){
+  animation-duration:680ms;
+  animation-delay:180ms;
+  animation-timing-function:ease-in-out;
+}
+@keyframes nv-device-shape-hold{0%,75%{opacity:1}100%{opacity:0}}

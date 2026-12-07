@@ -1,0 +1,35 @@
+/**
+ * Journal des changements de NovaStudio, affiché dans la fenêtre « Nouveautés »
+ * (clic sur « Nouvelle version » ou sur « Build … » en bas de l'éditeur).
+ * Règle : chaque changement visible par l'utilisateur ajoute une ligne ici
+ * (voir CLAUDE.md). Le plus récent en premier ; une entrée par jour.
+ */
+export type ChangelogEntry = {date:string;items:string[]};
+
+export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-03',items:[
+    'Choix du panorama de destination : les noms longs sont raccourcis au milieu (« … ») pour toujours voir le numéro de fin.',
+    'Lien public : la galerie du bouton Photos n’est plus vide quand les photos viennent de la bibliothèque Photos & Vidéos.',
+    'Nom d’une flèche de navigation : nouveau bouton à droite du champ, avec l’option « Appliquer à tous les points de navigation » du projet.',
+    'Flèche retour : elle garde le nom par défaut « Aller vers… » à sa création.',
+    'Aperçu d’un panorama : la superficie saisie est maintenant bien enregistrée avec le nom.',
+    'Aperçu : la liste des miniatures ne ralentit plus l’éditeur avec de gros panoramas.',
+    'Fenêtre de choix du son : couleurs réglables dans la tuile Musique ; « Interface complète » s’ouvre aussi depuis l’Aperçu.',
+    'Panoramas : « Dupliquer » crée une copie indépendante, hors de tout espace.',
+    'Sphère de navigation : elle passe au-dessus des cadres photo et vidéo au lieu de disparaître dessous.',
+    'Cloud : nouveaux essais automatiques des envois de médias après une coupure réseau, avec un message clair.',
+    'Flèche : le bouton Tester montre le panorama d’arrivée.',
+    'Journal des changements : cette fenêtre, ouverte depuis « Nouvelle version » ou le numéro de build.'
+  ]},
+  {date:'2026-12-02',items:[
+    'Mode « Cloud seulement » : option pour ne plus garder de copie de secours dans le navigateur pour les projets Cloud.',
+    'Brouillon local : le message indique la vraie cause d’un échec (stockage plein, projet trop lourd, navigation privée…).',
+    'Points : taille d’icône jusqu’à 120 px dans l’éditeur et dans la visite.',
+    'Point Information « galerie de panoramas » : ouvre une galerie de panoramas et d’espaces qui mènent directement aux lieux.'
+  ]}
+];
+
+export function formatChangelogDate(date:string){
+  const d=new Date(date+'T12:00:00');
+  return Number.isNaN(d.getTime())?date:d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+}

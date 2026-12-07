@@ -3,11 +3,33 @@
  * Lu au moment de chaque changement de panorama, dans l'éditeur comme dans la visite.
  */
 export const DEFAULT_TRANSITION_MS = 200;
-let current = DEFAULT_TRANSITION_MS;
-export const setTransitionMs = (ms?: number) => {
-  current = typeof ms === 'number' && Number.isFinite(ms) ? Math.max(0, Math.min(3000, Math.round(ms))) : DEFAULT_TRANSITION_MS;
-};
-export const getTransitionMs = () => current;
+export type TransitionStyle = 'dark' | 'crossfade';
+type TransitionSettings = {transitionMs?:number;transitionStyle?:TransitionStyle};
+type ResolvedTransition = Required<TransitionSettings>;
+const validDuration=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n);
+const clampDuration=(n:number)=>Math.max(0,Math.min(3000,Math.round(n)));
+let current:ResolvedTransition={transitionMs:DEFAULT_TRANSITION_MS,transitionStyle:'dark'};
+export function resolveSceneTransition(scene:TransitionSettings,defaults:TransitionSettings):ResolvedTransition{
+  const transitionMs=validDuration(scene.transitionMs)?scene.transitionMs:validDuration(defaults.transitionMs)?defaults.transitionMs:DEFAULT_TRANSITION_MS;
+  const transitionStyle=scene.transitionStyle==='crossfade'||scene.transitionStyle==='dark'?scene.transitionStyle:
+    defaults.transitionStyle==='crossfade'?'crossfade':'dark';
+  return {transitionMs:clampDuration(transitionMs),transitionStyle};
+}
+export function setTransitionMs(ms?:number,style?:TransitionStyle){
+  current=resolveSceneTransition({}, {transitionMs:ms,transitionStyle:style});
+}
+export const getTransitionMs=()=>current.transitionMs;
+export const getSceneTransition=(scene:TransitionSettings)=>resolveSceneTransition(scene,current);
+export function applyTransitionToAll<S extends TransitionSettings,P extends TransitionSettings&{scenes:S[]}>(project:P,settings:ResolvedTransition):P{
+  return {...project,...settings,
+    scenes:project.scenes.map(s=>{
+      if(s.transitionMs===undefined&&s.transitionStyle===undefined)return s;
+      const clean={...s};
+      delete clean.transitionMs;delete clean.transitionStyle;
+      return clean;
+    }),
+  };
+}
 
 /** Précharge les panoramas voisins (adresses réseau) pour que le changement soit quasi instantané. */
 const warmed = new Set<string>();

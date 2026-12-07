@@ -1,5 +1,6 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,type StudioProject,type ClientProfile} from './storage';
+import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
 
 /**
  * Cloud sync — ADDITIVE ONLY.
@@ -431,6 +432,46 @@ export async function saveWorking(project:StudioProject,link:CloudLink|null,onPr
   }
   const out=data as {version:number;updated_by?:string};
   return {projectId,revision:link?.revision??0,version:out.version,updatedBy:out.updated_by};
+}
+
+/** Works without opening the WebGL editor. Saves only the matched daytime media references. */
+export async function replaceCloudPanoramaImages(
+  projectId:string, files:readonly File[], approve:(names:string[])=>Promise<boolean>, onProgress:(message:string)=>void
+):Promise<number>{
+  const db=supabase();
+  const uid=await currentUserId();
+  if(!files.length)return 0;
+  if(files.length>20)throw new Error('Sélectionne 20 panoramas au maximum par envoi.');
+  await Promise.all(files.map(assertReplacementPhoto));
+  const {data,error}=await db.from('nvstudio_projects').select('name,working,working_version').eq('id',projectId).single();
+  if(error||!data?.working||typeof data.working_version!=='number'||data.working_version<1)
+    throw new Error('Aucune copie de travail accessible pour cette visite.');
+  const snapshot=data.working as StudioProject;
+  if(!Array.isArray(snapshot.scenes))throw new Error('La liste des panoramas est introuvable.');
+  const matched=matchPanoramaReplacements(snapshot.scenes,files.map(file=>file.name));
+  if(matched.some(scene=>scene.kind==='video360'||scene.video360DataUrl||scene.video360Url))
+    throw new Error('Un fichier correspond à un panorama vidéo. Aucun panorama n’a été remplacé.');
+  if(!await approve(matched.map(scene=>scene.name)))return 0;
+  const urls=new Map<string,string>();
+  for(let i=0;i<files.length;i++){
+    const file=files[i];
+    onProgress('Envoi des panoramas '+(i+1)+'/'+files.length+'…');
+    const path=uid+'/'+projectId+'/'+await sha256(file)+'.'+EXT[file.type];
+    const {error:uploadError}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type}));
+    if(uploadError&&!/already exists|duplicate|409/i.test(uploadError.message+' '+((uploadError as {statusCode?:string}).statusCode??'')))
+      throw new Error('Panorama non envoyé : '+uploadError.message);
+    urls.set(matched[i].id,MEDIA_PREFIX+path);
+  }
+  const updated={...snapshot,scenes:keepSceneSettings(snapshot.scenes,urls)};
+  const {error:saveError}=await db.rpc('nvstudio_save_working',{
+    p_project:projectId,p_expected:data.working_version,p_name:data.name,p_snapshot:updated,p_takeover:true
+  });
+  if(saveError){
+    const denied=writeDenied(saveError);if(denied)throw denied;
+    if(/conflict/.test(saveError.message))throw new Error('La visite a été modifiée ailleurs. Aucun panorama n’a été remplacé.');
+    throw new Error('Enregistrement refusé : '+saveError.message);
+  }
+  return files.length;
 }
 
 /** Télécharge un média du cloud avec délai maximal et nouveaux essais : une requête bloquée ne doit jamais figer toute l'ouverture. */

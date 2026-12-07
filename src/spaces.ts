@@ -1,5 +1,7 @@
 import {getFloorPlans,withFloorPlans,type StudioProject,type Scene,type BottomBarItem,type FloorPlan} from './storage';
 import type {CloudLink} from './cloud';
+import {resolveVrPhotosItem} from './vrMenu';
+import {settingsAtTopLeft} from './settingsButton';
 
 export type StudioSpace={id:string;name:string;sceneIds:string[];coverDataUrl?:string;showRoomName?:boolean;showRoomNameVr?:boolean};
 /** Plans visibles dans le contexte ouvert : les anciens plans non rattachés
@@ -61,15 +63,26 @@ export function stripExcluded(project:StudioProject):StudioProject{
       target:item.target&&out.has(item.target)?'':item.target})),
     spaces:(project.spaces??[]).map(space=>({...space,sceneIds:space.sceneIds.filter(id=>!out.has(id))}))};
 }
+/**
+ * La bibliothèque « Photos & Vidéos » n'est pas publiée, mais le bouton Photos y puise ses images tant qu'il n'a pas les siennes
+ * (voir resolveVrPhotosItem). Avant de la retirer, on recopie ces photos dans le bouton : sinon la galerie est vide sur le lien public.
+ */
+export function bottomBarWithPhotos(project:Pick<StudioProject,'bottomBar'|'mediaLibrary'|'scenes'|'clientProfile'>):BottomBarItem[]{
+  const resolved=resolveVrPhotosItem(project);
+  if(!resolved?.photos?.length)return project.bottomBar;
+  return project.bottomBar.map(item=>item.id===resolved.id&&item.type==='photos'&&!item.photos?.length?{...item,photos:resolved.photos}:item);
+}
 export function projectForSpaceExport(project:StudioProject,space:StudioSpace|null,slim=false):StudioProject{
   if(slim)project=stripExcluded(project);
+  if(settingsAtTopLeft(project)&&!project.settingsPosition)project={...project,settingsPosition:'top-left'};
   if(!space){
     if(!slim)return project;
     return {...project,
       buttonSets:undefined,defaultPhotoIcon:undefined,defaultVideoIcon:undefined,defaultNavigationIcon:undefined,defaultMusicTrackId:undefined,
     clientProfile:undefined, // never publish private customer records
       comments:undefined, // commentaires d'équipe : jamais publiés
-      mediaLibrary:undefined, // la bibliothèque est un outil d'édition : les médias utilisés sont déjà dans les points
+      mediaLibrary:undefined, // la bibliothèque est un outil d'édition : les médias utilisés sont déjà dans les points (sauf ceux du bouton Photos, recopiés ci-dessous)
+      bottomBar:bottomBarWithPhotos(project),
       icons:relevantIcons(project,project.scenes),
       audioTracks:project.audioTracks.filter(track=>project.scenes.some(scene=>scene.musicTrackId===track.id))
     };
@@ -109,7 +122,7 @@ export function projectForSpaceExport(project:StudioProject,space:StudioSpace|nu
       showRoomNameVr:scene.showRoomNameVr??space.showRoomNameVr,
       hotspots:scene.hotspots.filter(h=>h.type!=='navigation'||!h.target||ids.has(h.target))
     })),
-    bottomBar:project.bottomBar.map(trimBar),
+    bottomBar:bottomBarWithPhotos({...project,scenes}).map(trimBar),
     spaces:[], // A public standalone visit never exposes unrelated areas.
     icons:slim?relevantIcons(project,scenes):project.icons,
     audioTracks:project.audioTracks.filter(track=>scenes.some(scene=>scene.musicTrackId===track.id))

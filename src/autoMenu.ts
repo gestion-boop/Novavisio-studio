@@ -1,6 +1,6 @@
 import type { BottomBarItem, BarStyle } from './storage';
 import type { ActivityCategory } from './novaStudioAI';
-import type { BrandColors } from './brandKit';
+import {readableOn,type BrandColors} from './brandKit';
 import type { IntroDesign, IntroStyleId, IntroAnimation } from './introDesign';
 import { introWelcomeColor } from './introDesign';
 
@@ -430,7 +430,7 @@ export function buildBarStyle(
     outline: colors.border,
     button: colors.btnRest,
     buttonOutline: colors.border,
-    icon: colors.text,
+    icon: readableOn(colors.btnRest),
     outlineWidth: layout.outlineWidth,
     buttonOutlineWidth: layout.buttonOutlineWidth,
     roundness: layout.roundness,

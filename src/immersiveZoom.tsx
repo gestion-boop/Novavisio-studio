@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {XMark} from './XMark';
 import type {Viewer} from '@photo-sphere-viewer/core';
@@ -37,7 +37,7 @@ export function centeredQuad(width:number,height:number,ratio:number,size:number
  return [{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];
 }
 export function interpolateQuad(a:ZoomQuad,b:ZoomQuad,t:number):ZoomQuad{return a.map((p,i)=>({x:p.x+(b[i].x-p.x)*t,y:p.y+(b[i].y-p.y)*t})) as ZoomQuad;}
-export function ImmersiveZoom({origin,settings,alt,onClose}:{origin:ImmersiveOrigin;settings:ImmersiveZoomSettings;alt:string;onClose:()=>void}){
+export function ImmersiveZoom({origin,settings,alt,closeTheme,customClose,onClose}:{origin:ImmersiveOrigin;settings:ImmersiveZoomSettings;alt:string;closeTheme:CSSProperties;customClose?:boolean;onClose:()=>void}){
  const closeButton=useRef<HTMLButtonElement>(null);
  const host=useRef<HTMLDivElement>(null),photo=useRef<HTMLImageElement>(null),raf=useRef(0),progress=useRef(0),closing=useRef(false),closeRef=useRef(onClose);
  closeRef.current=onClose;
@@ -70,8 +70,8 @@ export function ImmersiveZoom({origin,settings,alt,onClose}:{origin:ImmersiveOri
  },[origin,settings,ready,close]);
  const requestClose=()=>{if(closing.current)return;closing.current=true;if(!ready||!settings.reverse){closeRef.current();return;}setDone(false);setClose(true);};
  useLayoutEffect(()=>{const fn=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();requestClose();}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[ready,settings.reverse]);
- return createPortal(<div ref={host} role="dialog" aria-label={alt||'Image agrandie'} aria-modal="true" onClick={requestClose} style={{position:'fixed',left:origin.viewport.left,top:origin.viewport.top,width:origin.viewport.width,height:origin.viewport.height,zIndex:2000,overflow:'hidden',touchAction:'none'}}>
+ return createPortal(<div ref={host} className={customClose?'nv-immersive-zoom nv-custom-close':'nv-immersive-zoom'} role="dialog" aria-label={alt||'Image agrandie'} aria-modal="true" onClick={requestClose} style={{...closeTheme,position:'fixed',left:origin.viewport.left,top:origin.viewport.top,width:origin.viewport.width,height:origin.viewport.height,zIndex:2000,overflow:'hidden',touchAction:'none'}}>
  <img ref={photo} src={origin.source} alt={alt} onLoad={()=>setReady(true)} onError={()=>closeRef.current()} onClick={e=>e.stopPropagation()} draggable={false} style={{position:'absolute',left:0,top:0,transformOrigin:'0 0',visibility:ready?'visible':'hidden',pointerEvents:done?'auto':'none'}}/>
- {ready&&<button ref={closeButton} type="button" aria-label="Fermer l’image" tabIndex={done?0:-1} disabled={!done} onClick={e=>{e.stopPropagation();requestClose();}} style={{position:'absolute',left:0,top:0,opacity:0,pointerEvents:'none',display:'grid',placeItems:'center',borderRadius:'50%',width:40,height:40,background:'#fff',color:'#222',border:'none',boxShadow:'0 4px 14px #000a',cursor:'pointer',zIndex:5}}><XMark size={20}/></button>}
+ {ready&&<button ref={closeButton} className="nv-immersive-zoom-close" type="button" aria-label="Fermer l’image" tabIndex={done?0:-1} disabled={!done} onClick={e=>{e.stopPropagation();requestClose();}} style={{position:'absolute',left:0,top:0,opacity:0,pointerEvents:'none',display:'grid',placeItems:'center',borderRadius:'50%',width:40,height:40,boxShadow:'0 4px 14px #000a',cursor:'pointer',zIndex:5}}><XMark size={20}/></button>}
  </div>,document.fullscreenElement??document.body);
 }

@@ -1,3 +1,4 @@
+import type {LinkPlaybackOptions} from './linkPlayback';
 import {immersiveOrigin} from './immersiveZoom';
 import {effectHtml} from './interactiveEffects';
 import {watchWebGL} from './webglRecovery';
@@ -19,7 +20,7 @@ import {createSunFlare,subscribeSunFlare,type SunFlareHandle} from './sunFlare';
 import {startPosterBounce} from './posterBounce';
 import {isFrame,straightenFrames,frameIdsOf,haloMarkers,frameWorldCorners,visibleVideoFrames,editingFrameControls,cornerMarkerId,centerMarkerId,FRAME_KEYS,type SphericalPoint} from './sphericalFrame';
 import {type Hotspot,type CustomIcon,type Scene,type StudioProject,defaultFrameCorners,type FrameSphericalCorners} from './storage';
-import {getTransitionMs,warmPanoramas} from './transitionPrefs';
+import {getSceneTransition,warmPanoramas} from './transitionPrefs';
 import {createSceneTransition} from './sceneTransition';
 import {glyphs} from './glyphSet';
 import {inPhase} from './phase';
@@ -28,7 +29,7 @@ import {installPhotoGrade,type GradeHandle,type PhotoGrade} from './photoGrade';
 
 export type EditMode = Hotspot['type'] | null;
 export type PanelTab = 'tool' | 'medialib' | 'points' | 'panoramas' | 'bar' | 'icons' | 'intro' | 'elements' | 'music' | 'settings' | 'client' | 'plan';
-export type EmbedFrame = { title:string; url:string; full?:boolean };
+export type EmbedFrame = LinkPlaybackOptions & { title:string; url:string; full?:boolean };
 export function ensureFrameReferences(project:StudioProject,height:number):StudioProject {
   const baseline=Math.max(100,Math.min(3000,height||550));
   return {...project,scenes:project.scenes.map(s=>({...s,hotspots:s.hotspots.map(h=>
@@ -83,7 +84,7 @@ export type PanoramaProps = {
   onSceneError?: (id:string)=>void;
   arrival?:{sceneId:string;yaw:number;pitch:number;zoom:number}|null; // vue d'arrivée propre à la flèche utilisée
   onInfo: (hotspot:Hotspot)=>void;
-  onLink: (title:string,url:string,mode?:'embed'|'tab')=>void;
+  onLink: (title:string,url:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions)=>void;
   onImage: (h:Hotspot,from?:ZoomOrigin|null)=>void;
   onVideo: (h:Hotspot,from?:ZoomOrigin|null)=>void;
   selectedId:string;
@@ -236,6 +237,10 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       defaultTransition:{speed:260,rotation:false,effect:'fade'},
       plugins:[MarkersPlugin]
     });
+    // The viewer displays its WebGL error before returning, without initializing plugins.
+    // Leave that message visible rather than crashing the entire editor.
+    const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin|null|undefined;
+    if(!markers)return ()=>{try{viewer.destroy();}catch{/* Viewer was not initialized. */}};
     viewerRef.current = viewer;
     currentTextureRef.current=initialTexture;
     const sceneTransition=createSceneTransition(viewer,box.current);
@@ -261,7 +266,6 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       });
     };
     viewer.addEventListener('zoom-updated',onZoom);
-    const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
     const detachSpheres=attachSphereLayer(viewer,id=>actions.current.sphereImage(id));
     viewer.addEventListener('before-render',()=>{if(loadedSceneRef.current!==actions.current.scene.id||transition.current?.pending)return;const ids=frameIdsOf(actions.current.scene.hotspots);if(ids.length)straightenFrames(markers,ids,actions.current.scene.hotspots);});
     // La loupe de précision (panneau de droite) rend le cadre quasi invisible pendant qu'on règle un coin.
@@ -279,13 +283,13 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
         if(h.type==='navigation' && h.target && !a.night) a.onNavigate(h.target,h);
         else if(h.type==='information') {
           if (h.imageDataUrl) a.onImage(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
-          else if (h.url && safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode);
+          else if (h.url && safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
           else a.onInfo(h);
         }
-        else if(h.type==='lien' && h.url) a.onLink(h.title,h.url,h.linkMode);
-        else if(h.type==='image'&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode);
+        else if(h.type==='lien' && h.url) a.onLink(h.title,h.url,h.linkMode,undefined,h);
+        else if(h.type==='image'&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
         else if(h.type==='image') a.onImage(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
-        else if(h.type==='video'&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode);
+        else if(h.type==='video'&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
         else if(h.type==='video' && (isPopupMedia(h)||h.videoOpenFullscreen!==false)) a.onVideo(h,lastPointer.current);
       } else {
         // En mode Éditer, un clic sélectionne TOUJOURS le point pour modifier ses réglages.
@@ -319,7 +323,8 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
     const zoom=returning?viewer.getZoomLevel():arrivalFor?.zoom??panoramaArrivalZoom(scene);
     const texture=returning?currentTextureRef.current:night&&nightTexture?nightTexture:scene.dataUrl;
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?actions.current.sphereImage(h.target):undefined));
-    void controller.change({texture,position,zoom},getTransitionMs(),()=>{
+    const {transitionMs,transitionStyle}=getSceneTransition(scene);
+    void controller.change({texture,position,zoom},transitionMs,()=>{
       const a=actions.current;
       const destination=a.scene.id===scene.id?a.scene:scene;
       loadedSceneRef.current=scene.id;
@@ -331,7 +336,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       a.onCameraChange(camera.yaw,camera.pitch,viewer.getZoomLevel());
     },()=>{
       if(loadedSceneRef.current)actions.current.onSceneError?.(loadedSceneRef.current);
-    });
+    },transitionStyle);
   },[scene.id,scene.dataUrl]);
   useEffect(()=>{
     // Parcours guidé : tourne la vue (ex. demi-tour pour placer le retour) sans changer de panorama.

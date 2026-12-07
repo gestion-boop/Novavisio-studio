@@ -1,4 +1,5 @@
-import type {Hotspot} from './storage';
+import {refusesEmbedding,type Hotspot} from './storage';
+import {LinkPlaybackSettings} from './LinkPlaybackSettings';
 
 /** Photo incrustée : lien Internet ouvert au clic (activé par défaut dès qu'un lien est saisi). */
 export function ImageLinkSettings({hotspot,onChange}:{hotspot:Hotspot;onChange:(patch:Partial<Hotspot>)=>void}){
@@ -17,6 +18,7 @@ export function ImageLinkSettings({hotspot,onChange}:{hotspot:Hotspot;onChange:(
         <option value="tab">Nouvel onglet</option>
       </select>
     </label>
+    {!!url&&valid&&hotspot.linkMode!=='tab'&&hotspot.imageLinkOff!==true&&!refusesEmbedding(url)&&<LinkPlaybackSettings value={hotspot} onChange={onChange}/>}
     <small>{url?(hotspot.imageLinkOff===true?'Le lien est enregistré mais désactivé : '+(hotspot.type==='video'?'la vidéo s’agrandit':'la photo s’agrandit')+' comme avant.':'Un clic ouvre ce lien à la place de l’agrandissement.'):'Sans lien, '+(hotspot.type==='video'?'la vidéo s’agrandit':'la photo s’agrandit')+' au clic.'}</small>
   </fieldset>;
 }
