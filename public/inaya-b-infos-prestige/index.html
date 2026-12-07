@@ -46,6 +46,10 @@ h1 em{display:block;font-style:italic;text-transform:none;font-size:.34em;letter
 .lab{font-size:.66rem;letter-spacing:.34em;text-indent:.34em;text-transform:uppercase;color:var(--terra);font-weight:700}
 .val{margin-top:8px;font-family:Georgia,serif;font-size:clamp(1.05rem,2.3vw,1.3rem)}
 .val small{display:block;color:var(--muted);font-size:.8em;font-style:italic}
+.st{display:inline-flex;align-items:center;gap:9px;margin-top:14px;padding:6px 14px 6px 11px;border-radius:99px;background:#f1ebe2;color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;transition:background .4s,color .4s}
+.st .dot{background:#9a8b7d}
+.st.open{background:#e6f7ec;color:#1e8a4a}
+.st.open .dot{background:#2ecc71;box-shadow:0 0 0 0 rgba(46,204,113,.7);animation:pulse 1.8s infinite}
 .val a{color:inherit;text-decoration:none;transition:color .3s}.val a:hover{color:var(--terra)}
 /* SECTIONS */
 h2{margin:clamp(46px,8vh,80px) 0 22px;text-align:center;font-family:"Didot","Bodoni MT",Georgia,serif;font-weight:400;font-size:clamp(1.6rem,4.2vw,2.5rem);letter-spacing:.14em;text-transform:uppercase}
@@ -112,7 +116,7 @@ footer i{font-family:Georgia,serif;text-transform:none;letter-spacing:.04em;colo
 <main class="wrap">
   <section class="facts" aria-label="Informations pratiques">
     <div class="rv"><div class="fi"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg></div><p class="lab">Adresse</p><p class="val">Place des 4 Fontaines<small>11100 Narbonne</small></p></div>
-    <div class="rv" style="transition-delay:.1s"><div class="fi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg></div><p class="lab">Horaires</p><p class="val">Mardi – samedi<small>10h00 – 19h00</small></p></div>
+    <div class="rv" style="transition-delay:.1s"><div class="fi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg></div><p class="lab">Horaires</p><p class="val">Mardi – samedi<small>10h00 – 19h00</small></p><p class="st" id="st"><i class="dot"></i><span id="stt">&nbsp;</span></p></div>
     <div class="rv" style="transition-delay:.2s"><div class="fi"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></div><p class="lab">Téléphone</p><p class="val"><a href="tel:+33669581443">06 69 58 14 43</a></p></div>
   </section>
 
@@ -148,7 +152,8 @@ footer i{font-family:Georgia,serif;text-transform:none;letter-spacing:.04em;colo
    const g=t=>p.find(x=>x.type===t).value,wd=g('weekday').toLowerCase(),m=(+g('hour'))*60+(+g('minute'));
    const open=/^(mar|mer|jeu|ven|sam)/.test(wd)&&m>=600&&m<1140;
    const pill=document.getElementById('pill'),pt=document.getElementById('pt');
-   if(open){pill.classList.add('open');pt.textContent='Ouvert maintenant · jusqu’à 19h'}else{pt.textContent='Fermé · mardi – samedi, 10h–19h'}}catch(e){}
+   const st=document.getElementById('st'),stt=document.getElementById('stt');
+   if(open){pill.classList.add('open');st.classList.add('open');pt.textContent='Ouvert maintenant · jusqu’à 19h';stt.textContent='Ouvert maintenant'}else{pt.textContent='Fermé · mardi – samedi, 10h–19h';stt.textContent='Fermé actuellement'}}catch(e){}
   document.getElementById('cp').onclick=async function(){const t='Place des 4 Fontaines, 11100 Narbonne';try{await navigator.clipboard.writeText(t);this.textContent='✓ Adresse copiée'}catch(e){this.textContent=t}setTimeout(()=>this.textContent="Copier l'adresse",2400)};
 })();
 </script>
