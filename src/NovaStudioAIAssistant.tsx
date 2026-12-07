@@ -40,6 +40,7 @@ import {
   checkContrast,
   contrastRatio,
   readableOn,
+  logoBrandColors,
   isHex,
   type BrandColors,
   type BrandKit,
@@ -159,12 +160,20 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     project.brandKit?.colors || generateBrand('#2f8fb5', 'moderne')
   );
 
+  const [manualColorKeys, setManualColorKeys] = useState<Set<keyof BrandColors>>(new Set());
+  const withManualColors = (next: BrandColors, current: BrandColors): BrandColors =>
+    ({...next, ...Object.fromEntries([...manualColorKeys].map(key => [key, current[key]]))});
+
   // ==========================================
   // Module 3 — Icônes et Boutons (Phase 2)
   // ==========================================
   const [iconShape, setIconShape] = useState<IconShape>('circle');
   const [iconFinish, setIconFinish] = useState<'plat' | 'glossy'>('plat');
-  const [glossyColors, setGlossyColors] = useState<GlossyColors>({background: '#224A95', pictogram: '#ffffff', outline: '#15336B'});
+  const [glossyOverrides, setGlossyColors] = useState<Partial<GlossyColors>>({});
+  const glossyColors:GlossyColors={background:colors.btnRest,pictogram:readableOn(colors.btnRest),outline:colors.accent,...glossyOverrides};
+  const iconColors=iconFinish==='glossy' ? {
+    ...colors,...logoBrandColors({primary:glossyColors.background,accent:glossyColors.outline}),border:glossyColors.outline,
+  } : colors;
   const [iconResolution, setIconResolution] = useState<256 | 512 | 1024>(512);
   const [previewState, setPreviewState] = useState<IconState>('normal');
   const [hoveredCardKey, setHoveredCardKey] = useState<string | null>(null);
@@ -304,10 +313,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       setActivityCategory(category);
       if (!introTitle.trim()) setIntroTitle(name);
       const initial = buildInitialBrandKit(category, data, palette, styleId);
-      setSeedColor(initial.seed);
-      setColors(initial.kit.colors);
+      const branded = detectedLogoColors && logoBrandColors(detectedLogoColors, data.colors);
+      const next = branded || initial.kit.colors;
+      setSeedColor(branded ? branded.primary : initial.seed);
+      setColors(current => withManualColors(next, current));
 
-      const intro = generateAutoIntroPreset({category, clientName: name, colors: initial.kit.colors, logoUrl: selectedLogo});
+      const intro = generateAutoIntroPreset({category, clientName: name, colors: withManualColors(next, colors), logoUrl: selectedLogo});
       setIntroSubtitle(intro.subtitle);
       setIntroButtonLabel(intro.buttonLabel);
       setIntroStyleId(intro.styleId);
@@ -326,10 +337,13 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     try {
       const dataUrl = await readImage(file);
       setLogoUrl(dataUrl);
+      setLogoColors(null);
+      setAnalysisError('');
       const extracted = await analyzeLogoColors(dataUrl);
       setLogoColors(extracted);
       setSeedColor(extracted.primary);
-      setColors(generateBrand(extracted.primary, styleId));
+      const branded = logoBrandColors(extracted, detected?.colors);
+      if (branded) setColors(current => withManualColors(branded, current));
     } catch (err) {
       setAnalysisError('Échec de la lecture du logo : ' + String(err));
     }
@@ -338,11 +352,17 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // Recalculer les couleurs en changeant de style prédéfini
   const handleStyleChange = (newStyle: StyleId) => {
     setStyleId(newStyle);
-    setColors(generateBrand(seedColor, newStyle));
+    const branded = logoColors && logoBrandColors(logoColors, detected?.colors);
+    const styled = generateBrand(seedColor, newStyle);
+    const next = branded ? {...styled, primary: branded.primary, secondary: branded.secondary,
+      accent: branded.accent, glow: branded.glow, btnRest: branded.btnRest,
+      btnHover: branded.btnHover, btnPressed: branded.btnPressed} : styled;
+    setColors(current => withManualColors(next, current));
   };
 
   // Modification manuelle d'une couleur dans la palette
   const handleColorUpdate = (key: keyof BrandColors, val: string) => {
+    setManualColorKeys(prev => new Set([...prev, key]));
     setColors((prev) => ({...prev, [key]: val}));
   };
 
@@ -373,7 +393,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       let totalFiles = 0;
       for (const spec of allIconSpecs) {
         for (const state of ICON_STATES) {
-          const svgCode = iconSvg(spec, colors, iconShape, state);
+          const svgCode = iconSvg(spec, iconColors, iconShape, state);
           const baseName = `${spec.key}_${state}`;
 
           svgFolder?.file(`${baseName}.svg`, svgCode);
@@ -567,7 +587,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     const iconIdMap: Record<string, {normal: string; hover: string; pressed: string}> = {};
 
     // Si le pack d'icônes est activé ou pour alimenter les boutons automatiques
+    const selectedProposals = menuProposals.filter(p => selectedMenuKeys.has(p.key));
+    const catalogKeys=new Set(allIconSpecs.map(spec=>spec.key));
+    const keyFor=(key:string)=>catalogKeys.has(key)?key:key==='galerie'?'galerie-photos':key==='siteweb'?'site-internet':'informations';
+    const selectedIcons = new Set(selectedProposals.map(p=>keyFor(p.iconKey)));
     for (const spec of allIconSpecs) {
+      if(!appliedPack&&!selectedIcons.has(spec.key))continue;
       const {normal: normalData, hover: hoverData, pressed: pressedData} = await iconStatesFor(spec, colors, iconShape, iconFinish, glossyColors);
 
       const normalId = crypto.randomUUID();
@@ -580,13 +605,13 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
         pressed: pressedId,
       };
 
-      if (appliedPack) {
-        iconsToAdd.push(
+      iconsToAdd.push(
           {id: normalId, name: `${spec.label} · Normal`, dataUrl: normalData},
           {id: hoverId, name: `${spec.label} · Survol`, dataUrl: hoverData},
           {id: pressedId, name: `${spec.label} · Pressé`, dataUrl: pressedData}
         );
 
+      if (appliedPack) {
         buttonSetsToAdd.push({
           id: crypto.randomUUID(),
           name: spec.label,
@@ -599,9 +624,8 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     }
 
     // Construction de la barre du bas avec les boutons automatiques sélectionnés
-    const selectedProposals = menuProposals.filter((p) => selectedMenuKeys.has(p.key));
     const newBottomBar: BottomBarItem[] = selectedProposals.map((proposal) => {
-      const iconIds = iconIdMap[proposal.iconKey];
+      const iconIds = iconIdMap[keyFor(proposal.iconKey)];
       return {
         id: crypto.randomUUID(),
         title: menuCustomTitles[proposal.key] || proposal.title,
@@ -773,8 +797,10 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                     const cfg = ACTIVITY_CATEGORIES.find((c) => c.id === cat);
                     if (cfg) {
                       setStyleId(cfg.defaultStyle);
-                      setSeedColor(cfg.defaultSeed);
-                      setColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle));
+                      if (!logoColors && !detected) {
+                        setSeedColor(cfg.defaultSeed);
+                        setColors(current => withManualColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle), current));
+                      }
                     }
                   }}
                 >
@@ -1163,6 +1189,9 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
           {/* ONGLET 3 : Boutons & Icônes IA (3 états) */}
           {activeTab === 'icons' && (
             <div>
+              <p className="nv-ai-extracted-chip">{logoColors ? 'Palette des boutons issue du logo client' : 'Palette des boutons : importe le logo dans Client & Analyse pour reprendre ses couleurs.'}
+                {logoColors && <>{' · '}<span className="nv-ai-swatch" style={{background:logoColors.primary}} /> {logoColors.primary} <span className="nv-ai-swatch" style={{background:logoColors.accent}} /> {logoColors.accent}</>}
+              </p>
               <div className="nv-ai-icons-toolbar">
                 <div className="nv-ai-toolbar-group">
                   <label>Forme :</label>
@@ -1202,9 +1231,9 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
 
                 {iconFinish === 'glossy' && (
                   <div className="nv-ai-pill-selector" aria-label="Couleurs du brillant">
-                    <label>Fond <input type="color" value={glossyColors.background} onChange={e => setGlossyColors({...glossyColors, background: e.target.value})}/></label>
-                    <label>Pictogramme <input type="color" value={glossyColors.pictogram} onChange={e => setGlossyColors({...glossyColors, pictogram: e.target.value})}/></label>
-                    <label>Contour <input type="color" value={glossyColors.outline} onChange={e => setGlossyColors({...glossyColors, outline: e.target.value})}/></label>
+                    <label>Fond <input type="color" value={glossyColors.background} onChange={e => setGlossyColors({...glossyOverrides, background: e.target.value})}/></label>
+                    <label>Pictogramme <input type="color" value={glossyColors.pictogram} onChange={e => setGlossyColors({...glossyOverrides, pictogram: e.target.value})}/></label>
+                    <label>Contour <input type="color" value={glossyColors.outline} onChange={e => setGlossyColors({...glossyOverrides, outline: e.target.value})}/></label>
                   </div>
                 )}
 
@@ -1281,7 +1310,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                     effectiveState = 'hover';
                   }
 
-                  const svgCode = iconSvg(spec, colors, iconShape, effectiveState);
+                  const svgCode = iconSvg(spec, iconColors, iconShape, effectiveState);
                   const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
 
                   return (
@@ -1579,7 +1608,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                   >
                     {menuProposals.filter((p) => selectedMenuKeys.has(p.key)).map((proposal) => {
                       const spec = allIconSpecs.find((s) => s.key === proposal.iconKey) || allIconSpecs[0];
-                      const svgCode = iconSvg(spec, colors, iconShape, 'normal');
+                      const svgCode = iconSvg(spec, iconColors, iconShape, 'normal');
                       const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
 
                       return (
@@ -1629,7 +1658,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                   {menuProposals.map((prop) => {
                     const isSelected = selectedMenuKeys.has(prop.key);
                     const spec = allIconSpecs.find((s) => s.key === prop.iconKey) || allIconSpecs[0];
-                    const svgCode = iconSvg(spec, colors, iconShape, isSelected ? 'hover' : 'normal');
+                    const svgCode = iconSvg(spec, iconColors, iconShape, isSelected ? 'hover' : 'normal');
                     const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
 
                     return (

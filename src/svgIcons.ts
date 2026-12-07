@@ -106,34 +106,43 @@ export function recolorIconPng(dataUrl:string,design:SvgIconDesign):Promise<stri
     image.src=dataUrl;
   });
 }
-/** Extraire deux couleurs significatives du logo, sans prétendre le faire si CORS l'empêche. */
+/** Extrait des couleurs réellement présentes dans les pixels du logo, sans retourner les centres des groupes. */
+export function logoPixelPalette(rgba: ArrayLike<number>): {primary:string;accent:string} {
+  type Sample={count:number;rgb:number[]};
+  const colorful=new Map<string,Sample>(), neutral=new Map<string,Sample>();
+  for(let i=0;i+3<rgba.length;i+=4){
+    const rgb=[rgba[i],rgba[i+1],rgba[i+2]];
+    if(rgba[i+3]<180)continue;
+    const max=Math.max(...rgb),min=Math.min(...rgb);
+    if(min>242)continue; // fond blanc fréquent, pas une couleur d'identité à lui seul
+    const groups=max-min>=22?colorful:neutral;
+    const key=rgb.map(v=>Math.floor(v/24)).join(',');
+    const group=groups.get(key);
+    if(group) group.count++;
+    else groups.set(key,{count:1,rgb});
+  }
+  const rank=(pool:Map<string,Sample>)=>[...pool.values()].sort((a,b)=>b.count-a.count);
+  const shades=rank(neutral), chroma=rank(colorful).filter(group=>group.count>=3);
+  const pool=chroma.length?chroma:shades;
+  if(!pool.length)throw Error('Logo sans couleur exploitable : importe le fichier original.');
+  const first=pool[0].rgb;
+  const distance=(rgb:number[])=>rgb.reduce((sum,v,i)=>sum+(v-first[i])**2,0);
+  const second=pool.slice(1).find(group=>distance(group.rgb)>2304&&group.count>=Math.max(3,pool[0].count*.025));
+  const hex=(rgb:number[])=>'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+  return {primary:hex(first),accent:hex(second?.rgb??first)};
+}
 export function paletteFromLogo(url:string):Promise<{primary:string;accent:string}> {
   return new Promise((resolve,reject)=>{
     const image=new Image();
     image.crossOrigin='anonymous';
     image.onload=()=>{
       try{
-        const canvas=document.createElement('canvas');canvas.width=80;canvas.height=80;
+        const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;
         const ctx=canvas.getContext('2d',{willReadFrequently:true});
         if(!ctx)throw Error('Canvas indisponible');
-        ctx.drawImage(image,0,0,80,80);
-        const rgba=ctx.getImageData(0,0,80,80).data;
-        const counts=new Map<string,number>();
-        for(let i=0;i<rgba.length;i+=16){
-          const [r,g,b,a]=[rgba[i],rgba[i+1],rgba[i+2],rgba[i+3]];
-          if(a<160)continue;
-          const max=Math.max(r,g,b),min=Math.min(r,g,b);
-          const sat=max-min;
-          if(sat<24||max<40||min>225)continue;
-          const key=[r,g,b].map(v=>Math.min(255,Math.round(v/32)*32)).map(v=>v.toString(16).padStart(2,'0')).join('');
-          counts.set(key,(counts.get(key)??0)+1);
-        }
-        const sorted=[...counts.entries()].sort((a,b)=>b[1]-a[1]).map(([k])=>k);
-        if(!sorted.length)throw Error('Logo sans couleur dominante détectable');
-        const first=sorted[0];
-        const distance=(a:string,b:string)=>[0,2,4].reduce((sum,i)=>sum+(parseInt(a.slice(i,i+2),16)-parseInt(b.slice(i,i+2),16))**2,0);
-        const second=sorted.find(k=>distance(k,first)>14000)??sorted[1]??first;
-        resolve({primary:'#'+first,accent:'#'+second});
+        const ratio=Math.min(96/image.naturalWidth,96/image.naturalHeight);
+        ctx.drawImage(image,0,0,image.naturalWidth*ratio,image.naturalHeight*ratio);
+        resolve(logoPixelPalette(ctx.getImageData(0,0,96,96).data));
       }catch(error){reject(error);}
     };
     image.onerror=()=>reject(Error('Impossible de lire le logo : accès externe bloqué'));
