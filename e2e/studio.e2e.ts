@@ -298,10 +298,26 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   expect(formats[0]).toContain('fill="#380608"');
   expect(new Set(formats).size).toBe(3);
   await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
+  const sector=assistant.getByLabel('Secteur de la visite');
+  const menuTitles=assistant.locator('.nv-ai-proposal-input');
+  await sector.selectOption('hebergement');
+  expect(await menuTitles.evaluateAll(elements=>elements.map(e=>(e as HTMLInputElement).value))).toEqual(['Réservation','Photos','Panoramas','Appel','Info']);
+  await expect(assistant.getByLabel('Lien de réservation')).toBeVisible();
+  await sector.selectOption('restaurant');
+  expect(await menuTitles.evaluateAll(elements=>elements.map(e=>(e as HTMLInputElement).value))).toEqual(['Carte','Photos','Panoramas','Appel','Info']);
+  await assistant.getByLabel('Lien de la carte').fill('https://example.com/carte.pdf');
+  await assistant.getByLabel('Numéro pour le bouton Appel').fill('04 68 00 00 00');
   await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
   await expect(assistant).toHaveCount(0);
-  await importPanoramas(page,await panorama(page));
+  const panoramaFile=page.waitForEvent('filechooser');
+  await page.getByRole('button',{name:'Importer les panoramas',exact:true}).click();
+  const chooser=await panoramaFile;
+  await expect(page.getByRole('button',{name:'Fermer la préparation'})).toHaveCount(0);
+  const data=Buffer.from((await panorama(page)).split(',')[1],'base64');
+  await chooser.setFiles([{name:'Entrée.jpg',mimeType:'image/jpeg',buffer:data}]);
+  await expect(page.locator('.panorama canvas').first()).toBeVisible();
   const bar=page.getByRole('navigation',{name:'Barre interactive de la visite'});
+  for(const name of ['Carte','Photos','Panoramas','Appel','Info'])await expect(bar.getByRole('button',{name,exact:true})).toBeVisible();
   await expect(bar.locator('img[src^="data:image/png"]').first()).toBeVisible();
 });
 

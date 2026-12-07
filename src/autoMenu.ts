@@ -15,6 +15,37 @@ export type AutoButtonItem = {
   text?: string;
 };
 
+export type MenuSector = 'restaurant' | 'hebergement';
+
+export function menuSectorForCategory(category:ActivityCategory):MenuSector|null {
+  if(category==='restaurant')return 'restaurant';
+  if(['hotel','camping','airbnb','gite'].includes(category))return 'hebergement';
+  return null;
+}
+
+export function sectorMenu(sector:MenuSector,data:{
+  menuUrl?:string; bookingUrl?:string; phone?:string; description?:string;
+  address?:string; email?:string; hours?:string;
+}):AutoButtonItem[]{
+  const webLink=(value?:string)=>{
+    try{const parsed=new URL(value?.trim()||'');return ['https:','http:'].includes(parsed.protocol)&&!parsed.username&&!parsed.password?parsed.href:'';}
+    catch{return '';}
+  };
+  const cleanPhone=data.phone?.replace(/[\s().-]/g,'')||'';
+  const phone=/^\+?\d{6,15}$/.test(cleanPhone)?'tel:'+cleanPhone:'';
+  const info=[data.description?.trim(),data.address&&'Adresse : '+data.address,data.phone&&'Téléphone : '+data.phone,
+    data.email&&'E-mail : '+data.email,data.hours&&'Horaires : '+data.hours].filter(Boolean).join('\n\n').slice(0,3500);
+  return [
+    sector==='restaurant'
+      ? {key:'carte',title:'Carte',description:'Carte ou menu officiel du restaurant.',type:'information',iconKey:'carte',recommended:true,url:webLink(data.menuUrl)}
+      : {key:'reservation',title:'Réservation',description:'Lien de réservation officiel de l’hébergement.',type:'lien',iconKey:'reservation',recommended:true,url:webLink(data.bookingUrl)},
+    {key:'galerie',title:'Photos',description:'Photos de l’établissement.',type:'photos',iconKey:'galerie-photos',recommended:true},
+    {key:'panoramas',title:'Panoramas',description:'Liste des panoramas à explorer.',type:'gallery',iconKey:'plan',recommended:true},
+    {key:'telephone',title:'Appel',description:'Appel direct au numéro de l’établissement.',type:'lien',iconKey:'telephone',recommended:true,url:phone},
+    {key:'source-informations',title:'Info',description:'Présentation et coordonnées vérifiées.',type:'information',iconKey:'informations',recommended:true,text:info},
+  ];
+}
+
 export type AutoBarLayout = 'discrete' | 'floating' | 'minimal' | 'full';
 
 export interface AutoBarLayoutOption {
