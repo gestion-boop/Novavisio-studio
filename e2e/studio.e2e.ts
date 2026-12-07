@@ -300,7 +300,13 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
   await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
   await expect(assistant).toHaveCount(0);
-  await importPanoramas(page,await panorama(page));
+  const panoramaFile=page.waitForEvent('filechooser');
+  await page.getByRole('button',{name:'Importer les panoramas',exact:true}).click();
+  const chooser=await panoramaFile;
+  await expect(page.getByRole('button',{name:'Fermer la préparation'})).toHaveCount(0);
+  const buffer=Buffer.from((await panorama(page)).split(',')[1],'base64');
+  await chooser.setFiles([{name:'Entrée.jpg',mimeType:'image/jpeg',buffer}]);
+  await expect(page.locator('.panorama canvas').first()).toBeVisible();
   const bar=page.getByRole('navigation',{name:'Barre interactive de la visite'});
   await expect(bar.locator('img[src^="data:image/png"]').first()).toBeVisible();
 });

@@ -4637,8 +4637,8 @@ function App(){
             {currentSpace&&<div className="empty-icon">◎</div>}
             {currentSpace&&<h1>Cet espace est vide</h1>}
             {currentSpace&&<p>Sélectionne les panoramas de la visite principale à inclure dans cet espace.</p>}
-            <button className="primary" onClick={()=>currentSpace?setSpaceManagerOpen(true):setPreparationOpen(true)}>
-              {currentSpace?'Choisir les panoramas':'Démarrer'}
+            <button className="primary" onClick={()=>currentSpace?setSpaceManagerOpen(true):project.preparationComplete?upload.current?.click():setPreparationOpen(true)}>
+              {currentSpace?'Choisir les panoramas':project.preparationComplete?'Importer les panoramas':'Démarrer'}
             </button>
           </div>}
           {navigationDraft&&visibleScenes.some(sc=>sc.id===navigationDraft.targetId)&&
