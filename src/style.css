@@ -6639,3 +6639,6 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .embed-overlay>.embed-shell{width:100%;height:100%;max-width:none;max-height:none;min-height:0}
 .embed-overlay:has(>.embed-shell.is-full){padding:0}
 @media(max-width:700px){.embed-overlay:has(>.embed-shell){padding:0}.embed-overlay>.embed-shell{border-radius:0}}
+
+/* Sélecteur de couleur libre du contour des sphères : pastille visible (et non une barre vide étirée) */
+input[type=color].nv-rim-color{width:44px!important;min-width:44px;max-width:44px;height:34px!important;min-height:34px;padding:2px;border:1px solid #6fa9b4;border-radius:8px;background:#0b2331;cursor:pointer;flex:none}

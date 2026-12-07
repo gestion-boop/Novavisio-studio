@@ -3573,7 +3573,7 @@ function App(){
         <span>Couleurs libres du contour</span>
         <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
           {['#9fe3ff','#e6c17c','#ffffff','#ff6fa8','#7fe08a','#ff9f43'].map(c=><button key={c} type="button" aria-label={'Contour '+c} title={c} onClick={()=>patchPoint({sphereRimColor:c,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})} style={{width:28,height:28,borderRadius:'50%',background:c,cursor:'pointer',border:(selected.sphereRimColor??'#9fe3ff')===c?'3px solid #111':'1px solid #0004'}}/>)}
-          <input type="color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})}/>
+          <input type="color" className="nv-rim-color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})}/>
         </div>
         <label>Zoom vers nous : <b>{selected.sphereZoom??25}</b>
           <input type="range" min="0" max="100" step="1" value={selected.sphereZoom??25} onChange={e=>patchPoint({sphereZoom:Number(e.target.value)})}/>
@@ -6488,7 +6488,7 @@ function App(){
         <span>Couleurs libres du contour</span>
         <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
           {['#9fe3ff','#e6c17c','#ffffff','#ff6fa8','#7fe08a','#ff9f43'].map(c=><button key={c} type="button" aria-label={'Contour '+c} title={c} onClick={()=>patchPoint({sphereRimColor:c,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})} style={{width:28,height:28,borderRadius:'50%',background:c,cursor:'pointer',border:(selected.sphereRimColor??'#9fe3ff')===c?'3px solid #111':'1px solid #0004'}}/>)}
-          <input type="color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})}/>
+          <input type="color" className="nv-rim-color" aria-label="Couleur personnalisée du contour" value={selected.sphereRimColor??'#9fe3ff'} onChange={e=>patchPoint({sphereRimColor:e.target.value,sphereThemeColor:undefined,sphereFillColor:undefined,sphereAccentColor:undefined})}/>
         </div>
         <label>Zoom vers nous : <b>{selected.sphereZoom??25}</b>
           <input type="range" min="0" max="100" step="1" value={selected.sphereZoom??25} onChange={e=>patchPoint({sphereZoom:Number(e.target.value)})}/>

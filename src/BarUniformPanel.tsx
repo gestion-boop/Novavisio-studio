@@ -1,7 +1,6 @@
 import {useState} from 'react';
 import type {BarStyle,BottomBarItem,StudioProject} from './storage';
 import {BAR_ICON_DEFAULT,barIconSize,withBarSize} from './storage';
-import {autoIconZoom} from './iconFit';
 import {PRESET_PROPOSALS} from './skinPalette';
 import {ClientColorProposals} from './ClientSetupSteps';
 import {standardizeProjectIcons,type StandardTheme} from './standardizeIcons';
@@ -37,13 +36,11 @@ export function BarUniformPanel({project,selectedBar,setProject,onStyle,onMessag
   const uniformFit=async()=>{
     setBusy(true);
     try{
+      // Le rognage (barIconTrim) remplit déjà chaque bouton : zoom remis à 100 % pour que toutes les icônes aient exactement la même taille.
       const zooms=new Map<string,number>();
-      for(const item of project.bottomBar){
-        const src=project.icons.find(i=>i.id===item.iconId)?.dataUrl;
-        if(src)zooms.set(item.id,await autoIconZoom(src));
-      }
+      for(const item of project.bottomBar)if(project.icons.some(i=>i.id===item.iconId))zooms.set(item.id,100);
       setProject(p=>({...withBarSize(p,size),barIconTrim:true,
-        bottomBar:p.bottomBar.map(b=>({...b,iconSize:size,...(zooms.has(b.id)?{iconZoom:zooms.get(b.id)}:{})}))}));
+        bottomBar:p.bottomBar.map(b=>({...b,iconSize:size,...(zooms.has(b.id)?{iconZoom:100}:{})}))}));
       onMessage(zooms.size
         ?'Barre uniformisée : même taille ('+size+' px) et marges transparentes des '+zooms.size+' icône(s) ajustées.'
         :'Barre uniformisée : même taille ('+size+' px). Aucune icône importée à ajuster.');
