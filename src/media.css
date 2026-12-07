@@ -464,3 +464,23 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 
 /* V7.4: generated Glossy PNG owns its contour, no second ring. */
 .nv-master-bar .visitor-bar-button::after,.nv-master-bar .tour-bar-button::after,.nv-master-bar .nv-sp-btn::after{content:none!important}
+
+/* Un PNG de visite fournit déjà son fond et son contour dans ses trois états.
+   Neutraliser le survol bleu global sans perdre le focus clavier. */
+:root:not(#nv-x) :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png{
+  -webkit-tap-highlight-color:transparent;
+}
+:root:not(#nv-x) :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:is(:hover,:active){
+  background:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+  filter:none!important;
+  transform:none!important;
+}
+:is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:focus-visible{
+  outline:2px solid var(--nv-button-outline,#763925);
+  outline-offset:2px;
+}
+@media(forced-colors:active){
+  :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:focus-visible{outline-color:Highlight}
+}
