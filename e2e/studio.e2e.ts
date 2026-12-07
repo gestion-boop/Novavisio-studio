@@ -276,6 +276,35 @@ test('NovaStudio AI démarre une visite vierge et conserve le brouillon précéd
   await expect(page.getByRole('button',{name:/Reprendre « Visite précédente »/})).toBeVisible();
 });
 
+test('NovaStudio AI conserve le logo dans les trois états et applique les boutons sans importer le catalogue',async({page,context})=>{
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await page.getByRole('button',{name:'Ouvrir le menu de navigation'}).click();
+  await page.getByRole('navigation',{name:'Navigation NovaStudio'}).getByRole('button',{name:'NovaStudio AI',exact:true}).click();
+  const assistant=page.getByRole('dialog',{name:'NovaStudio AI'});
+  await assistant.getByPlaceholder(/Le Mas des Oliviers/).fill('Identité du client');
+  const logo=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><path fill="#380608" d="M0 0h75v100H0z"/><path fill="#f4d69a" d="M75 0h25v100H75z"/></svg>');
+  await assistant.locator('input[accept*="image/svg+xml"]').setInputFiles({name:'logo-client.svg',mimeType:'image/svg+xml',buffer:logo});
+  await expect(assistant.getByText('Couleurs du logo :', {exact:false})).toContainText('#380608');
+  await assistant.getByRole('button',{name:/Icônes & Boutons/}).click();
+  await expect(assistant.getByText(/Palette des boutons issue du logo client/)).toContainText('#f4d69a');
+  const sample=assistant.locator('.nv-ai-icon-card img').first();
+  const formats=[];
+  for(const name of ['Normal','Survol','Pressé']){
+    await assistant.locator('.nv-ai-state-switcher').getByRole('button',{name:new RegExp(name)}).click();
+    formats.push(decodeURIComponent(await sample.getAttribute('src')||''));
+  }
+  expect(formats[0]).toContain('fill="#380608"');
+  expect(new Set(formats).size).toBe(3);
+  await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
+  await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
+  await expect(assistant).toHaveCount(0);
+  await importPanoramas(page,await panorama(page));
+  const bar=page.getByRole('navigation',{name:'Barre interactive de la visite'});
+  await expect(bar.locator('img[src^="data:image/png"]').first()).toBeVisible();
+});
+
 test('charge le panorama voisin avant une vidéo lente dans la scène de départ',async({page,context})=>{
   await page.goto('/visitor.html');
   const image=await panorama(page);

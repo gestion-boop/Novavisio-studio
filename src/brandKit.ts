@@ -123,3 +123,14 @@ export function sourceBrandColors(found: readonly string[]): BrandColors | undef
     border: primary, glow: accent, btnRest: primary, btnHover: secondary, btnPressed: accent,
   };
 }
+
+/** Le bouton au repos garde la teinte exacte du logo ; ses états restent dans la même famille. */
+export function logoBrandColors(logo: {primary:string;accent:string}, found:readonly string[]=[]): BrandColors | undefined {
+  const base=sourceBrandColors([logo.primary,logo.accent,...found]);
+  if(!base)return undefined;
+  const [h,s,l]=hexToHsl(base.primary);
+  const hover=hslToHex(h,s,l<=75?l+15:l-20);
+  const pressed=hslToHex(h,s,l>5&&l<=75?Math.max(2,l-16):l<=5?l+6:l-32);
+  const logoAccent=isHex(logo.accent)?logo.accent.toLowerCase():base.primary;
+  return {...base,secondary:logoAccent,accent:logoAccent,glow:logoAccent,btnHover:hover,btnPressed:pressed};
+}
