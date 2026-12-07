@@ -308,6 +308,37 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveCount(0);
   await vercel.fill('http://intro-test.vercel.app/');
   await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
+  const sector=assistant.getByLabel('Secteur de la visite');
+  const menuTitles=assistant.locator('.nv-ai-proposal-input');
+  const barPreview=assistant.locator('.nv-ai-five-preview');
+  await expect(barPreview.locator('.nv-ai-simulated-btn')).toHaveCount(5);
+  await expect(assistant.getByText('5 boutons actifs',{exact:false})).toBeVisible();
+  expect(await menuTitles.evaluateAll(elements=>elements.map(e=>(e as HTMLInputElement).value))).toEqual(['Services & Prestations','Photos','Panoramas','Appel','Info']);
+  await assistant.getByLabel('Choix du bouton 1').selectOption('panoramas');
+  await expect(assistant.getByLabel('Choix du bouton 3')).toHaveValue('services');
+  await assistant.getByLabel('Choix du bouton 3').selectOption('carte');
+  await expect(barPreview.getByText('Carte',{exact:true})).toBeVisible();
+  await expect(barPreview.locator('.nv-ai-simulated-btn')).toHaveCount(5);
+  const oldViewport=page.viewportSize()!;
+  await page.setViewportSize({width:390,height:844});
+  expect(await barPreview.evaluate(el=>Array.from(el.children).every(child=>{
+    const rect=child.getBoundingClientRect();
+    return rect.left>=0&&rect.right<=innerWidth;
+  }))).toBe(true);
+  await page.setViewportSize(oldViewport);
+
+  await sector.selectOption('hebergement');
+  expect(await menuTitles.evaluateAll(elements=>elements.map(e=>(e as HTMLInputElement).value))).toEqual(['Réservation','Photos','Panoramas','Appel','Info']);
+  await expect(assistant.getByLabel('Lien de réservation')).toBeVisible();
+  await sector.selectOption('restaurant');
+  expect(await menuTitles.evaluateAll(elements=>elements.map(e=>(e as HTMLInputElement).value))).toEqual(['Carte','Photos','Panoramas','Appel','Info']);
+  await assistant.getByLabel('Lien de la carte').fill('https://example.com/carte.pdf');
+  await assistant.getByLabel('Numéro pour le bouton Appel').fill('04 68 00 00 00');
+  await assistant.getByLabel('Choix du bouton 2').selectOption('siteweb');
+  await assistant.getByLabel('Adresse du site internet',{exact:true}).fill('https://example.com/');
+  await assistant.getByLabel('Libellé du bouton 2').fill('Notre site');
+  await expect(barPreview.getByText('Notre site',{exact:true})).toBeVisible();
+
   await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
   await expect(assistant.getByRole('alert')).toContainText('Colle le lien HTTPS');
   await assistant.getByRole('button',{name:'Utiliser l’iris NovaTour'}).click();
@@ -323,6 +354,7 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await chooser.setFiles([{name:'Entrée.jpg',mimeType:'image/jpeg',buffer}]);
   await expect(page.locator('.panorama canvas').first()).toBeVisible();
   const bar=page.getByRole('navigation',{name:'Barre interactive de la visite'});
+  for(const name of ['Carte','Notre site','Panoramas','Appel','Info'])await expect(bar.getByRole('button',{name,exact:true})).toBeVisible();
   await expect(bar.locator('img[src^="data:image/png"]').first()).toBeVisible();
 });
 
