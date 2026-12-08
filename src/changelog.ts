@@ -7,6 +7,10 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-08',items:[
+    'Visite Inaya.B : le son et les langues se règlent directement dans Infos, sans bouton Paramètres séparé.',
+    'Nouvelle icône « localisation » (pin) en 3 états : normal, survol et pressé, aux couleurs de la barre.',
+  ]},
   {date:'2026-12-07',items:[
     'Nouvelle galerie Maison Tiphaine : plateaux de fromages et charcuteries, mise en page haut de gamme.',
     'Point information Inaya.B : pastille verte « Ouvert maintenant » (ou « Fermé actuellement ») dans la carte Horaires.',

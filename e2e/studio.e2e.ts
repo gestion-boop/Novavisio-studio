@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {expect,test,type Page} from '@playwright/test';
 import {DEFAULT_IMMERSIVE_ZOOM,newProject,type StudioProject} from '../src/storage';
 
@@ -660,3 +661,57 @@ test('le fichier HTML NovaVisio affiche le burger G.T Auto à gauche et suit sa 
   await expect(button.locator('circle')).toHaveAttribute('fill','#143c40');
   expect(await menu.evaluate(el=>[el.getBoundingClientRect().left,el.getBoundingClientRect().top])).toEqual([14,14]);
 });
+
+const infoFixture=readFileSync('public/inaya-b-infos-prestige/index.html','utf8').replace('<script src="labels.js"></script>',()=>'<script>'+readFileSync('public/inaya-b-infos-prestige/labels.js','utf8')+'</script>');
+for (const viewport of [{width:1280,height:800},{width:390,height:844}]) {
+test('Inaya : son et langue dans Infos, sans bouton Paramètres séparé ('+viewport.width+' px)',async({page,context})=>{
+  await page.setViewportSize(viewport);
+  await page.goto('/visitor.html');
+  const dataUrl=await panorama(page);
+  const local=new URL('/inaya-b-infos-prestige/',page.url()).origin;
+  const inaya='https://novavisio-studio.vercel.app/inaya-b-infos-prestige/';
+  let url=inaya;
+  const tone=Buffer.alloc(44+32000);
+  tone.write('RIFF',0);tone.writeUInt32LE(tone.length-8,4);tone.write('WAVEfmt ',8);
+  tone.writeUInt32LE(16,16);tone.writeUInt16LE(1,20);tone.writeUInt16LE(1,22);
+  tone.writeUInt32LE(8000,24);tone.writeUInt32LE(16000,28);tone.writeUInt16LE(2,32);tone.writeUInt16LE(16,34);
+  tone.write('data',36);tone.writeUInt32LE(32000,40);
+  for(let i=0;i<16000;i++)tone.writeInt16LE(Math.round(600*Math.sin(i/8)),44+2*i);
+  await context.route(new RegExp('^'+inaya),route=>route.fulfill({
+    contentType:'text/html; charset=utf-8',body:infoFixture.replace('<head>','<head><base href="'+local+'/inaya-b-infos-prestige/">'),
+  }));
+  await context.route('https://www.google.com/maps**',r=>r.abort());
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>{
+    const snapshot:StudioProject={...newProject(),name:'Inaya.B',languages:['fr','en','it'],
+      scenes:[{id:'a',name:'Entrée',dataUrl,hotspots:[],audioEnabled:true,audioLoop:true,audioDataUrl:'data:audio/wav;base64,'+tone.toString('base64')}],
+      bottomBar:[{id:'info',type:'information',title:'Infos',titleTranslations:{en:'Info'},target:'',text:'',url,linkMode:'embed'}]};
+    return route.fulfill({json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'}});
+  });
+  await page.goto('/share.html?t='+shareToken);
+  await page.getByRole('button',{name:'Avec le son',exact:true}).click();
+  const music=page.locator('.nv-audio-layer audio');
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+  await expect(page.locator('.nv-visitor-settings-btn')).toHaveCount(0);
+  await page.getByRole('button',{name:'Infos',exact:true}).click();
+  const panel=page.locator('.nv-inaya-info-controls');
+  const toggle=panel.getByRole('button',{name:'Son',exact:true});
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
+  await toggle.click();
+  await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+  await panel.getByRole('combobox').selectOption('en');
+  await expect(page.locator('.nv-embedded-page iframe')).toHaveAttribute('src',/lang=en/);
+  await expect(page.frameLocator('.nv-embedded-page iframe').getByText('Opening hours',{exact:true})).toBeAttached();
+  await expect(panel.getByRole('combobox').locator('option')).toHaveCount(3);
+  const box=await panel.boundingBox();
+  expect(box&&box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.locator('.tour-dialog header button').click();
+  await expect(page.getByRole('button',{name:'Info',exact:true})).toBeVisible();
+
+  url='https://example.com/other-info/';
+  await page.reload();
+  await expect(page.locator('.nv-visitor-settings-btn')).toBeVisible();
+});
+}
