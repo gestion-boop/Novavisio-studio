@@ -30,7 +30,7 @@ h1{margin-top:clamp(12px,2.2vh,22px);font-family:"Didot","Bodoni MT","Playfair D
 @media(max-width:900px){.gal{grid-template-columns:repeat(2,minmax(0,1fr));max-width:620px}}
 footer{text-align:center;padding:10px 20px 54px;color:var(--muted);font-size:.7rem;letter-spacing:.3em;text-transform:uppercase}
 footer i{font-family:Georgia,serif;text-transform:none;letter-spacing:.04em;margin-right:.3em}
-.lb{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;background:transparent;color:#fff;border:0;padding:52px 10px 12px;overflow:hidden}
+.lb{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;background:#1b110d;isolation:isolate;color:#fff;border:0;padding:52px 10px 12px;overflow:hidden}
 .lb:not([open]){display:none}
 .lb[open]{display:grid;place-items:center}
 .lb::backdrop{background:rgba(18,12,9,.96)}
@@ -41,6 +41,9 @@ html:has(.lb[open]){overflow:hidden}
 .lb button:hover,.lb button:focus-visible{background:rgba(255,255,255,.16);border-color:#fff}
 .lb button:focus-visible{outline:2px solid #e4be84;outline-offset:3px}
 .lb-x{position:absolute;top:4px;left:50%;transform:translateX(-50%)}
+.lb-bg{position:absolute;inset:-70px;z-index:-1;background:#1b110d center/cover no-repeat;filter:blur(44px) saturate(1.3) brightness(.5);pointer-events:none}
+/* Dans la visite, la croix de la fenêtre suffit : on touche le fond ou la photo pour revenir à la galerie. */
+html.emb .lb-x{display:none}
 .lb-controls{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
 .cnt{min-width:70px;text-align:center;color:#fff9ed;font-family:Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.08em;font-size:.88rem}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.p,.logo,h1,.rule,.sub,.addr{opacity:1;transform:none}}
@@ -70,6 +73,7 @@ html:has(.lb[open]){overflow:hidden}
 </div></main>
 <footer><i>Mioza</i> · Visite immersive by NovaVisio</footer>
 <dialog class="lb" id="lb" aria-label="Photos Mioza">
+  <div class="lb-bg" id="lbb" aria-hidden="true"></div>
   <button type="button" class="lb-x" id="lbx" aria-label="Fermer" autofocus>×</button>
   <div class="lb-frame">
     <img id="lbi" alt="">
@@ -82,13 +86,14 @@ html:has(.lb[open]){overflow:hidden}
 </dialog>
 <script>
 {
-  const g=[...document.querySelectorAll('.p')],lb=document.getElementById('lb'),li=document.getElementById('lbi'),lc=document.getElementById('lbc');let k=0;
+  const g=[...document.querySelectorAll('.p')],lb=document.getElementById('lb'),li=document.getElementById('lbi'),lc=document.getElementById('lbc'),lbb=document.getElementById('lbb');let k=0;
+  try{if(window.top!==window.self)document.documentElement.classList.add('emb')}catch(e){document.documentElement.classList.add('emb')}
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('v');io.unobserve(e.target)}}),{threshold:.12});
   g.forEach(f=>io.observe(f));
   let opener=null,sx=null,ignorePhotoClickUntil=0;
   const show=(n,trigger)=>{
     k=(n+g.length)%g.length;
-    const im=g[k].querySelector('img');li.src=im.src;li.alt=im.alt;
+    const im=g[k].querySelector('img');li.src=im.src;li.alt=im.alt;lbb.style.backgroundImage='url("'+im.src+'")';
     lc.textContent=String(k+1).padStart(2,'0')+' / '+String(g.length).padStart(2,'0');
     if(!lb.open){opener=trigger;ignorePhotoClickUntil=0;lb.showModal()}
   };
