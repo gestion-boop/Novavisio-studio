@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {expect,test,type Page} from '@playwright/test';
 import {DEFAULT_IMMERSIVE_ZOOM,newProject,type StudioProject} from '../src/storage';
 
@@ -427,6 +428,9 @@ test('un lien vidéo peut démarrer et mettre en pause la musique jusqu’à la 
   await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
     json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
   }));
+  // Le Chromium de Playwright (CI) ne lit pas le H.264 du montage : on sert un WebM léger à la même adresse.
+  const webm=readFileSync(new URL('./fixtures/tiny.webm',import.meta.url));
+  await context.route('**/au-bureau-montage/au-bureau.mp4',route=>route.fulfill({status:200,body:webm,contentType:'video/webm'}));
   await page.goto('/share.html?t='+shareToken);
   await page.getByRole('button',{name:'Avec le son',exact:true}).click();
   const music=page.locator('.nv-audio-layer audio');
@@ -450,6 +454,9 @@ test('Carte dans la barre : ouvre le menu, conserve ses couleurs propres et resp
   await importPanoramas(page,await panorama(page));
 
   const bar=page.getByRole('navigation',{name:'Barre interactive de la visite'});
+  // Sur téléphone, le bandeau d’accueil recouvre la barre du bas tant qu’on ne l’a pas fermé.
+  const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});
+  if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).click();
   const carte=bar.getByRole('button',{name:'Carte',exact:true});
   const photo=bar.getByRole('button',{name:'Photos',exact:true});
   const getColor=(button:typeof carte)=>button.locator('.visitor-bar-icon svg').evaluate(svg=>getComputedStyle(svg).stroke);
@@ -477,6 +484,10 @@ test('Carte dans la barre : ouvre le menu, conserve ses couleurs propres et resp
   await expect.poll(()=>getColor(carte)).toBe('rgb(74, 195, 254)');
   await page.getByRole('button',{name:'Aperçu',exact:true}).press('Enter');
   await expect(carte).toHaveCSS('border-top-color','rgb(253, 196, 85)');
+  // Sur téléphone, les réglages s’ouvrent en plein écran après le rechargement : on les ferme comme un utilisateur.
+  const closeSettings=page.getByRole('button',{name:'Fermer les réglages',exact:true});
+  if(await closeSettings.isVisible())await closeSettings.click();
+  if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).click();
   await carte.click();
   await expect(page.getByText('Pâtes du jour',{exact:true})).toBeVisible();
 });
