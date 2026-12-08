@@ -701,10 +701,16 @@ test('Inaya : son et langue dans Infos, sans bouton Paramètres séparé ('+view
   await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
   await toggle.click();
   await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
-  await panel.getByRole('combobox').selectOption('en');
+  const close=page.locator('.tour-dialog header button');
+  const closeBox=(await close.boundingBox())!, panelBox=(await panel.boundingBox())!;
+  expect(panelBox.x).toBeGreaterThanOrEqual(closeBox.x+closeBox.width);
+  expect(Math.abs(panelBox.y+panelBox.height/2-closeBox.y-closeBox.height/2)).toBeLessThan(12);
+  await expect(panel.getByRole('button',{name:'Français',exact:true})).toHaveAttribute('aria-pressed','true');
+  await panel.getByRole('button',{name:'English',exact:true}).click();
+  await expect(panel.getByRole('button',{name:'English',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.nv-embedded-page iframe')).toHaveAttribute('src',/lang=en/);
   await expect(page.frameLocator('.nv-embedded-page iframe').getByText('Opening hours',{exact:true})).toBeAttached();
-  await expect(panel.getByRole('combobox').locator('option')).toHaveCount(3);
+  await expect(panel.locator('.nv-inaya-info-flags button')).toHaveCount(3);
   const box=await panel.boundingBox();
   expect(box&&box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.locator('.tour-dialog header button').click();

@@ -1,8 +1,13 @@
-.nv-inaya-info-controls{display:flex;justify-content:center;align-items:center;gap:8px 10px;flex-wrap:wrap;flex:0 0 auto;padding:7px 12px;border-top:1px solid #704238;border-bottom:1px solid #704238;background:#3a1d14;color:#f7ecd9;font:600 14px/1.2 system-ui,sans-serif}
-.nv-inaya-info-controls .nv-inaya-info-sound,.nv-inaya-info-language{display:inline-flex;align-items:center;justify-content:center;min-height:44px;gap:8px;max-width:100%;padding:0 12px;border:1px solid #bb9567;border-radius:22px;background:#572d21;color:#f7ecd9;font:inherit}
-.nv-inaya-info-controls .nv-inaya-info-sound{position:static;inset:auto;translate:none;transform:none;width:auto;height:auto;cursor:pointer}
-.nv-inaya-info-controls .nv-inaya-info-sound[aria-pressed=true]{background:#e7cf9f;color:#301911}
-.nv-inaya-info-language{padding-right:7px}
-.nv-inaya-info-language select{min-height:42px;width:auto;max-width:100%;border:0;border-radius:12px;padding:0 6px;background:#572d21;color:#f7ecd9;font:inherit;cursor:pointer}
-.nv-inaya-info-controls :is(button,select):focus-visible{outline:2px solid #fff3da;outline-offset:2px}
-@media(max-width:440px){.nv-inaya-info-controls{gap:6px;padding:6px}.nv-inaya-info-controls .nv-inaya-info-sound,.nv-inaya-info-language{gap:5px;padding-inline:8px;font-size:13px}.nv-inaya-info-language>span{display:none}}
+:is(.tour-dialog,.embed-shell):has(>.nv-inaya-info-controls){position:relative}
+.nv-inaya-info-controls{position:absolute;z-index:25;inset-block-start:5px;inset-inline-end:4px;display:flex;align-items:center;justify-content:flex-end;max-inline-size:calc(50% - 28px);color:#f7ecd9}
+.nv-inaya-info-flags{display:flex;align-items:center;min-inline-size:0;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.nv-inaya-info-flags::-webkit-scrollbar{display:none}
+.nv-inaya-info-controls :is(.nv-inaya-info-sound,.nv-inaya-info-flag-button){display:grid;place-items:center;flex:0 0 44px;min-inline-size:44px;min-block-size:44px;padding:0;border:0;border-radius:10px;background:transparent;color:inherit;box-shadow:none;cursor:pointer;scroll-snap-align:start}
+.nv-inaya-control-glyph{display:grid;place-items:center;inline-size:26px;block-size:24px;border:1px solid transparent;border-radius:6px;transition:background .16s,border-color .16s;background:#44271f}
+.nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#e7cf9f;background:#6c3e2f}
+.nv-inaya-info-controls button:hover .nv-inaya-control-glyph{background:#734b3b}
+.nv-inaya-info-sound[aria-pressed=false] svg{color:#e9bcac}
+.nv-inaya-info-controls button:focus-visible{outline:2px solid #fff3da;outline-offset:-3px}
+.nv-inaya-flag{inline-size:20px;block-size:13px;border-radius:2px}
+.nv-inaya-flag-emoji{font-size:15px;line-height:1}
+@media(prefers-reduced-motion:reduce){.nv-inaya-control-glyph{transition:none}}

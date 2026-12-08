@@ -8,7 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-08',items:[
-    'Visite Inaya.B : le son et les langues se règlent directement dans Infos, sans bouton Paramètres séparé.',
+    'Visite Inaya.B : haut-parleur et drapeaux en haut à droite d’Info, sans bouton Paramètres séparé.',
     'Nouvelle icône « localisation » (pin) en 3 états : normal, survol et pressé, aux couleurs de la barre.',
   ]},
   {date:'2026-12-07',items:[
