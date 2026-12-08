@@ -1,4 +1,4 @@
-import {InayaInfoSettings,inayaInfoBarItem,isInayaInfoUrl,inayaInfoLanguage} from './InayaInfoSettings';
+import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
 import {LinkPlaybackSettings} from './LinkPlaybackSettings';
 import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
@@ -2984,7 +2984,7 @@ function App(){
   }
   const activeLanguages:StudioLanguage[]=project.languages??STUDIO_LANGUAGES.map(lang=>lang.code);
   const visitorLang=effectiveLang(visitorPrefs,activeLanguages);
-  const infoSettingsAvailable=preview&&!autoNavigation&&project.bottomBar.some(inayaInfoBarItem);
+  const infoSettingsAvailable=preview&&!autoNavigation&&project.bottomBar.some(infoSettingsBarItem);
   const [windowDemo,setWindowDemo]=useState(false);
   useEffect(()=>{applyCloseColor(project.closeIconId?undefined:project.closeButtonColor,project.closeButtonInk);},[project.closeButtonColor,project.closeButtonInk,project.closeIconId]);
   useEffect(()=>{document.documentElement.toggleAttribute('data-no-frame-halo',!!project.hideFrameHalo);return ()=>document.documentElement.removeAttribute('data-no-frame-halo');},[project.hideFrameHalo]);
@@ -5289,8 +5289,8 @@ function App(){
                   <button type="button" onClick={()=>setFrame(null)} aria-label="Fermer le contenu intégré"><XMark/></button>
                 </div>
               </div>
-              {preview&&isInayaInfoUrl(frame.url)&&<InayaInfoSettings language={visitorLang} active={activeLanguages} sound={visitorPrefs.sound}/>}
-              <EmbeddedPage url={inayaInfoLanguage(frame.url,visitorLang)} title={frame.title} playback={frame} onSound={setEmbedSound}/>
+              {preview&&infoSettingsTheme(frame.url)&&<InfoSettings theme={infoSettingsTheme(frame.url)!} language={visitorLang} active={activeLanguages} sound={visitorPrefs.sound}/>}
+              <EmbeddedPage url={infoSettingsPage(frame.url,visitorLang)} title={frame.title} playback={frame} onSound={setEmbedSound}/>
             </section>
           </div>}
           {windowDemo && <div className="overlay info-in-view" onClick={()=>setWindowDemo(false)}><div className="modal" onClick={e=>e.stopPropagation()}><h2>Test de l’animation</h2><p>Cette fenêtre s’ouvre avec le style et la durée choisis.</p><button className="primary" onClick={()=>setWindowDemo(false)}>Fermer</button></div></div>}
