@@ -6,65 +6,69 @@
 <meta name="robots" content="noindex">
 <title>GT Auto Service – Recyclage</title>
 <style>
-:root{--red:#B43846;--ink:#212725;--cream:#f4efe6;--green:#7fd1a0}
-*{box-sizing:border-box;margin:0;padding:0;min-width:0}
-html,body{min-height:100%;background:var(--ink)}
-body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--cream);display:grid;place-items:center;min-height:100vh;min-height:100dvh;overflow-x:clip;position:relative}
-.bg{position:fixed;inset:0;background:radial-gradient(60% 50% at 50% 38%,rgba(127,209,160,.16),transparent 70%),radial-gradient(45% 40% at 85% 8%,rgba(180,56,70,.28),transparent 70%),var(--ink)}
-.panel{position:relative;width:min(900px,100%);padding:clamp(28px,5vw,60px) clamp(20px,5vw,56px);text-align:center;display:flex;flex-direction:column;align-items:center}
-.logo{height:clamp(54px,8vmin,74px);width:auto;background:#fff;border-radius:12px;padding:6px 10px;margin-bottom:clamp(18px,3vmin,30px)}
-.cycle{width:clamp(120px,24vmin,200px);height:auto;color:var(--green);animation:spin 18s linear infinite;filter:drop-shadow(0 0 22px rgba(127,209,160,.35))}
-@keyframes spin{to{transform:rotate(360deg)}}
-.kicker{margin-top:clamp(18px,3vmin,28px);color:#f3b7bf;font-weight:700;letter-spacing:.22em;text-transform:uppercase;font-size:clamp(.72rem,1.6vmin,.9rem)}
-h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(2rem,6.4vmin,4rem);line-height:1.1;margin:10px 0 0;text-wrap:balance}
-h1 em{font-style:normal;color:var(--green)}
-.phrase{margin-top:clamp(14px,2.6vmin,24px);font-size:clamp(1.05rem,2.6vmin,1.5rem);line-height:1.5;color:#d8ded9;max-width:36em;text-wrap:balance}
-.chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:clamp(20px,4vmin,36px)}
-.chips span{padding:10px 20px;border-radius:99px;border:1.5px solid rgba(127,209,160,.55);background:rgba(127,209,160,.1);font-weight:700;font-size:clamp(.9rem,2vmin,1.1rem);letter-spacing:.04em;opacity:0;animation:pop .6s forwards}
-.chips span:nth-child(1){animation-delay:.5s}.chips span:nth-child(2){animation-delay:.85s}.chips span:nth-child(3){animation-delay:1.2s}
-@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.9)}to{opacity:1;transform:none}}
-@media(max-height:760px){.cycle{width:clamp(78px,17vmin,132px)}}
-.sig{margin-top:clamp(20px,4vmin,34px);color:#9aa5a0;font-size:.9rem;letter-spacing:.06em}
-@media(prefers-reduced-motion:reduce){.cycle{animation:none}.chips span{animation:none;opacity:1}}
-
-/* Compact presentation for the embedded recycling panel. */
-.panel:has(.waste){width:min(1020px,100%);padding:clamp(22px,4vmin,44px) clamp(14px,4vw,48px)}
-.logo{height:clamp(40px,6vmin,56px);margin-bottom:10px}
-.cycle{width:clamp(52px,10vmin,94px)}
-.kicker{margin-top:11px}
-h1{font-size:clamp(1.65rem,5.5vmin,3.55rem);margin-top:6px}
-.phrase{font-size:clamp(.94rem,2.1vmin,1.14rem);margin-top:10px;line-height:1.42}
-.chips{gap:7px;margin-top:12px}
-.chips span{font-size:clamp(.77rem,1.65vmin,.93rem);padding:6px 12px;letter-spacing:0}
-.waste{width:min(100%,52rem);margin-top:clamp(16px,3vmin,26px);padding:clamp(10px,2.4vmin,22px);border:1px solid #456357;border-radius:22px;background:linear-gradient(145deg,rgba(86,148,116,.15),rgba(22,33,28,.76));box-shadow:0 12px 34px rgba(0,0,0,.18)}
-.waste h2{display:flex;align-items:center;gap:10px;color:#b1ebc7;font-size:clamp(.95rem,2.25vmin,1.24rem);margin:0 0 11px;text-align:left}
-.waste h2::before{content:"";height:8px;width:8px;flex:0 0 8px;border-radius:50%;background:#7fd1a0;box-shadow:0 0 0 4px rgba(127,209,160,.12)}
-.waste-list{list-style:none;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
-.waste-list li{position:relative;grid-column:span 3;display:grid;align-items:end;isolation:isolate;overflow:hidden;min-height:clamp(72px,13dvh,132px);padding:10px 11px;text-align:left;font-size:clamp(.83rem,1.8vmin,1.05rem);font-weight:700;line-height:1.16;color:#fff;background:#22342c;border:1px solid #536e60;border-radius:12px;transition:border-color .18s}
+:root{--accent:#de0e32;--rim:#7a081c;--dark:#171c1a;--ink:#232826;--muted:#595f5c;--line:#d4d4d3;--bg:#f6f5f3;--paper:#fff}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif}
+body{margin:0}
+.panel{max-width:1120px;margin:auto;padding:clamp(12px,3vw,34px)}
+.hero{display:grid;grid-template-columns:1fr auto;align-items:center;gap:20px;position:relative;overflow:hidden;padding:clamp(18px,4vw,36px);background:radial-gradient(ellipse at 91% 10%,#57212a 0,transparent 58%),linear-gradient(140deg,#2c3331,var(--dark) 57%);color:#f9fbfa;border-radius:20px;border:1px solid #40242a;box-shadow:0 12px 28px #171c1a18}
+.hero::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--accent)}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{inline-size:112px;block-size:40px;object-fit:contain;background:#fff;border-radius:7px;padding:4px 8px}
+.kicker{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:#ffb1be}
+h1{font-size:clamp(1.65rem,4vw,3rem);line-height:1.04;letter-spacing:-.045em;margin:12px 0 8px;text-wrap:balance}
+h1 em{color:#ffb1be;font-style:normal}
+.phrase{max-width:62ch;margin:0;color:#e1e4e0;font-size:clamp(.88rem,1.8vw,1.04rem);line-height:1.48}
+.cycle{width:clamp(60px,12vw,122px);height:auto;transform:none;filter:drop-shadow(0 8px 18px #11070765)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chips span{border:1px solid #ffffff37;background:#ffffff0b;border-radius:50px;padding:4px 9px;color:#f9fbfa;font-size:.73rem;font-weight:650}
+.waste{margin-top:16px;padding:clamp(12px,2.4vw,24px);background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.waste h2{display:flex;align-items:center;gap:9px;margin:0 0 12px;color:var(--ink);font-size:clamp(1rem,2.4vw,1.25rem);line-height:1.25}
+.waste h2::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--accent)}
+.waste-list{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:9px}
+.waste-list li{grid-column:span 3;display:grid;grid-template-rows:clamp(62px,13dvh,125px) 1fr;border:1px solid #dfdedb;border-radius:11px;overflow:hidden;min-width:0;background:#f8f7f5;transition:border-color .2s,box-shadow .2s}
 .waste-list li:nth-child(-n+3){grid-column:span 4}
-.waste-list li::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 24%,rgba(12,21,17,.47) 57%,rgba(12,21,17,.96) 100%)}
-.waste-photo{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .28s ease}
-.waste-text{overflow-wrap:anywhere;text-shadow:0 1px 5px #000}
-.waste-caption{margin-top:8px;text-align:left;font-size:.72rem;color:#c0d0c6}
-@media(hover:hover){.waste-list li:hover{border-color:#82cda0}.waste-list li:hover .waste-photo{transform:scale(1.05)}}
-.sig{margin-top:12px}
-@media(max-width:600px){.waste-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.waste-list li,.waste-list li:nth-child(-n+3){grid-column:span 1}.waste-list li:last-child{grid-column:1/-1}.waste-list li{min-height:clamp(69px,11dvh,99px);padding:8px}}
-@media(max-height:520px){.cycle{display:none}.panel:has(.waste){padding-block:12px}.waste{margin-top:12px}.waste-list li{min-height:64px}}
-@media(prefers-reduced-motion:reduce){.waste-list li,.waste-photo{transition:none}.waste-list li:hover .waste-photo{transform:none}}
+.waste-photo{width:100%;height:100%;object-fit:cover;display:block}
+.waste-text{display:flex;align-items:center;font-size:.86rem;font-weight:700;line-height:1.2;padding:8px 10px;overflow-wrap:anywhere}
+.waste-caption,.sig{font-size:.72rem;color:var(--muted);margin:9px 0 0}
+.sig{text-align:center}
+@media(hover:hover){.waste-list li:hover{border-color:var(--accent);box-shadow:0 0 0 1px #de0e3220}}
+@media(max-width:600px){
+  .hero{gap:7px 10px;padding:13px;border-radius:15px}
+  .brand{gap:6px}
+  .logo{width:84px;height:31px}
+  .kicker{font-size:.61rem}
+  .hero-copy{display:contents}
+  .brand{grid-column:1;grid-row:1}
+  h1{grid-column:1/-1;grid-row:2;margin:3px 0}
+  .phrase{grid-column:1/-1;grid-row:3}
+  .chips{grid-column:1/-1;grid-row:4;margin-top:0}
+  .cycle{width:42px;grid-column:2;grid-row:1}
+  .waste{margin-top:10px;border-radius:14px}
+  .waste-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .waste-list li,.waste-list li:nth-child(-n+3){grid-column:span 1;grid-template-rows:clamp(42px,8.5dvh,75px) 1fr}
+  .waste-text{font-size:.78rem;padding:6px 7px}
+}
+@media(max-height:650px) and (min-width:601px){
+  .panel{padding-block:12px}.hero{padding-block:14px}.waste{margin-top:10px;padding-block:12px}.waste-list li{grid-template-rows:clamp(40px,11dvh,70px) 1fr}
+}
+@media(prefers-reduced-motion:reduce){.waste-list li{transition:none}}
 </style>
 </head>
 <body>
-<div class="bg"></div>
 <main class="panel">
-  <img class="logo" src="assets/img/logo.png" alt="GT Auto Service">
-  <svg class="cycle" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <g id="a"><path d="M57.1 16.7A34 34 0 0 1 81.5 62.7"/><path d="M77.4 72.9L73.2 59.4L89.9 66.1Z" fill="currentColor" stroke-width="2"/></g>
-    <use href="#a" transform="rotate(120 50 50)"/><use href="#a" transform="rotate(240 50 50)"/>
-  </svg>
-  <div class="kicker" data-i="k"></div>
-  <h1 data-ih="t"></h1>
-  <p class="phrase" data-i="p"></p>
-  <div class="chips"><span data-i="c1"></span><span data-i="c2"></span><span data-i="c3"></span></div>
+  <header class="hero">
+    <div class="hero-copy">
+      <div class="brand">
+        <img class="logo" src="assets/img/logo.png" alt="GT Auto Service" width="112" height="40">
+        <span class="kicker" data-i="k">Notre engagement</span>
+      </div>
+      <h1 data-ih="t">Le recyclage est dans notre <em>ADN</em></h1>
+      <p class="phrase" data-i="p">Chez GT Auto Service, chaque pièce mérite une seconde vie.</p>
+      <div class="chips"><span data-i="c1">Réparer</span><span data-i="c2">Réutiliser</span><span data-i="c3">Recycler</span></div>
+    </div>
+    <img class="cycle" src="assets/recyclage-normal.svg" alt="" width="120" height="120">
+  </header>
   <section class="waste" aria-labelledby="waste-title">
     <h2 id="waste-title" data-i="w0">Déchets pris en charge</h2>
     <ul class="waste-list" role="list">

@@ -37,3 +37,9 @@
 .nv-gaia-info-controls .nv-inaya-control-glyph{background:#3b0a0d}
 .nv-gaia-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#f0d9a8;background:#7a1f26}
 .nv-gaia-info-controls button:hover .nv-inaya-control-glyph{background:#6a1a21}
+
+/* GT Auto: mêmes couleurs que les boutons de sa visite. */
+.nv-gt-info-controls{color:#f9fbfa}
+.nv-gt-info-controls .nv-inaya-control-glyph{background:#171c1a}
+.nv-gt-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph,
+.nv-gt-info-controls button:hover .nv-inaya-control-glyph{background:#45141e;border-color:#de0e32}
