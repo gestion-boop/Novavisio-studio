@@ -1,3 +1,4 @@
+import {InayaInfoSettings,inayaInfoBarItem,isInayaInfoUrl,inayaInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
 import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
 import {ImmersiveZoom} from './immersiveZoom';
@@ -431,6 +432,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
   const nightSource=project.scenes.find(sc=>sc.id===current.nightSourceSceneId);
   const nightTexture=current.nightDataUrl??nightSource?.dataUrl;
   const nightActive=nightSceneId===current.id&&!!nightTexture;
+  const infoSettingsAvailable=project.bottomBar?.some(inayaInfoBarItem);
   const panoNightTexture=panoScene?.nightDataUrl??project.scenes.find(sc=>sc.id===panoScene?.nightSourceSceneId)?.dataUrl;
   const move=(id:string,via?:Hotspot)=>{if(project.scenes.some(s=>s.id===id)){onNeedScene?.(id);
     setArrival(via&&via.arrivalYaw!==undefined&&arrowImposesArrival(via,project.scenes.find(s=>s.id===id))?{sceneId:id,yaw:via.arrivalYaw,pitch:via.arrivalPitch??0,zoom:panoramaArrivalZoom(via)}:null);
@@ -520,15 +522,15 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
     </div>}
 
     {vrError&&<div className="tour-vr-error" role="alert" onClick={()=>setVrError('')}>{vrError}</div>}
-    {project.bottomBar?.length>0&&!nightActive&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} style={project.iconPaletteSource==='project'?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label="Navigation de la visite">
-      {project.bottomBar.map(item=>{
+    {project.bottomBar?.length>0&&(!nightActive||infoSettingsAvailable)&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} style={project.iconPaletteSource==='project'?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label="Navigation de la visite">
+      {project.bottomBar.filter(item=>!nightActive||inayaInfoBarItem(item)).map(item=>{
         const icon=barUsesIconImage(theme,item)&&project.icons?.find(i=>i.id===item.iconId);
         return <button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px',...barButtonColorVars(item.buttonColors)} as CSSProperties} className={'tour-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png':'')} key={item.id} onClick={()=>act(item)} aria-label={visitLabel(item.title,item.titleTranslations,lang)} title={visitLabel(item.title,item.titleTranslations,lang)}>
           <span className="tour-bar-icon">{icon?<IconStateVisual icons={project.icons??[]} normal={item.iconId} hover={item.hoverIconId} pressed={item.pressedIconId} size={barIconSize(item)} zoom={(item.iconZoom??100)/100} trim={project.barIconTrim!==false}/>:<Symbol name={item.builtinIcon??'info'}/>}</span>
         </button>;
       })}
     </nav>}
-    {!showIntro&&firstPanoramaReady&&<div className="nv-visitor-settings" style={topLeftSettings?topLeftSettingsStyle:undefined}>
+    {!showIntro&&firstPanoramaReady&&!infoSettingsAvailable&&<div className="nv-visitor-settings" style={topLeftSettings?topLeftSettingsStyle:undefined}>
       <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
         {editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
       </button>
@@ -546,7 +548,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
     {modal&&<div className="tour-overlay" {...(modal.url?{}:overlayClose(()=>setModal(null)))}>{/* page intégrée (galerie, info…) : on ne la quitte qu'avec la croix du haut, pas en touchant le côté */}
       <section className={'tour-dialog'+(modal.full?' is-full':'')} onClick={e=>e.stopPropagation()} aria-label={modal.title}>
         <header><h2>{modal.title}</h2><button type="button" aria-label={ui('close',lang)} onClick={()=>setModal(null)}><X/></button></header>
-        {modal.url?<EmbeddedPage url={withVisitorLang(modal.url)} title={modal.title} playback={modal} onSound={setEmbedSound}/>:<p className="tour-dialog-text" style={{fontFamily:informationFont(modal.fontFamily)+', Arial, sans-serif'}}>{modal.text||ui('noInfo',lang)}</p>}
+        {isInayaInfoUrl(modal.url)&&<InayaInfoSettings language={lang} active={activeLanguages} sound={prefs.sound}/>}
+        {modal.url?<EmbeddedPage url={inayaInfoLanguage(withVisitorLang(modal.url),lang)} title={modal.title} playback={modal} onSound={setEmbedSound}/>:<p className="tour-dialog-text" style={{fontFamily:informationFont(modal.fontFamily)+', Arial, sans-serif'}}>{modal.text||ui('noInfo',lang)}</p>}
 
       </section>
     </div>}

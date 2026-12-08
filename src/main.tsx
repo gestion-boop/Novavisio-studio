@@ -1,3 +1,4 @@
+import {InayaInfoSettings,inayaInfoBarItem,isInayaInfoUrl,inayaInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
 import {LinkPlaybackSettings} from './LinkPlaybackSettings';
 import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
@@ -2983,6 +2984,7 @@ function App(){
   }
   const activeLanguages:StudioLanguage[]=project.languages??STUDIO_LANGUAGES.map(lang=>lang.code);
   const visitorLang=effectiveLang(visitorPrefs,activeLanguages);
+  const infoSettingsAvailable=preview&&!autoNavigation&&project.bottomBar.some(inayaInfoBarItem);
   const [windowDemo,setWindowDemo]=useState(false);
   useEffect(()=>{applyCloseColor(project.closeIconId?undefined:project.closeButtonColor,project.closeButtonInk);},[project.closeButtonColor,project.closeButtonInk,project.closeIconId]);
   useEffect(()=>{document.documentElement.toggleAttribute('data-no-frame-halo',!!project.hideFrameHalo);return ()=>document.documentElement.removeAttribute('data-no-frame-halo');},[project.hideFrameHalo]);
@@ -5242,7 +5244,7 @@ function App(){
             <iframe title="Introduction de la visite" src={project.introUrl} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="strict-origin-when-cross-origin"/>
           </div>}
           {videoZoom && <VideoPopup canDownload hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
-          {active&&!introVisible&&<div className="nv-visitor-settings" style={settingsAtTopLeft(project)?topLeftSettingsStyle:undefined}>
+          {active&&!introVisible&&!infoSettingsAvailable&&<div className="nv-visitor-settings" style={settingsAtTopLeft(project)?topLeftSettingsStyle:undefined}>
             <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
             {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',visitorLang)}>
               <h2 className="nv-vs-heading">{ui('settings',visitorLang)}</h2>
@@ -5287,7 +5289,8 @@ function App(){
                   <button type="button" onClick={()=>setFrame(null)} aria-label="Fermer le contenu intégré"><XMark/></button>
                 </div>
               </div>
-              <EmbeddedPage url={frame.url} title={frame.title} playback={frame} onSound={setEmbedSound}/>
+              {preview&&isInayaInfoUrl(frame.url)&&<InayaInfoSettings language={visitorLang} active={activeLanguages} sound={visitorPrefs.sound}/>}
+              <EmbeddedPage url={inayaInfoLanguage(frame.url,visitorLang)} title={frame.title} playback={frame} onSound={setEmbedSound}/>
             </section>
           </div>}
           {windowDemo && <div className="overlay info-in-view" onClick={()=>setWindowDemo(false)}><div className="modal" onClick={e=>e.stopPropagation()}><h2>Test de l’animation</h2><p>Cette fenêtre s’ouvre avec le style et la durée choisis.</p><button className="primary" onClick={()=>setWindowDemo(false)}>Fermer</button></div></div>}

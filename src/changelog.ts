@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-08',items:[
+    'Visite Inaya.B : haut-parleur et drapeaux en haut à droite d’Info, sans bouton Paramètres séparé.',
     'Assistant NovaStudio AI sur téléphone : la barre des étapes défile maintenant sur elle-même, sans décaler tout le panneau.',
     'Nouvelle icône « localisation » (pin) en 3 états : normal, survol et pressé, aux couleurs de la barre.',
   ]},
