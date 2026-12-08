@@ -922,3 +922,45 @@ for(const viewport of [{width:1280,height:800},{width:375,height:740}]){
     }
   });
 }
+
+test('GT Auto : les vignettes Espaces changent de langue dans Aperçu ordinateur',async({page,context})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/visitor.html');
+  const img=await panorama(page);
+  const project:StudioProject={...newProject(),preparationComplete:true,name:'Garage GT Auto Service Narbonne',languages:['fr','en','es','de'],scenes:[
+    {id:'street',name:'Rue',dataUrl:img,hotspots:[]},
+    {id:'outside',name:'Extérieur',dataUrl:img,hotspots:[],nameTranslations:{en:'Outside parking'}},
+    {id:'recycle',name:'Coin recyclage',dataUrl:img,hotspots:[]},
+  ],bottomBar:[
+    {id:'info',type:'information',title:'Informations',text:'',target:'',url:'https://novavisio-studio.vercel.app/gt-auto-service-info/'},
+    {id:'spaces',type:'gallery',title:'Espaces',text:'',target:'',url:''},
+  ]};
+  await page.evaluate(async p=>await new Promise<void>((resolve,reject)=>{
+    const req=indexedDB.open('novavisio-studio-v1',1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('projects'))req.result.createObjectStore('projects');};
+    req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+      const db=req.result,tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(p,'current');
+      tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);
+    };
+  }),project);
+  await page.goto('/');
+  await expect(page.locator('.panorama canvas').first()).toBeVisible();
+  const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});
+  if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).click();
+  await page.getByRole('button',{name:'Aperçu',exact:true}).click();
+  const bar=page.locator('.visitor-bottom-bar');
+  for(const [lang,names] of [
+    ['en',['Street','Outside parking','Recycling area']],
+    ['es',['Calle','Exterior','Zona de reciclaje']],
+    ['de',['Straße','Außenbereich','Recyclingbereich']],
+    ['fr',['Rue','Extérieur','Coin recyclage']],
+  ] as const){
+    await bar.getByRole('button',{name:'Informations',exact:true}).click();
+    await page.locator('.nv-gt-info-controls button[lang="'+lang+'"]').click();
+    await page.getByRole('button',{name:'Fermer le contenu intégré',exact:true}).click();
+    await bar.getByRole('button',{name:'Espaces',exact:true}).click();
+    await expect(page.locator('.nv-gallery-card strong')).toHaveText([...names]);
+    await page.locator('.nv-gallery-close').click();
+  }
+});
