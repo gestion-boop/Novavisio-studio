@@ -4,24 +4,32 @@ import {ui} from './i18n';
 import {setLang,setSound,type SoundChoice} from './visitorPrefs';
 import './inayaInfoSettings.css';
 
-export function isInayaInfoUrl(raw?:string):boolean{
-  if(!raw)return false;
+const studioHost='novavisio-studio.vercel.app';
+const bureauHost='aubureaunarbonnepointinfo.vercel.app';
+export function infoSettingsTheme(raw?:string):'inaya'|'bureau'|undefined{
+  if(!raw)return;
   try{
     const url=new URL(raw);
-    return url.origin==='https://novavisio-studio.vercel.app'
-      && /^\/inaya-b-infos-prestige(?:\/index\.html|\/)?$/.test(url.pathname);
-  }catch{return false;}
+    if(url.origin==='https://'+studioHost&&/^\/inaya-b-infos-prestige(?:\/index\.html|\/)?$/.test(url.pathname))return 'inaya';
+    if(url.origin==='https://'+bureauHost&&/^\/(?:index\.html)?$/.test(url.pathname))return 'bureau';
+  }catch{return;}
 }
-export function inayaInfoBarItem(b:BottomBarItem):boolean{
-  return (b.type==='information'||b.type==='lien')&&b.linkMode!=='tab'&&isInayaInfoUrl(b.url);
+export function infoSettingsBarItem(b:BottomBarItem):boolean{
+  return (b.type==='information'||b.type==='lien')&&b.linkMode!=='tab'&&!!infoSettingsTheme(b.url);
 }
-export function inayaInfoLanguage(url:string,lang:StudioLanguage):string{
-  if(!isInayaInfoUrl(url))return url;
+export function infoSettingsPage(url:string,lang:StudioLanguage):string{
+  const theme=infoSettingsTheme(url);
+  if(!theme)return url;
   const u=new URL(url);
-  // A protected preview must show its own translated Info page, not the live one.
-  if(typeof location!=='undefined'&&/^novavisio-studio-[a-z0-9-]+-crm-novasphere\.vercel\.app$/.test(location.hostname)){
-    u.hostname=location.hostname;
+  const localPreview=typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname);
+  const preview=typeof location!=='undefined'&&/^novavisio-studio-[a-z0-9-]+-crm-novasphere\.vercel\.app$/.test(location.hostname);
+  if(theme==='bureau'){
+    const localized=new URL('/au-bureau-infos/',localPreview||preview?location.origin:'https://'+studioHost);
+    localized.search=u.search;
+    localized.searchParams.set('lang',lang);
+    return localized.href;
   }
+  if(preview)u.hostname=location.hostname;
   u.searchParams.set('lang',lang);
   return u.href;
 }
@@ -37,11 +45,11 @@ function LanguageFlag({code,fallback}:{code:StudioLanguage;fallback:string}){
   return <span className="nv-inaya-flag-emoji" aria-hidden="true">{fallback}</span>;
 }
 
-export function InayaInfoSettings({language,active,sound}:{
-  language:StudioLanguage;active:readonly StudioLanguage[];sound:SoundChoice;
+export function InfoSettings({language,active,sound,theme}:{
+  language:StudioLanguage;active:readonly StudioLanguage[];sound:SoundChoice;theme:'inaya'|'bureau';
 }){
   const on=sound==='on', SoundIcon=on?Volume2:VolumeX;
-  return <div className="nv-inaya-info-controls" role="group" aria-label={ui('settings',language)}>
+  return <div className={'nv-inaya-info-controls'+(theme==='bureau'?' nv-bureau-info-controls':'')} role="group" aria-label={ui('settings',language)}>
     <button type="button" className="nv-inaya-info-sound nv-no-fx" aria-label={ui('sound',language)} aria-pressed={on}
       title={ui('sound',language)+' · '+ui(on?'soundOn':'soundOff',language)}
       onClick={()=>setSound(on?'off':'on')}>

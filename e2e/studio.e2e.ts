@@ -721,3 +721,53 @@ test('Inaya : son et langue dans Infos, sans bouton Paramètres séparé ('+view
   await expect(page.locator('.nv-visitor-settings-btn')).toBeVisible();
 });
 }
+
+for (const viewport of [{width:1280,height:800},{width:375,height:812}]) {
+  test('Au Bureau : son et six langues dans Informations ('+viewport.width+' px)',async({page,context})=>{
+    await page.setViewportSize(viewport);
+    await page.goto('/visitor.html');
+    const dataUrl=await panorama(page);
+    const tone=Buffer.alloc(44+32000);
+    tone.write('RIFF',0);tone.writeUInt32LE(tone.length-8,4);tone.write('WAVEfmt ',8);
+    tone.writeUInt32LE(16,16);tone.writeUInt16LE(1,20);tone.writeUInt16LE(1,22);
+    tone.writeUInt32LE(8000,24);tone.writeUInt32LE(16000,28);tone.writeUInt16LE(2,32);tone.writeUInt16LE(16,34);
+    tone.write('data',36);tone.writeUInt32LE(32000,40);
+    for(let i=0;i<16000;i++)tone.writeInt16LE(Math.round(600*Math.sin(i/8)),44+2*i);
+    await context.route('https://aubureaunarbonnepointinfo.vercel.app/assets/**',r=>r.abort());
+    await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>{
+      const snapshot:StudioProject={...newProject(),name:'Au Bureau Narbonne',languages:['fr','en','es','de','nl','it'],
+        scenes:[{id:'a',name:'Entrée',dataUrl,hotspots:[],audioEnabled:true,audioLoop:true,audioDataUrl:'data:audio/wav;base64,'+tone.toString('base64')}],
+        bottomBar:[{id:'info',type:'lien',title:'Informations',target:'',text:'',url:'https://aubureaunarbonnepointinfo.vercel.app/'}]};
+      return route.fulfill({json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'}});
+    });
+    await page.goto('/share.html?t='+shareToken);
+    await page.getByRole('button',{name:'Avec le son',exact:true}).click();
+    const music=page.locator('.nv-audio-layer audio');
+    await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+    await expect(page.locator('.nv-visitor-settings-btn')).toHaveCount(0);
+    await page.getByRole('button',{name:'Informations',exact:true}).click();
+    const panel=page.locator('.nv-bureau-info-controls');
+    const speaker=panel.getByRole('button',{name:'Son',exact:true});
+    const close=page.locator('.tour-dialog header button');
+    await expect(speaker).toBeVisible();
+    const [speakerBox,closeBox]=await Promise.all([speaker.boundingBox(),close.boundingBox()]);
+    expect(speakerBox!.x).toBeGreaterThan(closeBox!.x+closeBox!.width);
+    await speaker.click();
+    await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
+    await speaker.click();
+    await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+    const flags=panel.locator('.nv-inaya-info-flags button');
+    await expect(flags).toHaveCount(6);
+    expect(await flags.last().evaluate(el=>el.getBoundingClientRect().right<=el.parentElement!.getBoundingClientRect().right+1)).toBe(true);
+    const frame=page.frameLocator('.nv-embedded-page iframe');
+    for (const [code,hours] of [['fr','Horaires'],['en','Opening hours'],['es','Horario'],['de','Öffnungszeiten'],['nl','Openingstijden'],['it','Orari']]) {
+      const flag=panel.locator('button[lang="'+code+'"]');
+      await flag.click();
+      await expect(flag).toHaveAttribute('aria-pressed','true');
+      await expect(frame.locator('[data-i18n="hours"]')).toHaveText(hours);
+      await expect(frame.locator('.d')).toHaveCount(7);
+    }
+    await close.click();
+    await expect(panel).toHaveCount(0);
+  });
+}
