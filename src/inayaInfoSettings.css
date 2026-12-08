@@ -25,3 +25,9 @@
 @media(max-width:730px){
   .nv-bureau-info-controls .nv-inaya-info-sound{position:absolute;inset-block-end:calc(100% + 1px);inset-inline-end:0}
 }
+
+/* Mioza : mêmes six langues visibles qu'Au Bureau, aux couleurs brique du restaurant. */
+.nv-mioza-info-controls{color:#fbf3ec}
+.nv-mioza-info-controls .nv-inaya-control-glyph{background:#5e2519}
+.nv-mioza-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#f3d6c4;background:#9c3a28}
+.nv-mioza-info-controls button:hover .nv-inaya-control-glyph{background:#b2452f}

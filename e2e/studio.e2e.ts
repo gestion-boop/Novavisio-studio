@@ -408,6 +408,32 @@ test('charge le panorama voisin avant une vidéo lente dans la scène de départ
   }finally{releaseVideo();}
 });
 
+test('Mioza : le son et les langues passent dans la fenêtre Informations, sans bouton Paramètres',async({page,context})=>{
+  await page.goto('/visitor.html');
+  const image=await panorama(page);
+  const infoUrl='https://novavisio-studio.vercel.app/mioza-infos/';
+  const snapshot:StudioProject={...newProject(),name:'Le Mioza',languages:['fr','en','es'],
+    bottomBar:[{id:'info',title:'Informations',type:'lien',target:'',text:'',url:infoUrl,gallery:[]}],
+    scenes:[{id:'a',name:'Entrée',dataUrl:image,hotspots:[]}],
+  };
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
+    json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
+  }));
+  await context.route(infoUrl+'**',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Mioza</title><body style="background:#fbf3ec;font:20px Georgia;padding:90px 20px">Mioza · page informations</body>'}));
+  await page.goto('/share.html?t='+shareToken);
+  const choice=page.getByRole('button',{name:'Avec le son',exact:true});
+  if(await choice.isVisible())await choice.click();
+  await page.getByRole('navigation',{name:'Navigation de la visite'}).getByRole('button',{name:'Informations',exact:true}).click();
+  const controls=page.locator('.nv-mioza-info-controls');
+  await expect(controls).toBeVisible();
+  await expect(controls.locator('.nv-inaya-info-flag-button')).toHaveCount(3);
+  await expect(page.locator('.nv-visitor-settings')).toHaveCount(0);
+  await controls.getByRole('button',{name:'English',exact:true}).click();
+  await expect(controls.getByRole('button',{name:'English',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.embed-shell iframe,.tour-dialog iframe').first()).toHaveAttribute('src',/lang=en/);
+  await page.screenshot({path:process.env.MIOZA_SHOT||'test-results/mioza-info.png'});
+});
+
 test('un lien vidéo peut démarrer et mettre en pause la musique jusqu’à la fermeture',async({page,context})=>{
   await page.goto('/visitor.html');
   const image=await panorama(page);
