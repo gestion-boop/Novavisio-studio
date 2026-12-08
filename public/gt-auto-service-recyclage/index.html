@@ -10,47 +10,54 @@
 *{box-sizing:border-box}
 html{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif}
 body{margin:0}
-.panel{max-width:1120px;margin:auto;padding:clamp(12px,3vw,34px)}
-.hero{display:grid;grid-template-columns:1fr auto;align-items:center;gap:20px;position:relative;overflow:hidden;padding:clamp(18px,4vw,36px);background:radial-gradient(ellipse at 91% 10%,#57212a 0,transparent 58%),linear-gradient(140deg,#2c3331,var(--dark) 57%);color:#f9fbfa;border-radius:20px;border:1px solid #40242a;box-shadow:0 12px 28px #171c1a18}
-.hero::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--accent)}
-.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.logo{inline-size:112px;block-size:40px;object-fit:contain;background:#fff;border-radius:7px;padding:4px 8px}
-.kicker{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:#ffb1be}
-h1{font-size:clamp(1.65rem,4vw,3rem);line-height:1.04;letter-spacing:-.045em;margin:12px 0 8px;text-wrap:balance}
+.panel{min-height:100vh;min-height:100dvh;width:100%;display:flex;flex-direction:column;--gutter:clamp(16px,3vw,60px)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(118px,20vw,300px);align-items:center;gap:clamp(14px,4vw,86px);position:relative;overflow:hidden;padding:clamp(22px,4.2dvh,52px) var(--gutter);background:radial-gradient(ellipse at 87% 22%,#60252e 0,transparent 58%),linear-gradient(140deg,#2c3331,var(--dark) 57%);color:#f9fbfa;border-bottom:3px solid var(--accent)}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{inline-size:70px;block-size:52px;object-fit:contain;background:#fff;border-radius:8px;padding:3px}
+.kicker{font-size:clamp(.74rem,1.3vw,.93rem);letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:#ffb1be}
+h1{font-size:clamp(2rem,min(4.35vw,8dvh),5.4rem);line-height:1.04;letter-spacing:-.043em;margin:12px 0 10px;text-wrap:pretty;overflow-wrap:anywhere}
 h1 em{color:#ffb1be;font-style:normal}
-.phrase{max-width:62ch;margin:0;color:#e1e4e0;font-size:clamp(.88rem,1.8vw,1.04rem);line-height:1.48}
-.cycle{width:clamp(60px,12vw,122px);height:auto;transform:none;filter:drop-shadow(0 8px 18px #11070765)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.chips span{border:1px solid #ffffff37;background:#ffffff0b;border-radius:50px;padding:4px 9px;color:#f9fbfa;font-size:.73rem;font-weight:650}
-.waste{margin-top:16px;padding:clamp(12px,2.4vw,24px);background:var(--paper);border:1px solid var(--line);border-radius:18px}
-.waste h2{display:flex;align-items:center;gap:9px;margin:0 0 12px;color:var(--ink);font-size:clamp(1rem,2.4vw,1.25rem);line-height:1.25}
-.waste h2::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--accent)}
-.waste-list{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:9px}
-.waste-list li{grid-column:span 3;display:grid;grid-template-rows:clamp(62px,13dvh,125px) 1fr;border:1px solid #dfdedb;border-radius:11px;overflow:hidden;min-width:0;background:#f8f7f5;transition:border-color .2s,box-shadow .2s}
+.phrase{max-width:65ch;margin:0;color:#e1e4e0;font-size:clamp(1rem,1.35vw,1.35rem);line-height:1.5}
+.cycle{width:min(100%,27dvh);height:auto;justify-self:center;filter:drop-shadow(0 10px 24px #11070765)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.chips span{border:1px solid #ffffff37;background:#ffffff0b;border-radius:50px;padding:5px 11px;color:#f9fbfa;font-size:clamp(.77rem,1.05vw,1rem);font-weight:660}
+.waste{display:flex;flex:1;flex-direction:column;padding:clamp(16px,3.2dvh,38px) var(--gutter) 0}
+.waste h2{display:flex;align-items:center;gap:11px;margin:0;color:var(--ink);font-size:clamp(1.25rem,2.25vw,2.15rem);line-height:1.15;letter-spacing:-.025em}
+.waste h2::before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:var(--accent)}
+.waste-lead{margin:6px 0 15px;color:var(--muted);font-size:clamp(.88rem,1.2vw,1.13rem);line-height:1.4}
+.waste-list{margin:0;padding:0;flex:1;list-style:none;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(110px,1fr);gap:clamp(8px,1vw,16px)}
+.waste-list li{position:relative;grid-column:span 3;display:grid;align-items:end;isolation:isolate;overflow:hidden;min-width:0;border:1px solid #363532;border-radius:12px;background:var(--dark);transition:border-color .2s,box-shadow .2s}
 .waste-list li:nth-child(-n+3){grid-column:span 4}
-.waste-photo{width:100%;height:100%;object-fit:cover;display:block}
-.waste-text{display:flex;align-items:center;font-size:.86rem;font-weight:700;line-height:1.2;padding:8px 10px;overflow-wrap:anywhere}
-.waste-caption,.sig{font-size:.72rem;color:var(--muted);margin:9px 0 0}
-.sig{text-align:center}
-@media(hover:hover){.waste-list li:hover{border-color:var(--accent);box-shadow:0 0 0 1px #de0e3220}}
+.waste-list li::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 31%,#14191548 54%,#121513 100%)}
+.waste-photo{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;display:block}
+.waste-text{color:#fff;font-size:clamp(.98rem,1.4vw,1.35rem);font-weight:750;line-height:1.2;padding:10px 13px;overflow-wrap:anywhere;text-shadow:0 1px 5px #000}
+.waste-caption,.sig{font-size:.77rem;color:var(--muted);margin:8px 0 0}
+.sig{margin:0;padding:7px var(--gutter) 12px;text-align:right}
+@media(hover:hover){.waste-list li:hover{border-color:var(--accent);box-shadow:0 0 0 1px #de0e3235}}
 @media(max-width:600px){
-  .hero{gap:7px 10px;padding:13px;border-radius:15px}
-  .brand{gap:6px}
-  .logo{width:84px;height:31px}
-  .kicker{font-size:.61rem}
+  .hero{grid-template-columns:minmax(0,1fr) auto;gap:9px 10px;padding-block:16px}
   .hero-copy{display:contents}
-  .brand{grid-column:1;grid-row:1}
-  h1{grid-column:1/-1;grid-row:2;margin:3px 0}
-  .phrase{grid-column:1/-1;grid-row:3}
-  .chips{grid-column:1/-1;grid-row:4;margin-top:0}
-  .cycle{width:42px;grid-column:2;grid-row:1}
-  .waste{margin-top:10px;border-radius:14px}
-  .waste-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  .waste-list li,.waste-list li:nth-child(-n+3){grid-column:span 1;grid-template-rows:clamp(42px,8.5dvh,75px) 1fr}
-  .waste-text{font-size:.78rem;padding:6px 7px}
+  .brand{gap:8px;grid-column:1;grid-row:1}
+  .logo{width:53px;height:40px}
+  .kicker{font-size:.63rem}
+  h1{grid-column:1/-1;grid-row:2;margin:2px 0}
+  .phrase{grid-column:1/-1;grid-row:3;font-size:.94rem}
+  .chips{grid-column:1/-1;grid-row:4;margin-top:0;gap:5px}
+  .chips span{padding:4px 8px}
+  .cycle{width:58px;grid-column:2;grid-row:1}
+  .waste-lead{margin-bottom:10px}
+  .waste-list{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(94px,auto);gap:7px}
+  .waste-list li,.waste-list li:nth-child(-n+3){grid-column:span 1}
+  .waste-list li:last-child{grid-column:span 2}
+  .waste-text{font-size:.88rem;padding:8px 7px}
 }
-@media(max-height:650px) and (min-width:601px){
-  .panel{padding-block:12px}.hero{padding-block:14px}.waste{margin-top:10px;padding-block:12px}.waste-list li{grid-template-rows:clamp(40px,11dvh,70px) 1fr}
+@media(max-height:700px) and (min-width:601px){
+  .hero{padding-block:clamp(14px,3.5dvh,24px)}
+  .logo{height:42px}
+  h1{margin-top:8px}
+  .chips{margin-top:10px}
+  .waste{padding-top:15px}
+  .waste-list{grid-auto-rows:minmax(84px,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.waste-list li{transition:none}}
 </style>
@@ -71,6 +78,7 @@ h1 em{color:#ffb1be;font-style:normal}
   </header>
   <section class="waste" aria-labelledby="waste-title">
     <h2 id="waste-title" data-i="w0">Déchets pris en charge</h2>
+    <p class="waste-lead" data-i="wLead">Sept familles de déchets issus de l’entretien et de la réparation automobile.</p>
     <ul class="waste-list" role="list">
       <li><img class="waste-photo" src="assets/img/recyclage/metaux.webp" alt="" decoding="async"><span class="waste-text" data-i="w1">Métaux</span></li>
       <li><img class="waste-photo" src="assets/img/recyclage/batteries.webp" alt="" decoding="async"><span class="waste-text" data-i="w2">Batteries</span></li>
@@ -100,7 +108,7 @@ function NVLang(translations) {
   document.querySelectorAll('[data-ih]').forEach(el => { if (copy[el.dataset.ih] !== undefined) el.innerHTML = copy[el.dataset.ih]; });
 }
 
-NVLang({"fr":{"_title":"GT Auto Service – Recyclage","k":"Notre engagement","t":"Le recyclage est dans notre <em>ADN</em>","p":"Chez GT Auto Service, chaque pièce mérite une seconde vie : réparer, réutiliser, recycler, pour votre voiture et pour la planète.","c1":"Réparer","c2":"Réutiliser","c3":"Recycler","s":"Garage indépendant · Narbonne","w0":"Déchets pris en charge","w1":"Métaux","w2":"Batteries","w3":"Huiles usagées","w4":"Pneumatiques","w5":"Liquide de refroidissement","w6":"Matériel souillé","w7":"Filtres usagés","photoCredit":"Photos d’illustration"},"en":{"_title":"GT Auto Service – Recycling","k":"Our commitment","t":"Recycling is in our <em>DNA</em>","p":"At GT Auto Service, every part deserves a second life: repair, reuse, recycle, for your car and for the planet.","c1":"Repair","c2":"Reuse","c3":"Recycle","s":"Independent garage · Narbonne","w0":"Waste we handle","w1":"Metals","w2":"Batteries","w3":"Used oils","w4":"Tyres","w5":"Coolant","w6":"Contaminated materials","w7":"Used filters","photoCredit":"Illustrative images"},"es":{"_title":"GT Auto Service – Reciclaje","k":"Nuestro compromiso","t":"El reciclaje está en nuestro <em>ADN</em>","p":"En GT Auto Service, cada pieza merece una segunda vida: reparar, reutilizar, reciclar, por su coche y por el planeta.","c1":"Reparar","c2":"Reutilizar","c3":"Reciclar","s":"Taller independiente · Narbona","w0":"Residuos gestionados","w1":"Metales","w2":"Baterías","w3":"Aceites usados","w4":"Neumáticos","w5":"Líquido refrigerante","w6":"Materiales contaminados","w7":"Filtros usados","photoCredit":"Imágenes ilustrativas"},"de":{"_title":"GT Auto Service – Recycling","k":"Unser Versprechen","t":"Recycling steckt in unserer <em>DNA</em>","p":"Bei GT Auto Service verdient jedes Teil ein zweites Leben: reparieren, wiederverwenden, recyceln – für Ihr Auto und für den Planeten.","c1":"Reparieren","c2":"Wiederverwenden","c3":"Recyceln","s":"Unabhängige Werkstatt · Narbonne","w0":"Erfasste Abfälle","w1":"Metalle","w2":"Batterien","w3":"Altöle","w4":"Reifen","w5":"Kühlmittel","w6":"Verunreinigte Materialien","w7":"Gebrauchte Filter","photoCredit":"Beispielbilder"},"nl":{"_title":"GT Auto Service – Recycling","k":"Onze belofte","t":"Recycling zit in ons <em>DNA</em>","p":"Bij GT Auto Service verdient elk onderdeel een tweede leven: repareren, hergebruiken, recyclen, voor uw auto en voor de planeet.","c1":"Repareren","c2":"Hergebruiken","c3":"Recyclen","s":"Onafhankelijke garage · Narbonne","w0":"Afvalstromen","w1":"Metalen","w2":"Accu’s","w3":"Afgewerkte olie","w4":"Banden","w5":"Koelvloeistof","w6":"Verontreinigde materialen","w7":"Gebruikte filters","photoCredit":"Illustratieve afbeeldingen"},"it":{"_title":"GT Auto Service – Riciclo","k":"Il nostro impegno","t":"Il riciclo è nel nostro <em>DNA</em>","p":"Da GT Auto Service ogni ricambio merita una seconda vita: riparare, riutilizzare, riciclare, per la tua auto e per il pianeta.","c1":"Riparare","c2":"Riutilizzare","c3":"Riciclare","s":"Officina indipendente · Narbona","w0":"Rifiuti gestiti","w1":"Metalli","w2":"Batterie","w3":"Oli esausti","w4":"Pneumatici","w5":"Liquido refrigerante","w6":"Materiali contaminati","w7":"Filtri usati","photoCredit":"Immagini illustrative"}});
+NVLang({"fr":{"_title":"GT Auto Service – Recyclage","k":"Notre engagement","t":"Le recyclage est dans notre <em>ADN</em>","p":"Chez GT Auto Service, chaque pièce mérite une seconde vie : réparer, réutiliser, recycler, pour votre voiture et pour la planète.","c1":"Réparer","c2":"Réutiliser","c3":"Recycler","s":"Garage indépendant · Narbonne","w0":"Déchets pris en charge","w1":"Métaux","w2":"Batteries","w3":"Huiles usagées","w4":"Pneumatiques","w5":"Liquide de refroidissement","w6":"Matériel souillé","w7":"Filtres usagés","photoCredit":"Photos d’illustration","wLead":"Sept familles de déchets issus de l’entretien et de la réparation automobile."},"en":{"_title":"GT Auto Service – Recycling","k":"Our commitment","t":"Recycling is in our <em>DNA</em>","p":"At GT Auto Service, every part deserves a second life: repair, reuse, recycle, for your car and for the planet.","c1":"Repair","c2":"Reuse","c3":"Recycle","s":"Independent garage · Narbonne","w0":"Waste we handle","w1":"Metals","w2":"Batteries","w3":"Used oils","w4":"Tyres","w5":"Coolant","w6":"Contaminated materials","w7":"Used filters","photoCredit":"Illustrative images","wLead":"Seven types of waste from vehicle servicing and repairs."},"es":{"_title":"GT Auto Service – Reciclaje","k":"Nuestro compromiso","t":"El reciclaje está en nuestro <em>ADN</em>","p":"En GT Auto Service, cada pieza merece una segunda vida: reparar, reutilizar, reciclar, por su coche y por el planeta.","c1":"Reparar","c2":"Reutilizar","c3":"Reciclar","s":"Taller independiente · Narbona","w0":"Residuos gestionados","w1":"Metales","w2":"Baterías","w3":"Aceites usados","w4":"Neumáticos","w5":"Líquido refrigerante","w6":"Materiales contaminados","w7":"Filtros usados","photoCredit":"Imágenes ilustrativas","wLead":"Siete tipos de residuos procedentes del mantenimiento y la reparación de vehículos."},"de":{"_title":"GT Auto Service – Recycling","k":"Unser Versprechen","t":"Recycling steckt in unserer <em>DNA</em>","p":"Bei GT Auto Service verdient jedes Teil ein zweites Leben: reparieren, wiederverwenden, recyceln – für Ihr Auto und für den Planeten.","c1":"Reparieren","c2":"Wiederverwenden","c3":"Recyceln","s":"Unabhängige Werkstatt · Narbonne","w0":"Erfasste Abfälle","w1":"Metalle","w2":"Batterien","w3":"Altöle","w4":"Reifen","w5":"Kühlmittel","w6":"Verunreinigte Materialien","w7":"Gebrauchte Filter","photoCredit":"Beispielbilder","wLead":"Sieben Abfallarten aus der Wartung und Reparatur von Fahrzeugen."},"nl":{"_title":"GT Auto Service – Recycling","k":"Onze belofte","t":"Recycling zit in ons <em>DNA</em>","p":"Bij GT Auto Service verdient elk onderdeel een tweede leven: repareren, hergebruiken, recyclen, voor uw auto en voor de planeet.","c1":"Repareren","c2":"Hergebruiken","c3":"Recyclen","s":"Onafhankelijke garage · Narbonne","w0":"Afvalstromen","w1":"Metalen","w2":"Accu’s","w3":"Afgewerkte olie","w4":"Banden","w5":"Koelvloeistof","w6":"Verontreinigde materialen","w7":"Gebruikte filters","photoCredit":"Illustratieve afbeeldingen","wLead":"Zeven soorten afval uit onderhoud en reparatie van voertuigen."},"it":{"_title":"GT Auto Service – Riciclo","k":"Il nostro impegno","t":"Il riciclo è nel nostro <em>DNA</em>","p":"Da GT Auto Service ogni ricambio merita una seconda vita: riparare, riutilizzare, riciclare, per la tua auto e per il pianeta.","c1":"Riparare","c2":"Riutilizzare","c3":"Riciclare","s":"Officina indipendente · Narbona","w0":"Rifiuti gestiti","w1":"Metalli","w2":"Batterie","w3":"Oli esausti","w4":"Pneumatici","w5":"Liquido refrigerante","w6":"Materiali contaminati","w7":"Filtri usati","photoCredit":"Immagini illustrative","wLead":"Sette tipi di rifiuti derivanti dalla manutenzione e dalla riparazione dei veicoli."}});
 </script>
 </body>
 </html>
