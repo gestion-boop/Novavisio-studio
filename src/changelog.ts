@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-08',items:[
+    'Visite Gaïa : le son et les langues sont maintenant en haut à droite de la fenêtre Informations ; le bouton Paramètres du bas disparaît.',
     'Galerie Mioza : fond du lecteur photo flouté aux couleurs de la photo affichée, et croix blanche retirée dans la visite (on touche le fond pour revenir).',
     'Galerie Mioza : fond beige rosé aux couleurs du logo.',
     'Visite Mioza : le son et les langues sont maintenant en haut à droite de la fenêtre Informations ; le bouton Paramètres du bas disparaît.',

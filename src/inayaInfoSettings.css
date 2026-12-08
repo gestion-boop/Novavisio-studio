@@ -31,3 +31,9 @@
 .nv-mioza-info-controls .nv-inaya-control-glyph{background:#5e2519}
 .nv-mioza-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#f3d6c4;background:#9c3a28}
 .nv-mioza-info-controls button:hover .nv-inaya-control-glyph{background:#b2452f}
+
+/* Gaïa : mêmes réglages que Au Bureau et Mioza, aux couleurs bordeaux du restaurant. */
+.nv-gaia-info-controls{color:#f8f1e9}
+.nv-gaia-info-controls .nv-inaya-control-glyph{background:#3b0a0d}
+.nv-gaia-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#f0d9a8;background:#7a1f26}
+.nv-gaia-info-controls button:hover .nv-inaya-control-glyph{background:#6a1a21}

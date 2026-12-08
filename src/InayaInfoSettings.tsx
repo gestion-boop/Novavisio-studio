@@ -7,7 +7,7 @@ import './inayaInfoSettings.css';
 const studioHost='novavisio-studio.vercel.app';
 const bureauHost='aubureaunarbonnepointinfo.vercel.app';
 const miozaHost='miozafinal-crm-novasphere.vercel.app';
-export type InfoSettingsTheme='inaya'|'bureau'|'mioza';
+export type InfoSettingsTheme='inaya'|'bureau'|'mioza'|'gaia';
 export function infoSettingsTheme(raw?:string):InfoSettingsTheme|undefined{
   if(!raw)return;
   try{
@@ -15,6 +15,7 @@ export function infoSettingsTheme(raw?:string):InfoSettingsTheme|undefined{
     if(url.origin==='https://'+studioHost&&/^\/inaya-b-infos-prestige(?:\/index\.html|\/)?$/.test(url.pathname))return 'inaya';
     if(url.origin==='https://'+bureauHost&&/^\/(?:index\.html)?$/.test(url.pathname))return 'bureau';
     if(url.origin==='https://'+studioHost&&/^\/mioza-infos(?:\/index\.html|\/)?$/.test(url.pathname))return 'mioza';
+    if(url.origin==='https://'+studioHost&&/^\/gaia-infos(?:\/index\.html|\/)?$/.test(url.pathname))return 'gaia';
     if(url.origin==='https://'+miozaHost&&/^\/(?:index\.html)?$/.test(url.pathname))return 'mioza';
   }catch{return;}
 }
@@ -53,7 +54,7 @@ export function InfoSettings({language,active,sound,theme}:{
   language:StudioLanguage;active:readonly StudioLanguage[];sound:SoundChoice;theme:InfoSettingsTheme;
 }){
   const on=sound==='on', SoundIcon=on?Volume2:VolumeX;
-  return <div className={'nv-inaya-info-controls'+(theme==='bureau'?' nv-bureau-info-controls':theme==='mioza'?' nv-bureau-info-controls nv-mioza-info-controls':'')} role="group" aria-label={ui('settings',language)}>
+  return <div className={'nv-inaya-info-controls'+(theme==='bureau'?' nv-bureau-info-controls':theme==='mioza'?' nv-bureau-info-controls nv-mioza-info-controls':theme==='gaia'?' nv-bureau-info-controls nv-gaia-info-controls':'')} role="group" aria-label={ui('settings',language)}>
     <button type="button" className="nv-inaya-info-sound nv-no-fx" aria-label={ui('sound',language)} aria-pressed={on}
       title={ui('sound',language)+' · '+ui(on?'soundOn':'soundOff',language)}
       onClick={()=>setSound(on?'off':'on')}>
