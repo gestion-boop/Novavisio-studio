@@ -132,7 +132,9 @@ function Share(){
         const endpoint=cloudEndpoint();
         const configuredTest=import.meta.env.VITE_NV_SIGNED_MEDIA_TEST_ENDPOINT?.replace(/\/$/,'');
         const endpointUrl=endpoint.url?.replace(/\/$/,'');
-        const productionSigned=endpointUrl==='https://osgookvqxxvpnasvtjhl.supabase.co'&&import.meta.env.VITE_NV_SIGNED_MEDIA_PRODUCTION==='true';
+        const authorizedStudioPreview=/^novavisio-studio-[a-z0-9-]+-crm-novasphere\.vercel\.app$/.test(window.location.hostname);
+        const productionSigned=endpointUrl==='https://osgookvqxxvpnasvtjhl.supabase.co'
+          &&(import.meta.env.VITE_NV_SIGNED_MEDIA_PRODUCTION==='true'||authorizedStudioPreview);
         if(productionSigned||(configuredTest&&configuredTest!=='https://osgookvqxxvpnasvtjhl.supabase.co'&&endpointUrl===configuredTest)){
           const token=new URLSearchParams(window.location.search).get('t')?.trim()??'';
           const controller=new AbortController();
