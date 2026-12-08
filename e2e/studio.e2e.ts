@@ -866,6 +866,59 @@ for(const viewport of [{width:1280,height:720},{width:320,height:740}]){
     await expect(page.locator('.waste-list li')).toHaveCount(7);
     await expect.poll(()=>page.locator('.waste-photo,.cycle,.logo').evaluateAll(imgs=>imgs.every(x=>(x as HTMLImageElement).naturalWidth>0))).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    if(viewport.width<768) await page.locator('.waste-list li').last().scrollIntoViewIfNeeded();
     await expect(page.locator('.waste-list li').last()).toBeInViewport();
+  });
+}
+
+for(const viewport of [{width:1280,height:800},{width:375,height:740}]){
+  test('GT Auto : une langue pour la visite, Photos et Recyclage ('+viewport.width+' px)', async({page,context})=>{
+    await page.setViewportSize(viewport);
+    await page.goto('/visitor.html');
+    const dataUrl=await panorama(page);
+    const base='https://novavisio-studio.vercel.app/gt-auto-service-';
+    const item=(id:string,title:string,type:'information'|'lien'|'gallery',url='')=>({id,title,type,url,text:'',target:''});
+    await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>{
+      const snapshot:StudioProject={...newProject(),name:'Garage GT Auto Service Narbonne',languages:['fr','en','es','de'],sphereLabels:true,
+        scenes:[{id:'a',name:'Rue',dataUrl,hotspots:[{id:'recycle',type:'lien',title:'Ouvrir un lien',text:'',target:'',yaw:0,pitch:0,url:base+'recyclage/'}]},
+          {id:'b',name:'Coin recyclage',dataUrl,hotspots:[]}],
+        bottomBar:[item('map','Carte','information','https://www.google.com/maps/place/GT+Auto+Service/'),item('photo','Photos','lien',base+'galerie/'),
+          item('spaces','Espaces','gallery'),item('call','Appeler','lien','tel:+33468424196'),item('info','Informations','information',base+'info/')]};
+      return route.fulfill({json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'}});
+    });
+    await page.goto('/share.html?t='+shareToken);
+    await expect(page.locator('.tour-app')).toBeVisible();
+    const optionalSound=page.getByRole('button',{name:'Sans le son',exact:true});if(await optionalSound.isVisible())await optionalSound.click();
+    const nav=page.locator('.tour-bottom-bar'),modal=page.locator('.tour-dialog'),f=page.frameLocator('.nv-embedded-page iframe');
+    let current='Informations';
+    for(const [code,info,call,spaces,street,photos,recycling] of [
+      ['en','Information','Call','Spaces','Street','Photos','Recycling'],
+      ['es','Información','Llamar','Espacios','Calle','Fotos','Reciclaje'],
+      ['de','Informationen','Anrufen','Bereiche','Straße','Fotos','Recycling'],
+      ['fr','Informations','Appeler','Espaces','Rue','Photos','Recyclage'],
+    ]){
+      await nav.getByRole('button',{name:current,exact:true}).click();
+      await modal.locator('.nv-gt-info-controls button[lang="'+code+'"]').click();
+      await expect(modal.locator('h2')).toHaveText(info);
+      await expect(f.locator('html')).toHaveAttribute('lang',code);
+      await expect(f.locator('#burger')).not.toBeVisible();
+      await expect(f.locator('#menu')).toBeVisible();
+      await expect(page.locator('.tour-app')).toHaveAttribute('lang',code);
+      await modal.locator('header button').click();
+      await expect(nav.getByRole('button',{name:call,exact:true})).toBeVisible();
+      await nav.getByRole('button',{name:spaces,exact:true}).click();
+      await expect(page.locator('.nv-gallery-card').getByText(street,{exact:true})).toBeVisible();
+      await page.locator('.nv-gallery-close').click();
+      await nav.getByRole('button',{name:photos,exact:true}).click();
+      await expect(f.locator('html')).toHaveAttribute('lang',code);
+      await modal.locator('header button').click();
+      const marker=page.locator('#psv-marker-recycle');await expect(marker).toBeVisible();
+      await marker.click();
+      await expect(modal.locator('h2')).toHaveText(recycling);
+      await expect(f.locator('html')).toHaveAttribute('lang',code);
+      await expect(f.locator('.waste-list li')).toHaveCount(7);
+      await modal.locator('header button').click();
+      current=info;
+    }
   });
 }

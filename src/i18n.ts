@@ -5,6 +5,13 @@ import type {StudioLanguage} from './storage';
  * Le français est la langue de référence : une clé absente dans une langue retombe sur le français.
  */
 export const UI_TEXTS = {
+  currentArea:{fr:'Espace visité',en:'Current area',es:'Zona visitada',de:'Aktueller Bereich',nl:'Huidige ruimte',it:'Spazio attuale'},
+  dayNight:{fr:'Mode jour et nuit',en:'Day and night mode',es:'Modo día y noche',de:'Tag- und Nachtmodus',nl:'Dag- en nachtmodus',it:'Modalità giorno e notte'},
+  day:{fr:'Jour',en:'Day',es:'Día',de:'Tag',nl:'Dag',it:'Giorno'},
+  night:{fr:'Nuit',en:'Night',es:'Noche',de:'Nacht',nl:'Nacht',it:'Notte'},
+  visitNavigation:{fr:'Navigation de la visite',en:'Tour navigation',es:'Navegación de la visita',de:'Tour-Navigation',nl:'Tournavigatie',it:'Navigazione della visita'},
+  loadingPanorama:{fr:'Chargement du panorama…',en:'Loading panorama…',es:'Cargando panorámica…',de:'Panorama wird geladen…',nl:'Panorama wordt geladen…',it:'Caricamento del panorama…'},
+  preparingVisit:{fr:'Préparation de votre visite immersive…',en:'Preparing your immersive tour…',es:'Preparando tu visita inmersiva…',de:'Die immersive Tour wird vorbereitet…',nl:'Je immersieve rondleiding wordt voorbereid…',it:'Preparazione della visita immersiva…'},
   settings:{fr:'Paramètres',en:'Settings',es:'Ajustes',de:'Einstellungen',nl:'Instellingen',it:"Impostazioni"},
   settingsTitle:{fr:'Paramètres : plan, son et langue',en:'Settings: plan, sound and language',es:'Ajustes: plano, sonido e idioma',de:'Einstellungen: Plan, Ton und Sprache',nl:'Instellingen: plattegrond, geluid en taal',it:"Impostazioni: mappa, audio e lingua"},
   showPlan:{fr:'Afficher le plan',en:'Show the plan',es:'Mostrar el plano',de:'Plan anzeigen',nl:'Plattegrond tonen',it:"Mostra la mappa"},
