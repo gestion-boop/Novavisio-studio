@@ -13,10 +13,13 @@ export function displayName(name:string):string{
   return n;
 }
 const pad=(n:number)=>String(n).padStart(2,'0');
+// Uniquement le bouton Photos existant du Mioza, en aperçu et en visite publique.
+const MIOZA_PHOTOS_ITEM_ID='624b7179-dd97-4f59-9c38-224fe9ae3577';
 
 /** Galerie de photos / vidéos ouverte par un bouton de la barre : mosaïque éditoriale aux couleurs du skin,
  *  puis visionneuse plein écran (flèches, clavier, balayage, bandeau de vignettes). */
-export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLinkItem[];onClose:()=>void}){
+export function PhotoGallery({title,items,onClose,itemId}:{title:string;items:MediaLinkItem[];onClose:()=>void;itemId?:string}){
+  const controlsBelow=itemId===MIOZA_PHOTOS_ITEM_ID;
   const [index,setIndex]=useState<number|null>(null);
   const touch=useRef<number|null>(null);
   const strip=useRef<HTMLDivElement>(null);
@@ -37,6 +40,10 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
     strip.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
   },[index]);
   const current=index!==null?resolved[index]:null;
+  const navigation=(direction:-1|1)=>{
+    const Icon=direction===-1?ChevronLeft:ChevronRight;
+    return <button type="button" className={'nv-pg-nav '+(direction===-1?'is-prev':'is-next')} onClick={e=>{e.stopPropagation();go(direction);}} aria-label={direction===-1?'Précédent':'Suivant'}><Icon size={30} strokeWidth={1.5}/></button>;
+  };
   // On ne sort de la galerie et de la visionneuse que par la croix du haut (jamais en touchant le fond ou l'extérieur).
   return <div className="nv-photo-gallery nv-pg-lux" role="dialog" aria-modal="true" aria-label={title}>
     <header>
@@ -63,15 +70,15 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
         {current.label&&<span className="nv-pg-caption">{current.label}</span>}
       </div>
       <button type="button" className="nv-pg-close" onClick={e=>{e.stopPropagation();setIndex(null);}} aria-label="Retour à la galerie"><XMark/></button>
-      <div className="nv-pg-stage">
-        {count>1&&<button type="button" className="nv-pg-nav is-prev" onClick={e=>{e.stopPropagation();go(-1);}} aria-label="Précédent"><ChevronLeft size={30} strokeWidth={1.5}/></button>}
+      <div className={controlsBelow?'nv-pg-stage nv-pg-stage-controls-below':'nv-pg-stage'}>
+        {count>1&&!controlsBelow&&navigation(-1)}
         <figure key={current.item.id} onClick={e=>e.stopPropagation()}>
           {current.item.kind==='photo'
             ?(current.r.image?<img src={current.r.image} alt={current.label} referrerPolicy="no-referrer"/>:<span className="nv-pg-wait">Chargement…</span>)
             :current.r.video?<video src={current.r.video} controls autoPlay playsInline/>
             :current.r.embed?<iframe src={current.r.embed} title={current.label||'Vidéo'} allow="autoplay; fullscreen" allowFullScreen/>:<span className="nv-pg-wait">Vidéo indisponible</span>}
         </figure>
-        {count>1&&<button type="button" className="nv-pg-nav is-next" onClick={e=>{e.stopPropagation();go(1);}} aria-label="Suivant"><ChevronRight size={30} strokeWidth={1.5}/></button>}
+        {count>1&&(controlsBelow?<div className="nv-pg-controls-below">{navigation(-1)}{navigation(1)}</div>:navigation(1))}
       </div>
       {count>1&&<div className="nv-pg-strip" ref={strip} onClick={e=>e.stopPropagation()}>
         {resolved.map(({item,r,label},i)=>{const src=r.thumb??r.image;return <button type="button" key={item.id} aria-current={i===index?'true':undefined} aria-label={label||('Photo '+(i+1))} onClick={()=>setIndex(i)}>

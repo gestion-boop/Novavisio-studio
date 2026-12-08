@@ -5262,7 +5262,7 @@ function App(){
           {preview&&photoGalleryId&&(()=>{
             const item=project.bottomBar.find(b=>b.id===photoGalleryId&&b.type==='photos');
             const items=item?.photos?.length?item.photos:(resolveVrPhotosItem(project)?.photos??[]);
-            return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,visitorLang)||ui('photos',visitorLang)} items={items} onClose={()=>setPhotoGalleryId(null)}/>:null;
+            return item?<PhotoGallery itemId={item.id} title={visitLabel(item.title,item.titleTranslations,visitorLang)||ui('photos',visitorLang)} items={items} onClose={()=>setPhotoGalleryId(null)}/>:null;
           })()}
           {preview&&galleryOpen&&(()=>{
             const raw=project.bottomBar.find(b=>b.id===galleryOpen&&b.type==='gallery');
