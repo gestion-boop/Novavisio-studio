@@ -7,7 +7,7 @@ import './inayaInfoSettings.css';
 const studioHost='novavisio-studio.vercel.app';
 const bureauHost='aubureaunarbonnepointinfo.vercel.app';
 const miozaHost='miozafinal-crm-novasphere.vercel.app';
-export type InfoSettingsTheme='inaya'|'bureau'|'mioza'|'gaia';
+export type InfoSettingsTheme='inaya'|'bureau'|'mioza'|'gaia'|'gt-auto';
 export function infoSettingsTheme(raw?:string):InfoSettingsTheme|undefined{
   if(!raw)return;
   try{
@@ -16,6 +16,7 @@ export function infoSettingsTheme(raw?:string):InfoSettingsTheme|undefined{
     if(url.origin==='https://'+bureauHost&&/^\/(?:index\.html)?$/.test(url.pathname))return 'bureau';
     if(url.origin==='https://'+studioHost&&/^\/mioza-infos(?:\/index\.html|\/)?$/.test(url.pathname))return 'mioza';
     if(url.origin==='https://'+studioHost&&/^\/gaia-infos(?:\/index\.html|\/)?$/.test(url.pathname))return 'gaia';
+    if(url.origin==='https://'+studioHost&&/^\/gt-auto-service-info(?:\/index\.html|\/)?$/.test(url.pathname))return 'gt-auto';
     if(url.origin==='https://'+miozaHost&&/^\/(?:index\.html)?$/.test(url.pathname))return 'mioza';
   }catch{return;}
 }
@@ -32,6 +33,14 @@ export function infoSettingsPage(url:string,lang:StudioLanguage):string{
     const localized=new URL('/au-bureau-infos/',localPreview||preview?location.origin:'https://'+studioHost);
     localized.search=u.search;
     localized.searchParams.set('lang',lang);
+    return localized.href;
+  }
+  if(theme==='gt-auto'){
+    const localized=new URL('/gt-auto-service-info/',localPreview||preview?location.origin:'https://'+studioHost);
+    localized.search=u.search;
+    localized.hash=u.hash;
+    localized.searchParams.set('lang',lang);
+    localized.searchParams.set('controls','visit');
     return localized.href;
   }
   if(preview&&u.hostname===studioHost)u.hostname=location.hostname;
@@ -54,7 +63,7 @@ export function InfoSettings({language,active,sound,theme}:{
   language:StudioLanguage;active:readonly StudioLanguage[];sound:SoundChoice;theme:InfoSettingsTheme;
 }){
   const on=sound==='on', SoundIcon=on?Volume2:VolumeX;
-  return <div className={'nv-inaya-info-controls'+(theme==='bureau'?' nv-bureau-info-controls':theme==='mioza'?' nv-bureau-info-controls nv-mioza-info-controls':theme==='gaia'?' nv-bureau-info-controls nv-gaia-info-controls':'')} role="group" aria-label={ui('settings',language)}>
+  return <div className={'nv-inaya-info-controls'+(theme==='bureau'?' nv-bureau-info-controls':theme==='mioza'?' nv-bureau-info-controls nv-mioza-info-controls':theme==='gaia'?' nv-bureau-info-controls nv-gaia-info-controls':theme==='gt-auto'?' nv-bureau-info-controls nv-gt-info-controls':'')} role="group" aria-label={ui('settings',language)}>
     <button type="button" className="nv-inaya-info-sound nv-no-fx" aria-label={ui('sound',language)} aria-pressed={on}
       title={ui('sound',language)+' · '+ui(on?'soundOn':'soundOff',language)}
       onClick={()=>setSound(on?'off':'on')}>

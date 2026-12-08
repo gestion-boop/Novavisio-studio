@@ -162,6 +162,16 @@ footer nav{display:flex;flex-wrap:wrap;gap:18px}
 @media(min-width:861px){.nav .call{margin-right:252px}}
 @media(max-width:860px){.nv-langbar{top:80px;right:8px;transform:scale(.9);transform-origin:top right}}
 /* /nv-lang-css */
+/* Embedded in GT Auto: navigation stays visible; the tour owns sound and language. */
+html[data-tour-controls] .nav .burger{display:none}
+html[data-tour-controls] .nav .call{margin-right:0}
+@media(max-width:860px){
+ html[data-tour-controls] .nav .wrap{height:auto;min-height:44px;padding-top:8px;padding-bottom:8px;display:grid;grid-template-columns:1fr;gap:6px;min-width:0}
+ html[data-tour-controls] .nav img{height:32px;display:block}
+ html[data-tour-controls] .nav ul{display:flex;position:static;flex-direction:row;gap:8px;overflow-x:auto;background:transparent;border:0;scrollbar-width:thin;padding-bottom:2px;white-space:nowrap;min-width:0}
+ html[data-tour-controls] .nav ul a{padding:7px 8px;border:1px solid var(--line);border-radius:8px;font-size:.82rem}
+}
+
 </style>
 </head>
 <body id="top">
@@ -464,6 +474,8 @@ footer nav{display:flex;flex-wrap:wrap;gap:18px}
  const NAMES={fr:'Français',en:'English',es:'Español',de:'Deutsch',nl:'Nederlands',it:'Italiano'};
  window.NVLang=function(D,onChange){
   const q=new URLSearchParams(location.search),all=Object.keys(D);
+  const embedded=q.get('controls')==='visit';
+  if(embedded)document.documentElement.setAttribute('data-tour-controls','');
   /* ?langs=fr,en limite les langues proposées ; ?lang=xx impose la langue de départ (sinon langue du navigateur) */
   const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>D[x]);
   const list=allowed.length?allowed:all,nav=(navigator.language||'fr').slice(0,2).toLowerCase();
@@ -474,10 +486,13 @@ footer nav{display:flex;flex-wrap:wrap;gap:18px}
    document.querySelectorAll('[data-ih]').forEach(e=>{const v=d[e.dataset.ih];if(v!==undefined)e.innerHTML=v});
    document.querySelectorAll('[data-ia]').forEach(e=>e.dataset.ia.split(';').forEach(pair=>{const [a,key]=pair.split(':'),v=d[key];if(v!==undefined)e.setAttribute(a,v)}));
    if(d._title)document.title=d._title;
+   const map=document.querySelector('iframe[src*="www.google.com/maps"]');
+   if(map){const u=new URL(map.src);u.searchParams.set('hl',k);if(map.src!==u.href)map.src=u.href;}
    [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
    if(onChange)onChange(k,d);}
   if(list.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
-  document.body.appendChild(bar);apply(cur);
+  if(!embedded)document.body.appendChild(bar);
+  apply(cur);
  };
 })();
 
