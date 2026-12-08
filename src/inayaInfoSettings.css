@@ -43,3 +43,15 @@
 .nv-gt-info-controls .nv-inaya-control-glyph{background:#171c1a}
 .nv-gt-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph,
 .nv-gt-info-controls button:hover .nv-inaya-control-glyph{background:#45141e;border-color:#de0e32}
+
+/* Figurotta: dedicated centred row, below the only close button. */
+:root:not(#nv-x) :is(.tour-dialog:has(>.nv-figurotta-info-controls)>header,.embed-shell:has(>.nv-figurotta-info-controls)>.embed-header){min-height:96px;align-items:flex-start;padding-top:5px}
+.nv-figurotta-info-controls{inset-block-start:48px;inset-inline:8px;max-inline-size:none;justify-content:center;color:#fff}
+.nv-figurotta-info-controls::after{content:'';flex:0 0 44px}
+.nv-figurotta-info-controls .nv-inaya-control-glyph{background:#18386e}
+.nv-figurotta-info-controls .nv-inaya-flag-button[aria-pressed=true] .nv-inaya-control-glyph,
+.nv-figurotta-info-controls button:hover .nv-inaya-control-glyph{background:#224a95;border-color:#98c05b}
+@media(max-width:420px){
+  .nv-figurotta-info-controls::after,
+  .nv-figurotta-info-controls :is(.nv-inaya-info-sound,.nv-inaya-info-flag-button){flex-basis:36px;min-inline-size:36px}
+}

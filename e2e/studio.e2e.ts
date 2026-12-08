@@ -922,3 +922,48 @@ for(const viewport of [{width:1280,height:800},{width:375,height:740}]){
     }
   });
 }
+
+for(const viewport of [{width:1440,height:900},{width:320,height:740}]){
+  test('Figurotta : réglages dans Infos et drapeaux dégagés ('+viewport.width+' px)', async({page,context})=>{
+    await page.setViewportSize(viewport);
+    await page.goto('/visitor.html');
+    const dataUrl=await panorama(page);
+    await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>{
+      const snapshot:StudioProject={...newProject(),name:'Figurotta',languages:['fr','es','de','en','nl'],
+        scenes:[{id:'a',name:'Entrée',dataUrl,hotspots:[]}],
+        bottomBar:[{id:'info',type:'lien',title:'Informations',text:'',target:'',url:'https://novavisio-studio.vercel.app/campingfigurotta-infos/'}]};
+      return route.fulfill({json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'}});
+    });
+    await page.goto('/share.html?t='+shareToken);
+    await expect(page.locator('.tour-bottom-bar .tour-bar-button')).toBeVisible();
+    await expect(page.locator('.nv-visitor-settings-btn')).toHaveCount(0);
+    await page.locator('.tour-bar-button').click();
+    const settings=page.locator('.nv-figurotta-info-controls');
+    const frame=page.frameLocator('.nv-embedded-page iframe');
+    const sound=settings.locator('.nv-inaya-info-sound');
+    await expect(sound).toBeVisible();
+    await sound.click();await expect(sound).toHaveAttribute('aria-pressed','true');
+    await sound.click();await expect(sound).toHaveAttribute('aria-pressed','false');
+    for(const lang of ['en','es','de','nl','fr']){
+      const flag=settings.locator('button[lang="'+lang+'"]');
+      await flag.click();await expect(flag).toHaveAttribute('aria-pressed','true');
+      await expect(frame.locator('html')).toHaveAttribute('lang',lang);
+      await expect(frame.locator('.top .lang')).not.toBeVisible();
+    }
+    const bar=await settings.boundingBox(), close=await page.locator('.tour-dialog header button').boundingBox();
+    const flagBox=await settings.locator('.nv-inaya-info-flags').boundingBox();
+    expect(bar!.y).toBeGreaterThanOrEqual(close!.y+close!.height);
+    expect(Math.abs(flagBox!.x+flagBox!.width/2-viewport.width/2)).toBeLessThan(3);
+    if(viewport.width>900){
+      const offset=await frame.locator('.hero').evaluate(el=>Math.abs(el.querySelector('.hl')!.getBoundingClientRect().top-el.querySelector('.gal .g0')!.getBoundingClientRect().top));
+      expect(offset).toBeLessThan(2);
+    }
+    await page.goto('/campingfigurotta-infos/?visite&lang=fr');
+    const ownFlags=page.locator('.top .lang');
+    await expect(ownFlags).toBeVisible();
+    const own=await ownFlags.boundingBox();
+    expect(Math.abs(own!.x+own!.width/2-viewport.width/2)).toBeLessThan(3);
+    await ownFlags.locator('button[data-l="nl"]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang','nl');
+  });
+}
