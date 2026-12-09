@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-09',items:[
+    'Vidéo d’accueil du camping Figurotta : les vidéos allemand, espagnol et anglais sont remises sous le bon drapeau.',
     'Nouvelle page vidéo d’accueil du camping Figurotta : quatre drapeaux (français, allemand, espagnol, anglais), un clic lance la vidéo de la langue choisie.',
   ]},
   {date:'2026-12-08',items:[
