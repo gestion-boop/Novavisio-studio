@@ -1,4 +1,4 @@
-import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage} from './InayaInfoSettings';
+import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
 import {LinkPlaybackSettings} from './LinkPlaybackSettings';
 import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
@@ -541,7 +541,7 @@ function App(){
   },[status]);
   const [help,setHelp]=useState(false);
   const [info,setInfo]=useState<Hotspot|null>(null);
-  const [frame,setFrame]=useState<EmbedFrame|null>(null);
+  const [frame,setFrame]=useState<(EmbedFrame&{barInfo?:BottomBarItem})|null>(null);
   const [embedSound,setEmbedSound]=useState(false); // la page intégrée ouverte joue un son
   const [imageZoom,setImageZoom]=useState<Hotspot|null>(null);
   const [zoomFrom,setZoomFrom]=useState<ZoomOrigin|null>(null);
@@ -1590,7 +1590,7 @@ function App(){
     setPanoSection('name');setPanel('panoramas');setRightHidden(false);
   }
   function settingsBurgerControls(){
-    return <SettingsBurgerControls palette={settingsBar} value={project.settingsBurger} onChange={settingsBurger=>setProject(p=>({...p,settingsBurger}))}
+    return <SettingsBurgerControls visible={project.settingsButtonVisible??!project.bottomBar.some(infoSettingsBarItem)} hasInfo={project.bottomBar.some(infoSettingsBarItem)} onVisibilityChange={settingsButtonVisible=>setProject(p=>({...p,settingsButtonVisible}))} palette={settingsBar} value={project.settingsBurger} onChange={settingsBurger=>setProject(p=>({...p,settingsBurger}))}
       panelColor={project.settingsPanelColor} onPanelChange={settingsPanelColor=>setProject(p=>({...p,settingsPanelColor}))}/>;
   }
   function editSettingsButton(){
@@ -2170,7 +2170,7 @@ function App(){
   function changeBarStyle(update:Partial<BarStyle>) {
     setProject(p=>({...p,barStyle:updateBarStyle(p.barStyle,update)}));
   }
-  function openLinkInTour(title:string,raw:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions) {
+  function openLinkInTour(title:string,raw:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions,barInfo?:BottomBarItem) {
     const link=safeLink(raw);
     if (!link) {setStatus('Lien invalide : utilise https://, tel: ou mailto:');return;}
     setInfo(null);
@@ -2189,7 +2189,7 @@ function App(){
           url=parsed.toString();
         }
       }catch{/* Conserver le lien original si l'URL ne peut pas être analysée. */}
-      setFrame({title,url,...(full?{full:true}:{}),linkAutoplay:playback?.linkAutoplay,linkMuteMusic:playback?.linkMuteMusic});
+      setFrame({title,url,barInfo,...(full?{full:true}:{}),linkAutoplay:playback?.linkAutoplay,linkMuteMusic:playback?.linkMuteMusic});
     }else launchLink(link);
   }
   /** Exporte un dossier HTML. `spaceId` : un espace précis, `null` : projet complet, absent : l'espace actuellement ouvert. */
@@ -2984,7 +2984,9 @@ function App(){
   }
   const activeLanguages:StudioLanguage[]=project.languages??STUDIO_LANGUAGES.map(lang=>lang.code);
   const visitorLang=effectiveLang(visitorPrefs,activeLanguages);
-  const infoSettingsAvailable=preview&&!autoNavigation&&project.bottomBar.some(infoSettingsBarItem);
+  const infoEntry=project.bottomBar.find(infoSettingsBarItem);
+  const showSettingsButton=project.settingsButtonVisible??!infoEntry;
+  const bottomInfo=info&&preview&&project.bottomBar.some(b=>b.id===info.id&&infoSettingsBarItem(b));
   const [windowDemo,setWindowDemo]=useState(false);
   useEffect(()=>{applyCloseColor(project.closeIconId?undefined:project.closeButtonColor,project.closeButtonInk);},[project.closeButtonColor,project.closeButtonInk,project.closeIconId]);
   useEffect(()=>{document.documentElement.toggleAttribute('data-no-frame-halo',!!project.hideFrameHalo);return ()=>document.documentElement.removeAttribute('data-no-frame-halo');},[project.hideFrameHalo]);
@@ -3011,10 +3013,10 @@ function App(){
       const dest=item.target && visibleIds.has(item.target)?item.target:visibleScenes[0]?.id;
       if(dest)selectScene(dest);
     }else if(item.type==='information') {
-      if (item.url && safeLink(item.url)) openLinkInTour(item.title,item.url,item.linkMode,true,item);
+      if (item.url && safeLink(item.url)) openLinkInTour(item.title,item.url,item.linkMode,true,item,infoSettingsBarItem(item)?item:undefined);
       else {setFrame(null);setInfoLanguage(activeLanguages[0]??'fr');setInfo({id:item.id,type:'information',title:item.title,titleTranslations:item.titleTranslations,text:item.text,translations:item.translations,target:'',yaw:0,pitch:0});}
     }
-    else if(item.url)openLinkInTour(item.title,item.url,item.linkMode,undefined,item);
+    else if(item.url)openLinkInTour(item.title,item.url,item.linkMode,undefined,item,infoSettingsBarItem(item)?item:undefined);
   }
   // Crée les 6 icônes Son (activé / coupé × normal, survol, clic) aux couleurs de la barre et les ajoute à « Mes icônes ».
   async function addSoundIcons(){
@@ -5244,9 +5246,9 @@ function App(){
             <iframe title="Introduction de la visite" src={project.introUrl} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="strict-origin-when-cross-origin"/>
           </div>}
           {videoZoom && <VideoPopup canDownload hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
-          {active&&!introVisible&&!infoSettingsAvailable&&<div className="nv-visitor-settings" style={settingsAtTopLeft(project)?topLeftSettingsStyle:undefined}>
-            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?settingsOpen:undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
-            {preview&&settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',visitorLang)}>
+          {active&&!introVisible&&(!preview||showSettingsButton)&&<div className="nv-visitor-settings" style={settingsAtTopLeft(project)?topLeftSettingsStyle:undefined}>
+            <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?(infoEntry?!!(frame?.barInfo||bottomInfo):settingsOpen):undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){if(infoEntry)triggerBar(infoEntry);else setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
+            {preview&&settingsOpen&&!infoEntry&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',visitorLang)}>
               <h2 className="nv-vs-heading">{ui('settings',visitorLang)}</h2>
               <strong>{ui('sound',visitorLang)}</strong>
               <div className="nv-vs-row">
@@ -5284,13 +5286,13 @@ function App(){
           {frame && <div className="embed-overlay" role="presentation">
             <section className={'embed-shell'+(frame.full?' is-full':'')} aria-label={'Contenu intégré : '+frame.title} onClick={event=>event.stopPropagation()}>
               <div className="embed-header">
-                <span className="embed-title">{frame.title}</span>
+                <span className="embed-title">{frame.barInfo?visitLabel(frame.title,frame.barInfo.titleTranslations,visitorLang):frame.title}</span>
                 <div className="embed-actions">
                   <button type="button" onClick={()=>setFrame(null)} aria-label="Fermer le contenu intégré"><XMark/></button>
                 </div>
               </div>
-              {preview&&infoSettingsTheme(frame.url)&&<InfoSettings theme={infoSettingsTheme(frame.url)!} language={visitorLang} active={activeLanguages} sound={visitorPrefs.sound}/>}
-              <EmbeddedPage url={infoSettingsPage(frame.url,visitorLang)} title={frame.title} playback={frame} onSound={setEmbedSound}/>
+              {preview&&frame.barInfo&&<InfoSettings theme={infoSettingsTheme(frame.url)??'standard'} language={visitorLang} active={activeLanguages} sound={visitorPrefs.sound}/>}
+              <EmbeddedPage url={frame.barInfo?withInfoLanguage(infoSettingsPage(frame.url,visitorLang),visitorLang,activeLanguages):infoSettingsPage(frame.url,visitorLang)} title={frame.title} playback={frame} onSound={setEmbedSound}/>
             </section>
           </div>}
           {windowDemo && <div className="overlay info-in-view" onClick={()=>setWindowDemo(false)}><div className="modal" onClick={e=>e.stopPropagation()}><h2>Test de l’animation</h2><p>Cette fenêtre s’ouvre avec le style et la durée choisis.</p><button className="primary" onClick={()=>setWindowDemo(false)}>Fermer</button></div></div>}
@@ -5298,9 +5300,9 @@ function App(){
             <div className="modal" onClick={event=>event.stopPropagation()}>
               <button className="close" onClick={()=>setInfo(null)} aria-label={ui('close',infoLanguage)}><XMark/></button>
               <h2>{pick(info.title,info.titleTranslations,infoLanguage)}</h2>
-              <div className="nv-info-languages" role="group" aria-label="Langue de l'information">
+              {bottomInfo?<InfoSettings theme="standard" language={visitorLang} active={activeLanguages} sound={visitorPrefs.sound}/>:<div className="nv-info-languages" role="group" aria-label="Langue de l'information">
                 {STUDIO_LANGUAGES.filter(lang=>activeLanguages.includes(lang.code)).map(lang=><button type="button" key={lang.code} title={lang.name} aria-label={lang.name} aria-pressed={infoLanguage===lang.code} className={infoLanguage===lang.code?'is-active':''} onClick={()=>setInfoLanguage(lang.code)}>{lang.flag}</button>)}
-              </div><p className="preserve" style={{fontFamily:informationFont(info.fontFamily)+', Arial, sans-serif'}}>{(infoLanguage==='fr'?info.text:info.translations?.[infoLanguage]||info.text)||'Aucune information renseignée.'}</p>
+              </div>}<p className="preserve" style={{fontFamily:informationFont(info.fontFamily)+', Arial, sans-serif'}}>{(infoLanguage==='fr'?info.text:info.translations?.[infoLanguage]||info.text)||ui('noInfo',infoLanguage)}</p>
               <button className="primary" onClick={()=>setInfo(null)}>{ui('close',infoLanguage)}</button>
             </div>
           </div>}

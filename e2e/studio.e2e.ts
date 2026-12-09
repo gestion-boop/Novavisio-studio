@@ -609,12 +609,21 @@ test('personnalise le burger et le panneau via le bouton Paramètres de la scèn
   await importPanoramas(page,await panorama(page));
   await page.locator('.nv-welcome').getByRole('button',{name:'OK',exact:true}).click();
 
+  // Le panneau Paramètres autonome reste personnalisable sur une visite sans point Infos.
+  await page.locator('.visitor-bottom-bar').getByRole('button',{name:'Informations',exact:true}).click();
+  await page.getByRole('button',{name:'Supprimer ce bouton',exact:true}).click();
+  await page.getByRole('button',{name:'Fermer les réglages',exact:true}).click();
   const settings=page.locator('.view-area .nv-visitor-settings-btn');
   await settings.click();
   const chooser=page.getByLabel('Icône du bouton Paramètres');
   await chooser.selectOption('burger');
   await expect(settings.locator('svg circle')).toHaveAttribute('fill','#380608');
   const controls=page.locator('.nv-burger-control');
+  const visibleOption=controls.getByRole('checkbox',{name:'Afficher le bouton Paramètres dans la visite'});
+  await expect(visibleOption).toBeChecked();
+  await visibleOption.uncheck();
+  await expect(visibleOption).not.toBeChecked();
+  await visibleOption.check();
   await controls.getByLabel(/Fond du menu burger/).fill('#103c4a');
   await controls.getByLabel(/Traits et contour du menu burger/).fill('#f8e179');
   await controls.getByLabel(/Fond du panneau/).fill('#f0ead4');
@@ -740,8 +749,7 @@ test('Inaya : son et langue dans Infos, sans bouton Paramètres séparé ('+view
   await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
   const close=page.locator('.tour-dialog header button');
   const closeBox=(await close.boundingBox())!, panelBox=(await panel.boundingBox())!;
-  expect(panelBox.x).toBeGreaterThanOrEqual(closeBox.x+closeBox.width);
-  expect(Math.abs(panelBox.y+panelBox.height/2-closeBox.y-closeBox.height/2)).toBeLessThan(12);
+  expect(panelBox.y).toBeGreaterThanOrEqual(closeBox.y+closeBox.height);
   await expect(panel.getByRole('button',{name:'Français',exact:true})).toHaveAttribute('aria-pressed','true');
   await panel.getByRole('button',{name:'English',exact:true}).click();
   await expect(panel.getByRole('button',{name:'English',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -755,7 +763,7 @@ test('Inaya : son et langue dans Infos, sans bouton Paramètres séparé ('+view
 
   url='https://example.com/other-info/';
   await page.reload();
-  await expect(page.locator('.nv-visitor-settings-btn')).toBeVisible();
+  await expect(page.locator('.nv-visitor-settings-btn')).toHaveCount(0);
 });
 }
 
@@ -789,6 +797,10 @@ for (const viewport of [{width:1280,height:800},{width:375,height:812}]) {
     await expect(speaker).toBeVisible();
     const [speakerBox,closeBox]=await Promise.all([speaker.boundingBox(),close.boundingBox()]);
     expect(speakerBox!.x).toBeGreaterThan(closeBox!.x+closeBox!.width);
+    const flagRow=(await panel.locator('.nv-inaya-info-flags').boundingBox())!;
+    expect(Math.abs(flagRow.y+flagRow.height/2-speakerBox!.y-speakerBox!.height/2)).toBeLessThan(1);
+    expect(speakerBox!.x).toBeGreaterThanOrEqual(flagRow.x+flagRow.width);
+    expect(Math.abs(flagRow.x+flagRow.width/2-viewport.width/2)).toBeLessThan(3);
     await speaker.click();
     await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
     await speaker.click();
@@ -838,6 +850,10 @@ for (const viewport of [{width:1280,height:800},{width:320,height:740}]) {
     await expect(speaker).toBeVisible();
     const [speakerBox,closeBox]=await Promise.all([speaker.boundingBox(),close.boundingBox()]);
     expect(speakerBox!.x).toBeGreaterThan(closeBox!.x+closeBox!.width);
+    const flagRow=(await panel.locator('.nv-inaya-info-flags').boundingBox())!;
+    expect(Math.abs(flagRow.y+flagRow.height/2-speakerBox!.y-speakerBox!.height/2)).toBeLessThan(1);
+    expect(speakerBox!.x).toBeGreaterThanOrEqual(flagRow.x+flagRow.width);
+    expect(Math.abs(flagRow.x+flagRow.width/2-viewport.width/2)).toBeLessThan(3);
     await speaker.click();
     await expect.poll(()=>music.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
     await speaker.click();
@@ -967,3 +983,39 @@ for(const viewport of [{width:1440,height:900},{width:320,height:740}]){
     await expect(page.locator('html')).toHaveAttribute('lang','nl');
   });
 }
+
+test('Infos natif : six drapeaux et langue partagée, visibilité Paramètres par projet',async({page,context})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.goto('/visitor.html');
+  const dataUrl=await panorama(page);
+  let visible:boolean|undefined;
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>{
+    const snapshot:StudioProject={...newProject(),name:'Test Informations',settingsButtonVisible:visible,
+      scenes:[{id:'a',name:'Entrée',dataUrl,hotspots:[]}],
+      bottomBar:[{id:'i',type:'information',title:'Informations',titleTranslations:{en:'About'},target:'',url:'',text:'Texte français',translations:{en:'English text'}}]};
+    return route.fulfill({json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'}});
+  });
+  const url='/share.html?t='+shareToken;
+  await page.goto(url);
+  await page.getByRole('button',{name:'Informations',exact:true}).click();
+  const panel=page.locator('.nv-centered-info-controls');
+  const flags=panel.locator('.nv-inaya-info-flags');
+  await expect(flags.locator('button')).toHaveCount(6);
+  expect(await flags.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(page.locator('.nv-visitor-settings-btn')).toHaveCount(0);
+  await flags.getByRole('button',{name:'English'}).click();
+  await expect(page.locator('.tour-dialog h2')).toHaveText('About');
+  await expect(page.locator('.tour-dialog-text')).toHaveText('English text');
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(page.getByRole('button',{name:'About',exact:true})).toBeVisible();
+  visible=true;
+  await page.reload();
+  await expect(page.locator('.nv-visitor-settings-btn')).toBeVisible();
+  await page.locator('.nv-visitor-settings-btn').click();
+  await expect(page.locator('.tour-dialog h2')).toHaveText('About');
+  await expect(page.locator('.nv-visitor-settings-panel')).toHaveCount(0);
+  visible=false;
+  await page.reload();
+  await expect(page.getByRole('button',{name:'About',exact:true})).toBeVisible();
+  await expect(page.locator('.nv-visitor-settings-btn')).toHaveCount(0);
+});

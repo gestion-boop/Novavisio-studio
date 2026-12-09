@@ -9,14 +9,17 @@ export function SettingsBurger({background,ink,outline,state}:{background:string
   </svg>;
 }
 
-export function SettingsBurgerControls({value,onChange,panelColor,onPanelChange,palette}:{
+export function SettingsBurgerControls({value,onChange,panelColor,onPanelChange,palette,visible,onVisibilityChange,hasInfo}:{
   value:StudioProject['settingsBurger'];onChange:(value:NonNullable<StudioProject['settingsBurger']>)=>void;
+  visible:boolean;onVisibilityChange:(visible:boolean)=>void;hasInfo:boolean;
   palette:BarStyle;panelColor?:string;onPanelChange:(color?:string)=>void;
 }){
   const burger:NonNullable<StudioProject['settingsBurger']>=value??DEFAULT_SETTINGS_BURGER;
   const follows=burger.enabled&&burger.followBar;
   return <fieldset className="nv-burger-control">
     <legend>Apparence du bouton Paramètres</legend>
+    <label className="toggle-row"><input type="checkbox" checked={visible} onChange={event=>onVisibilityChange(event.target.checked)}/> Afficher le bouton Paramètres dans la visite</label>
+    <small>{hasInfo?'Le son et les langues se règlent dans Informations. Si tu affiches le bouton Paramètres, il ouvre aussi Informations.':visible?'Ajoute un point Informations dans la barre du bas pour y retrouver le son et les langues.':'Sans point Informations dans la barre du bas, le visiteur ne pourra pas régler le son ni changer de langue.'}</small>
     <label>Icône du bouton Paramètres
       <select value={burger.enabled?'burger':'existing'} onChange={event=>onChange({...burger,enabled:event.target.value==='burger'})}>
         <option value="existing">Icône actuelle (roue ou image)</option>

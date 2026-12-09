@@ -1,5 +1,6 @@
 import {Volume2,VolumeX} from 'lucide-react';
-import {STUDIO_LANGUAGES,type BottomBarItem,type StudioLanguage} from './storage';
+import {isRestaurantMenuButton,refusesEmbedding,STUDIO_LANGUAGES,type BottomBarItem,type StudioLanguage} from './storage';
+import {isDirectVideoLink} from './linkPlayback';
 import {ui} from './i18n';
 import {setLang,setSound,type SoundChoice} from './visitorPrefs';
 import './inayaInfoSettings.css';
@@ -7,7 +8,7 @@ import './inayaInfoSettings.css';
 const studioHost='novavisio-studio.vercel.app';
 const bureauHost='aubureaunarbonnepointinfo.vercel.app';
 const miozaHost='miozafinal-crm-novasphere.vercel.app';
-export type InfoSettingsTheme='inaya'|'bureau'|'mioza'|'gaia'|'gt-auto'|'figurotta';
+export type InfoSettingsTheme='standard'|'inaya'|'bureau'|'mioza'|'gaia'|'gt-auto'|'figurotta';
 export function infoSettingsTheme(raw?:string):InfoSettingsTheme|undefined{
   if(!raw)return;
   try{
@@ -22,7 +23,10 @@ export function infoSettingsTheme(raw?:string):InfoSettingsTheme|undefined{
   }catch{return;}
 }
 export function infoSettingsBarItem(b:BottomBarItem):boolean{
-  return (b.type==='information'||b.type==='lien')&&b.linkMode!=='tab'&&!!infoSettingsTheme(b.url);
+  const link=b.url?.trim();
+  if(isRestaurantMenuButton(b))return false;
+  if(b.type!=='information'&&!(b.type==='lien'&&infoSettingsTheme(b.url)))return false;
+  return !link ? b.type==='information' : b.linkMode!=='tab'&&/^https?:\/\//i.test(link)&&!refusesEmbedding(link)&&!isDirectVideoLink(link);
 }
 export function infoSettingsPage(url:string,lang:StudioLanguage):string{
   const theme=infoSettingsTheme(url);
@@ -49,6 +53,16 @@ export function infoSettingsPage(url:string,lang:StudioLanguage):string{
   return u.href;
 }
 
+export function withInfoLanguage(raw:string,lang:StudioLanguage,active:readonly StudioLanguage[]):string{
+  try {
+    const url=new URL(raw);
+    if(url.protocol!=='https:'&&url.protocol!=='http:')return raw;
+    url.searchParams.set('lang',lang);
+    url.searchParams.set('langs',active.join(','));
+    return url.href;
+  }catch{return raw;}
+}
+
 function LanguageFlag({code,fallback}:{code:StudioLanguage;fallback:string}){
   if(code==='fr')return <svg className="nv-inaya-flag" viewBox="0 0 24 16" aria-hidden="true">
     <path fill="#fff" d="M0 0h24v16H0z"/><path fill="#002395" d="M0 0h8v16H0z"/><path fill="#ED2939" d="M16 0h8v16h-8z"/>
@@ -57,6 +71,9 @@ function LanguageFlag({code,fallback}:{code:StudioLanguage;fallback:string}){
     <path fill="#012169" d="M0 0h24v16H0z"/><path stroke="#fff" strokeWidth="3.3" d="m0 0 24 16M24 0 0 16"/><path stroke="#c8102e" strokeWidth="1.25" d="m0 0 24 16M24 0 0 16"/>
     <path stroke="#fff" strokeWidth="5.6" d="M12 0v16M0 8h24"/><path stroke="#c8102e" strokeWidth="3.25" d="M12 0v16M0 8h24"/>
   </svg>;
+  if(code==='it')return <svg className="nv-inaya-flag" viewBox="0 0 24 16" aria-hidden="true"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#009246" d="M0 0h8v16H0z"/><path fill="#ce2b37" d="M16 0h8v16h-8z"/></svg>;
+  const colors=code==='es'?['#aa151b','#f1bf00','#aa151b']:code==='de'?['#000','#dd0000','#ffce00']:code==='nl'?['#ae1c28','#fff','#21468b']:null;
+  if(colors)return <svg className="nv-inaya-flag" viewBox="0 0 24 16" aria-hidden="true">{colors.map((color,i)=><rect key={i} width="24" height={code==='es'?[4,8,4][i]:16/3+.03} y={code==='es'?[0,4,12][i]:i*16/3} fill={color}/>)}</svg>;
   return <span className="nv-inaya-flag-emoji" aria-hidden="true">{fallback}</span>;
 }
 
@@ -64,7 +81,7 @@ export function InfoSettings({language,active,sound,theme}:{
   language:StudioLanguage;active:readonly StudioLanguage[];sound:SoundChoice;theme:InfoSettingsTheme;
 }){
   const on=sound==='on', SoundIcon=on?Volume2:VolumeX;
-  return <div className={'nv-inaya-info-controls'+(theme==='bureau'?' nv-bureau-info-controls':theme==='mioza'?' nv-bureau-info-controls nv-mioza-info-controls':theme==='gaia'?' nv-bureau-info-controls nv-gaia-info-controls':theme==='gt-auto'?' nv-bureau-info-controls nv-gt-info-controls':theme==='figurotta'?' nv-figurotta-info-controls':'')} role="group" aria-label={ui('settings',language)}>
+  return <div className={'nv-inaya-info-controls nv-centered-info-controls'+(theme==='bureau'?' nv-bureau-info-controls':theme==='mioza'?' nv-bureau-info-controls nv-mioza-info-controls':theme==='gaia'?' nv-bureau-info-controls nv-gaia-info-controls':theme==='gt-auto'?' nv-bureau-info-controls nv-gt-info-controls':theme==='figurotta'?' nv-figurotta-info-controls':'')} role="group" aria-label={ui('settings',language)}>
     <button type="button" className="nv-inaya-info-sound nv-no-fx" aria-label={ui('sound',language)} aria-pressed={on}
       title={ui('sound',language)+' · '+ui(on?'soundOn':'soundOff',language)}
       onClick={()=>setSound(on?'off':'on')}>

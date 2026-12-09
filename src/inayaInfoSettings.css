@@ -55,3 +55,25 @@
   .nv-figurotta-info-controls::after,
   .nv-figurotta-info-controls :is(.nv-inaya-info-sound,.nv-inaya-info-flag-button){flex-basis:36px;min-inline-size:36px}
 }
+
+/* One uncluttered row, under the centred close control, for every bottom-bar Info panel. */
+:is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls{
+  position:relative;inset:auto;z-index:auto;display:grid;grid-template-columns:minmax(40px,1fr) minmax(0,max-content) minmax(40px,1fr);justify-content:normal;max-inline-size:none;
+  flex:0 0 auto;min-block-size:48px;color:#f8f1e9;background:#162b37;
+}
+:is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls::after{display:none}
+:is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls .nv-inaya-info-sound{position:static;grid-column:3;grid-row:1;justify-self:end;margin-inline-end:4px}
+.nv-centered-info-controls .nv-inaya-info-flags{grid-column:2;grid-row:1;}
+.nv-centered-info-controls .nv-inaya-control-glyph{inline-size:37px;block-size:30px}
+.nv-centered-info-controls .nv-inaya-flag{inline-size:31px;block-size:21px}
+.nv-centered-info-controls .nv-inaya-flag-emoji{font-size:21px}
+.nv-centered-info-controls:not(.nv-bureau-info-controls,.nv-figurotta-info-controls) .nv-inaya-control-glyph{background:#254251}
+.nv-centered-info-controls:not(.nv-bureau-info-controls,.nv-figurotta-info-controls) :is(button:hover,button[aria-pressed=true]) .nv-inaya-control-glyph{background:#375b6b}
+:root:not(#nv-x) :is(.tour-dialog:has(>.nv-centered-info-controls)>header,.embed-shell:has(>.nv-centered-info-controls)>.embed-header){
+  min-height:54px;align-items:center;padding-top:8px;
+}
+
+@media(max-width:420px){
+  .nv-centered-info-controls :is(.nv-inaya-info-sound,.nv-inaya-info-flag-button){flex-basis:39px;min-inline-size:39px}
+  :is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls .nv-inaya-info-sound{margin-inline-end:1px}
+}

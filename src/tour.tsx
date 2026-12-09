@@ -1,5 +1,5 @@
 import {gtAutoPageInLanguage,localizeGtAuto} from './gtAutoLanguage';
-import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage} from './InayaInfoSettings';
+import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
 import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
 import {ImmersiveZoom} from './immersiveZoom';
@@ -305,7 +305,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
   const prefs=useVisitorPrefs();
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [floorPlanOpen,setFloorPlanOpen]=useState(false);
-  const [modal,setModal]=useState<(LinkPlaybackOptions & {title:string;titleTranslations?:Partial<Record<string,string>>;url?:string;text?:string;fontFamily?:string;full?:boolean})|null>(null);
+  const [modal,setModal]=useState<(LinkPlaybackOptions & {title:string;titleTranslations?:Partial<Record<string,string>>;url?:string;text?:string;fontFamily?:string;full?:boolean;barInfo?:BottomBarItem})|null>(null);
   const [embedSound,setEmbedSound]=useState(false); // la page intégrée ouverte joue un son
   const [photo,setPhoto]=useState<Hotspot|null>(null);
   const [zoomFrom,setZoomFrom]=useState<ZoomOrigin|null>(null);
@@ -435,7 +435,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
   const nightSource=project.scenes.find(sc=>sc.id===current.nightSourceSceneId);
   const nightTexture=current.nightDataUrl??nightSource?.dataUrl;
   const nightActive=nightSceneId===current.id&&!!nightTexture;
-  const infoSettingsAvailable=project.bottomBar?.some(infoSettingsBarItem);
+  const infoEntry=project.bottomBar?.find(infoSettingsBarItem);
+  const infoSettingsAvailable=!!infoEntry;
   const panoNightTexture=panoScene?.nightDataUrl??project.scenes.find(sc=>sc.id===panoScene?.nightSourceSceneId)?.dataUrl;
   const move=(id:string,via?:Hotspot)=>{if(project.scenes.some(s=>s.id===id)){onNeedScene?.(id);
     setArrival(via&&via.arrivalYaw!==undefined&&arrowImposesArrival(via,project.scenes.find(s=>s.id===id))?{sceneId:id,yaw:via.arrivalYaw,pitch:via.arrivalPitch??0,zoom:panoramaArrivalZoom(via)}:null);
@@ -450,14 +451,14 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
       return parsed.toString();
     }catch{return u;}
   };
-  const openLink=(title:string,url:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions,titleTranslations?:Partial<Record<string,string>>)=>{
+  const openLink=(title:string,url:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions,titleTranslations?:Partial<Record<string,string>>,barInfo?:BottomBarItem)=>{
     const checked=checkedLink(url);
     if(!checked)return;
     if((mode==='tab'||refusesEmbedding(checked))&&/^https?:/.test(checked)){window.open(gtAuto?gtAutoPageInLanguage(checked,lang,activeLanguages):checked,'_blank','noopener,noreferrer');return;}
     if(/^https?:\/\//.test(checked)){
       const parsed=new URL(checked);
       if(parsed.hostname.endsWith('.vercel.app')&&!isDirectVideoLink(parsed.href)){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
-      setModal({title,titleTranslations,url:parsed.toString(),...(full?{full:true}:{}),linkAutoplay:playback?.linkAutoplay,linkMuteMusic:playback?.linkMuteMusic});
+      setModal({title,titleTranslations,barInfo,url:parsed.toString(),...(full?{full:true}:{}),linkAutoplay:playback?.linkAutoplay,linkMuteMusic:playback?.linkMuteMusic});
     }
     else window.location.href=checked;
   };
@@ -472,9 +473,9 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
     if(item.type==='navigation'){
       move(item.target||project.scenes[0].id);
     }else if(item.url && checkedLink(item.url)){
-      openLink(item.title,item.url,item.linkMode,item.type==='information',item,item.titleTranslations);
+      openLink(item.title,item.url,item.linkMode,item.type==='information',item,item.titleTranslations,infoSettingsBarItem(item)?item:undefined);
     }else if(item.type==='information'){
-      setModal({title:visitLabel(item.title,item.titleTranslations,lang),text:lang==='fr'?item.text:(item.translations?.[lang]||item.text),fontFamily:item.fontFamily,full:true});
+      setModal({title:item.title,titleTranslations:item.titleTranslations,barInfo:infoSettingsBarItem(item)?item:undefined,text:lang==='fr'?item.text:(item.translations?.[lang]||item.text),fontFamily:item.fontFamily,full:true});
     }
   };
   const enterVr=async()=>{
@@ -534,11 +535,11 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
         </button>;
       })}
     </nav>}
-    {!showIntro&&firstPanoramaReady&&!infoSettingsAvailable&&<div className="nv-visitor-settings" style={topLeftSettings?topLeftSettingsStyle:undefined}>
-      <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
+    {!showIntro&&firstPanoramaReady&&(project.settingsButtonVisible??!infoSettingsAvailable)&&<div className="nv-visitor-settings" style={topLeftSettings?topLeftSettingsStyle:undefined}>
+      <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={infoEntry?!!modal?.barInfo:settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>{if(infoEntry){act(infoEntry);return;}setSettingsOpen(o=>!o);}}>
         {editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
       </button>
-      {settingsOpen&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',lang)}>
+      {settingsOpen&&!infoEntry&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',lang)}>
         <h2 className="nv-vs-heading">{ui('settings',lang)}</h2>
         <strong>{ui('sound',lang)}</strong><div className="nv-vs-row">
           <button type="button" className={prefs.sound==='on'?'is-on':''} aria-pressed={prefs.sound==='on'} onClick={()=>setSound('on')}>🔊 {ui('soundOn',lang)}</button>
@@ -552,8 +553,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
     {modal&&<div className="tour-overlay" {...(modal.url?{}:overlayClose(()=>setModal(null)))}>{/* page intégrée (galerie, info…) : on ne la quitte qu'avec la croix du haut, pas en touchant le côté */}
       <section className={'tour-dialog'+(modal.full?' is-full':'')} onClick={e=>e.stopPropagation()} aria-label={visitLabel(modal.title,modal.titleTranslations,lang)}>
         <header><h2>{visitLabel(modal.title,modal.titleTranslations,lang)}</h2><button type="button" aria-label={ui('close',lang)} onClick={()=>setModal(null)}><X/></button></header>
-        {infoSettingsTheme(modal.url)&&<InfoSettings theme={infoSettingsTheme(modal.url)!} language={lang} active={activeLanguages} sound={prefs.sound}/>}
-        {modal.url?<EmbeddedPage url={withVisitorLang(infoSettingsPage(modal.url,lang))} title={visitLabel(modal.title,modal.titleTranslations,lang)} playback={modal} onSound={setEmbedSound}/>:<p className="tour-dialog-text" style={{fontFamily:informationFont(modal.fontFamily)+', Arial, sans-serif'}}>{modal.text||ui('noInfo',lang)}</p>}
+        {modal.barInfo&&<InfoSettings theme={infoSettingsTheme(modal.url)??'standard'} language={lang} active={activeLanguages} sound={prefs.sound}/>}
+        {modal.url?<EmbeddedPage url={modal.barInfo?withInfoLanguage(infoSettingsPage(modal.url,lang),lang,activeLanguages):withVisitorLang(infoSettingsPage(modal.url,lang))} title={visitLabel(modal.title,modal.titleTranslations,lang)} playback={modal} onSound={setEmbedSound}/>:<p className="tour-dialog-text" style={{fontFamily:informationFont(modal.fontFamily)+', Arial, sans-serif'}}>{(modal.barInfo?(lang==='fr'?modal.barInfo.text:modal.barInfo.translations?.[lang]||modal.barInfo.text):modal.text)||ui('noInfo',lang)}</p>}
 
       </section>
     </div>}
