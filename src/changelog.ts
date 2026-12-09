@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-09',items:[
+    'Nouvelle page vidéo d’accueil du camping Figurotta : quatre drapeaux (français, allemand, espagnol, anglais), un clic lance la vidéo de la langue choisie.',
+  ]},
   {date:'2026-12-08',items:[
     'Visite Gaïa : le son et les langues sont maintenant en haut à droite de la fenêtre Informations ; le bouton Paramètres du bas disparaît.',
     'Galerie Mioza : fond du lecteur photo flouté aux couleurs de la photo affichée, et croix blanche retirée dans la visite (on touche le fond pour revenir).',

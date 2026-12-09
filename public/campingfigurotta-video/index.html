@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Camping Figurotta – Vidéo d’accueil</title>
+<link rel="icon" href="logo.png">
+<style>
+:root{--blue:#224A95;--blue2:#17356d;--green:#98C05B;--bg:#f7f9f1;--ink:#1d1a17;--top:0px;--right:0px}
+.visite{--top:64px;--right:64px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0a1530;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+
+/* fond : l'image de la vidéo, floutée */
+#fond{position:fixed;inset:-8%;background:#0a1530 url(assets/poster.jpg) center/cover no-repeat;filter:blur(34px) brightness(.5) saturate(1.25)}
+.voile{position:fixed;inset:0;background:radial-gradient(circle at 50% 45%,rgba(10,21,48,.05),rgba(6,12,30,.8) 85%)}
+
+.page{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--top) + 16px) calc(var(--right) + 16px) 16px 16px;gap:clamp(12px,2.2vh,22px)}
+
+/* les quatre drapeaux */
+.langs{display:flex;gap:clamp(10px,2vw,18px);flex:none;opacity:0;transform:translateY(-10px);animation:down .8s .1s cubic-bezier(.2,.9,.3,1) forwards}
+.lang{position:relative;display:grid;justify-items:center;gap:6px;border:0;background:none;cursor:pointer;color:#fff;font:600 11px/1 inherit;letter-spacing:.16em;text-transform:uppercase;padding:0}
+.lang .fl{display:block;width:clamp(58px,9vw,76px);height:clamp(40px,6.2vw,52px);border-radius:12px;overflow:hidden;border:3px solid rgba(255,255,255,.85);
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 8px 22px rgba(0,0,0,.45);transition:transform .2s,border-color .2s,box-shadow .2s;opacity:.7;background:#fff}
+.lang .fl svg{display:block;width:100%;height:100%}
+.lang:hover .fl,.lang:focus-visible .fl{transform:translateY(-3px) scale(1.06);opacity:1}
+.lang:active .fl{transform:scale(.96)}
+.lang[aria-pressed=true] .fl{opacity:1;border-color:var(--green);box-shadow:0 0 0 3px rgba(152,192,91,.35),0 10px 26px rgba(0,0,0,.55);transform:translateY(-2px)}
+.lang[aria-pressed=true]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--green);position:absolute;bottom:-12px}
+.lang span.n{opacity:.8}
+.lang:focus-visible{outline:2px solid #fff;outline-offset:6px;border-radius:12px}
+
+.scene{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;gap:clamp(30px,5vw,90px)}
+
+/* cadre de la vidéo */
+.cadre{position:relative;height:100%;max-height:100%;aspect-ratio:9/16;border-radius:26px;padding:8px;flex:none;
+ background:radial-gradient(ellipse at 50% 15%,#fff,#e7edf6 55%,#c7d2e4);border:2.5px solid var(--blue);
+ box-shadow:inset 0 2px 0 #fff,0 30px 80px rgba(0,0,0,.65);opacity:0;transform:translateY(24px) scale(.97);animation:in .9s .35s cubic-bezier(.2,.9,.3,1) forwards}
+.cadre video{width:100%;height:100%;object-fit:cover;border-radius:19px;display:block;background:#000}
+
+.big{position:absolute;inset:8px;border-radius:19px;border:0;background:linear-gradient(0deg,rgba(6,12,30,.55),rgba(6,12,30,.05) 45%);cursor:pointer;color:#fff;display:grid;place-items:center;transition:opacity .25s}
+.big.off{opacity:0;pointer-events:none}
+.big .b{width:84px;height:84px;animation:pulse 2s infinite}
+.big em{position:absolute;bottom:56px;left:0;right:0;text-align:center;font:600 15px/1.3 inherit;letter-spacing:.04em;text-shadow:0 2px 10px #000}
+
+/* boutons glossy */
+.b{width:52px;height:52px;border-radius:50%;border:2.5px solid var(--blue2);cursor:pointer;display:grid;place-items:center;color:var(--blue2);
+ background:radial-gradient(ellipse at 50% 22%,#fff,#e7edf6 55%,#bcc9de);box-shadow:inset 0 2px 0 #fff,0 6px 18px rgba(0,0,0,.5);transition:.2s;padding:0}
+.b:hover,.b:focus-visible{background:radial-gradient(ellipse at 50% 22%,#3b62ad,#224A95 60%,#17356d);color:#fff}
+.b svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.big .b svg{width:34px;height:34px;fill:currentColor;stroke:none;margin-left:4px}
+.ctl{position:absolute;bottom:24px;left:0;right:0;display:flex;justify-content:center;gap:12px;opacity:0;transition:opacity .25s}
+.cadre.playing .ctl,.cadre:hover .ctl,.cadre:focus-within .ctl{opacity:1}
+.cadre:not(.started) .ctl{opacity:0;pointer-events:none}
+.ctl .b{width:46px;height:46px}.ctl .b svg{width:21px;height:21px}
+.ctl .on{display:none}.muted .ctl .off{display:none}.muted .ctl .on{display:block}
+.barre{position:absolute;left:24px;right:24px;bottom:12px;height:3px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden}
+.barre i{display:block;height:100%;width:0;background:var(--green)}
+
+/* texte à côté (ordinateur) */
+.txt{max-width:420px;opacity:0;animation:up .9s .7s forwards}
+.txt img{width:170px;height:auto;display:block;background:#fff;padding:12px 16px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.txt small{display:block;margin-top:26px;font-size:13px;letter-spacing:.35em;text-transform:uppercase;color:var(--green)}
+.txt h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(36px,3.4vw,58px);line-height:1.08;margin-top:10px}
+.txt .l{width:120px;height:2px;background:var(--green);margin-top:22px}
+.txt p{margin-top:18px;font-size:clamp(15px,1.1vw,18px);line-height:1.6;color:#dbe4f4}
+
+@media (orientation:portrait),(max-width:760px){
+ .txt{display:none}
+ .page{padding:calc(var(--top) + 10px) 12px 12px}
+ .visite .page{padding-right:12px}
+ .cadre{height:auto;width:min(100%,calc((100vh - var(--top) - 150px)*9/16));max-height:100%}
+ .lang .fl{width:60px;height:42px}
+}
+@keyframes in{to{opacity:1;transform:none}}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes down{to{opacity:1;transform:none}}
+@keyframes pulse{50%{transform:scale(1.07)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.langs,.cadre,.txt{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="fond" aria-hidden="true"></div><div class="voile"></div>
+
+<main class="page">
+  <nav class="langs" id="langs" aria-label="Langue / Sprache / Idioma / Language">
+    <button class="lang" type="button" data-l="fr" aria-label="Français" aria-pressed="false"><span class="fl"><svg viewBox="0 0 3 2" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 0h3v2H0z"/><path fill="#0055A4" d="M0 0h1v2H0z"/><path fill="#EF4135" d="M2 0h1v2H2z"/></svg></span><span class="n">FR</span></button>
+    <button class="lang" type="button" data-l="de" aria-label="Deutsch" aria-pressed="false"><span class="fl"><svg viewBox="0 0 5 3" preserveAspectRatio="none" aria-hidden="true"><path fill="#000" d="M0 0h5v1H0z"/><path fill="#DD0000" d="M0 1h5v1H0z"/><path fill="#FFCE00" d="M0 2h5v1H0z"/></svg></span><span class="n">DE</span></button>
+    <button class="lang" type="button" data-l="es" aria-label="Español" aria-pressed="false"><span class="fl"><svg viewBox="0 0 4 3" preserveAspectRatio="none" aria-hidden="true"><path fill="#AA151B" d="M0 0h4v3H0z"/><path fill="#F1BF00" d="M0 .75h4v1.5H0z"/></svg></span><span class="n">ES</span></button>
+    <button class="lang" type="button" data-l="en" aria-label="English" aria-pressed="false"><span class="fl"><svg viewBox="0 0 60 40" preserveAspectRatio="none" aria-hidden="true"><path fill="#012169" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="7" d="m0 0 60 40M60 0 0 40"/><path stroke="#C8102E" stroke-width="2.6" d="m0 0 60 40M60 0 0 40"/><path stroke="#fff" stroke-width="12" d="M30 0v40M0 20h60"/><path stroke="#C8102E" stroke-width="7" d="M30 0v40M0 20h60"/></svg></span><span class="n">EN</span></button>
+  </nav>
+
+  <section class="scene">
+    <div class="cadre" id="cadre">
+      <video id="v" playsinline preload="metadata" poster="assets/poster.jpg"></video>
+      <button class="big" id="big" type="button"><span class="b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></span><em id="bigt"></em></button>
+      <div class="ctl">
+        <button class="b" id="pp" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+        <button class="b" id="mu" type="button" aria-label="Son"><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/></svg></button>
+      </div>
+      <div class="barre"><i id="pg"></i></div>
+    </div>
+    <div class="txt">
+      <img src="logo.png" alt="Camping Figurotta">
+      <small id="kick">Camping Figurotta</small>
+      <h1 id="tit"></h1>
+      <div class="l"></div>
+      <p id="hint"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  /* Une vidéo par langue : assets/fr.mp4, de.mp4, es.mp4, en.mp4 */
+  const T={
+    fr:{tit:'Votre accueil au camping',hint:'Touchez un drapeau pour choisir la langue de la vidéo.',play:'Lancer la vidéo',pause:'Pause',resume:'Lecture',sound:'Couper le son',unsound:'Activer le son'},
+    de:{tit:'Ihr Empfang auf dem Campingplatz',hint:'Tippen Sie auf eine Flagge, um die Sprache des Videos zu wählen.',play:'Video starten',pause:'Pause',resume:'Abspielen',sound:'Ton aus',unsound:'Ton an'},
+    es:{tit:'Su recepción en el camping',hint:'Toque una bandera para elegir el idioma del vídeo.',play:'Reproducir el vídeo',pause:'Pausa',resume:'Reproducir',sound:'Silenciar',unsound:'Activar el sonido'},
+    en:{tit:'Your welcome at the campsite',hint:'Tap a flag to choose the language of the video.',play:'Play the video',pause:'Pause',resume:'Play',sound:'Mute',unsound:'Unmute'}
+  };
+  const L=Object.keys(T);
+  const q=new URLSearchParams(location.search);
+  if(q.has('visite'))document.documentElement.classList.add('visite');
+  const v=document.getElementById('v'),cadre=document.getElementById('cadre'),big=document.getElementById('big'),pp=document.getElementById('pp'),mu=document.getElementById('mu'),pg=document.getElementById('pg');
+  const flags=[...document.querySelectorAll('.lang')];
+  const pick=x=>{x=String(x||'').toLowerCase().slice(0,2);return L.includes(x)?x:null};
+  let cur=pick(q.get('lang'))||pick(navigator.language)||'fr';
+
+  function labels(){
+    const t=T[cur];
+    document.documentElement.lang=cur;
+    document.getElementById('tit').textContent=t.tit;
+    document.getElementById('hint').textContent=t.hint;
+    document.getElementById('bigt').textContent=t.play;
+    pp.setAttribute('aria-label',v.paused?t.resume:t.pause);
+    mu.setAttribute('aria-label',v.muted?t.unsound:t.sound);
+    big.setAttribute('aria-label',t.play);
+    flags.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===cur)));
+  }
+  function load(l){cur=l;v.pause();v.removeAttribute('src');v.src='assets/'+l+'.mp4';v.load();pg.style.width='0';cadre.classList.remove('started','playing');big.classList.remove('off');labels()}
+  function play(){
+    v.muted=false;v.volume=1;cadre.classList.remove('muted');
+    cadre.classList.add('started');big.classList.add('off');
+    /* le geste (clic sur le drapeau ou sur lecture) autorise le son */
+    v.play().catch(()=>{v.muted=true;cadre.classList.add('muted');v.play().catch(()=>{})});
+  }
+  flags.forEach(b=>b.addEventListener('click',()=>{const l=b.dataset.l;load(l);play()}));
+  big.addEventListener('click',play);
+  pp.addEventListener('click',()=>{v.paused?v.play():v.pause()});
+  mu.addEventListener('click',()=>{v.muted=!v.muted;cadre.classList.toggle('muted',v.muted);labels()});
+  v.addEventListener('click',()=>{if(cadre.classList.contains('started'))v.paused?v.play():v.pause()});
+  v.addEventListener('play',()=>{cadre.classList.add('playing');labels()});
+  v.addEventListener('pause',()=>{cadre.classList.remove('playing');labels()});
+  v.addEventListener('ended',()=>{cadre.classList.remove('started','playing');big.classList.remove('off');pg.style.width='0';v.currentTime=0;labels()});
+  v.addEventListener('timeupdate',()=>{pg.style.width=(v.currentTime/v.duration*100||0)+'%'});
+  /* signale à la visite quand cette page joue un son (la musique de la visite se met alors en pause) */
+  const rep=()=>{try{parent.postMessage({nvSound:!v.muted&&!v.paused},'*')}catch(e){}};
+  ['play','pause','volumechange','playing','ended'].forEach(t=>v.addEventListener(t,rep));
+  load(cur);
+})();
+</script>
+</body>
+</html>
