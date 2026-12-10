@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-10',items:[
+    'Barre du bas : le lien d’un bouton (Galerie, Informations…) est maintenant propre à chaque espace. Le modifier dans un espace ne change plus les autres espaces.',
     'Galerie photo du logement Sérénité (camping Figurotta) refaite dans le style Kota : bandeau bleu, titre, flèches sous l’image.',
     'Nouvelle galerie photo du logement Sérénité du camping Figurotta : 6 photos, zoom plein écran et quatre langues.',
   ]},

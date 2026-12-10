@@ -2994,7 +2994,14 @@ function App(){
   useEffect(()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';document.documentElement.style.setProperty('--nv-win-dur',(project.windowAnimationMs??700)+'ms');},[project.windowAnimation,project.windowAnimationMs]);
   // La langue choisie dans « Paramètres » s'applique d'office à chaque fenêtre d'information qui s'ouvre (comme un clic sur le drapeau).
   useEffect(()=>{if(info)setInfoLanguage(effectiveLang(visitorPrefs,activeLanguages));},[info?.id,visitorPrefs.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Lien d'un bouton de la barre dans l'espace ouvert : chaque espace garde son propre lien (sinon celui de la barre commune). */
+  function barUrlHere(item:BottomBarItem){return currentSpace?.barUrls?.[item.id]??item.url;}
+  function setBarUrlHere(item:BottomBarItem,url:string){
+    if(!currentSpace||(project.spaces??[]).length<2){patchBar({url});return;}
+    setProject(p=>({...p,spaces:(p.spaces??[]).map(sp=>sp.id===currentSpace.id?{...sp,barUrls:{...(sp.barUrls??{}),[item.id]:url}}:sp)}));
+  }
   function triggerBar(item:BottomBarItem){
+    const own=currentSpace?.barUrls?.[item.id];if(own!==undefined)item={...item,url:own};
     if(!preview){
       // Un clic sur une icône de la barre ouvre directement ses réglages (section « Boutons et actions » dépliée, bouton sélectionné).
       setSelectedBarId(item.id);setHubOpen(h=>({...h,bar:'buttons'}));setPanel('bar');setSelectedId('');setRightHidden(false);
@@ -5076,7 +5083,7 @@ function App(){
                     </label>}
                     {selectedBar.type==='navigation'&&destinationNameField(selectedBar.target)}
                     {(selectedBar.type==='lien'||selectedBar.type==='information')&&<label>Lien
-                      <input value={selectedBar.url??''} placeholder="https://…" onChange={e=>patchBar({url:e.target.value})}/>
+                      <input value={barUrlHere(selectedBar)??''} placeholder="https://…" onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/>
                     </label>}
                     {generalLibraryBlock({barId:selectedBar.id},'à ce bouton')}
                     {fullscreenIconSetPicker(
@@ -5235,7 +5242,7 @@ function App(){
           {active && !autoNavigation && project.bottomBar.length>0 && <nav className={"visitor-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} data-hsort={!preview?'':undefined} aria-label="Barre interactive de la visite" style={project.iconPaletteSource==='project'?{...barCss,'--nv-bar-outline':project.barStyle.buttonOutline,'--nv-button-outline':project.barStyle.buttonOutline,'--nv-button-border-width':(project.barStyle.glossyOutlineWidth??0.8)+'px'} as CSSProperties:barCss}>
             {project.bottomBar.map(item=>{
               const icon=barUsesIconImage(project.barStyle,item)&&project.icons.find(i=>i.id===item.iconId);
-              const isUnavailable=preview && item.type==='lien' && !safeLink(item.url);
+              const isUnavailable=preview && item.type==='lien' && !safeLink(barUrlHere(item));
               return <div key={item.id} data-hsort-id={!preview?item.id:undefined} className={liveBarSort.drag===item.id?'nv-live-bar-dragging':undefined}><div className="nv-bar-sort-item">{!preview&&project.bottomBar.length>1&&liveBarSort.grip(item.id,item.title)}<button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px',...barButtonColorVars(item.buttonColors)} as CSSProperties} className={'visitor-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png ':'')+(selectedBarId===item.id&&!preview?'is-selected':'')} onClick={()=>triggerBar(item)} disabled={isUnavailable} title={isUnavailable?'Lien à configurer':item.title} aria-label={item.title}>
                 <span className="visitor-bar-icon">{icon?<IconStateVisual icons={project.icons} normal={item.iconId} hover={item.hoverIconId} pressed={item.pressedIconId} size={barIconSize(item)} zoom={(item.iconZoom??100)/100} trim={project.barIconTrim!==false}/>:<BarGlyph name={item.builtinIcon??'info'}/>}</span>
                 <span className="visitor-bar-label">{visitLabel(item.title,item.titleTranslations,visitorLang)}</span>

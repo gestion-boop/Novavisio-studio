@@ -3,7 +3,7 @@ import type {CloudLink} from './cloud';
 import {resolveVrPhotosItem} from './vrMenu';
 import {settingsAtTopLeft} from './settingsButton';
 
-export type StudioSpace={id:string;name:string;sceneIds:string[];coverDataUrl?:string;showRoomName?:boolean;showRoomNameVr?:boolean};
+export type StudioSpace={id:string;name:string;sceneIds:string[];coverDataUrl?:string;showRoomName?:boolean;showRoomNameVr?:boolean;barUrls?:Record<string,string>};
 /** Plans visibles dans le contexte ouvert : les anciens plans non rattachés
  * restent dans le projet principal, sans se mélanger aux plans des espaces. */
 export function plansInSpace(project:StudioProject,space:StudioSpace|null):FloorPlan[]{
@@ -122,7 +122,7 @@ export function projectForSpaceExport(project:StudioProject,space:StudioSpace|nu
       showRoomNameVr:scene.showRoomNameVr??space.showRoomNameVr,
       hotspots:scene.hotspots.filter(h=>h.type!=='navigation'||!h.target||ids.has(h.target))
     })),
-    bottomBar:bottomBarWithPhotos({...project,scenes}).map(trimBar),
+    bottomBar:bottomBarWithPhotos({...project,scenes}).map(trimBar).map(item=>space.barUrls?.[item.id]!==undefined?{...item,url:space.barUrls[item.id]}:item),
     spaces:[], // A public standalone visit never exposes unrelated areas.
     icons:slim?relevantIcons(project,scenes):project.icons,
     audioTracks:project.audioTracks.filter(track=>scenes.some(scene=>scene.musicTrackId===track.id))

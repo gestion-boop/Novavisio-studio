@@ -54,6 +54,14 @@ describe('export d’un espace',()=>{
 });
 
 describe('panoramas décochés',()=>{
+  it('chaque espace garde son propre lien de bouton, sans changer les autres espaces',()=>{
+    const p=project({bottomBar:[{id:'g',type:'lien',title:'Galerie',url:'https://commun.test/'}],
+      spaces:[{id:'s1',name:'Kota',sceneIds:['a','b'],barUrls:{g:'https://kota.test/'}},{id:'s2',name:'Autre',sceneIds:['c','d']}]});
+    const sp=(p as any).spaces;
+    expect(projectForSpaceExport(p,sp[0],true).bottomBar[0].url).toBe('https://kota.test/');
+    expect(projectForSpaceExport(p,sp[1],true).bottomBar[0].url).toBe('https://commun.test/');
+    expect((p as any).bottomBar[0].url).toBe('https://commun.test/');
+  });
   it('stripExcluded retire le panorama mais copie sa photo de nuit',()=>{
     const out=stripExcluded(project());
     expect(out.scenes.some(s=>s.id==='night')).toBe(false);
