@@ -1979,7 +1979,8 @@ function App(){
           }))
         ];
         // « Publier » avec un espace sélectionné : on ne publie QUE cet espace (pas le projet complet ni les autres espaces).
-        const selectedSpace=publishing?(snapshot.spaces??[]).find(sp=>sp.id===activeSpaceId):undefined;
+        // Idem pour l'actualisation automatique à l'enregistrement : avec un espace ouvert, seul cet espace est renvoyé (pas les autres, ni le projet complet).
+        const selectedSpace=(publishing||autoRefresh)?(snapshot.spaces??[]).find(sp=>sp.id===activeSpaceId):undefined;
         const targets=selectedSpace?allTargets.filter(t=>t.space?.id===selectedSpace.id):allTargets;
         for(const target of targets){
           if(!target.link&&target.space){
