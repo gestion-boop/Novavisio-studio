@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-10',items:[
+    'Nouvelle galerie photo du logement Sérénité du camping Figurotta : 6 photos, zoom plein écran et quatre langues.',
+  ]},
   {date:'2026-12-09',items:[
     'Vidéo d’accueil du camping Figurotta : les vidéos allemand, espagnol et anglais sont remises sous le bon drapeau.',
     'Nouvelle page vidéo d’accueil du camping Figurotta : quatre drapeaux (français, allemand, espagnol, anglais), un clic lance la vidéo de la langue choisie.',
