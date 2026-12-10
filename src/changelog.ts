@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-10',items:[
+    'Galerie photo du logement Sérénité (camping Figurotta) refaite dans le style Kota : bandeau bleu, titre, flèches sous l’image.',
     'Nouvelle galerie photo du logement Sérénité du camping Figurotta : 6 photos, zoom plein écran et quatre langues.',
   ]},
   {date:'2026-12-09',items:[
