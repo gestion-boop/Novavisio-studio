@@ -235,6 +235,8 @@ export type Scene = {
   /** Idem dans le casque (VR). */
   showRoomNameVr?:boolean;
   sunFlare?:SunFlare;
+  /** Animation de deux papillons en vue 360° classique, désactivée par défaut. */
+  ambientButterflies?:boolean;
   /** Nom du panorama dans les autres langues de la visite (le français reste dans « name »). */
   nameTranslations?:Partial<Record<'en'|'es'|'de'|'nl',string>>;
   dataUrl:string;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). */nightYaw?:number;nightPitch?:number;nightZoom?:number;hotspots:Hotspot[];

@@ -1,0 +1,27 @@
+.nv-panorama-butterflies{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;contain:layout paint}
+.nv-panorama-butterflies *{pointer-events:none}
+.nv-butterfly-trajectory{position:absolute;inset:0;opacity:0;animation:nv-butterfly-left 17.8s linear .45s infinite both}
+.nv-butterfly-trajectory:nth-child(2){animation:nv-butterfly-right 17.8s linear 1.65s infinite both}
+.nv-butterfly{position:absolute;left:0;top:0;width:clamp(23px,3.8vw,52px);height:auto;transform:translate(-50%,-50%) rotate(72deg);filter:drop-shadow(0 1px 2px #12111770);--nv-butterfly-wing:#eba647;--nv-butterfly-light:#ffe298}
+.nv-butterfly-trajectory:nth-child(2) .nv-butterfly{width:clamp(18px,2.95vw,40px);transform:translate(-50%,-50%) rotate(-63deg);--nv-butterfly-wing:#dbb66d;--nv-butterfly-light:#fff1b9}
+.nv-butterfly svg{width:100%;height:auto;display:block}
+.nv-butterfly-wing{transform-box:view-box;transform-origin:32px 32px;animation:nv-butterfly-wing .21s ease-in-out infinite alternate}
+.nv-butterfly-wing-right{animation-delay:-.04s}
+@keyframes nv-butterfly-wing{to{transform:scaleX(.22) skewY(9deg)}}
+@keyframes nv-butterfly-left{
+ 0%{transform:translate(-5%,70%);opacity:0}
+ 7%{transform:translate(6%,64%);opacity:.83;animation-timing-function:ease-in-out}
+ 15%{transform:translate(13%,68%);opacity:.95;animation-timing-function:ease-in-out}
+ 22%{transform:translate(19%,59%);opacity:.95;animation-timing-function:ease-in-out}
+ 30%{transform:translate(24%,63%);opacity:.88;animation-timing-function:ease-in-out}
+ 38%,100%{transform:translate(32%,57%);opacity:0}
+}
+@keyframes nv-butterfly-right{
+ 0%{transform:translate(105%,72%);opacity:0}
+ 7%{transform:translate(92%,67%);opacity:.82;animation-timing-function:ease-in-out}
+ 15%{transform:translate(88%,61%);opacity:.91;animation-timing-function:ease-in-out}
+ 22%{transform:translate(80%,66%);opacity:.95;animation-timing-function:ease-in-out}
+ 31%{transform:translate(75%,56%);opacity:.86;animation-timing-function:ease-in-out}
+ 39%,100%{transform:translate(66%,59%);opacity:0}
+}
+@media (prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){.nv-panorama-butterflies{display:none}.nv-panorama-butterflies *{animation:none}}

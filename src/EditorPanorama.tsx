@@ -1,3 +1,4 @@
+import {createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
 import {directionArrowFor,directionArrowHtml} from './directionArrow';
 import {sphereDiameter} from './sphereMotion';
 import type {LinkPlaybackOptions} from './linkPlayback';
@@ -195,6 +196,11 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
   },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade]);
   useEffect(()=>{liveSunRef.current?.set(scene.sunFlare);},[scene.sunFlare]);
   useEffect(()=>{if(!liveGrade||liveNight)return;return subscribeSunFlare(scene.id,next=>liveSunRef.current?.set(next));},[scene.id,liveGrade,liveNight]);
+  useEffect(()=>{
+    if(!liveGrade||liveNight||scene.ambientButterflies!==true||!host.current)return;
+    const effect=createPanoramaButterflies(host.current);effect.set(scene.id);
+    return ()=>effect.destroy();
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade,liveNight,scene.ambientButterflies]);
   return <div className="nv-hover-preview-media">
     {thumb&&<img className={'nv-hover-preview-thumb'+(ready?' is-loaded':'')} src={thumb} alt="" draggable={false}/>}
     <div ref={host} className="nv-hover-preview-viewer" aria-label={'Vue 360° de '+scene.name}/>
@@ -206,6 +212,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
   const box = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Viewer|null>(null);
   const sunRef=useRef<SunFlareHandle|null>(null);
+  const butterfliesRef=useRef<PanoramaButterflies|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
   const loadedSceneRef=useRef<string|null>(null);
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
@@ -334,6 +341,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       loadedSceneRef.current=scene.id;
       currentTextureRef.current=texture;
       sunRef.current?.set(night?undefined:destination.sunFlare);
+      butterfliesRef.current?.set(!a.night&&destination.ambientButterflies===true?destination.id:undefined);
       gradeRef.current?.set(destination.id===a.scene.id?gradeNow.current??null:destination.grade??null);
       resetMarkers(viewer,markersForScene(destination,a.icons,box.current?.clientHeight||550,a.selectedId,a.preview,viewer.getZoomLevel(),a.autoNavigation,night));
       const camera=viewer.getPosition();
@@ -393,6 +401,14 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
   },[scene.id,scene.hotspots,icons,selectedId,preview,autoNavigation,night,sphereNames]);
   useEffect(()=>{const v=viewerRef.current;if(!v)return;const handle=createSunFlare(v);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
   useEffect(()=>{if(loadedSceneRef.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
+  useEffect(()=>{
+    if(!box.current)return;
+    const effect=createPanoramaButterflies(box.current);butterfliesRef.current=effect;
+    return ()=>{effect.destroy();butterfliesRef.current=null;};
+  },[]);
+  useEffect(()=>{
+    if(loadedSceneRef.current===scene.id&&!transition.current?.pending)butterfliesRef.current?.set(!night&&scene.ambientButterflies===true?scene.id:undefined);
+  },[scene.id,scene.ambientButterflies,night]);
   useEffect(()=>{if(night||preview)return;return subscribeSunFlare(scene.id,next=>sunRef.current?.set(next));},[scene.id,night,preview]);
   useEffect(()=>{
     const root=box.current;
