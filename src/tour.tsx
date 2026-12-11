@@ -1,3 +1,4 @@
+import {directionArrowFor,directionArrowHtml} from './directionArrow';
 import {PointPdfDialog} from './PointPdfDialog';
 import {inayaVisitSpanish} from './inayaVisit';
 import {sphereDiameter} from './sphereMotion';
@@ -97,16 +98,17 @@ function publicMarker(h:Hotspot,icons:CustomIcon[],height:number,zoom:number,lan
   const size=isMedia?responsiveFrameSize(h,height,zoom):null;
   const isSphere=h.type==='navigation'&&!!h.sphere&&!!h.target;
   const back=isReturnLink(h),k=back&&!isSphere?.8:1; // Seules les flèches 2D de retour sont réduites.
-  const w=k*(isSphere?sphereDiameter(h.iconSize):size?.width??(isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.min(120,Math.max(16,h.iconSize??28))));
+  const arrow=directionArrowFor(h);
+  const w=arrow?.size??k*(isSphere?sphereDiameter(h.iconSize):size?.width??(isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.min(120,Math.max(16,h.iconSize??28))));
   const hh=size?.height??w;
   const custom=icons.find(icon=>icon.id===h.iconId);
-  const html=isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),w,hh,pick(h.title,h.titleTranslations,lang)):
+  const html=arrow?directionArrowHtml(arrow):isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),w,hh,pick(h.title,h.titleTranslations,lang)):
     h.type==='video'?videoMarkerHtml(h,w,hh):
     isSphere?'<span class="nv-sphere-hit"></span>'+sphereLabelHtml(h.target):
     custom&&iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId,'tour-marker')||
     '<span class="tour-marker'+(back?' tour-marker-return':'')+'">'+(back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i')+'</span>';
-  return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},size:{width:w,height:hh},...(back?{className:'nv-return-marker'}:{}),
-    anchor:'center center',html:isSphere?html:effectHtml(h,html),tooltip:pick(h.title,h.titleTranslations,lang),
+  return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},size:{width:w,height:hh},...(arrow&&h.type==='information'?{className:'nv-direction-passive'}:back?{className:'nv-return-marker'}:{}),
+    anchor:'center center',html:isSphere||arrow?html:effectHtml(h,html),tooltip:pick(h.title,h.titleTranslations,lang),
     ...(isSphere?{data:{nvSphere:{effect:h.interactiveEffect,size:w,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:h.sphereBounce,ripple:h.sphereRipple}}}:{})};
 }
 type ViewerProps={
@@ -189,7 +191,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       const hid=marker.id.endsWith(':occ')?marker.id.slice(0,-4):marker.id;   // le calque de découpe représente son écran
       if(loadedScene.current!==a.scene.id||transition.current?.pending)return;
       const h=a.scene.hotspots.find(x=>x.id===hid);
-      if(!h)return;
+      if(!h||(h.type==='information'&&directionArrowFor(h)))return;
       if(h.type==='navigation'){if(h.target)a.navigate(h.target,h);}
       else if(h.type==='image'&&!h.pdf&&h.url&&h.imageLinkOff!==true&&checkedLink(h.url))a.linked(h.title,h.url,h.linkMode,undefined,h);
       else if(h.type==='image'||(h.type==='information'&&h.imageDataUrl))a.image(h,!h.pdf&&h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(instance,container.current,h)}:lastPointer.current);

@@ -1,3 +1,4 @@
+import {isDirectionArrow,type DirectionArrow} from './directionArrow';
 import {isSafePdfData,type PointPdf} from './pdfMedia';
 import {validLinkPlayback,type LinkPlaybackOptions} from './linkPlayback';
 
@@ -32,6 +33,7 @@ export function validImmersiveZoom(v:unknown):v is ImmersiveZoomSettings{
 }
 export type Hotspot = LinkPlaybackOptions & {
   interactiveEffect?:InteractiveEffect;
+  directionArrow?:DirectionArrow;
   id:string;
   type:'navigation'|'information'|'lien'|'image'|'video';
   title:string;text:string;target:string;yaw:number;pitch:number;
@@ -589,6 +591,7 @@ export function validateProject(value:unknown):StudioProject {
         (h.linkMode!==undefined&&!['embed','tab'].includes(h.linkMode)) ||
         (h.mediaDisplay !== undefined && !['popup','inline'].includes(h.mediaDisplay)) ||
         (h.interactiveEffect !== undefined && !validInteractiveEffect(h.interactiveEffect)) ||
+        (h.directionArrow !== undefined && (!isDirectionArrow(h.directionArrow)||!(h.type==='information'||h.type==='navigation'))) ||
         (h.immersiveZoom !== undefined && !validImmersiveZoom(h.immersiveZoom)) ||
         (h.imageBounce !== undefined && typeof h.imageBounce !== 'boolean') ||
         (h.imageLinkOff !== undefined && typeof h.imageLinkOff !== 'boolean') ||

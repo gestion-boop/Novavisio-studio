@@ -1,10 +1,11 @@
+import {ARROW_DIRECTIONS,DEFAULT_DIRECTION_ARROW,directionArrowFor,directionArrowHtml,supportsDirectionArrow,type DirectionArrow} from './directionArrow';
 import {useState,type CSSProperties} from 'react';
 import {frameSignalFor,DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,type Hotspot,type InteractiveEffect} from './storage';
 import './interactiveEffects.css';
 const labels={none:'Aucun effet',bounce:'Rebond lent',pulse:'Respiration',halo:'Halo lumineux',shine:'Reflet lumineux',outline:'Contour pulsé',dot:'Doigt animé (affiches) / indicateur'} as const;
 export function effectVars(e:InteractiveEffect,id=''):Record<string,string>{
   const delay=[...id].reduce((n,c)=>(n*31+c.charCodeAt(0))%1000,0)/1000*e.duration;
-  return {'--nv-fx-duration':e.duration+'s','--nv-fx-delay':-delay+'s','--nv-fx-color':e.color,'--nv-fx-strength':String(e.intensity/100),'--nv-fx-rise':(e.intensity*.15)+'px','--nv-fx-scale':String(1+e.intensity*.003),'--nv-fx-glow':(e.intensity*.25)+'px'};
+  return {'--nv-fx-duration':e.duration+'s','--nv-fx-delay':-delay+'s','--nv-fx-color':e.color,'--nv-fx-strength':String(e.intensity/100),'--nv-fx-rise':(e.intensity*(e.kind==='bounce'?.24:.15))+'px','--nv-fx-scale':String(1+e.intensity*(e.kind==='pulse'?.006:.003)),'--nv-fx-glow':(e.intensity*.25)+'px'};
 }
 export function fingerHtml(e:InteractiveEffect,id=''):string{
   if(!validInteractiveEffect(e))return '';
@@ -24,7 +25,30 @@ export function InteractiveEffectsPanel({point,onChange,onApplyAll,onPatchPoint}
   const patch=(p:Partial<InteractiveEffect>)=>onChange({...e,...p});
   const fixed=(point.type==='image'||point.type==='video')&&point.mediaDisplay!=='popup';
   const finger=fixed&&e.kind==='dot'; // doigt animé : photos ET vidéos incrustées
+  const arrow=directionArrowFor(point);
+  const showArrowSwitch=Boolean(onPatchPoint&&supportsDirectionArrow(point));
+  const patchArrow=(delta:Partial<DirectionArrow>)=>onPatchPoint?.({directionArrow:{...DEFAULT_DIRECTION_ARROW,...arrow,...delta}});
+  const arrowSwitch=showArrowSwitch&&<label className="toggle-row"><input type="checkbox" checked={!!arrow}
+    onChange={ev=>onPatchPoint?.({directionArrow:ev.target.checked?{...DEFAULT_DIRECTION_ARROW}:undefined})}/> Flèche de direction</label>;
+  if(arrow)return <div className="nv-fx-settings">
+    {arrowSwitch}
+    <div className="nv-fx-demo nv-direction-demo" aria-label="Aperçu de la flèche directionnelle" style={{'--nv-arrow-demo-size':Math.min(82,arrow.size)+'px'} as CSSProperties} dangerouslySetInnerHTML={{__html:directionArrowHtml(arrow)}}/>
+    <label>Direction<select aria-label="Direction" value={arrow.angle} onChange={ev=>patchArrow({angle:Number(ev.target.value)})}>
+      {!ARROW_DIRECTIONS.some(([angle])=>angle===arrow.angle)&&<option value={arrow.angle}>Angle personnalisé : {arrow.angle}°</option>}
+      {ARROW_DIRECTIONS.map(([angle,name])=><option key={angle} value={angle}>{name}</option>)}
+    </select></label>
+    <label>Angle : {arrow.angle}°<input aria-label="Angle de la flèche" type="range" min={0} max={359} step={1} value={arrow.angle} onChange={ev=>patchArrow({angle:Number(ev.target.value)})}/></label>
+    <label>Effet de la flèche<select aria-label="Effet de la flèche" value={arrow.motion} onChange={ev=>patchArrow({motion:ev.target.value==='bounce'?'bounce':'none'})}><option value="none">Fixe</option><option value="bounce">Rebond dans la direction</option></select></label>
+    {arrow.motion==='bounce'&&<>
+      <label>Durée du rebond : {arrow.duration} s<input type="range" min={1} max={7} step={.5} value={arrow.duration} onChange={ev=>patchArrow({duration:Number(ev.target.value)})}/></label>
+      <label>Amplitude du rebond : {arrow.intensity} %<input type="range" min={0} max={100} step={5} value={arrow.intensity} onChange={ev=>patchArrow({intensity:Number(ev.target.value)})}/></label>
+    </>}
+    <label>Taille de la flèche : {arrow.size} px<input type="range" min={32} max={115} step={1} value={arrow.size} onChange={ev=>patchArrow({size:Number(ev.target.value)})}/></label>
+    <label>Couleur de la flèche<input type="color" value={arrow.color} onChange={ev=>patchArrow({color:ev.target.value})}/></label>
+    <small>{point.type==='information'?'Indication visuelle seule. Elle n’ouvre pas le panneau Info. Décoche la flèche pour rétablir l’action du point.':'La flèche conserve la destination de ce point de navigation.'}</small>
+  </div>;
   return <div className="nv-fx-settings">
+    {arrowSwitch}
     <label>Animation<select value={point.interactiveEffect?.kind??(quiet?'none':'legacy')} onChange={ev=>{const kind=ev.target.value;if(kind==='legacy')onChange(undefined);else patch({kind:kind as InteractiveEffect['kind']});}}><option value="legacy">Réglage historique</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     {finger?<div className="nv-fx-demo nv-finger-demo" dangerouslySetInnerHTML={{__html:fingerHtml(e,point.id)}}/>:<div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?(point.type==='video'?'VIDÉO':'PHOTO'):point.sphere?'360°':'ⓘ'}</span></span></div>}
     <small>{fixed||point.sphere?'Aperçu du signal : ancrage 360° fixe.':'Aperçu de l’animation de l’icône.'}</small>

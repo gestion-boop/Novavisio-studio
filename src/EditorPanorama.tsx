@@ -1,3 +1,4 @@
+import {directionArrowFor,directionArrowHtml} from './directionArrow';
 import {sphereDiameter} from './sphereMotion';
 import type {LinkPlaybackOptions} from './linkPlayback';
 import {immersiveOrigin} from './immersiveZoom';
@@ -110,25 +111,26 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   }
   const isMedia=(h.type==='image'||h.type==='video')&&!isPopupMedia(h);
   const isSphere=h.type==='navigation'&&!!h.sphere&&!!h.target;
+  const arrow=directionArrowFor(h);
   const back=isReturnLink(h);
-  const sz=(back&&!isSphere?.8:1)*(isSphere?sphereDiameter(h.iconSize):isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.max(16,Math.min(120,h.iconSize??28)));
+  const sz=arrow?.size??(back&&!isSphere?.8:1)*(isSphere?sphereDiameter(h.iconSize):isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.max(16,Math.min(120,h.iconSize??28)));
   const scaled=isMedia?responsiveFrameSize(h,viewerHeight,zoom):null;
   const width=scaled?.width??sz;
   const height=scaled?.height??sz;
   const symbol=back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i';
   const iconHtml=iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId);
-  const content=isSphere?'<span class="nv-sphere-hit"></span>'+sphereLabelHtml(h.target):isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),width,height,h.title):
+  const content=arrow?directionArrowHtml(arrow):isSphere?'<span class="nv-sphere-hit"></span>'+sphereLabelHtml(h.target):isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),width,height,h.title):
     h.type==='video'?videoMarkerHtml(h,width,height):
     iconHtml||'<span class="nv-marker" style="width:100%;height:100%" aria-label="Point interactif">'+symbol+'</span>';
   const editing=!preview&&selectedId===h.id;
   const autoArrow=!preview&&autoNavigation&&h.type==='navigation';
   const redCross='<button type="button" class="nv-marker-remove-auto" aria-label="Supprimer cet élément" title="Supprimer cet élément"><XMark/></button>';
-  const animated=preview&&!isSphere?effectHtml(h,content):content;
+  const animated=preview&&!isSphere&&!arrow?effectHtml(h,content):content;
   const html=autoArrow?'<span class="nv-drag-target nv-nav-auto-marker" data-nv-marker-id="'+h.id+'">'+content+redCross+'</span>':
     editing?'<span class="nv-drag-target" data-nv-marker-id="'+h.id+'">'+content+
       '<button type="button" class="nv-marker-move-grip" aria-label="Déplacer ce point" title="Glisser pour déplacer ce point">✥</button>'+redCross+'</span>':animated;
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},
-    html,...(back?{className:'nv-return-marker'}:{}),
+    html,className:arrow&&h.type==='information'&&preview?'nv-direction-passive':back?'nv-return-marker':'',
     size:{width,height},anchor:'center center',tooltip:h.title,
     ...(isSphere?{data:{nvSphere:{effect:preview?h.interactiveEffect:undefined,size:sz,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:preview?h.sphereBounce:0,ripple:preview?h.sphereRipple:0}}}:{})};
 }
@@ -281,6 +283,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       if(a.onMaskClick)return;   // détourage en cours : un clic sur l'écran sert à placer un point du contour
       if(suppressMarkerClick.current===hid){suppressMarkerClick.current=null;return;}
       if (a.preview) {
+        if(h.type==='information'&&directionArrowFor(h))return;
         if(h.type==='navigation' && h.target && !a.night) a.onNavigate(h.target,h);
         else if(h.type==='information') {
           if (h.imageDataUrl) a.onImage(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
