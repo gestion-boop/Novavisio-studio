@@ -1,3 +1,4 @@
+import {isBookPackName} from './generalIconCatalog';
 import {inayaVisitSpanish} from './inayaVisit';
 import './webDesktopTools.css';
 import {sphereDiameter} from './sphereMotion';
@@ -1173,7 +1174,7 @@ function App(){
     {key:'icons',label:'Mes icônes'},
     {key:'intro',label:'Intro'},
     {key:'elements',label:'Éléments'},
-    {key:'medialib',label:'Photos & Vidéos'},
+    {key:'medialib',label:'Photos, vidéos et PDF'},
     {key:'music',label:'Musique'},
     {key:'settings',label:'Paramètres de la visite'},
     {key:'client',label:'Clients'}
@@ -1569,8 +1570,8 @@ function App(){
             <button type="button" aria-pressed={customToolsOrder} onClick={()=>setCustomToolsOrder(v=>!v)}><LayoutGrid size={16}/>{customToolsOrder?'Par famille':'Mon ordre'}</button>
             <button type="button" className="nv-pilot-see" onClick={()=>{setToolsMenuOpen(false);setMode(null);setSelectedId('');setPreview(true);setIntroVisible(false);}} disabled={!active}><Eye size={16}/> Voir le panorama</button>
             <button type="button" onClick={()=>setToolsMenuOpen(false)}><Minimize2 size={16}/> Réduire</button>
-            <button type="button" aria-label="Fermer les outils" onClick={()=>setToolsMenuOpen(false)}><X size={18}/></button>
           </div>
+          <button type="button" className="nv-pilot-tools-close" aria-label="Fermer les outils" title="Fermer les outils (Échap)" onClick={()=>setToolsMenuOpen(false)}><X size={22} aria-hidden="true"/></button>
         </header>
         {customToolsOrder&&<div className="nv-tools-order"><div className="nv-tiles-title"><small>Glisse les outils pour les réorganiser (ou Alt + Flèches)</small></div>{renderTiles(toolOrder)}</div>}
         <div className="nv-tools-families">
@@ -2807,7 +2808,7 @@ function App(){
       if(!active)return;
       const mediaId=payload.slice(6);
       const item=(project.mediaLibrary??[]).find(m=>m.id===mediaId);
-      if(!item)return;
+      if(!item||item.kind==='pdf')return;
       const r=resolveLink(item);
       if(r.problem)return;
       const h:Hotspot=item.kind==='photo'
@@ -3224,12 +3225,16 @@ function App(){
   }
   function popupIconSettings(hotspot:Hotspot,kind:'image'|'video'){
     const target={sceneId:activeId,pointId:hotspot.id};
+    const iconData=(id?:string)=>project.icons.find(icon=>icon.id===id)?.dataUrl;
+    const currentBook=isBookPackName(project.icons.find(icon=>icon.id===hotspot.iconId)?.name)
+      ?{normal:iconData(hotspot.iconId),hover:iconData(hotspot.hoverIconId),pressed:iconData(hotspot.pressedIconId)}
+      :undefined;
     return <>
       <MediaIconSelector project={project} value={hotspot} kind={kind} label="Icône du popup" onChange={patchPoint}
         onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,apply?target:undefined)}/>
       <details className="nv-icons-library" key={target.sceneId+':'+target.pointId}>
         <summary>Bibliothèque générale d’icônes (thème de la barre)</summary>
-        <GeneralIconLibrary applyLabel="à ce popup" barTheme={project.barStyle} barIcon={barIconOf(project)}
+        <GeneralIconLibrary applyLabel="à ce popup" barTheme={project.barStyle} barIcon={barIconOf(project)} currentBook={currentBook}
           onAdd={(name,images,apply)=>createLibraryIconSet(name,images,apply?target:undefined)}/>
       </details>
     </>;
@@ -5891,8 +5896,8 @@ function App(){
                 </div>
               </div>}
               {webPointInspector&&<div className="nv-point-pane" hidden={pointDetail!=='animation'}>
-                  <div className="nv-qe-inline"><label>Animation<select value={selected.openAnimation??''} onChange={e=>patchPoint({openAnimation:e.target.value?e.target.value as WindowAnimation:undefined})}><option value="">Comme le réglage général</option>{WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
-                    <button type="button" className="nv-test-anim" title="Tester l’animation" onClick={()=>{document.documentElement.dataset.windowAnim=selected.openAnimation??project.windowAnimation??'fade';setWindowDemo(false);window.setTimeout(()=>setWindowDemo(true),30);}}>▶ Tester</button></div>
+                  <div className="nv-point-window-animation"><label>Animation de la fenêtre<select value={selected.openAnimation??''} onChange={e=>patchPoint({openAnimation:e.target.value?e.target.value as WindowAnimation:undefined})}><option value="">Comme le réglage général</option>{WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
+                    <button type="button" className="nv-test-anim" title="Tester l’animation" onClick={()=>{document.documentElement.dataset.windowAnim=selected.openAnimation??project.windowAnimation??'fade';setWindowDemo(false);window.setTimeout(()=>setWindowDemo(true),30);}}><Play size={14} fill="currentColor" aria-hidden="true"/>Tester</button></div>
               <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
               </div>}
               <div className="nv-point-pane" hidden={webPointInspector&&pointDetail!=='appearance'&&pointDetail!=='position'}>
@@ -6157,9 +6162,10 @@ function App(){
           ]}/>
         </div>}
         {panel==='medialib' && <div className="properties">
-          <InspectorSection title="Photos & Vidéos de cette visite" initiallyOpen>
+          <InspectorSection title="Photos, vidéos et PDF de cette visite" initiallyOpen>
             <MediaLibraryPanel items={project.mediaLibrary??[]} onChange={items=>setProject(p=>({...p,mediaLibrary:items}))} selected={selected}
               onApply={item=>{
+                if(item.kind==='pdf')return;
                 const r=resolveLink(item);
                 const retitle=selected&&(!selected.title||/^(photo|image|vid)/i.test(selected.title))?{title:item.name}:{};
                 if(item.provider==='local'&&item.data){

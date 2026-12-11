@@ -1,3 +1,4 @@
+import {pdfPlaceholder} from './pdfMedia';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
@@ -20,7 +21,7 @@ type Phase=
 
 const PLACEHOLDER:Record<MediaKind,string>={
   panorama:'data:image/jpeg;base64,AAAA',icon:'data:image/png;base64,AAAA',frame:'data:image/png;base64,AAAA',
-  video:'data:video/mp4;base64,AAAA',audio:'data:audio/mpeg;base64,AAAA'
+  video:'data:video/mp4;base64,AAAA',audio:'data:audio/mpeg;base64,AAAA',pdf:pdfPlaceholder
 };
 const isRef=(v?:string):v is string=>typeof v==='string'&&v.startsWith(MEDIA_PREFIX);
 

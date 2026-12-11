@@ -1,3 +1,4 @@
+import {isSafePdfData} from './pdfMedia';
 import {validLinkPlayback,type LinkPlaybackOptions} from './linkPlayback';
 
 import type {TransitionStyle} from './transitionPrefs';
@@ -89,7 +90,7 @@ export type Hotspot = LinkPlaybackOptions & {
   galleryCardTheme?:{normal:string;hover:string;pressed:string;ink?:string};
 };
 /** Lien vers une photo ou une vidéo hébergée hors Supabase (Google Drive, kDrive…). */
-export type MediaLinkItem = {id:string;kind:'photo'|'video';name:string;url:string;provider:'local'|'gdrive'|'kdrive'|'web';/** Fichier importé depuis l'ordinateur (provider « local ») : données du média. */data?:string};
+export type MediaLinkItem = {id:string;kind:'photo'|'video'|'pdf';name:string;url:string;provider:'local'|'gdrive'|'kdrive'|'web';/** Fichier importé depuis l'ordinateur (provider « local ») : données du média. */data?:string};
 export type CustomIcon = { id: string; name: string; dataUrl: string };
 export type MusicTrack = {
   id:string; name:string; dataUrl?:string; url?:string;
@@ -245,8 +246,8 @@ export const isSafeVideoData = (s:unknown):s is string =>
   typeof s==='string' && /^data:video\/(?:mp4|webm);base64,[A-Za-z0-9+/=]+$/.test(s);
 export const isSafeAudioData = (s:unknown):s is string =>
   typeof s==='string' && /^data:audio\/(?:mpeg|mp3|ogg|wav|webm|mp4|x-wav);base64,[A-Za-z0-9+/=]+$/.test(s);
-export const isSafeMediaLinkItem=(m:MediaLinkItem):boolean=>!!m&&typeof m.id==='string'&&['photo','video'].includes(m.kind)&&typeof m.name==='string'&&m.name.length<=200&&['local','gdrive','kdrive','web'].includes(m.provider)&&
-  (m.provider==='local'?(m.kind==='photo'?isSafeFrameImage(m.data)&&m.data.length<=12_000_000:isSafeVideoData(m.data)&&m.data.length<=Math.ceil(VIDEO_MAX_BYTES/3)*4+64):isSafeMediaUrl(m.url));
+export const isSafeMediaLinkItem=(m:MediaLinkItem):boolean=>!!m&&typeof m.id==='string'&&['photo','video','pdf'].includes(m.kind)&&typeof m.name==='string'&&m.name.length<=200&&['local','gdrive','kdrive','web'].includes(m.provider)&&
+  (m.provider==='local'?(m.kind==='photo'?isSafeFrameImage(m.data)&&m.data.length<=12_000_000:m.kind==='pdf'?isSafePdfData(m.data):isSafeVideoData(m.data)&&m.data.length<=Math.ceil(VIDEO_MAX_BYTES/3)*4+64):isSafeMediaUrl(m.url));
 export const isSafeMediaUrl = (s:unknown):s is string =>
   typeof s==='string' && s.length<=2048 && /^https:\/\/[^\s]+$/i.test(s);
 export type ClientProfile = {novagenId:string;name:string;category:string;address:string;city:string;phone:string;email:string;website:string;facebook:string;instagram:string;otherLinks:string;description:string; bookingUrl?:string; openingHours?:string; services?:string; logoUrl?:string; photoUrls?:string[]; sourceNotes?:string[];preferredSkinId?:string;/** Agent immobilier : prénom, nom et téléphone direct (reporté sur le bouton Appeler) ; lien d'intro propre au client. */agentId?:string;agentFirstName?:string;agentLastName?:string;agentPhone?:string;/** Lien du bouton « i » (information) de la barre. */agentInfoUrl?:string;introUrl?:string;activityCategory?:string;stylePreference?:string;visitType?:'classic'|'premium'|'vr'|'hybrid';brandLibraryId?:string};

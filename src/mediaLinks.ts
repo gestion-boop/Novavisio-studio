@@ -27,25 +27,28 @@ export type Resolved={
   /** Petite vignette pour la liste. */ thumb?:string;
   /** Vidéo lisible directement (<video>). */ video?:string;
   /** Vidéo à afficher dans un lecteur intégré (iframe). */ embed?:string;
+  /** Fichier ou lien PDF : jamais un lecteur de vidéo. */ pdf?:string;
   problem?:string;
 };
 export function resolveLink(item:Pick<MediaLinkItem,'kind'|'url'|'provider'|'data'>):Resolved{
   if(item.provider==='local'){
     if(!item.data)return {problem:'Fichier absent'};
-    return item.kind==='photo'?{image:item.data,thumb:item.data}:{video:item.data};
+    return item.kind==='photo'?{image:item.data,thumb:item.data}:item.kind==='pdf'?{pdf:item.data}:{video:item.data};
   }
   const url=item.url.trim();
   if(!/^https:\/\/\S+$/i.test(url))return {problem:'L’adresse doit commencer par https://'};
   if(item.provider==='gdrive'){
-    if(isDriveFolder(url))return {problem:'C’est un dossier : colle le lien d’UN fichier (clic droit sur la photo ou la vidéo → Partager → Copier le lien).'};
+    if(isDriveFolder(url))return {problem:'C’est un dossier : colle le lien d’UN fichier (clic droit sur le fichier → Partager → Copier le lien).'};
     const id=driveFileId(url);
     if(!id)return {problem:'Lien Google Drive non reconnu : il doit contenir /file/d/… ou ?id=…'};
+    if(item.kind==='pdf')return {pdf:'https://drive.google.com/file/d/'+id+'/view'};
     return item.kind==='photo'
       ?{image:'https://drive.google.com/thumbnail?id='+id+'&sz=w2000',thumb:'https://drive.google.com/thumbnail?id='+id+'&sz=w400'}
       :{embed:'https://drive.google.com/file/d/'+id+'/preview',thumb:'https://drive.google.com/thumbnail?id='+id+'&sz=w400'};
   }
   // kDrive et autres sites : on utilise l'adresse telle quelle (idéalement un lien direct vers le fichier).
   if(item.kind==='photo')return {image:url,thumb:url};
+  if(item.kind==='pdf')return {pdf:url};
   return VIDEO_EXT.test(url)?{video:url}:{embed:url};
 }
 export const providerLabel:Record<MediaProvider,string>={local:'Mon ordinateur',gdrive:'Google Drive',kdrive:'kDrive',web:'Lien web'};

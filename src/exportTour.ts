@@ -1,3 +1,4 @@
+import {isSafePdfData} from './pdfMedia';
 import type JSZip from 'jszip';
 import type {StudioProject} from './storage';
 
@@ -30,6 +31,13 @@ function addSoundOrVideo(zip:JSZip,dataUrl:string,path:string):string {
   zip.file(file,parts[3],{base64:true,compression:'STORE'});
   return file;
 }
+/** Public exports include only documents explicitly selected in a gallery. */
+export function addPdf(zip:JSZip,data:string,path:string):string{
+  if(!isSafePdfData(data))throw Error('Document PDF non reconnu : réimporte-le dans le projet.');
+  const name=path+'.pdf';
+  zip.file(name,data.slice(data.indexOf(',')+1),{base64:true,compression:'STORE'});
+  return name;
+}
 function publicProject(zip:JSZip,source:StudioProject):StudioProject {
   const originals=source.floorPlans??(source.floorPlan?[source.floorPlan]:[]);
   const exported=originals.map((plan,index)=>({
@@ -40,7 +48,7 @@ function publicProject(zip:JSZip,source:StudioProject):StudioProject {
   return {...source,
     floorPlans:source.floorPlans?exported:undefined,
     floorPlan:exported[0],
-    bottomBar:source.bottomBar?.map((b,bi)=>b.photos?.length?{...b,photos:b.photos.map((m,mi)=>m.data?{...m,data:m.kind==='photo'?addImage(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')+'-'+m.id):addSoundOrVideo(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')+'-'+m.id)}:m)}:b),
+    bottomBar:source.bottomBar?.map((b,bi)=>b.photos?.length?{...b,photos:b.photos.map((m,mi)=>m.data?{...m,data:m.kind==='pdf'?addPdf(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')):m.kind==='photo'?addImage(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')+'-'+m.id):addSoundOrVideo(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')+'-'+m.id)}:m)}:b),
     scenes:source.scenes.map((scene,i)=>({
       ...scene,
       dataUrl:addImage(zip,scene.dataUrl,'media/panoramas/pano-'+String(i+1).padStart(3,'0')+'-'+scene.id),

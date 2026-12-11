@@ -1,12 +1,13 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {ChevronLeft,ChevronRight} from 'lucide-react';
+import {ChevronLeft,ChevronRight,FileText} from 'lucide-react';
 import type {MediaLinkItem} from './storage';
 import {resolveLink} from './mediaLinks';
+import {PdfAttachment} from './PdfAttachment';
 import {XMark} from './XMark';
 
 /** Nom affichable : les noms techniques (codes appareil, extensions) ne sont jamais montrés au visiteur. */
 export function displayName(name:string):string{
-  const n=name.replace(/\.(jpe?g|png|webp|heic|gif|mp4|mov|webm)$/i,'').trim();
+  const n=name.replace(/\.(jpe?g|png|webp|heic|gif|mp4|mov|webm|pdf)$/i,'').trim();
   if(!n)return '';
   if(/^(CAM\d|IMG[_-]?\d|DSC|DJI|PXL|GOPR|P\d{6,}|\d{6,})/i.test(n))return '';
   if(/\d{4,}/.test(n)&&!/\s/.test(n))return '';
@@ -22,6 +23,8 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
   const strip=useRef<HTMLDivElement>(null);
   const resolved=useMemo(()=>items.map(item=>({item,r:resolveLink(item),label:displayName(item.name)})),[items]);
   const count=resolved.length;
+  const photosOnly=resolved.every(({item})=>item.kind==='photo');
+  const mediaLabel=(item:MediaLinkItem)=>item.kind==='pdf'?'Document PDF':item.kind==='video'?'Vidéo':'Photo';
   const go=(d:number)=>setIndex(i=>i===null||!count?i:(i+d+count)%count);
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -44,14 +47,14 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
         <small>Galerie</small>
         <strong>{title}</strong>
       </div>
-      <span className="nv-pg-count">{pad(count)} {count>1?'photos':'photo'}</span>
+      <span className="nv-pg-count">{pad(count)} {photosOnly?(count>1?'photos':'photo'):(count>1?'médias':'média')}</span>
       <button type="button" className="nv-pg-exit" onClick={onClose} aria-label="Fermer la galerie"><XMark/></button>
     </header>
     {count===0?<p className="nv-pg-empty">Aucune photo dans cette galerie.</p>:
       <div className="nv-pg-grid">{resolved.map(({item,r,label},i)=>{
         const src=r.thumb??r.image;
-        return <button type="button" key={item.id} className="nv-pg-tile" style={{animationDelay:Math.min(i,14)*45+'ms'}} onClick={()=>setIndex(i)} aria-label={label||('Photo '+(i+1))}>
-          {item.kind==='photo'?(src?<img src={src} alt={label} loading="lazy" referrerPolicy="no-referrer"/>:<span className="nv-pg-wait">…</span>):<span className="nv-pg-video">▶</span>}
+        return <button type="button" key={item.id} className="nv-pg-tile" style={{animationDelay:Math.min(i,14)*45+'ms'}} onClick={()=>setIndex(i)} aria-label={label||(mediaLabel(item)+' '+(i+1))}>
+          {item.kind==='photo'?(src?<img src={src} alt={label} loading="lazy" referrerPolicy="no-referrer"/>:<span className="nv-pg-wait">…</span>):<span className="nv-pg-video">{item.kind==='pdf'?<><FileText size={30}/> PDF</>:'▶'}</span>}
           <span className="nv-pg-index">{pad(i+1)}</span>
           {label&&<em>{label}</em>}
         </button>;})}</div>}
@@ -66,7 +69,7 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
       <div className="nv-pg-stage">
         {count>1&&<button type="button" className="nv-pg-nav is-prev" onClick={e=>{e.stopPropagation();go(-1);}} aria-label="Précédent"><ChevronLeft size={30} strokeWidth={1.5}/></button>}
         <figure key={current.item.id} onClick={e=>e.stopPropagation()}>
-          {current.item.kind==='photo'
+          {current.item.kind==='pdf'?<PdfAttachment source={current.r.pdf} name={current.item.name} local={current.item.provider==='local'}/>:current.item.kind==='photo'
             ?(current.r.image?<img src={current.r.image} alt={current.label} referrerPolicy="no-referrer"/>:<span className="nv-pg-wait">Chargement…</span>)
             :current.r.video?<video src={current.r.video} controls autoPlay playsInline/>
             :current.r.embed?<iframe src={current.r.embed} title={current.label||'Vidéo'} allow="autoplay; fullscreen" allowFullScreen/>:<span className="nv-pg-wait">Vidéo indisponible</span>}
@@ -74,8 +77,8 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
         {count>1&&<button type="button" className="nv-pg-nav is-next" onClick={e=>{e.stopPropagation();go(1);}} aria-label="Suivant"><ChevronRight size={30} strokeWidth={1.5}/></button>}
       </div>
       {count>1&&<div className="nv-pg-strip" ref={strip} onClick={e=>e.stopPropagation()}>
-        {resolved.map(({item,r,label},i)=>{const src=r.thumb??r.image;return <button type="button" key={item.id} aria-current={i===index?'true':undefined} aria-label={label||('Photo '+(i+1))} onClick={()=>setIndex(i)}>
-          {item.kind==='photo'&&src?<img src={src} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>▶</span>}
+        {resolved.map(({item,r,label},i)=>{const src=r.thumb??r.image;return <button type="button" key={item.id} aria-current={i===index?'true':undefined} aria-label={label||(mediaLabel(item)+' '+(i+1))} onClick={()=>setIndex(i)}>
+          {item.kind==='photo'&&src?<img src={src} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>{item.kind==='pdf'?'PDF':'▶'}</span>}
         </button>;})}
       </div>}
     </div>}

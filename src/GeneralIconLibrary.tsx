@@ -5,24 +5,31 @@ import type {IconSetImages} from './IconSetCreator';
 import {themeFromBarIcon} from './barIconTheme';
 import './generalIconLibrary.css';
 
-const BURGER_NAME='Burger bordeaux et or';
-const BURGER_STATES=[
-  {key:'normal',label:'Normal',path:'/icons/packs/burger-bordeaux/normal.png'},
-  {key:'hover',label:'Survol',path:'/icons/packs/burger-bordeaux/survol.png'},
-  {key:'pressed',label:'Pressé',path:'/icons/packs/burger-bordeaux/presse.png'},
+type IconState='normal'|'hover'|'pressed';
+const PACK_SUFFIX={normal:'normal',hover:'survol',pressed:'presse'} as const;
+const READY_PACKS=[
+  {id:'burger-bordeaux',label:'Burger bordeaux et or',category:'Commandes et accessibilité',keywords:'menu paramètres'},
+  {id:'inaya-video',label:'Vidéo INAYA.B',category:'Photos, vidéo et son',keywords:'vidéo inaya b terracotta lecture'},
 ] as const;
+type ReadyPack=typeof READY_PACKS[number];
+const packPath=(pack:ReadyPack,state:IconState)=>'/icons/packs/'+pack.id+'/'+PACK_SUFFIX[state]+'.png';
 
-async function burgerImage(path:string):Promise<string>{
-  const response=await fetch(path);
-  if(!response.ok)throw Error('Impossible de charger le pack Burger bordeaux et or.');
+async function readPackImage(pack:ReadyPack,state:IconState):Promise<string>{
+  const response=await fetch(packPath(pack,state));
+  if(!response.ok)throw Error('Impossible de charger le pack « '+pack.label+' ».');
   const png=await response.blob();
-  if(png.type!=='image/png')throw Error('Le fichier du pack Burger n’est pas un PNG.');
+  if(png.type!=='image/png')throw Error('Le fichier du pack n’est pas un PNG.');
   return new Promise((resolve,reject)=>{
     const reader=new FileReader();
     reader.onload=()=>resolve(String(reader.result));
-    reader.onerror=()=>reject(Error('Impossible de lire l’image du pack Burger.'));
+    reader.onerror=()=>reject(Error('Impossible de lire l’image du pack.'));
     reader.readAsDataURL(png);
   });
+}
+
+async function readPack(pack:ReadyPack):Promise<IconSetImages>{
+  const [normal,hover,pressed]=await Promise.all((['normal','hover','pressed'] as const).map(state=>readPackImage(pack,state)));
+  return {normal,hover,pressed};
 }
 
 const STORAGE_KEY='nvstudio-general-icon-models';
@@ -40,7 +47,7 @@ function validHex(c:string|undefined,fallback:string):string{
   return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:fallback;
 }
 
-export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIcon,onPreview}:{
+export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIcon,onPreview,currentBook}:{
   /** Image du bouton de la barre : ses couleurs réelles priment sur celles du réglage quand la barre est dessinée par des images. */
   barIcon?:string;
   /** Couleurs de la barre du bas : bouton, contour du bouton, icône. */
@@ -48,6 +55,7 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
   onAdd:(label:string,images:IconSetImages,apply:boolean)=>Promise<void>;
   applyLabel?:string;
   onPreview?:(design:GeneralIconDesign)=>void;
+  currentBook?:Partial<IconSetImages>;
 }){
   const [imageTheme,setImageTheme]=useState<{button:string;buttonOutline:string;icon:string}|null>(null);
   useEffect(()=>{
@@ -71,7 +79,9 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
   const [models,setModels]=useState(readModels);
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState('');
-  const [state,setState]=useState<'normal'|'hover'|'pressed'>('normal');
+  const [state,setState]=useState<IconState>('normal');
+  const [packId,setPackId]=useState<ReadyPack['id']>();
+  const selectedPack=READY_PACKS.find(pack=>pack.id===packId);
 
   useEffect(()=>{
     if(!barTheme||!useBarColors)return;
@@ -88,23 +98,42 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
   useEffect(()=>{onPreview?.(design);},[design,onPreview]);
   const label=name.trim()||design.motif;
   const patch=(value:Partial<GeneralIconDesign>)=>setDesign(d=>({...d,...value}));
+  const barPalette=(theme:NonNullable<typeof barTheme>):Partial<GeneralIconDesign>=>({
+    background:validHex(theme.button,design.background),
+    outline:validHex(theme.buttonOutline,design.outline),
+    outlineWidth:theme.glossyOutlineWidth,
+    foreground:validHex(theme.icon,design.foreground),
+    finish:design.finish==='clear'?'glossy':design.finish,
+  });
   const applyBarThemeNow=()=>{
     if(!barTheme)return;
     setUseBarColors(true);
-    patch({
-      background:validHex(barTheme.button,design.background),
-      outline:validHex(barTheme.buttonOutline,design.outline),
-      outlineWidth:barTheme.glossyOutlineWidth,
-      foreground:validHex(barTheme.icon,design.foreground),
-      finish:design.finish==='clear'?'glossy':design.finish,
-    });
-    setStatus('Thème de la barre appliqué aux icônes (fond, contour et pictogramme).');
+    patch(barPalette(barTheme));
+    setStatus('Couleurs de la barre reprises dans l’aperçu.');
+  };
+  const applyBarToBook=async()=>{
+    if(!currentBook){applyBarThemeNow();return;}
+    if(!barTheme||busy)return;
+    setBusy(true);setStatus('');
+    try{
+      const sampled=barIcon?await themeFromBarIcon(barIcon):null;
+      const theme=sampled?{...sampled,glossyOutlineWidth:barThemeProp?.glossyOutlineWidth}:barTheme;
+      const themed={...design,...barPalette(theme),motif:'Livre',shape:'round',finish:'glossy'} as const;
+      const images=await renderGeneralIcon(themed);
+      const same=(['normal','hover','pressed'] as const).every(state=>currentBook[state]===images[state]);
+      if(!same)await onAdd('Livre',images,true);
+      setUseBarColors(true);setDesign(themed);
+      setStatus(same?'Le Livre a déjà les couleurs de la barre.':'Livre recoloré et appliqué à ce popup. Le pack d’origine est conservé.');
+    }catch(error){setStatus(error instanceof Error?error.message:String(error));}
+    finally{setBusy(false);}
   };
   const searchable=(s:string)=>s.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu,'');
-  const showBurger=(!category||category==='Commandes et accessibilité')&&
-    searchable('menu burger bordeaux et or paramètres').includes(searchable(query.trim()));
+  const searchWords=searchable(query.trim()).split(/\s+/);
+  const visiblePacks=READY_PACKS.filter(pack=>(!category||pack.category===category)&&
+    searchWords.every(word=>searchable(pack.label+' '+pack.keywords).includes(word)));
   const filtered=GENERAL_ICONS.filter(icon=>(!category||icon.category===category)&&
     searchable(icon.label).includes(searchable(query.trim())));
+  const displayedCount=filtered.length+visiblePacks.length;
   const Selected=(GENERAL_ICONS.find(icon=>icon.label===design.motif)??GENERAL_ICONS[0]).Glyph;
 
   function writeModels(next:Model[]){
@@ -128,12 +157,11 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
     finally{setBusy(false);}
   }
 
-  async function addBurgerPack(apply:boolean){
+  async function addReadyPack(pack:ReadyPack,apply:boolean){
     setBusy(true);setStatus('');
     try{
-      const [normal,hover,pressed]=await Promise.all(BURGER_STATES.map(({path})=>burgerImage(path)));
-      await onAdd(BURGER_NAME,{normal,hover,pressed},apply);
-      setStatus('Pack « '+BURGER_NAME+' » '+(apply?'appliqué au bouton Paramètres.':'ajouté : Normal, Survol et Pressé.'));
+      await onAdd(pack.label,await readPack(pack),apply);
+      setStatus('Pack « '+pack.label+' » '+(apply&&applyLabel?'appliqué '+applyLabel+'.':'ajouté : Normal, Survol et Pressé.'));
     }catch(error){setStatus(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
   }
@@ -150,18 +178,24 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
           zip.file(slug+'_'+suffix+'.png',images[state].split(',')[1],{base64:true});
         }
       }
+      for(const pack of visiblePacks){
+        const images=await readPack(pack);
+        for(const state of ['normal','hover','pressed'] as const){
+          zip.file(pack.id+'_'+PACK_SUFFIX[state]+'.png',images[state].split(',')[1],{base64:true});
+        }
+      }
       const url=URL.createObjectURL(await zip.generateAsync({type:'blob'}));
       const link=document.createElement('a');
       link.href=url;link.download='NovaStudio-'+design.finish+'-'+design.shape+'.zip';
       document.body.append(link);link.click();link.remove();
       window.setTimeout(()=>URL.revokeObjectURL(url),60000);
-      setStatus('Pack téléchargé : '+filtered.length+' pictogrammes en trois états.');
+      setStatus('Pack téléchargé : '+displayedCount+' pictogrammes en trois états.');
     }catch(error){setStatus(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
   }
 
   return <div className="nv-general-icons">
-    {barTheme&&<div className="nv-general-bar-theme-banner">
+    {barTheme&&!selectedPack&&<div className="nv-general-bar-theme-banner">
       <label className="toggle-row">
         <input type="checkbox" checked={useBarColors} onChange={e=>{
           const on=e.target.checked;
@@ -170,36 +204,28 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
         }}/>
         <span>🎨 Appliquer le thème de la barre aux icônes choisies</span>
       </label>
-      <button type="button" className="tool" onClick={applyBarThemeNow} title="Synchroniser le fond, le contour et le pictogramme avec la barre du bas">
+      <button type="button" className="tool" disabled={busy} onClick={()=>void applyBarToBook()} title={currentBook?'Appliquer les couleurs de la barre au Livre de ce popup':'Synchroniser le fond, le contour et le pictogramme avec la barre du bas'}>
         🎨 Couleurs de la barre
       </button>
     </div>}
     <div className="nv-general-icon-filters">
       <label>Rechercher un pictogramme<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ex. piscine, massage, accueil…"/></label>
       <label>Catégorie<select value={category} onChange={e=>setCategory(e.target.value)}>
-        <option value="">Toutes les catégories ({GENERAL_ICONS.length})</option>
+        <option value="">Toutes les catégories ({GENERAL_ICONS.length+READY_PACKS.length})</option>
         {GENERAL_ICON_GROUPS.map(group=><option key={group.name}>{group.name}</option>)}
       </select></label>
     </div>
-    {showBurger&&
-      <section className="nv-general-ready-pack" aria-label="Pack prêt à utiliser">
-        <strong>{BURGER_NAME}</strong>
-        <div className="nv-general-ready-pack-states">
-          {BURGER_STATES.map(({key,label,path})=><figure key={key}>
-            <img src={path} width={44} height={44} alt="" loading="lazy"/><figcaption>{label}</figcaption>
-          </figure>)}
-        </div>
-        <button type="button" className="import" disabled={busy} onClick={()=>void addBurgerPack(false)}>
-          Ajouter les 3 états à la visite
-        </button>
-        {applyLabel==='au bouton Paramètres'&&<button type="button" className="primary" disabled={busy} onClick={()=>void addBurgerPack(true)}>
-          Appliquer les 3 états au bouton Paramètres
-        </button>}
-      </section>}
     <div className="nv-general-icon-catalog" aria-label="Pictogrammes">
-      {filtered.map(({label:itemLabel,Glyph})=><button type="button" key={itemLabel} aria-pressed={design.motif===itemLabel}
-        onClick={()=>patch({motif:itemLabel})}
-        onDoubleClick={()=>{patch({motif:itemLabel});void add(!!applyLabel,itemLabel);}}
+      {visiblePacks.map(pack=><button type="button" key={pack.id} aria-pressed={selectedPack===pack}
+        onClick={()=>{setPackId(pack.id);setState('normal');setStatus('');}}
+        onDoubleClick={()=>void addReadyPack(pack,!!applyLabel)}
+        title={'Choisir le pack « '+pack.label+' »'}>
+        <img className="nv-general-catalog-pack" src={packPath(pack,'normal')} alt="" width={34} height={34}/>
+        <span>{pack.label}</span>
+      </button>)}
+      {filtered.map(({label:itemLabel,Glyph})=><button type="button" key={itemLabel} aria-pressed={!selectedPack&&design.motif===itemLabel}
+        onClick={()=>{setPackId(undefined);patch({motif:itemLabel});}}
+        onDoubleClick={()=>{setPackId(undefined);patch({motif:itemLabel});void add(!!applyLabel,itemLabel);}}
         title={applyLabel?`Cliquer pour prévisualiser « ${itemLabel} » · Double-cliquer pour l'appliquer ${applyLabel}`:`Choisir « ${itemLabel} »`}>
         <span className={'nv-general-catalog-badge '+design.shape+' '+design.finish}
           style={{
@@ -211,8 +237,26 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
         </span>
         <span>{itemLabel}</span>
       </button>)}
-      {!filtered.length&&!showBurger&&<p className="hint">Aucun pictogramme trouvé.</p>}
+      {!displayedCount&&<p className="hint">Aucun pictogramme trouvé.</p>}
     </div>
+    {selectedPack?<div className="nv-general-icon-editor">
+      <div className="nv-general-icon-sample">
+        <img className="nv-general-pack-preview" src={packPath(selectedPack,state)} alt="" width={85} height={85}/>
+        <label>État de l’aperçu<select value={state} onChange={e=>setState(e.target.value as IconState)}>
+          <option value="normal">Normal</option><option value="hover">Survol</option><option value="pressed">Pressé</option>
+        </select></label>
+      </div>
+      <div>
+        <strong>{selectedPack.label}</strong>
+        <p className="hint">Les trois PNG d’origine sont conservés sans changement de couleurs.</p>
+        <div className="nv-general-icon-actions">
+          <button type="button" className="primary" disabled={busy} onClick={()=>void addReadyPack(selectedPack,!!applyLabel)}>
+            {applyLabel?'Appliquer '+applyLabel:'Ajouter « '+selectedPack.label+' » à la visite'}
+          </button>
+          {applyLabel&&<button type="button" className="import" disabled={busy} onClick={()=>void addReadyPack(selectedPack,false)}>Ajouter sans appliquer</button>}
+        </div>
+      </div>
+    </div>:<>
     <div className="nv-general-icon-editor">
       <div className="nv-general-icon-sample">
         <div className={'nv-general-icon-swatch '+design.shape+' '+design.finish+' '+state}
@@ -245,11 +289,12 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
       {applyLabel&&<button type="button" className="import" disabled={busy} onClick={()=>void add(false)}>Ajouter sans appliquer</button>}
       <button type="button" className="import" onClick={()=>writeModels([{name:label,design},...models.filter(m=>m.name!==label)].slice(0,100))}>Enregistrer le modèle</button>
     </div>
-    <button type="button" className="import" disabled={busy||!filtered.length} onClick={()=>void downloadPack()}>
-      Télécharger les {filtered.length} pictogrammes affichés en ZIP
+    </>}
+    <button type="button" className="import" disabled={busy||!displayedCount} onClick={()=>void downloadPack()}>
+      Télécharger les {displayedCount} pictogrammes affichés en ZIP
     </button>
     {models.length>0&&<label>Mes modèles sur cet appareil<select value="" onChange={e=>{
-      const model=models.find(m=>m.name===e.target.value);if(model){setUseBarColors(false);setDesign(model.design);setName(model.name);}
+      const model=models.find(m=>m.name===e.target.value);if(model){setPackId(undefined);setUseBarColors(false);setDesign(model.design);setName(model.name);}
     }}>
       <option value="">Charger un modèle</option>{models.map(model=><option key={model.name}>{model.name}</option>)}
     </select></label>}

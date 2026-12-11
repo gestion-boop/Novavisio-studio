@@ -4569,13 +4569,13 @@ body.nv-is-sorting{cursor:grabbing;user-select:none}
   display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;
   height:auto;min-height:60px;padding:8px 16px;flex-wrap:nowrap;
 }
-.nv-topbar-v3 .nv-v3-left{display:flex;align-items:center;gap:10px;min-width:0;justify-self:start}
+.nv-topbar-v3 .nv-v3-left{display:flex;align-items:center;gap:10px;min-width:0;width:100%;justify-self:stretch}
 .nv-topbar-v3 .nv-v3-left>.nv-top-left{flex:0 0 auto;width:auto}
 .nv-topbar-v3 .nv-v3-center{justify-self:center}
 .nv-topbar-v3 .nv-v3-right{display:flex;align-items:center;gap:8px;justify-self:end}
-.nv-topbar-v3 .nv-v3-name{display:flex;align-items:center;gap:8px;min-width:120px;max-width:300px;height:40px;padding:0 12px;
+.nv-topbar-v3 .nv-v3-name{display:flex;align-items:center;gap:8px;flex:0 1 208px;min-width:120px;max-width:100%;height:40px;padding:0 12px;
   border:1px solid #2c4a58;border-radius:10px;background:#0b1b24;color:#9db4bb;box-sizing:border-box}
-.nv-topbar-v3 .nv-v3-name input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#e6f6f8;font:600 13px/1 system-ui,sans-serif;text-overflow:ellipsis}
+.nv-topbar-v3 .nv-v3-name input{flex:1;min-width:0;width:100%;background:transparent;border:0;outline:0;color:#e6f6f8;font:600 13px/1 system-ui,sans-serif;text-overflow:ellipsis}
 .nv-topbar-v3 .nv-v3-name:focus-within{border-color:#4bebde}
 .nv-topbar-v3 .mode-switch-group{height:42px}
 .nv-topbar-v3 .mode-btn{height:34px;min-height:34px;padding:0 16px;font-size:14px}
@@ -4616,6 +4616,19 @@ body.nv-is-sorting{cursor:grabbing;user-select:none}
   .nv-topbar-v3 .nv-v3-name{min-width:80px}
   .nv-topbar-v3 .nv-header-burger span{display:none}
   .nv-live-bar{right:8px!important;top:62px!important}
+}
+
+/* Keep the desk controls centered without letting the project status or
+   the update notice overflow into the middle track. */
+@media(max-width:1550px){
+  .nv-topbar-v3 .nv-header-update>span{display:none}
+}
+@media(min-width:821px) and (max-width:1240px){
+  .nv-studio-pro .topbar.nv-topbar-v3{
+    grid-template-columns:minmax(0,1fr) auto;
+    row-gap:6px;
+  }
+  .nv-topbar-v3 .nv-v3-center{grid-column:1/-1;grid-row:2}
 }
 
 /* Mobile / tactile : pas de glisser-déposer, l'ordre des outils reste celui choisi sur ordinateur */

@@ -1,11 +1,14 @@
 import {confirmAsk} from './confirmDialog';
 import {useRef,useState} from 'react';
-import {ExternalLink,Trash2,Copy,Images,Image,Video,Upload,Link2,Search} from 'lucide-react';
+import {ExternalLink,FileText,Trash2,Copy,Images,Image,Video,Upload,Link2,Search} from 'lucide-react';
 import {uid,readImage,VIDEO_MAX_BYTES,type Hotspot,type MediaLinkItem} from './storage';
 import {detectProvider,providerLabel,resolveLink} from './mediaLinks';
+import {assertPdfFile} from './pdfMedia';
+import {PdfAttachment} from './PdfAttachment';
+import {PlanModal} from './FloorPlan';
 import {reorderItems,useGripSort} from './gripSort';
 
-/** Bibliothèque Photos et Vidéos d'UNE visite : des liens (Google Drive, kDrive…), sans stockage dans Supabase. */
+const kindLabels = {photo:'Photo',video:'Vidéo',pdf:'PDF'} as const;
 /** Réduit une photo (max 2400 px, JPEG) pour garder le projet léger. */
 async function shrinkPhoto(file:File):Promise<string>{
   const bmp=await createImageBitmap(file);
@@ -18,14 +21,16 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
   items:MediaLinkItem[];onChange:(items:MediaLinkItem[])=>void;
   selected:Hotspot|null;onApply:(item:MediaLinkItem)=>void;
 }){
-  const [kind,setKind]=useState<'photo'|'video'>('photo');
+  const [kind,setKind]=useState<MediaLinkItem['kind']>('photo');
   const [name,setName]=useState('');
   const [url,setUrl]=useState('');
   const [error,setError]=useState('');
   const [query,setQuery]=useState('');
-  const [filter,setFilter]=useState<'all'|'photo'|'video'>('all');
+  const [filter,setFilter]=useState<'all'|MediaLinkItem['kind']>('all');
   const [dragHover,setDragHover]=useState(false);
   const fileInput=useRef<HTMLInputElement>(null);
+  const [previewId,setPreviewId]=useState<string|null>(null);
+  const preview=items.find(item=>item.id===previewId&&item.kind==='pdf');
   const [busy,setBusy]=useState('');
   const mediaSort=useGripSort('nv-medialib',items.map(i=>i.id),(from,to)=>onChange(reorderItems(items,from,to,i=>i.id)));
   const targetKind=selected&&(selected.type==='image'||selected.type==='video')?(selected.type==='image'?'photo':'video'):null;
@@ -46,15 +51,18 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
       n++;setBusy('Import '+n+'/'+files.length+'…');
       const base=file.name.replace(/\.[^.]+$/,'').slice(0,200)||'Sans titre';
       try{
-        if(/^image\/(jpeg|png|webp|heic|heif|gif)$/.test(file.type)||/\.(jpe?g|png|webp)$/i.test(file.name)){
+        if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
+          await assertPdfFile(file);
+          next.push({id:uid(),kind:'pdf',name:base,url:'',provider:'local',data:await readImage(new File([file],file.name,{type:'application/pdf'}))});
+        }else if(/^image\/(jpeg|png|webp|heic|heif|gif)$/.test(file.type)||/\.(jpe?g|png|webp)$/i.test(file.name)){
           next.push({id:uid(),kind:'photo',name:base,url:'',provider:'local',data:await shrinkPhoto(file)});
         }else if(['video/mp4','video/webm'].includes(file.type)){
           if(file.size>VIDEO_MAX_BYTES){problems.push(file.name+' : vidéo trop lourde (250 Mo maximum).');continue;}
           next.push({id:uid(),kind:'video',name:base,url:'',provider:'local',data:await readImage(file)});
         }else if(/video\/quicktime/.test(file.type)||/\.mov$/i.test(file.name)){
           problems.push(file.name+' : format MOV non pris en charge, exporte-le en MP4.');
-        }else problems.push(file.name+' : format non pris en charge (photos JPG, PNG, WebP ; vidéos MP4, WebM).');
-      }catch{problems.push(file.name+' : lecture impossible.');}
+        }else problems.push(file.name+' : format non pris en charge (photos JPG, PNG, WebP ; vidéos MP4, WebM ; PDF).');
+      }catch(error){problems.push(file.name+' : '+(error instanceof Error?error.message:'lecture impossible.'));}
     }
     setBusy('');
     if(next.length){
@@ -68,19 +76,20 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
   const sortable=filter==='all'&&!query.trim();
   return <div className="nv-medialib nv-media-premium">
     <div className="nv-module-heading"><span className="nv-module-heading-icon"><Images size={25}/></span><div><strong>Bibliothèque multimédia</strong><small>Médias de cette visite</small></div></div>
-    <p className="hint">Chaque visite a sa propre bibliothèque. Importe ou fais glisser des photos et vidéos depuis ton ordinateur, ou glisse un média sur le panorama 360° pour le placer directement.</p>
+    <p className="hint">Chaque visite a sa propre bibliothèque. Importe ou fais glisser des photos, vidéos ou PDF depuis ton ordinateur. Coche les PDF à partager dans les réglages du bouton Photos.</p>
     <button type="button" className={'import nv-pano-import-dropzone'+(dragHover?' drag-hover':'')} disabled={!!busy} onClick={()=>fileInput.current?.click()}
       onDragOver={e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();setDragHover(true);}}}
       onDragLeave={()=>setDragHover(false)}
       onDrop={e=>{if(e.dataTransfer?.files?.length){e.preventDefault();setDragHover(false);void importFiles(e.dataTransfer.files);}}}>
-      <Upload size={23}/><strong>{busy||'Importer des photos et vidéos'}</strong><small>Glisse tes fichiers ici ou clique pour les choisir</small>
+      <Upload size={23}/><strong>{busy||'Importer des photos, vidéos ou PDF'}</strong><small>Glisse tes fichiers ici ou clique pour les choisir</small>
     </button>
-    <input ref={fileInput} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.webm" onChange={e=>void importFiles(e.target.files)}/>
-    <small className="hint-inline">Photos : JPG, PNG, WebP (réduites à 2400 px). Vidéos : MP4 ou WebM, 250 Mo maximum.</small>
+    <input ref={fileInput} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf,.pdf,.jpg,.jpeg,.png,.webp,.mp4,.webm" onChange={e=>void importFiles(e.target.files)}/>
+    <small className="hint-inline">Photos : JPG, PNG, WebP (réduites à 2400 px). Vidéos : MP4 ou WebM, 250 Mo maximum. PDF : 5 Mo maximum par fichier.</small>
     <details className="nv-medialib-link"><summary><Link2 size={17}/> Ajouter un média par lien</summary><div className="nv-medialib-add">
       <div className="nv-vs-row">
         <button type="button" className={kind==='photo'?'is-on':''} onClick={()=>setKind('photo')}>▣ Photo</button>
         <button type="button" className={kind==='video'?'is-on':''} onClick={()=>setKind('video')}>▶ Vidéo</button>
+        <button type="button" className={kind==='pdf'?'is-on':''} onClick={()=>setKind('pdf')}>▤ PDF</button>
       </div>
       <input placeholder="Nom (ex. Salon, Visite cuisine)" value={name} onChange={e=>setName(e.target.value)}/>
       <input placeholder="…ou lien Google Drive (https://…)" value={url} onChange={e=>{setUrl(e.target.value);setError('');}} onKeyDown={e=>{if(e.key==='Enter')add();}}/>
@@ -90,7 +99,7 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
     {error&&<p role="alert" className="warning-inline">{error}</p>}
     <label className="nv-media-search"><Search size={17}/><input type="search" placeholder="Rechercher un média…" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <div className="nv-vs-row nv-medialib-filter" role="group" aria-label="Filtrer">
-      {(['all','photo','video'] as const).map(f=><button key={f} type="button" aria-pressed={filter===f} className={filter===f?'is-on':''} onClick={()=>setFilter(f)}>{f==='all'?'Tout ('+items.length+')':f==='photo'?'Photos ('+items.filter(i=>i.kind==='photo').length+')':'Vidéos ('+items.filter(i=>i.kind==='video').length+')'}</button>)}
+      {(['all','photo','video','pdf'] as const).map(f=><button key={f} type="button" aria-pressed={filter===f} className={filter===f?'is-on':''} onClick={()=>setFilter(f)}>{f==='all'?'Tout ('+items.length+')':(f==='photo'?'Photos':f==='video'?'Vidéos':'PDF')+' ('+items.filter(i=>i.kind===f).length+')'}</button>)}
     </div>
     {shown.length===0&&<p className="hint-inline">{items.length?'Aucun média correspondant.':'Aucun élément pour le moment.'}</p>}
     <ul className="nv-medialib-list" data-sort-scope="nv-medialib">
@@ -99,25 +108,29 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
         const canApply=targetKind===item.kind&&!r.problem;
         return <li key={item.id} {...(sortable?mediaSort.itemProps(item.id):{})}>
           {sortable&&mediaSort.grip(item.id,item.name)}
-          <div className="nv-medialib-thumb" draggable={!r.problem}
-            title="Glisser sur le panorama 360° pour placer ce média directement"
+          <div className="nv-medialib-thumb" draggable={item.kind!=='pdf'&&!r.problem}
+            title={item.kind==='pdf'?'Document à sélectionner dans la galerie Photos':'Glisser sur le panorama 360° pour placer ce média directement'}
             onDragStart={e=>{e.dataTransfer.setData('application/x-nv-icon','media:'+item.id);e.dataTransfer.effectAllowed='copy';}}>
-            {item.kind==='photo'&&r.thumb?<img src={r.thumb} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer"/>:<span>{item.kind==='photo'?<Image size={22}/>:<Video size={22}/>}</span>}
+            {item.kind==='photo'&&r.thumb?<img src={r.thumb} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer"/>:<span>{item.kind==='photo'?<Image size={22}/>:item.kind==='pdf'?<FileText size={22}/>:<Video size={22}/>}</span>}
           </div>
           <div className="nv-medialib-info">
             <input value={item.name} aria-label="Nom" onChange={e=>onChange(items.map(i=>i.id===item.id?{...i,name:e.target.value.slice(0,200)}:i))}/>
-            <small>{providerLabel[item.provider]} · {item.kind==='photo'?'Photo':'Vidéo'}{r.embed?' · lecteur intégré':''}</small>
+            <small>{providerLabel[item.provider]} · {kindLabels[item.kind]}{r.embed?' · lecteur intégré':''}</small>
             {r.problem&&<small className="warning-inline">{r.problem}</small>}
           </div>
           <div className="nv-medialib-actions">
+            {item.kind==='pdf'&&<button type="button" aria-label={'Voir '+item.name} title="Voir le PDF" onClick={()=>setPreviewId(item.id)}><ExternalLink size={15}/></button>}
             {canApply&&<button type="button" className="is-primary" onClick={()=>onApply(item)} title="Utiliser dans le point sélectionné">Utiliser</button>}
-            {item.provider!=='local'&&<><a href={item.url} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien" title="Ouvrir le lien"><ExternalLink size={15}/></a>
+            {item.provider!=='local'&&item.kind!=='pdf'&&<><a href={item.url} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien" title="Ouvrir le lien"><ExternalLink size={15}/></a>
             <button type="button" aria-label="Copier le lien" title="Copier le lien" onClick={()=>void navigator.clipboard?.writeText(item.url)}><Copy size={15}/></button></>}
             <button type="button" aria-label="Retirer de la bibliothèque" title="Retirer de la bibliothèque" onClick={async ()=>{if(await confirmAsk('Retirer « '+item.name+' » de la bibliothèque ? Les points qui l’utilisent déjà ne changent pas.'))onChange(items.filter(i=>i.id!==item.id));}}><Trash2 size={15}/></button>
           </div>
         </li>;})}
     </ul>
-    {targetKind?<small className="hint-inline">Point sélectionné : <b>{selected!.title||'(sans titre)'}</b> — touche « Utiliser » pour lui donner ce {targetKind==='photo'?'photo':'vidéo'}.</small>
+    {targetKind?<small className="hint-inline">Point sélectionné : <b>{selected!.title||'(sans titre)'}</b> — touche « Utiliser » pour lui donner cette {targetKind==='photo'?'photo':'vidéo'}.</small>
       :<small className="hint-inline">Astuce : fais glisser la vignette d’une photo ou vidéo directement dans le panorama 360° pour créer son point !</small>}
+    {preview&&<PlanModal icon={<FileText size={22}/>} title="Vérifier le document PDF" onClose={()=>setPreviewId(null)}>
+      <PdfAttachment key={preview.id} source={resolveLink(preview).pdf} name={preview.name} local={preview.provider==='local'}/>
+    </PlanModal>}
   </div>;
 }

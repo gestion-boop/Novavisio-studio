@@ -55,7 +55,7 @@ export function writeLink(link:CloudLink|null){
   try{if(link)localStorage.setItem(LINK_KEY,JSON.stringify(link));else localStorage.removeItem(LINK_KEY);}catch{/* storage unavailable */}
 }
 
-export type MediaKind='panorama'|'icon'|'frame'|'video'|'audio';
+export type MediaKind='panorama'|'icon'|'frame'|'video'|'audio'|'pdf';
 export type Slot={kind:MediaKind;get:()=>string|undefined;set:(v:string)=>void};
 export function mediaSlots(p:StudioProject):Slot[]{
   const slots:Slot[]=[];
@@ -69,15 +69,15 @@ export function mediaSlots(p:StudioProject):Slot[]{
   p.icons.forEach(i=>add(i,'dataUrl','icon'));
   p.audioTracks.forEach(t=>add(t,'dataUrl','audio'));
   p.bottomBar?.forEach(b=>{if(b.galleryBackgroundImage)add(b,'galleryBackgroundImage','frame');});
-  (p.mediaLibrary??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':'video');});
-  p.bottomBar?.forEach(b=>(b.photos??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':'video');}));
+  (p.mediaLibrary??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':m.kind);});
+  p.bottomBar?.forEach(b=>(b.photos??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':m.kind);}));
   p.scenes.forEach(s=>{
     add(s,'dataUrl','panorama');add(s,'nightDataUrl','panorama');add(s,'audioDataUrl','audio');add(s,'video360DataUrl','video');
     s.hotspots.forEach(h=>{add(h,'imageDataUrl','frame');add(h,'videoDataUrl','video');if(h.galleryBackgroundImage)add(h,'galleryBackgroundImage','frame');});
   });
   return slots;
 }
-const EXT:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','audio/mpeg':'mp3','audio/mp3':'mp3','audio/ogg':'ogg','audio/wav':'wav','audio/x-wav':'wav','audio/webm':'weba','audio/mp4':'m4a'};
+const EXT:Record<string,string>={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','audio/mpeg':'mp3','audio/mp3':'mp3','audio/ogg':'ogg','audio/wav':'wav','audio/x-wav':'wav','audio/webm':'weba','audio/mp4':'m4a'};
 async function sha256(blob:Blob){
   const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
   return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');

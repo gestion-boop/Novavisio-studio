@@ -8,8 +8,14 @@ import {
   Sparkles, Droplet, Flower2, HandHeart, HeartPulse, Dumbbell, PersonStanding, Shirt, Wind, Thermometer,
   Car, ParkingCircle, Bus, TrainFront, Plane, Wifi, Plug, KeyRound, Lock, ShieldCheck, Package, CreditCard,
   Briefcase, Users, Building2, House, Ruler, Layers, Armchair, Fence, Tv, GraduationCap, Landmark, Theater,
-  type LucideIcon
+  createLucideIcon, type LucideIcon
 } from 'lucide-react';
+
+// Same outline as the Book mock-up, expressed as a recolorable glyph.
+const BookGlyph=createLucideIcon('Livre ouvert',[
+  ['path',{key:'cover',d:'M12 8c-2.9-2.45-6.25-3.1-10-2v13c3.75-1.1 7.1-.5 10 2 2.9-2.5 6.25-3.1 10-2V6c-3.75-1.1-7.1-.45-10 2Zm0 0v13'}],
+  ['path',{key:'lines',d:'M5 9.5c1.7-.1 3.05.25 4.25.9m-4.25 2.7c1.7-.1 3.05.2 4.25.9m5.5-3.6c1.2-.65 2.55-1 4.25-.9m-4.25 4.5c1.2-.7 2.55-1 4.25-.9',strokeWidth:'1.15'}],
+]);
 
 type CatalogGroup={name:string;icons:readonly (readonly [string,LucideIcon])[]};
 
@@ -22,7 +28,12 @@ export const GENERAL_ICON_GROUPS:readonly CatalogGroup[]=[
   {name:'Restauration',icons:[['Restaurant',Utensils],['Cuisine',ChefHat],['Café',Coffee],['Vin',Wine],['Cocktail',Martini],['Pizza',Pizza],['Glaces',IceCream],['Dessert',CakeSlice],['Snack',Sandwich],['Végétarien',Leaf]]},
   {name:'Spa et bien-être',icons:[['Soins',Sparkles],['Huiles',Droplet],['Spa',Flower2],['Massage',HandHeart],['Santé',HeartPulse],['Fitness',Dumbbell],['Activité',PersonStanding],['Vestiaire',Shirt],['Hammam',Wind],['Sauna',Thermometer]]},
   {name:'Services et transports',icons:[['Voiture',Car],['Parking',ParkingCircle],['Bus',Bus],['Train',TrainFront],['Aéroport',Plane],['Wi-Fi',Wifi],['Recharge',Plug],['Clés',KeyRound],['Accès sécurisé',Lock],['Sécurité',ShieldCheck],['Consigne',Package],['Paiement',CreditCard]]},
-  {name:'Immobilier et lieux publics',icons:[['Bureau',Briefcase],['Équipe',Users],['Immeuble',Building2],['Maison',House],['Dimensions',Ruler],['Étages',Layers],['Salon',Armchair],['Extérieur',Fence],['Télévision',Tv],['Éducation',GraduationCap],['Patrimoine',Landmark],['Spectacle',Theater]]},
+  {name:'Immobilier et lieux publics',icons:[['Bureau',Briefcase],['Équipe',Users],['Immeuble',Building2],['Maison',House],['Dimensions',Ruler],['Étages',Layers],['Salon',Armchair],['Extérieur',Fence],['Télévision',Tv],['Éducation',GraduationCap],['Livre',BookGlyph],['Patrimoine',Landmark],['Spectacle',Theater]]},
 ];
 
 export const GENERAL_ICONS=GENERAL_ICON_GROUPS.flatMap(group=>group.icons.map(([label,Glyph])=>({label,Glyph,category:group.name})));
+
+/** Recognize the original Livre pack and generated numbered copies only. */
+export function isBookPackName(name:string|undefined){
+  return /^livre(?:[ _-]+\d+)?(?:[ ·_-]+(?:normal|survol|press[eé]))?(?:\.png)?$/i.test(name?.trim()??'');
+}
