@@ -226,3 +226,29 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
                     #nv-panorama-inspector .nv-inspector-top>button[aria-label="Fermer les réglages"],
                     #nv-fullscreen-tools .nv-fullscreen-tools-head>button[aria-label="Fermer les réglages"]){transition:none}
 }
+/* Only the editor's desktop preview: keep the visitor viewport and commands
+   at full size without changing public visits or phone/tablet simulators. */
+.nv-studio-pro.nv-desktop-preview{
+  height:100dvh;min-height:0;overflow:hidden;
+}
+.nv-studio-pro.nv-desktop-preview > :is(.topbar,.nv-app-footer,.nv-space-drawer,.nv-space-selbar,
+                                     .nv-banner,.nv-pilot-update,.nv-workflow-status,.nv-welcome,.nv-live-invite){
+  display:none!important;
+}
+.nv-studio-pro.nv-desktop-preview>.workspace{
+  display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);
+  padding:0;transition:none;min-height:0;
+}
+.nv-studio-pro.nv-desktop-preview>.workspace>:is(.left.panel,#nv-panorama-inspector){
+  display:none!important;
+}
+.nv-studio-pro.nv-desktop-preview>.workspace>.editor{grid-column:1;grid-row:1;min-width:0}
+.nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools{
+  position:absolute;z-index:28;top:50%;right:max(12px,env(safe-area-inset-right));translate:0 -50%;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 10px;
+  border:1px solid #638898;border-radius:9px;background:#102633ef;color:#ecf9fc;
+  box-shadow:0 3px 12px #0005;font:700 12px system-ui;cursor:pointer;
+}
+.nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:hover{background:#235465;border-color:#94d0dc}
+.nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:active{background:#163946}
+.nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:focus-visible{outline:2px solid #a8e8fd;outline-offset:3px}

@@ -1221,8 +1221,12 @@ function App(){
     return {label:key==='points'?'Scène & Points':option.label,icon:l.icon,tone:l.tone,active:!rightHidden&&panel===key,run:()=>toggleToolPanel(key as PanelTab)};
   }
   const deviceTransitionRef=useRef<ViewTransition|null>(null);
+  const desktopPreviewToolsRef=useRef<HTMLButtonElement>(null);
+  const previewEntryRef=useRef<HTMLElement|null>(null);
+
   const deviceTransitionRevision=useRef(0);
   function showPreview(device:PreviewDevice){
+    if(!preview&&document.activeElement instanceof HTMLElement)previewEntryRef.current=document.activeElement;
     const revision=++deviceTransitionRevision.current;
     deviceTransitionRef.current?.skipTransition();
     const update=()=>{
@@ -1233,6 +1237,7 @@ function App(){
       setPreview(true);
       setMode(null);
       setSelectedId('');
+      if(device==='desktop')requestAnimationFrame(()=>desktopPreviewToolsRef.current?.focus({preventScroll:true}));
     };
     if(!preview||previewDevice===device||!document.startViewTransition||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -1272,7 +1277,7 @@ function App(){
         <button type="button" className={'mode-btn '+(preview?'is-active':'')}
           aria-pressed={preview}
           title="Visualiser la visite depuis la scène affichée"
-          onClick={()=>{if(!preview)showPreview('desktop');}}>
+          onClick={()=>{if(!preview||previewDevice!=='desktop')showPreview('desktop');}}>
           <Eye size={15}/> Aperçu
         </button>
         <div className="nv-device-switch" role="group" aria-label="Appareil de prévisualisation">
@@ -4146,11 +4151,44 @@ function App(){
   /** La grande fenêtre cache le panorama : dès qu'un point est sélectionné (poignées des coins, contour à tracer…) on garde la colonne étroite. */
   const liveTuning=panel==='points'&&!selectedId&&(hubOpen.scene==='zoom'||hubOpen.scene==='grade');   // zoom et retouche : on doit voir le panorama bouger
   const wideNow=wideSheet&&!preview&&!(selectedId&&panel==='points')&&!mode&&!autoNavigation&&!maskDraw&&!liveTuning;
+  const desktopPreview=preview&&previewDevice==='desktop';
+  const leaveDesktopPreview=useCallback((openTools:boolean)=>{
+    ++deviceTransitionRevision.current;
+    deviceTransitionRef.current?.skipTransition();
+    setPreview(false);
+    setIntroVisible(false);
+    setSettingsOpen(false);
+    if(openTools)setToolsMenuOpen(true);
+    else requestAnimationFrame(()=>{
+      if(previewEntryRef.current?.isConnected)previewEntryRef.current.focus({preventScroll:true});
+    });
+  },[]);
+  useEffect(()=>{
+    if(!desktopPreview)return;
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key!=='Escape'||event.defaultPrevented||event.isComposing)return;
+      // Give existing gallery, plan and native dialog handlers first refusal.
+      if(floorPlanOpen||photoGalleryId||galleryOpen||pointGalleryId||pointPdfModal||
+        document.querySelector('dialog[open]'))return;
+      event.preventDefault();
+      if(videoZoom)setVideoZoom(null);
+      else if(imageZoom)setImageZoom(null);
+      else if(frame)setFrame(null);
+      else if(info)setInfo(null);
+      else if(settingsOpen)setSettingsOpen(false);
+      else if(windowDemo)setWindowDemo(false);
+      else if(introVisible)setIntroVisible(false);
+      else leaveDesktopPreview(false);
+    };
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape);
+  },[desktopPreview,floorPlanOpen,photoGalleryId,galleryOpen,pointGalleryId,pointPdfModal,videoZoom,imageZoom,frame,info,settingsOpen,windowDemo,introVisible,leaveDesktopPreview]);
   return <div ref={studioRef} className={
     'app nv-studio-pro'+
     (studioFallback?' nv-studio-fullscreen-fallback':'')+
     (leftHidden?' nv-studio-hide-left':'')+
     ' nv-studio-hide-right'+(!rightHidden?' nv-sheet-open':'')+(!rightHidden&&wideNow?' nv-wide':'')+(selectedId&&panel==='points'?' nv-sheet-side':'')+
+    (desktopPreview?' nv-desktop-preview':'')+
     (sceneDensity==='compact'?' nv-scenes-compact':'')
   }>
     <header className="topbar nv-topbar-v3">
@@ -4740,7 +4778,12 @@ function App(){
       <main className="editor">
         {(()=>{const splitAuto=autoNavigation&&!preview&&!!active&&visibleScenes.length>=2;const splitTarget=splitAuto?(visibleScenes.find(sc=>sc.id===splitTargetId&&sc.id!==active.id)??defaultSplitTarget(active.id)):undefined;return (
         <div className={'view-area'+(devicePreviewData?' nv-device-preview-active':preview&&active?' nv-device-preview-desktop':'')+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
-          {creationFullscreen&&<div className="nv-fs-topbar" ref={fsToolsRef}>
+          {desktopPreview&&<button ref={desktopPreviewToolsRef} type="button" className="nv-desktop-preview-tools nv-no-fx"
+            aria-label="Outils : revenir à l’éditeur" aria-keyshortcuts="Escape" title="Revenir à l’éditeur et ouvrir les outils (Échap pour quitter l’aperçu)"
+            onClick={()=>leaveDesktopPreview(true)}>
+            <LayoutGrid size={16} aria-hidden="true"/><span>Outils</span>
+          </button>}
+          {creationFullscreen&&!desktopPreview&&<div className="nv-fs-topbar" ref={fsToolsRef}>
             {modeSwitch(true)}
             <button type="button" className="nv-fs-exit" onClick={()=>void toggleCreationFullscreen()} aria-label="Quitter le plein écran" title="Revenir à l’écran classique"><Minimize2 size={20}/></button>
             {toolsCurtain(true)}
@@ -4748,7 +4791,7 @@ function App(){
           {devicePreviewData&&previewDevice!=='desktop'?<DevicePreviewFrame device={previewDevice} data={devicePreviewData}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
           {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {active.name}</span></div>}
-          {active?<Panorama photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation} night={nightActive} nightTexture={nightTexture} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
+          {active?<Panorama photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation&&!preview} night={nightActive} nightTexture={nightTexture} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
             onWorldFrameChange={(id,corners,center)=>patchScene(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.id===id?
               {...h,frameSphericalCorners:corners,yaw:center?.yaw??h.yaw,pitch:center?.pitch??h.pitch}:h)}))}
             onSceneError={id=>{if(visibleIds.has(id))selectScene(id);setStatus('Impossible de charger ce panorama.');}}
@@ -4761,7 +4804,7 @@ function App(){
               {currentSpace?'Choisir les panoramas':project.preparationComplete?'Importer les panoramas':'Démarrer'}
             </button>
           </div>}
-          {navigationDraft&&visibleScenes.some(sc=>sc.id===navigationDraft.targetId)&&
+          {!preview&&navigationDraft&&visibleScenes.some(sc=>sc.id===navigationDraft.targetId)&&
             <section className="nv-direction-preview" role="dialog" aria-modal="true" aria-label="Valider la direction de la destination">
               {visibleScenes.filter(sc=>sc.id===navigationDraft.targetId).map(sc=>
                 <div className="nv-direction-preview-inner" key={sc.id}>
@@ -4781,7 +4824,7 @@ function App(){
                   </div>
                 </div>)}
             </section>}
-          {preview&&active&&viaFrom&&!viaFrom.excluded&&arrivedVia?.sceneId===active.id&&<button type="button" className="nv-preview-back" onClick={()=>selectScene(viaFrom.id)} aria-label={'Retour vers '+viaFrom.name} title={'Retour vers '+viaFrom.name}>↩ <span>{viaFrom.name}</span></button>}
+          {preview&&!desktopPreview&&active&&viaFrom&&!viaFrom.excluded&&arrivedVia?.sceneId===active.id&&<button type="button" className="nv-preview-back" onClick={()=>selectScene(viaFrom.id)} aria-label={'Retour vers '+viaFrom.name} title={'Retour vers '+viaFrom.name}>↩ <span>{viaFrom.name}</span></button>}
           {autoNavigation&&!preview&&guide?.phase==='back'&&<div className="nv-guide-banner" role="status">
             <span>↩ <b>Retour</b> · fais un demi-tour (180°), ajuste la vue si besoin, puis valide.</span>
             <button type="button" className="nv-guide-ok" onClick={guidedBack}>✓ Valider le retour</button>
@@ -4848,18 +4891,18 @@ function App(){
             onClick={togglePanoramaSettings}>
             <Menu size={20}/><span>Réglages</span>
           </button>}
-          {creationFullscreen&&<small className="nv-build-stamp" title="Date et heure de compilation de cette version">Build {new Date(__NV_BUILD_TIME__).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}</small>}
+          {creationFullscreen&&!desktopPreview&&<small className="nv-build-stamp" title="Date et heure de compilation de cette version">Build {new Date(__NV_BUILD_TIME__).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}</small>}
           {nightTexture&&<div className="nv-daynight-switch" role="group" aria-label="Mode jour et nuit">
             <button type="button" className={!nightActive?'is-active':''} aria-pressed={!nightActive} onClick={()=>setNightSceneId(null)}>☀ <span>Jour</span></button>
             <button type="button" className={nightActive?'is-active':''} aria-pressed={nightActive} onClick={()=>setNightSceneId(activeId)}>☾ <span>Nuit</span></button>
           </div>}
-          {active && creationFullscreen && !fullscreenToolsOpen && <button type="button" className={'nv-command-drawer-handle'+(fullscreenCommandDrawerOpen?' is-open':'')}
+          {active && creationFullscreen && !desktopPreview && !fullscreenToolsOpen && <button type="button" className={'nv-command-drawer-handle'+(fullscreenCommandDrawerOpen?' is-open':'')}
             onClick={()=>{setFullscreenCommandDrawerOpen(open=>!open);setFullscreenToolsOpen(false);setFullscreenGalleryOpen(false);setHoveredGallerySceneId(null);}}
             aria-expanded={fullscreenCommandDrawerOpen} aria-controls="nv-fullscreen-command-drawer"
             aria-label={fullscreenCommandDrawerOpen?'Masquer les commandes':'Afficher les commandes'}>
             <PanelRightClose size={19}/> <span>{fullscreenCommandDrawerOpen?'Masquer':'Commandes'}</span>
           </button>}
-          {active && creationFullscreen && fullscreenCommandDrawerOpen && !fullscreenToolsOpen && <div id="nv-fullscreen-command-drawer" className="nv-command-drawer" aria-label="Commandes de création">
+          {active && creationFullscreen && !desktopPreview && fullscreenCommandDrawerOpen && !fullscreenToolsOpen && <div id="nv-fullscreen-command-drawer" className="nv-command-drawer" aria-label="Commandes de création">
             <div className="nv-command-drawer-heading"><strong>{fullscreenGalleryOpen?'Galerie':'Commandes'}</strong><button type="button" onClick={()=>setFullscreenCommandDrawerOpen(false)} aria-label="Fermer le tiroir"><XMark/></button></div>
             {fullscreenGalleryOpen?null:<><div className="nv-creation-fullscreen-controls" role="toolbar" aria-label="Commandes du plein écran de création">
             <span className="nv-fullscreen-scene-name" title={active.name}>{active.name}</span>
@@ -5349,7 +5392,7 @@ function App(){
             </div>
           )}
           {/* BARRE DU BAS CONSERVÉE INTACTE */}
-          {active && !autoNavigation && project.bottomBar.length>0 && <nav className={"visitor-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} data-hsort={!preview?'':undefined} aria-label="Barre interactive de la visite" style={project.iconPaletteSource==='project'?{...barCss,'--nv-bar-outline':project.barStyle.buttonOutline,'--nv-button-outline':project.barStyle.buttonOutline,'--nv-button-border-width':(project.barStyle.glossyOutlineWidth??0.8)+'px'} as CSSProperties:barCss}>
+          {active && (preview||!autoNavigation) && project.bottomBar.length>0 && <nav className={"visitor-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} data-hsort={!preview?'':undefined} aria-label="Barre interactive de la visite" style={project.iconPaletteSource==='project'?{...barCss,'--nv-bar-outline':project.barStyle.buttonOutline,'--nv-button-outline':project.barStyle.buttonOutline,'--nv-button-border-width':(project.barStyle.glossyOutlineWidth??0.8)+'px'} as CSSProperties:barCss}>
             {project.bottomBar.map(item=>{
               const icon=barUsesIconImage(project.barStyle,item)&&project.icons.find(i=>i.id===item.iconId);
               const isUnavailable=preview && item.type==='lien' && !safeLink(barUrlHere(item));
@@ -5363,7 +5406,7 @@ function App(){
             <iframe title="Introduction de la visite" src={project.introUrl} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="strict-origin-when-cross-origin"/>
           </div>}
           {videoZoom && <VideoPopup canDownload hotspot={videoZoom} animation={videoZoom.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideoZoom(null)}/>}
-          {active&&!introVisible&&(!preview||showSettingsButton)&&<div className="nv-visitor-settings" style={settingsAtTopLeft(project)?topLeftSettingsStyle:undefined}>
+          {active&&!introVisible&&(!preview||showSettingsButton&&!desktopPreview)&&<div className="nv-visitor-settings" style={settingsAtTopLeft(project)?topLeftSettingsStyle:undefined}>
             <button type="button" style={settingsButtonBarStyle(project,project.barStyle??defaultBarStyle())} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':settingsIconSrc?' has-custom-png':'')} aria-label={ui('settings',visitorLang)} aria-expanded={preview?(infoEntry?!!(frame?.barInfo||bottomInfo):settingsOpen):undefined} title={preview?ui('settingsTitle',visitorLang):'Modifier le bouton Paramètres'} onClick={()=>{if(preview){if(infoEntry)triggerBar(infoEntry);else setSettingsOpen(o=>!o);return;}editSettingsButton();}}>{editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:settingsIconSrc?<IconStateVisual icons={project.icons} normal={project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsIcon size={Math.round(settingsSize(project)*0.42)}/>}</button>
             {preview&&settingsOpen&&!infoEntry&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',visitorLang)}>
               <h2 className="nv-vs-heading">{ui('settings',visitorLang)}</h2>
@@ -5376,7 +5419,7 @@ function App(){
             </div>}
           </div>}
           {active && <ContinuousMusic project={project} scene={active} paused={!preview||(!!videoZoom&&videoZoom.videoMasterSound!==false)||(!!frame&&(embedSound||frame.linkMuteMusic===true))||introVisible} showToggle={false}/>}
-          {preview&&!floorPlanOpen&&!introVisible&&active&&<PlanMiniMap lang={visitorLang} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} currentId={active.id} onPick={id=>selectScene(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
+          {preview&&!desktopPreview&&!floorPlanOpen&&!introVisible&&active&&<PlanMiniMap lang={visitorLang} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} currentId={active.id} onPick={id=>selectScene(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
           {preview&&floorPlanOpen&&<FloorPlanDialog lang={visitorLang} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} currentId={active?.id} onClose={()=>setFloorPlanOpen(false)} onPick={id=>{selectScene(id);setFloorPlanOpen(false);}} thumbs={sceneThumbs}/>}
           {preview&&photoGalleryId&&(()=>{
             const item=project.bottomBar.find(b=>b.id===photoGalleryId&&b.type==='photos');
