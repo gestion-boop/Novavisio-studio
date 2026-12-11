@@ -126,6 +126,14 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
 @media(prefers-reduced-motion:reduce){.nv-pilot-update{animation:none}}
 /* Private desktop editor dock: keep the original layout, enlarge the action glyphs. */
 @media(min-width:821px){
+  .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only{
+    position:relative;
+  }
+  .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only::after{
+    content:"";position:absolute;inset:5px 12px;
+    box-shadow:inset 0 0 0 1px #416e88;border-radius:12px;
+    pointer-events:none;
+  }
   .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon{
     width:34px!important;height:34px!important;flex:0 0 auto;border-radius:9px
   }
