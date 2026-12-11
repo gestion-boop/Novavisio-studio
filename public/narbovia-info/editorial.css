@@ -77,3 +77,10 @@ main.main{padding-top:17px}
 html{scroll-padding-top:55px}
 .card{scroll-margin-top:12px}
 @media(max-width:620px){html{scroll-padding-top:49px}.card{scroll-margin-top:8px}}
+.visit-contact,.visit-directions{border-top:2px solid #ac7458}
+.visit-contact .row,.visit-directions .row{gap:7px;margin-top:12px}
+.visit-contact .contact-call{background:var(--rust-dark);border-color:var(--rust-dark);color:#fffaf0;gap:8px;min-height:44px}
+.visit-contact .contact-call strong{color:inherit;white-space:nowrap}
+.visit-contact .contact-call:hover{background:#893d2c}
+.visit-contact .contact-email{margin-top:7px;font-size:.88rem}
+.visit-directions .row .btn{min-height:44px;font-weight:650}
