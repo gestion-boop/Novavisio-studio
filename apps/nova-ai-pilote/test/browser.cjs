@@ -4,12 +4,13 @@ const fs=require('node:fs/promises');
  const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
  const ctx=await b.newContext({viewport:{width:1440,height:960},acceptDownloads:true});
  const page=await ctx.newPage(); const errors=[];page.on('pageerror',e=>errors.push(e.message));
- let open=false;
+ let open=false,modelCalls=0;
  await page.route('**/auth/v1/token?**',r=>r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},json:{access_token:'synthetic-fixture'}}));
  await page.route('**/api/pilot?**',r=>{
   const op=new URL(r.request().url()).searchParams.get('op');
+  if(op==='plan'){modelCalls++;return r.fulfill({status:200,json:{reply:'Proposition libre reçue.',actions:[]}});}
   if(op==='login')open=true;if(op==='logout')open=false;
-  return r.fulfill({status:open||op==='logout'?200:401,json:open?{authenticated:true,model:false}:{error:'Connexion requise'}});
+  return r.fulfill({status:open||op==='logout'?200:401,json:open?{authenticated:true,model:true}:{error:'Connexion requise'}});
  });
  await page.addInitScript(()=>{class MockRecognition{start(){this.onstart();this.onresult({results:[[{transcript:'Fais un audit du projet'}]]});this.onend();}stop(){}abort(){}}window.SpeechRecognition=MockRecognition;});
  await page.goto(process.env.PILOT);await expect(page.getByRole('heading',{name:'Accès privé.'})).toBeVisible();
@@ -25,6 +26,8 @@ const fs=require('node:fs/promises');
  await page.getByRole('button',{name:'Activer le micro'}).click();await expect(page.locator('#command')).toHaveValue('Fais un audit du projet');
  await page.getByRole('button',{name:'Envoyer'}).click();await expect(page.locator('#reply')).toContainText('Contrôle terminé');
  await page.getByRole('button',{name:'Mémoire'}).click();await page.getByRole('textbox',{name:'Note à retenir'}).fill('Fondu court et animations douces');await page.getByRole('button',{name:'Retenir'}).click();await expect(page.locator('#panels')).toContainText('Fondu court');
+ expect(modelCalls).toBe(0);
+ await page.locator('#command').fill('Comment organiser ce projet pour un musée ?');await page.getByRole('button',{name:'Envoyer'}).click();await expect(page.locator('#reply')).toContainText('Proposition libre reçue');expect(modelCalls).toBe(1);
  await page.reload();await page.getByRole('button',{name:'Mémoire'}).click();await expect(page.locator('#panels')).toContainText('Fondu court');
  const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Exporter pour NovaStudio'}).click();const download=await pending;await download.saveAs('/tmp/nova-ai-browser-test.nvstudio.json');
  const p=JSON.parse(await fs.readFile('/tmp/nova-ai-browser-test.nvstudio.json','utf8'));expect(p.scenes[0].transitionMs).toBe(700);

@@ -79,20 +79,29 @@ async function submit(text){
  const myEpoch=epoch;busy=true;$('send').disabled=true;clearPlan();apiStatus('ANALYSE EN COURS',true);
  try{
   const requestText=text.trim().slice(0,700),rev=state.revision;
-  let proposed;
+  let proposed,slow=false;
   const memory=requestText.match(/^(?:retiens|m[ée]morise|souviens-toi)\s+(?:que\s+|de\s+)?(.+)$/i);
   if(memory){
    if(memory[1].length>220)throw new Error('La note est limitée à 220 caractères.');
    await save({...state,memory:[...state.memory,memory[1]].slice(-30)});tab='memory';render();show('Note enregistrée dans la mémoire de cet appareil.');return;
   }
   if(/^(?:montre|lis)(?:-moi)?\s+.*m[ée]moire/i.test(requestText)){tab='memory';render();show(state.memory.length?state.memory.length+' note(s) mémorisée(s) sur cet appareil.':'La mémoire est vide.');return;}
-  if(model&&!state.imported){
+  const local=localPlan(requestText);
+  if(local.actions.length){
+   // Commands with a complete local plan do not wait for the hosted model.
+   // If a target is ambiguous, ask instead of allowing an AI to guess it.
+   proposed=local;
+  }else if(model&&!state.imported){
    controller=new AbortController();
+   const timeout=setTimeout(()=>controller.abort(),4500);
+   apiStatus('NOVA PRÉPARE LA RÉPONSE',true);
    try{proposed=await backend('plan',{command:requestText,scenes:state.project.scenes.slice(0,8).map(s=>s.name),history},controller.signal);}
-   catch(e){if(e.status===401){closeConsole();return;}$('mode').textContent='MODÈLE INDISPONIBLE · MOTEUR LOCAL';}
+   catch(e){if(myEpoch!==epoch)return;if(e.status===401){closeConsole();return;}slow=true;}
+   finally{clearTimeout(timeout);}
   }
   if(myEpoch!==epoch)return;
-  proposed??=localPlan(requestText);
+  if(slow){show('Le modèle ne répond pas assez vite. Essaie une commande directe, par exemple « Règle le fondu à 700 ms ».');return;}
+  proposed??=local;
   history=[...history,{role:'user',content:requestText},{role:'assistant',content:proposed.reply.slice(0,700)}].slice(-4);
   if(!proposed.actions.length){show(proposed.reply);return;}
   const result=simulate(state.project,proposed.actions);
@@ -123,12 +132,17 @@ $('export').onclick=()=>{
 $('mic').onclick=()=>{
  if(!state||busy)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){show('Le micro vocal n’est pas pris en charge ici. Utilise la saisie ou la dictée du clavier.');return;}
+ if(!SR){show('Le micro vocal n’est pas pris en charge ici. Utilise la saisie ou la dictée du clavier.');$('command').focus();return;}
  if(recognition){recognition.stop();return;}
- const r=new SR();recognition=r;r.lang='fr-FR';r.interimResults=false;r.maxAlternatives=1;
+ const r=new SR();recognition=r;r.lang='fr-FR';r.interimResults=true;r.maxAlternatives=1;
  r.onstart=()=>{apiStatus('NOVA T’ÉCOUTE',true);$('mic').setAttribute('aria-label','Arrêter le micro');};
  r.onend=()=>{recognition=null;$('mic').setAttribute('aria-label','Activer le micro');if(!busy)apiStatus();};
  r.onerror=()=>show('Le micro est indisponible. Autorise-le dans ton navigateur ou écris ta commande.',false);
- r.onresult=e=>{if(e.results[0]?.[0]){const value=e.results[0][0].transcript;$('command').value=value;show('Commande transcrite. Vérifie-la puis envoie-la.',false);$('command').focus();}};
+ r.onresult=e=>{
+  const results=Array.from(e.results??[]);
+  if(!results.length)return;
+  $('command').value=results.map(x=>x[0]?.transcript??'').join(' ').trim().slice(0,700);
+  if(results.at(-1)?.isFinal!==false){show('Commande transcrite. Vérifie-la puis envoie-la.',false);}
+ };
  try{r.start();}catch{recognition=null;show('Impossible de démarrer le micro.',false);}
 };

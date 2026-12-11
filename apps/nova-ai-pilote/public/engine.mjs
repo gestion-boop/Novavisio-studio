@@ -19,12 +19,12 @@ export function localPlan(text){
  if(parts.length>5)throw new Error('Cinq étapes maximum par mission.');
  const tasks=[];
  for(const p of parts){
-  const n=fold(p); let m;
-  if((m=p.match(/renomm(?:e|er|ez)\s+(?:(?:le|la)\s+)?(?:projet|visite)\s+(?:en|par)\s+(.+)/i))) tasks.push({type:'project.rename',name:unquote(m[1])});
-  else if((m=p.match(/renomm(?:e|er|ez)\s+(?:(?:le|la)\s+)?(?:panorama\s+)?(.+?)\s+en\s+(.+)/i))) tasks.push({type:'scene.rename',scene:unquote(m[1]),name:unquote(m[2])});
-  else if((m=p.match(/(?:mets?|place|choisis|définis)\s+(.+?)\s+(?:en premier|en ouverture|au début|comme panorama de départ)/i))) tasks.push({type:'scene.first',scene:unquote(m[1])});
-  else if((m=p.match(/(?:r[eéè]gle|mets?|applique)\s+(?:le\s+)?fondu\s+(?:à|a|de)\s+(\d+)\s*ms/i))) tasks.push({type:'scene.fade',ms:Number(m[1])});
-  else if(/\b(audit|audite|verifie|verifier|controle|controler)\b/u.test(n)) tasks.push({type:'project.audit'});
+  const n=fold(p).replace(/^(?:peux-tu|pourrais-tu|merci de)\s+/u,'').trim(); let m;
+  if((m=p.match(/^(?:(?:peux-tu|pourrais-tu|merci de)\s+)?renomm(?:e|er|ez)\s+(?:(?:le|la)\s+)?(?:projet|visite)\s+(?:en|par)\s+(.+)/i))) tasks.push({type:'project.rename',name:unquote(m[1])});
+  else if((m=p.match(/^(?:(?:peux-tu|pourrais-tu|merci de)\s+)?renomm(?:e|er|ez)\s+(?:(?:le|la)\s+)?(?:panorama\s+)?(.+?)\s+en\s+(.+)/i))) tasks.push({type:'scene.rename',scene:unquote(m[1]),name:unquote(m[2])});
+  else if((m=p.match(/^(?:mets?|place|choisis|définis)\s+(.+?)\s+(?:en premier|en ouverture|au début|comme panorama de départ)$/i))) tasks.push({type:'scene.first',scene:unquote(m[1])});
+  else if((m=p.match(/^(?:r[eéè]gle|mets?|applique)\s+(?:le\s+)?fondu\s+(?:à|a|de)\s+(\d+)\s*ms$/i))) tasks.push({type:'scene.fade',ms:Number(m[1])});
+  else if(/^(?:(?:fais|faire|lance) (?:(?:un|le) )?)?(?:audit(?:e|er)?|verifie(?:r)?|controle(?:r)?)(?: (?:qualite|du projet|le projet|la visite|de la visite))?$/u.test(n)) tasks.push({type:'project.audit'});
   else return {reply:/^(bonjour|salut|hello)\b/u.test(normalized) ? 'Bonjour, je suis prête. Quel changement veux-tu tester dans NovaStudio ?' : 'Je peux renommer la visite ou un panorama, choisir le panorama de départ, régler le fondu et contrôler le projet. Quel changement veux-tu faire ?',actions:[]};
  }
  return {reply:'Voici la mission que je propose.',actions:tasks};
