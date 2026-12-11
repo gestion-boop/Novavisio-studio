@@ -9,6 +9,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-11',items:[
     'Nouvelle page vidéo d’accueil Inaya.B : fond crème et terracotta de la charte, logo rond, un clic lance la vidéo avec le son (comme Au Bureau).',
+    'Vidéo d’accueil Inaya.B recadrée : la personne est plus haute dans l’image, on voit moins le plafond et ses lumières.',
   ]},
   {date:'2026-12-10',items:[
     'Enregistrer dans un espace n’actualise plus que le lien public de cet espace : les autres espaces et le projet complet ne sont plus renvoyés à chaque enregistrement.',
