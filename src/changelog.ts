@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-11',items:[
+    'Nouvelle photothèque Narbo Via à feuilleter comme un livre (6 pages, couverture, double pages, flèches, plein écran, adapté au téléphone).',
     'Nouvelle page « L’architecture » Narbo Via (Foster + Partners, mur lapidaire, hall) pour la visite, aux couleurs de la page infos.',
     'Nouvelle intro Immosphera pour Isabelle Gensonnie (badge doré, même animation que les autres agents).',
     'Nouvelle intro Immosphera pour Karine Brebion (badge doré, même animation que Christophe et Laetitia).',
