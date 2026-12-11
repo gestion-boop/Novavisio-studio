@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-11',items:[
+    'Nouvelle page « L’architecture » Narbo Via (Foster + Partners, mur lapidaire, hall) pour la visite, aux couleurs de la page infos.',
     'Nouvelle intro Immosphera pour Isabelle Gensonnie (badge doré, même animation que les autres agents).',
     'Nouvelle intro Immosphera pour Karine Brebion (badge doré, même animation que Christophe et Laetitia).',
     'Vidéo Inaya.B : le bouton Play est supprimé ; la vidéo se lance seule et, si le navigateur bloque le son, un clic sur la vidéo la lance (un clic ne l’interrompt jamais).',
