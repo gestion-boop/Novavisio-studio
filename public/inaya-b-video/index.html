@@ -11,7 +11,7 @@
 html,body{height:100%;overflow:hidden;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink)}
 html.visite{--top:64px}
 body{background:radial-gradient(ellipse at 50% 38%,var(--cream) 0%,var(--sand) 55%,#e6cbb0 100%);display:grid;place-items:center;padding:calc(var(--top) + 12px) 12px 12px}
-body:before{content:"";position:fixed;inset:0;background:url(poster.jpg?v=2) center/cover;filter:blur(40px) saturate(1.2);opacity:.16;pointer-events:none}
+body:before{content:"";position:fixed;inset:0;background:url(poster.jpg?v=3) center/cover;filter:blur(40px) saturate(1.2);opacity:.16;pointer-events:none}
 main{position:relative;display:grid;justify-items:center;gap:10px}
 .logo{width:clamp(54px,9dvh,84px);aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 6px 18px rgba(120,60,40,.28),0 0 0 3px var(--gold);object-fit:cover}
 .frame{position:relative;height:min(78dvh,calc((100vw - 24px)*16/9));aspect-ratio:9/16;max-width:calc(100vw - 24px);border-radius:22px;overflow:hidden;background:#2b1710;box-shadow:0 18px 48px rgba(120,60,40,.38),0 0 0 4px var(--gold),0 0 0 6px var(--terra);cursor:pointer}
@@ -34,7 +34,7 @@ video{display:block;width:100%;height:100%;object-fit:cover}
 <main>
   <img class="logo" src="logo.png" alt="Inaya.B">
   <div class="frame" id="frame">
-    <video id="v" src="inaya-b-2.mp4" poster="poster.jpg?v=2" playsinline preload="metadata" aria-label="Vidéo de présentation Inaya.B"></video>
+    <video id="v" src="inaya-b-3.mp4" poster="poster.jpg?v=3" playsinline preload="metadata" aria-label="Vidéo de présentation Inaya.B"></video>
     <button type="button" class="play" id="play"><span class="disc"><svg viewBox="0 0 24 24"><path d="M6 4l15 8-15 8z"/></svg></span><span class="lbl" id="lbl">Lancer la vidéo</span></button>
   </div>
   <p class="tag" id="tag">Bijoux &amp; accessoires féminins</p>
@@ -54,7 +54,8 @@ addEventListener('pagehide',()=>{playing=false;sound()});
 function go(){v.muted=false;if(v.ended)v.currentTime=0;v.play().catch(()=>{play.hidden=false})}
 play.addEventListener('click',e=>{e.stopPropagation();go()});
 v.addEventListener('click',()=>{v.paused?go():v.pause()});
-if(q.get('nvAutoplay')==='1')go();
+/* Lecture automatique : par défaut, comme la vidéo Au Bureau ; ?nvAutoplay=0 la désactive. Si le navigateur la bloque, le bouton reste affiché. */
+if(q.get('nvAutoplay')!=='0')go();
 </script>
 </body>
 </html>

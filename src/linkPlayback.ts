@@ -20,7 +20,7 @@ export function embeddedPlaybackUrl(raw:string,autoplay?:boolean):string {
     const value=autoplay?'1':'0';
     if(['www.youtube.com','youtube.com','www.youtube-nocookie.com'].includes(host)&&url.pathname.startsWith('/embed/')){
       url.searchParams.set('autoplay',value);
-    }else if((host==='novavisio-studio.vercel.app'||/^novavisio-studio-[\w-]+-crm-novasphere\.vercel\.app$/.test(host))&&/^\/au-bureau-montage(?:\/index\.html|\/)?$/.test(url.pathname)){
+    }else if((host==='novavisio-studio.vercel.app'||/^novavisio-studio-[\w-]+-crm-novasphere\.vercel\.app$/.test(host))&&/^\/(?:au-bureau-montage|inaya-b-video)(?:\/index\.html|\/)?$/.test(url.pathname)){
       url.searchParams.set('nvAutoplay',value);
     }else return raw;
     return url.toString();

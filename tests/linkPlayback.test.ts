@@ -14,6 +14,9 @@ describe('lecture des liens intégrés',()=>{
     const montage='https://novavisio-studio.vercel.app/au-bureau-montage/?lang=fr';
     expect(embeddedPlaybackUrl(montage)).toBe(montage);
     expect(embeddedPlaybackUrl(montage,false)).toBe(montage+'&nvAutoplay=0');
+    const inaya='https://novavisio-studio.vercel.app/inaya-b-video/';
+    expect(embeddedPlaybackUrl(inaya,true)).toBe(inaya+'?nvAutoplay=1');
+    expect(embeddedPlaybackUrl(inaya,false)).toBe(inaya+'?nvAutoplay=0');
     expect(embeddedPlaybackUrl('https://www.youtube.com/embed/demo',true)).toBe('https://www.youtube.com/embed/demo?autoplay=1');
     expect(embeddedPlaybackUrl('https://www.youtube.com/watch?v=demo',true)).toBe('https://www.youtube.com/watch?v=demo');
   });
