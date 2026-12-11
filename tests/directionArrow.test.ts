@@ -17,6 +17,8 @@ describe('directional arrows',()=>{
   expect(isDirectionArrow({...DEFAULT_DIRECTION_ARROW,color:'";onmouseover='})).toBe(false);
   expect(directionArrowHtml({...DEFAULT_DIRECTION_ARROW,angle:Infinity})).toBe('');
   expect(directionArrowHtml(DEFAULT_DIRECTION_ARROW)).not.toContain('has-bounce');
+  expect(directionArrowHtml(DEFAULT_DIRECTION_ARROW)).toContain('M10 8l22 22-22 22M31 8l22 22-22 22');
+  expect(DEFAULT_DIRECTION_ARROW).toMatchObject({angle:90,color:'#228de0'});
   expect(directionArrowHtml({...DEFAULT_DIRECTION_ARROW,angle:180,motion:'bounce'})).toContain('--nv-arrow-angle:180deg');
   expect(directionArrowHtml({...DEFAULT_DIRECTION_ARROW,motion:'bounce'})).toContain('has-bounce');
  });
