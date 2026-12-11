@@ -412,3 +412,26 @@ dialog.nv-agency-directory::backdrop{background:#041019bf}
 .nv-agency-logo-controls label.nv-agency-logo-upload{position:relative;display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid #597f8d;border-radius:8px;cursor:pointer}
 .nv-agency-logo-upload:focus-within{outline:2px solid #a8e8fd;outline-offset:2px}
 .nv-agency-logo-upload input[type=file]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+
+.nv-visit-agencies{display:grid;gap:8px;width:100%;max-width:680px}
+.nv-visit-agency{border:1px solid #335866;border-radius:10px;overflow:hidden;background:#132532}
+.nv-visit-agency .nv-visit-agency-toggle{display:flex;width:100%;min-height:54px;align-items:center;gap:10px;padding:8px 11px;text-align:left;background:transparent;color:inherit;border:0;border-radius:0;cursor:pointer}
+.nv-visit-agency-toggle[aria-expanded=true]>svg{transform:rotate(180deg)}
+.nv-visit-agency-logo{display:grid;place-items:center;flex:none;width:36px;height:36px;background:#d7e9ef;color:#224657;border-radius:8px;overflow:hidden}
+.nv-visit-agency-logo img{display:block;object-fit:contain}
+.nv-visit-agency-label{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.nv-visit-agency-agents:not([hidden]){display:grid;gap:4px;padding:3px 11px 9px 57px}
+
+.nv-visit-agency .nv-visit-agency-toggle:hover{background:#1c3e4f}
+.nv-visit-agency .nv-visit-agency-toggle:focus-visible{outline:2px solid #a8e8fd;outline-offset:-3px}
+.nv-visit-agency-agents ul{margin:0;padding:0;display:grid;gap:6px;list-style:none}
+.nv-visit-agency-agents li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 10px;background:#10202a;border:1px solid #335866;border-radius:6px;overflow-wrap:anywhere}
+.nv-visit-agency-agents li b{flex-basis:100%}
+.nv-visit-agency-agents a{color:#a8e8fd}
+.nv-agency-inspector{display:grid;gap:14px}
+.nv-agency-inspector>label{display:grid;gap:5px;max-width:680px}
+.nv-agency-inspector>label input{min-width:0;width:100%;box-sizing:border-box}
+@media(min-width:1100px){
+  .nv-studio-pro.nv-sheet-open.nv-wide .workspace>.right.panel.nv-agency-inspector-panel{grid-template-columns:clamp(174px,14vw,250px) minmax(0,1fr)}
+  .nv-studio-pro.nv-wide .right.panel.nv-agency-inspector-panel .properties{grid-template-columns:minmax(0,1fr)}
+}

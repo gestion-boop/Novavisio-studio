@@ -29,7 +29,7 @@ import {occluderMarkers,maskDraftMarkers,needsOccluder} from './frameOcclusion';
 import {installPhotoGrade,type GradeHandle,type PhotoGrade} from './photoGrade';
 
 export type EditMode = Hotspot['type'] | null;
-export type PanelTab = 'tool' | 'medialib' | 'points' | 'panoramas' | 'bar' | 'icons' | 'intro' | 'elements' | 'music' | 'settings' | 'client' | 'plan';
+export type PanelTab = 'tool' | 'medialib' | 'points' | 'panoramas' | 'bar' | 'icons' | 'intro' | 'elements' | 'music' | 'settings' | 'client' | 'plan' | 'agencies';
 export type EmbedFrame = LinkPlaybackOptions & { title:string; url:string; full?:boolean };
 export function ensureFrameReferences(project:StudioProject,height:number):StudioProject {
   const baseline=Math.max(100,Math.min(3000,height||550));

@@ -1,5 +1,5 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {Building2,Trash2,Upload} from 'lucide-react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
+import {Building2,ChevronDown,Trash2,Upload} from 'lucide-react';
 import {encodeAgencyLogo} from './agencyLogo';
 import {XMark} from './XMark';
 import type {ClientProfile} from './storage';
@@ -212,4 +212,47 @@ export function AgentPicker({value,profile,onPick,onManage,onUseCard,managementO
       {chosen?.cardUrl&&isDirectoryHttps(chosen.cardUrl)&&onUseCard&&<button type="button" className="tool" onClick={()=>onUseCard(chosen.cardUrl!)}>Utiliser la carte comme lien Info</button>}
     </div>
   </div>;
+}
+
+/** Browse account-private agencies without editing the current visit. */
+export function AgencyDirectoryPanel({onManage,managementOpen=false}:{onManage:()=>void;managementOpen?:boolean}){
+  const {agents,agencies,error}=useDirectory(managementOpen);
+  const [query,setQuery]=useState('');
+  const [expanded,setExpanded]=useState<string|null>(null);
+  const pickerId=useId();
+  const search=query.trim();
+  const shown=agencies.filter(a=>!search||matchesAgency(query,a)||agents?.some(agent=>agent.agencyId===a.id&&matchesAgent(query,agent,a)));
+  return <section className="nv-agency-inspector" aria-label="Annuaire des agences immobilières">
+    <div className="nv-module-heading"><span className="nv-module-heading-icon"><Building2 size={25}/></span><div><strong>Agence immobilière</strong><small>Ouvre une agence pour voir ses agents et leurs coordonnées.</small></div></div>
+    {error?<p role="alert">{error}</p>:agents===null?<p role="status">Chargement des agences…</p>:<>
+      {!!agencies.length&&<label>Rechercher une agence ou un agent<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nom, agence, adresse ou région"/></label>}
+      <div className="nv-visit-agencies">
+        {shown.map(agency=>{
+          const members=(agents??[]).filter(agent=>agent.agencyId===agency.id);
+          const isOpen=expanded===agency.id;
+          const panelId=pickerId+'-'+agency.id;
+          return <section className="nv-visit-agency" key={agency.id}>
+            <button type="button" className="nv-visit-agency-toggle" aria-expanded={isOpen} aria-controls={panelId}
+              onClick={()=>setExpanded(old=>old===agency.id?null:agency.id)}>
+              <span className="nv-visit-agency-logo">
+                {isAgencyLogo(agency.logoUrl)?<img src={agency.logoUrl} alt="" width={36} height={36} loading="lazy" referrerPolicy="no-referrer"/>:<Building2 size={20} aria-hidden="true"/>}
+              </span>
+              <span className="nv-visit-agency-label"><b>{agency.name}</b><small>{members.length} agent{members.length===1?'':'s'}</small></span>
+              <ChevronDown size={18} aria-hidden="true"/>
+            </button>
+            <div id={panelId} hidden={!isOpen} className="nv-visit-agency-agents">
+              {members.length?<ul>{members.map(agent=><li key={agent.id}>
+                <b>{agentLabel(agent)}</b>
+                {agent.phone&&<span>{agent.phone}</span>}{agent.email&&<span>{agent.email}</span>}
+                {isDirectoryHttps(agent.cardUrl)&&<a href={agent.cardUrl} target="_blank" rel="noopener noreferrer">Carte de visite</a>}
+                {!agent.phone&&!agent.email&&<small>Coordonnées non renseignées.</small>}
+              </li>)}</ul>:<small>Aucun agent rattaché à cette agence.</small>}
+            </div>
+          </section>;
+        })}
+        {!shown.length&&<p>{search?'Aucune agence ne correspond à la recherche.':'Aucune agence enregistrée pour ce compte.'}</p>}
+      </div>
+    </>}
+    <div className="nv-agency-actions-start"><button type="button" className="tool" onClick={onManage}>Gérer les agences et agents</button></div>
+  </section>;
 }
