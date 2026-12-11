@@ -130,7 +130,7 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
     width:34px!important;height:34px!important;flex:0 0 auto;border-radius:9px
   }
   .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon>svg{
-    width:21px!important;height:21px!important
+    width:27px!important;height:27px!important
   }
 }
 @container studio-dock (max-width:680px){
