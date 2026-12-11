@@ -337,6 +337,8 @@ function App(){
   const [changelogOpen,setChangelogOpen]=useState(false);
   const [updateSnoozeUntil,setUpdateSnoozeUntil]=useState(0);   // « Plus tard » : la bannière revient après quelques minutes
   const updateReloadApproved=useRef(false);
+  const [releaseApplying,setReleaseApplying]=useState(false);
+  const releaseApplyingRef=useRef(false);
   // Ne jamais recharger automatiquement : les projets Cloud sont sauvegardés
   // volontairement à la disquette. La détection est uniquement informative.
   useEffect(()=>{
@@ -711,12 +713,21 @@ function App(){
   const [bellOpen,setBellOpen]=useState(false);
   const [bellTab,setBellTab]=useState<'notifs'|'comments'>('notifs');
   const bellRef=useRef<HTMLDivElement>(null);
+  const bellTrigger=useRef<HTMLButtonElement>(null);
+  const bellPanel=useRef<HTMLDivElement>(null);
+  function closeBellAndFocus(){setBellOpen(false);bellTrigger.current?.focus({preventScroll:true});}
   useEffect(()=>{
+    bellPanel.current?.toggleAttribute('inert',!bellOpen);
     if(!bellOpen)return;
+    const topbar=bellRef.current?.closest('.nv-topbar-v3');
+    const align=()=>{if(topbar)bellPanel.current?.style.setProperty('--nv-bell-top',topbar.getBoundingClientRect().bottom+'px');};
+    const observer=topbar?new ResizeObserver(align):null;
+    if(topbar){align();observer?.observe(topbar);window.addEventListener('resize',align);}
+    bellPanel.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({preventScroll:true});
     const outside=(e:PointerEvent)=>{if(!bellRef.current?.contains(e.target as Node))setBellOpen(false);};
-    const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setBellOpen(false);};
+    const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();closeBellAndFocus();}};
     document.addEventListener('pointerdown',outside);document.addEventListener('keydown',esc);
-    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc);};
+    return ()=>{observer?.disconnect();window.removeEventListener('resize',align);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',esc);};
   },[bellOpen]);
   const shareMenuRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -1549,7 +1560,7 @@ function App(){
       onCancel={event=>{event.preventDefault();if(!dragTool)setToolsMenuOpen(false);}}>
       <div className="nv-tools-curtain-inner">
         <header className="nv-pilot-tools-header">
-          <div className="nv-pilot-tools-brand"><div>
+          <div className="nv-pilot-tools-brand"><img src="./brand/novatour-logo.png" alt="NovaTour" width={48} height={48}/><div>
             <button type="button" className="nv-pilot-tools-back" onClick={()=>setToolsMenuOpen(false)}><ChevronLeft size={17}/> Retour à l’atelier</button>
             <small><LayoutGrid size={16}/> Espace outils</small><h2 id="nv-web-tools-title">Outils NovaStudio</h2><p>{project.name} · Atelier 360°</p>
           </div></div>
@@ -1943,7 +1954,7 @@ function App(){
   },[hasUnsavedWork,recoveryDocument,recovery.isProtected]);
   const lastAutoPublish=useRef(0);
   const nameGuardOk=useRef(new Set<string>());
-  async function manualSave(publishing=false,silent=false):Promise<boolean>{
+  async function manualSave(publishing=false,silent=false,refreshPublished=true):Promise<boolean>{
     if(!ready||savingManually||savingRef.current)return false;
     if(lock?.kind==='unreadable'||lock?.kind==='conflict'){
       setStatus('Enregistrement bloqué : vérifie le conflit ou récupère le projet');
@@ -1995,7 +2006,7 @@ function App(){
         recoveryOwner.current??=cloud.getUserId();
         recovery.confirmSaved(snapshot,recoveryDocument,projectRef.current===snapshot);
         // Enregistrer met aussi à jour les liens permanents DÉJÀ actifs (réglable dans « Lien public ») ; jamais de nouveau lien, jamais les liens temporaires.
-        const autoRefresh=!publishing&&autoPublishOn()&&!(silent&&Date.now()-lastAutoPublish.current<45_000);
+        const autoRefresh=refreshPublished&&!publishing&&autoPublishOn()&&!(silent&&Date.now()-lastAutoPublish.current<45_000);
         if(autoRefresh)lastAutoPublish.current=Date.now();
         if(publishing||autoRefresh){
         // Publier actualise explicitement les liens publics actifs :
@@ -4257,9 +4268,9 @@ function App(){
       </div>
       <div className="nv-v3-right">
         {updateAvailable&&<button type="button" className="nv-header-update is-available"
-          onClick={()=>setChangelogOpen(true)}
+          onClick={()=>setUpdateSnoozeUntil(0)}
           title="Une nouvelle version de NovaStudio est disponible : cliquer pour voir les nouveautés et l’installer"
-          aria-label="Nouvelle version de NovaStudio disponible : voir les nouveautés">
+          aria-label="Nouvelle version de NovaStudio disponible : afficher le panneau">
           <RefreshCw size={16} aria-hidden="true"/><span>Nouvelle version</span><i className="nv-header-update-dot" aria-hidden="true"/>
         </button>}
         {(()=>{
@@ -4298,31 +4309,43 @@ function App(){
           <Maximize2 size={21}/>
         </button>
         <div className="nv-share-wrap nv-bell-wrap" ref={bellRef}>
-          <button type="button" className={'nv-v3-icon-btn nv-v3-bell'+(bellOpen?' is-open':'')+(notifCount?' has-new':'')} onClick={()=>{setBellOpen(value=>!value);setSharedNotesUnread(0);setProjectSharesUnread(0);}}
-            aria-haspopup="menu" aria-expanded={bellOpen} aria-label={notifCount?'Notifications ('+notifCount+' nouvelles)':'Notifications'} title="Notifications : notes, captures, invitations, mises à jour">
+          <button ref={bellTrigger} type="button" className={'nv-v3-icon-btn nv-v3-bell'+(bellOpen?' is-open':'')+(notifCount?' has-new':'')} onClick={()=>{setBellOpen(value=>!value);setSharedNotesUnread(0);setProjectSharesUnread(0);}}
+            aria-haspopup={webPointInspector?undefined:'menu'} aria-controls={webPointInspector?'nv-pilot-bell-panel':undefined} aria-expanded={bellOpen} aria-label={notifCount?'Notifications ('+notifCount+' nouvelles)':'Notifications'} title="Notifications : notes, captures, invitations, mises à jour">
             <Bell size={21}/>{notifCount>0&&<i className="nv-bell-badge" aria-hidden="true">{notifCount>9?'9+':notifCount}</i>}
           </button>
-          {bellOpen&&<div className="nv-share-menu nv-bell-menu" role="menu" aria-label="Notifications">
-            <div className="nv-bell-tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={bellTab==='notifs'} className={bellTab==='notifs'?'is-on':''} onClick={()=>setBellTab('notifs')}>🔔 Notifications{notifCount?' ('+notifCount+')':''}</button>
-              <button type="button" role="tab" aria-selected={bellTab==='comments'} className={bellTab==='comments'?'is-on':''} onClick={()=>setBellTab('comments')}>💬 Commentaires{openCommentCount?' ('+openCommentCount+')':''}</button>
+          {(webPointInspector||bellOpen)&&<div ref={bellPanel} id={webPointInspector?'nv-pilot-bell-panel':undefined} className={'nv-share-menu nv-bell-menu'+(webPointInspector?' nv-pilot-bell'+(bellOpen?' is-open':''):'')} role={webPointInspector?'region':'menu'} aria-label="Notifications du projet" aria-hidden={!bellOpen}>
+            {webPointInspector&&<div className="nv-pilot-bell-head"><div><h2>Centre d’activité</h2><small>{project.name}</small></div>
+              <button type="button" className="nv-pilot-bell-x" onClick={closeBellAndFocus} aria-label="Fermer le tiroir de notifications" title="Fermer (Échap)"><X size={20}/></button>
+            </div>}
+            <div className="nv-bell-tabs" role="tablist" aria-label={webPointInspector?'Activité du projet':undefined}
+              onKeyDown={event=>{
+                if(!webPointInspector||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+                event.preventDefault();
+                const target=event.key==='Home'?'notifs':event.key==='End'?'comments':bellTab==='notifs'?'comments':'notifs';
+                setBellTab(target);
+                event.currentTarget.querySelector<HTMLButtonElement>('#nv-bell-tab-'+target)?.focus();
+              }}>
+              <button type="button" role="tab" id={webPointInspector?'nv-bell-tab-notifs':undefined} aria-controls={webPointInspector&&bellTab==='notifs'?'nv-bell-tabpanel':undefined} tabIndex={webPointInspector&&bellTab!=='notifs'?-1:0} aria-selected={bellTab==='notifs'} className={bellTab==='notifs'?'is-on':''} onClick={()=>setBellTab('notifs')}>🔔 Notifications{notifCount?' ('+notifCount+')':''}</button>
+              <button type="button" role="tab" id={webPointInspector?'nv-bell-tab-comments':undefined} aria-controls={webPointInspector&&bellTab==='comments'?'nv-bell-tabpanel':undefined} tabIndex={webPointInspector&&bellTab!=='comments'?-1:0} aria-selected={bellTab==='comments'} className={bellTab==='comments'?'is-on':''} onClick={()=>setBellTab('comments')}>💬 Commentaires{openCommentCount?' ('+openCommentCount+')':''}</button>
             </div>
+            <div className={webPointInspector?'nv-pilot-bell-content':'nv-legacy-bell-content'} id={webPointInspector?'nv-bell-tabpanel':undefined} role={webPointInspector?'tabpanel':undefined} aria-labelledby={webPointInspector?'nv-bell-tab-'+bellTab:undefined}>
             {bellTab==='comments'?<>
-              <button type="button" role="menuitem" className="nv-bell-open-all" onClick={()=>{setBellOpen(false);setCommentsOpen(true);}}>💬 Ouvrir tous les commentaires · en ajouter un ici</button>
+              <button type="button" role={webPointInspector?undefined:'menuitem'} className="nv-bell-open-all" onClick={()=>{setBellOpen(false);setCommentsOpen(true);}}>💬 Ouvrir tous les commentaires · en ajouter un ici</button>
               {!openCommentCount&&<p className="nv-bell-empty">Aucun commentaire en attente. Ajoute-en un accroché à l’endroit que tu regardes.</p>}
-              {[...(project.comments??[])].filter(c=>!c.done).sort((x,y)=>y.at-x.at).slice(0,12).map(c=><button type="button" role="menuitem" key={c.id} onClick={()=>{setBellOpen(false);goToComment(c);}}>{c.issueId?'📝':'💬'} <span><b>{project.scenes.find(sc=>sc.id===c.sceneId)?.name||'panorama'}</b> · {c.text.replace(/\n/g,' ').slice(0,90)}<small>{c.author} · {new Date(c.at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})} · cliquer pour aller à l’endroit</small></span></button>)}
+              {[...(project.comments??[])].filter(c=>!c.done).sort((x,y)=>y.at-x.at).slice(0,12).map(c=><button type="button" role={webPointInspector?undefined:'menuitem'} key={c.id} onClick={()=>{setBellOpen(false);goToComment(c);}}>{c.issueId?'📝':'💬'} <span><b>{project.scenes.find(sc=>sc.id===c.sceneId)?.name||'panorama'}</b> · {c.text.replace(/\n/g,' ').slice(0,90)}<small>{c.author} · {new Date(c.at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})} · cliquer pour aller à l’endroit</small></span></button>)}
             </>:<>
-            <button type="button" role="menuitem" onClick={()=>{setBellOpen(false);setCheckOpen(true);}}>{issueErrors?'⛔':projectIssues.length?'⚠️':'✅'} <span><b>Contrôle du projet</b><small>{projectIssues.length?issueErrors+' erreur'+(issueErrors>1?'s':'')+' · '+(projectIssues.length-issueErrors)+' avertissement'+(projectIssues.length-issueErrors>1?'s':'')+' · cliquer pour corriger':'Rien d’anormal détecté'}</small></span></button>
+            <button type="button" role={webPointInspector?undefined:'menuitem'} onClick={()=>{setBellOpen(false);setCheckOpen(true);}}>{issueErrors?'⛔':projectIssues.length?'⚠️':'✅'} <span><b>Contrôle du projet</b><small>{projectIssues.length?issueErrors+' erreur'+(issueErrors>1?'s':'')+' · '+(projectIssues.length-issueErrors)+' avertissement'+(projectIssues.length-issueErrors>1?'s':'')+' · cliquer pour corriger':'Rien d’anormal détecté'}</small></span></button>
             {!notifCount&&!notifHistory.length&&<p className="nv-bell-empty">Rien de nouveau. Les notes, captures et invitations de tes collègues apparaîtront ici.</p>}
-            {liveInvite.invite&&<button type="button" role="menuitem" onClick={()=>{setBellOpen(false);liveInvite.dismiss();void startLiveWith([],false);}}>🖥 <span><b>{liveInvite.invite.fromLabel}</b> t’invite à partager son écran<small>Cliquer pour rejoindre</small></span></button>}
-            {liveInvite.notesIn.map(n=><button type="button" role="menuitem" key={n.id} onClick={()=>{setBellOpen(false);liveInvite.dismissNote(n.id);setToolsMenuOpen(false);setRightHidden(true);setNotesOpen(true);}}>📝 <span><b>{n.fromLabel}</b> : {n.body.slice(0,70)}{n.body.length>70?'…':''}<small>Note · cliquer pour ouvrir les notes</small></span></button>)}
-            {liveInvite.shots.map(sh=><button type="button" role="menuitem" key={sh.id} onClick={()=>{setBellOpen(false);liveInvite.dismissShot(sh.id);setShotImage({image:sh.image,defaultTo:sh.fromEmail});}}>📷 <span><b>{sh.fromLabel}</b> t’envoie une capture{sh.comment?' : '+sh.comment.slice(0,60):''}<small>Cliquer pour la voir et répondre</small></span></button>)}
-            {updateAvailable&&<button type="button" role="menuitem" onClick={()=>{setBellOpen(false);setChangelogOpen(true);}}>🔄 <span><b>Nouvelle version de NovaStudio</b><small>Cliquer pour voir les nouveautés</small></span></button>}
+            {liveInvite.invite&&<button type="button" role={webPointInspector?undefined:'menuitem'} onClick={()=>{setBellOpen(false);liveInvite.dismiss();void startLiveWith([],false);}}>🖥 <span><b>{liveInvite.invite.fromLabel}</b> t’invite à partager son écran<small>Cliquer pour rejoindre</small></span></button>}
+            {liveInvite.notesIn.map(n=><button type="button" role={webPointInspector?undefined:'menuitem'} key={n.id} onClick={()=>{setBellOpen(false);liveInvite.dismissNote(n.id);setToolsMenuOpen(false);setRightHidden(true);setNotesOpen(true);}}>📝 <span><b>{n.fromLabel}</b> : {n.body.slice(0,70)}{n.body.length>70?'…':''}<small>Note · cliquer pour ouvrir les notes</small></span></button>)}
+            {liveInvite.shots.map(sh=><button type="button" role={webPointInspector?undefined:'menuitem'} key={sh.id} onClick={()=>{setBellOpen(false);liveInvite.dismissShot(sh.id);setShotImage({image:sh.image,defaultTo:sh.fromEmail});}}>📷 <span><b>{sh.fromLabel}</b> t’envoie une capture{sh.comment?' : '+sh.comment.slice(0,60):''}<small>Cliquer pour la voir et répondre</small></span></button>)}
+            {updateAvailable&&<button type="button" role={webPointInspector?undefined:'menuitem'} onClick={()=>{setBellOpen(false);setChangelogOpen(true);}}>🔄 <span><b>Nouvelle version de NovaStudio</b><small>Cliquer pour voir les nouveautés</small></span></button>}
             {notifHistory.length>0&&<div className="nv-share-group">Récemment</div>}
             {notifHistory.slice(0,10).map(h=><div key={h.id} className="nv-bell-hist"><span>{h.icon}</span><span>{h.text}<small>{new Date(h.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></span></div>)}
-            {notifHistory.length>0&&<button type="button" role="menuitem" className="nv-bell-clear" onClick={()=>{setNotifHistory([]);try{localStorage.removeItem('nvstudio-notif-history');}catch{/* rien */}}}>Effacer l’historique</button>}
-            {(liveInvite.notesIn.length+liveInvite.shots.length>1)&&<button type="button" role="menuitem" className="nv-bell-clear" onClick={()=>{liveInvite.notesIn.forEach(n=>liveInvite.dismissNote(n.id));liveInvite.shots.forEach(sh=>liveInvite.dismissShot(sh.id));}}>Tout marquer comme lu</button>}
+            {notifHistory.length>0&&<button type="button" role={webPointInspector?undefined:'menuitem'} className="nv-bell-clear" onClick={()=>{setNotifHistory([]);try{localStorage.removeItem('nvstudio-notif-history');}catch{/* rien */}}}>Effacer l’historique</button>}
+            {(liveInvite.notesIn.length+liveInvite.shots.length>1)&&<button type="button" role={webPointInspector?undefined:'menuitem'} className="nv-bell-clear" onClick={()=>{liveInvite.notesIn.forEach(n=>liveInvite.dismissNote(n.id));liveInvite.shots.forEach(sh=>liveInvite.dismissShot(sh.id));}}>Tout marquer comme lu</button>}
             </>}
+            </div>
           </div>}
         </div>
       </div>
@@ -4466,12 +4489,26 @@ function App(){
       onMoved={ids=>{setProject(p=>{const remaining=getFloorPlans(p).filter(plan=>!plan.spaceId||!ids.includes(plan.spaceId));return {...p,spaces:(p.spaces??[]).filter(space=>!ids.includes(space.id)),floorPlans:remaining,floorPlan:remaining[0]};});setSpaceSelection(new Set());if(activeSpaceId&&ids.includes(activeSpaceId)){setActiveSpaceId(null);}}}/>}
     {!creationFullscreen&&mediaPickerEl()}
     {shotImage&&<ShotEditor image={shotImage.image} defaultTo={shotImage.defaultTo} canSend={!!inviteIdentity} onSend={sendShot} onClose={()=>setShotImage(null)}/>}
-    {updateAvailable&&Date.now()>=updateSnoozeUntil&&<div className="nv-update-banner" role="alert">
-      <span className="nv-update-text"><b>Nouvelle version de NovaStudio disponible</b><small>{ready&&projectRef.current!==savedRef.current?'Enregistre ton travail avec la disquette, puis actualise.':'Actualise pour profiter des dernières nouveautés.'}</small></span>
-      <button type="button" onClick={()=>setChangelogOpen(true)}>Nouveautés</button>
-      <button type="button" className="is-go" onClick={reloadToLatestVersion} disabled={savingManually}><RefreshCw size={16}/> Actualiser maintenant</button>
-      <button type="button" onClick={()=>setUpdateSnoozeUntil(Date.now()+10*60_000)}>Plus tard</button>
-    </div>}
+    {updateAvailable&&Date.now()>=updateSnoozeUntil&&<aside className="nv-pilot-update" aria-labelledby="nv-pilot-release-title">
+      <header><span aria-hidden="true"><RefreshCw size={19}/></span><div role="status"><h2 id="nv-pilot-release-title">Mise à jour disponible</h2>
+      <p>{hasUnsavedWork?'Enregistre tes modifications avant d’actualiser.':'La nouvelle version est en ligne. Tu peux continuer à travailler ou l’ouvrir maintenant.'}</p></div></header>
+      <div className="nv-pilot-release-actions">
+        <button type="button" className="is-primary" disabled={releaseApplying||savingManually||!ready}
+          onClick={async()=>{
+            if(releaseApplyingRef.current)return;
+            releaseApplyingRef.current=true;setReleaseApplying(true);
+            try{
+              if(hasUnsavedWork&&(!await manualSave(false,false,false)||projectRef.current!==savedRef.current)){
+                setStatus('Actualisation suspendue : enregistre les dernières modifications avant de réessayer.');
+                return;
+              }
+              await reloadToLatestVersion();
+            }finally{releaseApplyingRef.current=false;setReleaseApplying(false);}
+          }}>{releaseApplying?'Préparation…':hasUnsavedWork?'Enregistrer et actualiser':'Actualiser'}</button>
+        <button type="button" onClick={()=>setChangelogOpen(true)}>Nouveautés</button>
+        <button type="button" disabled={releaseApplying} onClick={()=>setUpdateSnoozeUntil(Date.now()+10*60_000)}>Plus tard</button>
+      </div>
+    </aside>}
     {liveDialogOpen&&<LiveShareDialog onStart={emails=>void startLiveWith(emails)} onClose={()=>{setLiveDialogOpen(false);backFrom();}}/>}
     {!liveProjectId&&liveInvite.invite&&<div className="nv-live-invite" role="alert"><span><b>{liveInvite.invite.fromLabel}</b> t’invite à partager son écran.</span><button type="button" className="is-join" onClick={()=>{liveInvite.dismiss();void startLiveWith([],false);}}>Rejoindre</button><button type="button" onClick={liveInvite.dismiss}>Plus tard</button></div>}
     {issueFocus&&!classicDestinationOpen&&!mediaPicker&&<IssueCallout docked={!rightHidden} noted={!!(issueFocus.id&&notedIds.has(issueFocus.id))} noteText={noteText} onNoteText={setNoteText} onNote={noteIssueForLater} onChoose={issueFocus.kind==='nav'||issueFocus.kind==='scene-empty'?chooseDestination:undefined} onRemove={issueFocus.kind==='dup-nav'&&issueFocus.hotspotId?()=>{removeAutoNavigationArrow(issueFocus.hotspotId!);setStatus('Flèche en double supprimée');}:undefined} media={(()=>{const sc=project.scenes.find(x=>x.id===issueFocus.sceneId);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:undefined;})()} focus={issueFocus} stillPresent={projectIssues.some(i=>i.id===issueFocus.id)} saving={savingManually} error={fixError} onValidate={validateFix} onClose={()=>{setIssueFocus(null);setGuided(null);if(returnToCheck.current){returnToCheck.current=false;setCheckOpen(true);}}} step={guided?{i:guided.i+1,n:guided.queue.length}:undefined} onNext={guided?nextGuided:undefined} onOpen={()=>{setPanel('points');setRightHidden(false);}}/>}

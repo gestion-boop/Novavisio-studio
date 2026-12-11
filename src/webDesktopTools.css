@@ -90,3 +90,60 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
 .nv-pilot-point .nv-qe-head{min-width:0}
 .nv-pilot-point .nv-qe-head .nv-qe-switch{min-width:0;text-overflow:ellipsis;line-height:normal;padding-block:4px}
 .nv-pilot-point .nv-point-footer{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
+/* The pilot drawer overlays the editor's right edge without resizing the panorama. */
+.nv-bell-menu.nv-pilot-bell{
+  position:fixed;inset:var(--nv-bell-top,64px) 0 0 auto;z-index:100005;
+  box-sizing:border-box;width:min(410px,calc(100vw - 28px));height:auto;max-height:none;min-height:0;
+  padding:0;gap:0;overflow:hidden;border-radius:16px 0 0 0;border-right:none;border-bottom:none;
+  background:linear-gradient(155deg,#173344,#0c1c2a 52%);box-shadow:-14px 0 42px #050f1b70;
+  visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 44px));
+  transition:transform .28s cubic-bezier(.25,.72,.28,1),visibility 0s linear .28s;
+}
+.nv-bell-menu.nv-pilot-bell.is-open{visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}
+.nv-pilot-bell-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px 17px 12px}
+.nv-pilot-bell-head h2{margin:0;color:#e9f8ff;font:750 19px/1.2 system-ui}
+.nv-pilot-bell-head small{display:block;color:#a8c8d8;margin-top:3px;opacity:1}
+.nv-pilot-bell .nv-pilot-bell-head>.nv-pilot-bell-x{width:37px;min-width:37px;height:37px;min-height:37px;display:grid;place-items:center;padding:0;border:1px solid #426576;background:#1a3b4e;border-radius:9px;color:#eaf8ff;cursor:pointer}
+.nv-pilot-bell .nv-pilot-bell-x:hover{background:#28546a}
+.nv-pilot-bell .nv-bell-tabs{flex:none;padding:0 12px 10px;margin:0;border-bottom:1px solid #32515e}
+.nv-pilot-bell .nv-pilot-bell-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 12px 16px}
+.nv-pilot-bell .nv-pilot-bell-content>button{width:100%;margin-bottom:5px;height:auto;min-height:43px;align-items:flex-start;padding:10px 12px;text-align:left}
+.nv-pilot-bell .nv-pilot-bell-content>button>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nv-pilot-bell button:focus-visible{outline:2px solid #9af4ed;outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.nv-bell-menu.nv-pilot-bell{transition:none}}
+.nv-legacy-bell-content{display:contents}
+.nv-bell-menu .nv-legacy-bell-content>button{align-items:flex-start!important;padding:10px 12px!important;height:auto}
+.nv-bell-menu .nv-legacy-bell-content>button>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nv-pilot-update{position:fixed;z-index:100050;top:76px;right:16px;width:min(385px,calc(100vw - 32px));box-sizing:border-box;padding:16px;border:1px solid #42697a;border-radius:15px;background:linear-gradient(145deg,#193747,#102631);color:#eafafd;box-shadow:0 12px 38px #03131b8a;font:13px/1.45 system-ui;animation:nv-pilot-release-in .24s ease-out}
+.nv-pilot-update header{display:flex;align-items:flex-start;gap:10px}
+.nv-pilot-update header>span{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;color:#a6f6e8;background:#235450}
+.nv-pilot-update h2{margin:0;color:#f1fffd;font:750 17px/1.2 system-ui}
+.nv-pilot-update p{margin:5px 0 0;color:#b9d4df}
+.nv-pilot-update .nv-pilot-release-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:13px}
+.nv-pilot-update button{padding:7px 11px;min-height:36px;font:700 13px system-ui;border-radius:8px;border:1px solid #468192;background:#1a3b4a;color:#ecfeff;cursor:pointer}
+.nv-pilot-update button:hover{filter:brightness(1.15)}
+.nv-pilot-update button:focus-visible{outline:2px solid #a6f6e8;outline-offset:2px}
+.nv-pilot-update button.is-primary{background:#9beadd;border-color:#9beadd;color:#0b2830}
+.nv-pilot-update button:disabled{opacity:.55;cursor:wait}
+@keyframes nv-pilot-release-in{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.nv-pilot-update{animation:none}}
+/* Private desktop editor dock: keep the original layout, enlarge the action glyphs. */
+@media(min-width:821px){
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon{
+    width:34px!important;height:34px!important;flex:0 0 auto;border-radius:9px
+  }
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon>svg{
+    width:21px!important;height:21px!important
+  }
+}
+@container studio-dock (max-width:680px){
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-label{
+    min-width:0;overflow:hidden;text-overflow:ellipsis
+  }
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon{
+    width:31px!important;height:31px!important
+  }
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon>svg{
+    width:19px!important;height:19px!important
+  }
+}
