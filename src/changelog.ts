@@ -12,6 +12,7 @@ export const CHANGELOG:ChangelogEntry[] = [
     'Vidéo d’accueil Inaya.B recadrée : la personne est plus haute dans l’image, on voit moins le plafond et ses lumières.',
     'Vidéo Inaya.B : personnage centré, et la lecture automatique du studio lance maintenant la vidéo (la page se lance seule, le bouton ne sert que si le navigateur la bloque).',
     'Vidéo Inaya.B : logo à gauche, vidéo plus haute et entièrement visible dans la fenêtre, et 1,5 seconde en moins à la fin.',
+    'Nouvelle page photo Inaya.B : l’armoire à boucles d’oreilles sur le fond crème et terracotta de la charte, logo en haut à gauche.',
   ]},
   {date:'2026-12-10',items:[
     'Enregistrer dans un espace n’actualise plus que le lien public de cet espace : les autres espaces et le projet complet ne sont plus renvoyés à chaque enregistrement.',
