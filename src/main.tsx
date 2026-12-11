@@ -28,7 +28,7 @@ import {fitCornersToAspect} from './frameOcclusion';
 import type {FrameSphericalCorners} from './storage';
 import {withClientAutomation} from './clientAutomation';
 import {AgentPicker,AgentsDialog} from './AgentsDialog';
-import {applyAgent,emptyAgent} from './agents';
+import {applyAgent,applyAgentCard,emptyAgent,hasConflictingAgentCard} from './agents';
 import {StudioPreview} from './StudioPreview';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
 import {previewDevices,type PreviewDevice} from './devicePreview';
@@ -6400,7 +6400,15 @@ function App(){
 </>},
 {key:'agent',title:"Agent immobilier",hint:"Profil et coordonnées",icon:<UserRound size={26}/>,tone:'#a16be1',content:<>
 
-            <AgentPicker profile={project.clientProfile} onPick={agent=>setProject(p=>applyAgent(p,agent??emptyAgent()))}/>
+            <AgentPicker profile={project.clientProfile} managementOpen={agentsOpen} onManage={()=>setAgentsOpen(true)}
+              onPick={agent=>setProject(p=>applyAgent(p,agent??emptyAgent()))}
+              onUseCard={async url=>{
+                if(hasConflictingAgentCard(project,url)&&!await confirmAsk('Le bouton Info contient déjà un lien ou du texte. Le remplacer par la carte de visite ?'))return;
+                const next=applyAgentCard(project,url);
+                if(next===project){setStatus('Aucun changement : carte déjà utilisée ou barre de boutons complète.');return;}
+                setProject(p=>applyAgentCard(p,url));
+                setStatus('Carte de visite ajoutée au brouillon. Rien n’a été republié.');
+              }}/>
           
 </>},
 {key:'users',title:"Utilisateurs de la visite",hint:"Accès et invitations",icon:<Users size={26}/>,tone:'#4f7cff',content:<>

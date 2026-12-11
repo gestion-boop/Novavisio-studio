@@ -1,81 +1,194 @@
-import {useEffect,useState} from 'react';
-import {Trash2,UserRound} from 'lucide-react';
-import {confirmAsk} from './confirmDialog';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {Building2,Trash2} from 'lucide-react';
 import {XMark} from './XMark';
 import type {ClientProfile} from './storage';
-import {agentError,agentLabel,deleteAgent,emptyAgent,listAgents,saveAgent,type Agent} from './agents';
+import {agentError,agentLabel,agencyError,deleteAgency,deleteAgent,emptyAgency,emptyAgent,isDirectoryHttps,listAgencies,listAgents,matchesAgency,matchesAgent,saveAgency,saveAgent,type Agency,type Agent} from './agents';
 
-/** Paramètres > Agents immobiliers : annuaire des agents (nom, prénom, téléphone, lien Info, lien d'intro). */
-export function AgentsDialog({onClose}:{onClose:()=>void}){
-  const [agents,setAgents]=useState<Agent[]>([]);
-  const [draft,setDraft]=useState<Agent|null>(null);
-  const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState('');
-  const refresh=async()=>{setAgents(await listAgents());};
-  useEffect(()=>{void refresh().catch(e=>setMessage(e instanceof Error?e.message:String(e)));},[]);
-  const set=(patch:Partial<Agent>)=>setDraft(d=>d&&{...d,...patch});
-  const save=async()=>{
-    if(!draft)return;
-    const err=agentError(draft);if(err){setMessage(err);return;}
-    setBusy(true);setMessage('');
-    try{await saveAgent(draft);await refresh();setDraft(null);setMessage('Agent enregistré.');}
-    catch(e){setMessage(e instanceof Error?e.message:String(e));}
-    finally{setBusy(false);}
-  };
-  const remove=async(a:Agent)=>{
-    if(!await confirmAsk('Supprimer l’agent « '+agentLabel(a)+' » ?\n\nLes visites déjà créées avec cet agent ne changent pas.'))return;
-    setBusy(true);setMessage('');
-    try{await deleteAgent(a.id);await refresh();setDraft(d=>d?.id===a.id?null:d);}
-    catch(e){setMessage(e instanceof Error?e.message:String(e));}
-    finally{setBusy(false);}
-  };
-  return <div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
-    <section className="modal nv-agents" role="dialog" aria-modal="true" aria-label="Agents immobiliers" onClick={e=>e.stopPropagation()}>
-      <button type="button" className="close" onClick={onClose} aria-label="Fermer"><XMark/></button>
-      <h2><UserRound size={20}/> Agents immobiliers</h2>
-      <p className="nv-agents-help">Saisis chaque agent une fois. Dans l’onglet Visite du projet, tu le choisis et tout est pré-rempli : son téléphone sur le bouton Appeler, son lien Info sur le bouton « i » et son intro.</p>
-      {message&&<p className="nv-agents-msg" role="status">{message}</p>}
-      {!draft&&<>
-        <ul className="nv-agents-list">
-          {agents.map(a=><li key={a.id}>
-            <button type="button" className="nv-agents-pick" onClick={()=>{setDraft(a);setMessage('');}}>
-              <b>{agentLabel(a)}</b><small>{[a.phone,a.infoUrl?'Info':'',a.introUrl?'Intro':''].filter(Boolean).join(' · ')||'Aucune coordonnée'}</small>
-            </button>
-            <button type="button" className="nv-agents-del" aria-label={'Supprimer '+agentLabel(a)} disabled={busy} onClick={()=>void remove(a)}><Trash2 size={16}/></button>
-          </li>)}
-          {!agents.length&&<li className="nv-agents-empty">Aucun agent pour l’instant.</li>}
-        </ul>
-        <button type="button" className="primary" onClick={()=>{setDraft(emptyAgent());setMessage('');}}>＋ Ajouter un agent</button>
-      </>}
-      {draft&&<form className="nv-agents-form" onSubmit={e=>{e.preventDefault();void save();}}>
-        <label>Prénom<input value={draft.firstName} maxLength={80} onChange={e=>set({firstName:e.target.value})} autoFocus/></label>
-        <label>Nom<input value={draft.lastName} maxLength={80} onChange={e=>set({lastName:e.target.value})}/></label>
-        <label>Téléphone<input value={draft.phone} maxLength={40} inputMode="tel" placeholder="06 12 34 56 78" onChange={e=>set({phone:e.target.value})}/><small>Placé sur le bouton Appeler de la visite.</small></label>
-        <label>Info (lien)<input value={draft.infoUrl} maxLength={2048} placeholder="https://…" onChange={e=>set({infoUrl:e.target.value})}/><small>Ouvert par le bouton « i » de la barre.</small></label>
-        <label>Intro (lien)<input value={draft.introUrl} maxLength={2048} placeholder="https://…" onChange={e=>set({introUrl:e.target.value})}/><small>Utilisé comme intro de la visite.</small></label>
-        <div className="nv-agents-actions">
-          <button type="button" disabled={busy} onClick={()=>{setDraft(null);setMessage('');}}>Annuler</button>
-          <button type="submit" className="primary" disabled={busy}>{busy?'Enregistrement…':'Enregistrer l’agent'}</button>
-        </div>
-      </form>}
-    </section>
-  </div>;
+const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
+type Draft={kind:'agency';value:Agency}|{kind:'agent';value:Agent};
+type Tab='agencies'|'agents';
+
+function useDirectory(hold=false){
+  const [agents,setAgents]=useState<Agent[]|null>(null);
+  const [agencies,setAgencies]=useState<Agency[]>([]);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    if(hold)return;
+    let active=true;
+    void Promise.all([listAgents(),listAgencies()]).then(([agents,agencies])=>{
+      if(active){setAgents(agents);setAgencies(agencies);setError('');}
+    }).catch(e=>{if(active){setAgents(a=>a??[]);setError(errorText(e));}});
+    return ()=>{active=false;};
+  },[hold]);
+  const byAgency=useMemo(()=>new Map(agencies.map(a=>[a.id,a])),[agencies]);
+  return {agents,setAgents,agencies,setAgencies,byAgency,error};
 }
 
-/** Sélecteur d'agent à la création d'une visite : applique toutes les informations en un clic. */
-export function AgentPicker({value,profile,onPick}:{value?:string;profile?:ClientProfile;onPick:(agent:Agent|null)=>void}){
-  const [agents,setAgents]=useState<Agent[]|null>(null);
-  const [error,setError]=useState('');
-  useEffect(()=>{void listAgents().then(setAgents).catch(e=>{setAgents([]);setError(e instanceof Error?e.message:String(e));});},[]);
-  if(agents===null)return null;
-  const selected=value??profile?.agentId??agents.find(a=>a.firstName===profile?.agentFirstName&&a.lastName===profile?.agentLastName)?.id??'';
-  return <label className="nv-agent-picker">Agent immobilier
-    <select disabled={!!error} value={selected} onChange={e=>onPick(agents.find(a=>a.id===e.target.value)??null)}>
-      <option value="">{agents.length?'— Aucun agent —':'Aucun agent enregistré (Paramètres > Agents immobiliers)'}</option>
-      {selected&&!agents.some(a=>a.id===selected)&&<option value={selected}>{[profile?.agentFirstName,profile?.agentLastName].filter(Boolean).join(' ')||'Agent indisponible'}</option>}
-      {agents.map(a=><option key={a.id} value={a.id}>{agentLabel(a)}{a.phone?' · '+a.phone:''}</option>)}
-    </select>
-    {error&&<small>{error}</small>}
-    <small>Pré-remplit le téléphone (bouton Appeler), le lien Info (bouton « i ») et l’intro.</small>
-  </label>;
+export function AgentsDialog({onClose}:{onClose:()=>void}){
+  const {agents,setAgents,agencies,setAgencies,byAgency,error}=useDirectory();
+  const [tab,setTab]=useState<Tab>('agents');
+  const [query,setQuery]=useState('');
+  const [region,setRegion]=useState('');
+  const [agencyId,setAgencyId]=useState('');
+  const [draft,setDraft]=useState<Draft|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const [problem,setProblem]=useState('');
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return ()=>{if(el?.open)el.close();};},[]);
+  const toggle=(next:Tab)=>{setTab(next);setDraft(null);setProblem('');setMessage('');};
+  const edit=(next:Draft)=>{setDraft(next);setMessage('');setProblem('');};
+  const changeAgent=(patch:Partial<Agent>)=>setDraft(d=>d?.kind==='agent'?{kind:'agent',value:{...d.value,...patch}}:d);
+  const changeAgency=(patch:Partial<Agency>)=>setDraft(d=>d?.kind==='agency'?{kind:'agency',value:{...d.value,...patch}}:d);
+  const save=async()=>{
+    if(!draft||busy)return;
+    const err=draft.kind==='agency'?agencyError(draft.value):agentError(draft.value);
+    if(err){setProblem(err);return;}
+    setBusy(true);setProblem('');
+    try{
+      if(draft.kind==='agency'){
+        const saved=await saveAgency(draft.value);
+        setAgencies(items=>[...items.filter(a=>a.id!==saved.id),saved].sort((a,b)=>a.name.localeCompare(b.name,'fr')));
+        setMessage('Agence enregistrée.');
+      }else{
+        const saved=await saveAgent(draft.value);
+        setAgents(items=>[...(items??[]).filter(a=>a.id!==saved.id),saved].sort((a,b)=>a.lastName.localeCompare(b.lastName,'fr')||a.firstName.localeCompare(b.firstName,'fr')));
+        setMessage('Agent enregistré.');
+      }
+      setDraft(null);
+    }catch(e){setProblem(errorText(e));}
+    finally{setBusy(false);}
+  };
+  const removeAgent=async(a:Agent)=>{
+    // Native dialog remains the top layer; use its own inline confirmation.
+    edit({kind:'agent',value:a});setDeleteKind('agent');
+  };
+  const removeAgency=(a:Agency)=>{edit({kind:'agency',value:a});setDeleteKind('agency');};
+  const [deleteKind,setDeleteKind]=useState<'agency'|'agent'|null>(null);
+  const confirmRemoval=async()=>{
+    if(!draft||draft.kind!==deleteKind||busy)return;
+    setBusy(true);setProblem('');
+    try{
+      if(draft.kind==='agency'){
+        await deleteAgency(draft.value.id);
+        setAgencies(items=>items.filter(a=>a.id!==draft.value.id));
+        setAgents(items=>items?.map(a=>a.agencyId===draft.value.id?{...a,agencyId:undefined}:a)??null);
+        if(agencyId===draft.value.id)setAgencyId('');
+        setMessage('Agence supprimée. Ses agents restent dans l’annuaire.');
+      }else{
+        await deleteAgent(draft.value.id);
+        setAgents(items=>items?.filter(a=>a.id!==draft.value.id)??null);
+        setMessage('Agent supprimé.');
+      }
+      setDraft(null);setDeleteKind(null);
+    }catch(e){setProblem(errorText(e));}
+    finally{setBusy(false);}
+  };
+  const regions=[...new Set(agencies.map(a=>a.region).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const visibleAgencies=agencies.filter(a=>(!region||a.region===region)&&(matchesAgency(query,a)||agents?.some(agent=>agent.agencyId===a.id&&matchesAgent(query,agent,a))));
+  const visibleAgents=(agents??[]).filter(a=>{
+    const agency=byAgency.get(a.agencyId??'');
+    return (!region||agency?.region===region)&&(!agencyId||a.agencyId===agencyId)&&matchesAgent(query,a,agency);
+  });
+  const constrained=!!(query.trim()||region||(tab==='agents'&&agencyId));
+  return <dialog ref={dialog} className="modal nv-agents nv-agency-directory" aria-label="Agences et agents immobiliers"
+    onCancel={e=>{e.preventDefault();if(!busy)onClose();}}>
+    <button type="button" className="close" onClick={onClose} disabled={busy} aria-label="Fermer"><XMark/></button>
+    <h2><Building2 size={20}/> Agences et agents immobiliers</h2>
+    <p className="nv-agents-help">Tes agences, les e-mails et les cartes restent privés. Comme avant, les comptes connectés peuvent consulter les noms, téléphones et liens Info/Intro du répertoire d’agents. Choisis un agent dans la visite pour y ajouter sa carte.</p>
+    <div className="nv-agency-tabs" role="group" aria-label="Section de l’annuaire">
+      <button type="button" aria-pressed={tab==='agents'} disabled={busy} onClick={()=>{setDeleteKind(null);toggle('agents');}}>Agents ({agents?.length??0})</button>
+      <button type="button" aria-pressed={tab==='agencies'} disabled={busy} onClick={()=>{setDeleteKind(null);toggle('agencies');}}>Agences ({agencies.length})</button>
+    </div>
+    {(error||problem)&&<p className="nv-agents-msg" role="alert">{problem||error}</p>}
+    {message&&<p className="nv-agents-msg" role="status">{message}</p>}
+    {agents===null&&!error&&<p className="nv-agents-empty" role="status">Chargement de l’annuaire…</p>}
+    {!draft&&agents!==null&&<>
+      <div className="nv-agency-filters">
+        <label>Rechercher dans l’annuaire<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nom, agence, adresse ou région"/></label>
+        <label>Région<select value={region} onChange={e=>setRegion(e.target.value)}><option value="">Toutes les régions</option>{regions.map(r=><option key={r}>{r}</option>)}</select></label>
+        {tab==='agents'&&<label>Agence<select value={agencyId} onChange={e=>setAgencyId(e.target.value)}><option value="">Toutes les agences</option>{agencies.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
+      </div>
+      {tab==='agencies'?<>
+        <ul className="nv-agents-list">
+          {visibleAgencies.map(a=><li key={a.id}>
+            <button type="button" className="nv-agents-pick nv-agency-row" onClick={()=>edit({kind:'agency',value:a})}>
+              {isDirectoryHttps(a.logoUrl)?<img src={a.logoUrl} alt="" width={40} height={40} referrerPolicy="no-referrer" loading="lazy"/>:<Building2 size={24} aria-hidden="true"/>}
+              <span><b>{a.name}</b><small>{[a.address,a.region].filter(Boolean).join(' · ')||'Adresse non renseignée'} · {agents.filter(agent=>agent.agencyId===a.id).length} agent(s)</small></span>
+            </button>
+            <button type="button" className="nv-agents-del" aria-label={'Supprimer '+a.name} disabled={busy} onClick={()=>removeAgency(a)}><Trash2 size={16}/></button>
+          </li>)}
+          {!visibleAgencies.length&&<li className="nv-agents-empty">{constrained?'Aucune agence ne correspond à la recherche.':'Aucune agence pour l’instant.'}</li>}
+        </ul>
+        <button type="button" className="primary" disabled={!!error} onClick={()=>edit({kind:'agency',value:emptyAgency()})}>＋ Créer une agence</button>
+      </>:<>
+        <ul className="nv-agents-list">
+          {visibleAgents.map(a=><li key={a.id}>
+            <button type="button" className="nv-agents-pick" disabled={!a.canEdit} onClick={()=>edit({kind:'agent',value:a})}>
+              <b>{agentLabel(a)}</b><small>{[byAgency.get(a.agencyId??'')?.name,a.phone,a.email,a.cardUrl?'Carte de visite':'',!a.canEdit?'Partagé · lecture seule':''].filter(Boolean).join(' · ')||'Aucune coordonnée'}</small>
+            </button>
+            {a.canEdit&&<button type="button" className="nv-agents-del" aria-label={'Supprimer '+agentLabel(a)} disabled={busy} onClick={()=>void removeAgent(a)}><Trash2 size={16}/></button>}
+          </li>)}
+          {!visibleAgents.length&&<li className="nv-agents-empty">{constrained?'Aucun agent ne correspond à la recherche.':'Aucun agent pour l’instant.'}</li>}
+        </ul>
+        <div className="nv-agency-actions-start">
+          <button type="button" className="primary" disabled={!!error} onClick={()=>edit({kind:'agent',value:{...emptyAgent(),agencyId:agencyId||undefined}})}>＋ Ajouter un agent</button>
+          {!agencies.length&&<button type="button" disabled={!!error} onClick={()=>{toggle('agencies');edit({kind:'agency',value:emptyAgency()});}}>Créer d’abord une agence</button>}
+        </div>
+      </>}
+    </>}
+    {draft&&deleteKind===draft.kind?<div className="nv-agents-form">
+      <p>Supprimer « {draft.kind==='agency'?draft.value.name:agentLabel(draft.value)} » ? {draft.kind==='agency'?'Ses agents restent dans l’annuaire, sans agence. ':''}Les visites existantes ne changent pas.</p>
+      <div className="nv-agents-actions"><button type="button" disabled={busy} onClick={()=>{setDraft(null);setDeleteKind(null);setProblem('');}}>Annuler</button><button type="button" className="nv-agents-del" disabled={busy} onClick={()=>void confirmRemoval()}>Confirmer la suppression</button></div>
+    </div>:draft&&<form className="nv-agents-form" onSubmit={e=>{e.preventDefault();void save();}}>
+      {draft.kind==='agency'?<>
+        <label>Nom de l’agence<input value={draft.value.name} required maxLength={120} onChange={e=>changeAgency({name:e.target.value})} autoFocus/></label>
+        <label>Adresse<input value={draft.value.address} maxLength={300} onChange={e=>changeAgency({address:e.target.value})}/></label>
+        <label>Région <small>Facultatif, pour filtrer les résultats.</small><input value={draft.value.region} maxLength={100} onChange={e=>changeAgency({region:e.target.value})}/></label>
+        <label>Logo (lien HTTPS)<input type="url" value={draft.value.logoUrl} placeholder="https://…" maxLength={2048} onChange={e=>changeAgency({logoUrl:e.target.value})}/></label>
+      </>:<>
+        <div className="nv-agency-filters nv-agency-name-fields">
+          <label>Prénom<input value={draft.value.firstName} maxLength={80} onChange={e=>changeAgent({firstName:e.target.value})} autoFocus/></label>
+          <label>Nom<input value={draft.value.lastName} maxLength={80} onChange={e=>changeAgent({lastName:e.target.value})}/></label>
+        </div>
+        <label>Agence<select value={draft.value.agencyId??''} onChange={e=>changeAgent({agencyId:e.target.value||undefined})}>
+          <option value="">Sans agence</option>{agencies.map(a=><option value={a.id} key={a.id}>{a.name}{a.region?' · '+a.region:''}</option>)}
+        </select></label>
+        <label>Téléphone<input type="tel" value={draft.value.phone} maxLength={40} placeholder="06 12 34 56 78" onChange={e=>changeAgent({phone:e.target.value})}/><small>Proposé sur le bouton Appeler de la visite.</small></label>
+        <label>E-mail (privé)<input type="email" value={draft.value.email??''} maxLength={254} onChange={e=>changeAgent({email:e.target.value})}/></label>
+        <label>Carte de visite (lien HTTPS)<input type="url" value={draft.value.cardUrl??''} maxLength={2048} placeholder="https://…" onChange={e=>changeAgent({cardUrl:e.target.value})}/><small>Pour les visiteurs, utilise un lien accessible sans connexion.</small></label>
+        <label>Info (lien)<input type="url" value={draft.value.infoUrl} maxLength={2048} placeholder="https://…" onChange={e=>changeAgent({infoUrl:e.target.value})}/></label>
+        <label>Intro (lien)<input type="url" value={draft.value.introUrl} maxLength={2048} placeholder="https://…" onChange={e=>changeAgent({introUrl:e.target.value})}/></label>
+      </>}
+      <div className="nv-agents-actions">
+        <button type="button" disabled={busy} onClick={()=>{setDraft(null);setProblem('');}}>Annuler</button>
+        <button type="submit" className="primary" disabled={busy}>{busy?'Enregistrement…':draft.kind==='agency'?'Enregistrer l’agence':'Enregistrer l’agent'}</button>
+      </div>
+    </form>}
+  </dialog>;
+}
+
+export function AgentPicker({value,profile,onPick,onManage,onUseCard,managementOpen=false}:{value?:string;profile?:ClientProfile;onPick:(agent:Agent|null)=>void;onManage?:()=>void;onUseCard?:(url:string)=>void;managementOpen?:boolean}){
+  const {agents,byAgency,error}=useDirectory(managementOpen);
+  const [query,setQuery]=useState('');
+  const selected=value??profile?.agentId??agents?.find(a=>a.firstName===profile?.agentFirstName&&a.lastName===profile?.agentLastName)?.id??'';
+  const chosen=agents?.find(a=>a.id===selected);
+  const entries=(agents??[]).filter(a=>a.id===selected||matchesAgent(query,a,byAgency.get(a.agencyId??'')));
+  return <div className="nv-agent-picker">
+    {!!agents?.length&&<label>Rechercher un agent<input type="search" placeholder="Nom, agence, adresse ou région" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
+    <label>Agent immobilier
+      <select disabled={!!error||agents===null} value={selected} onChange={e=>onPick(agents?.find(a=>a.id===e.target.value)??null)}>
+        <option value="">{agents===null?'Chargement…':agents.length?'— Aucun agent —':'Aucun agent enregistré'}</option>
+        {selected&&!chosen&&<option value={selected}>{[profile?.agentFirstName,profile?.agentLastName].filter(Boolean).join(' ')||'Agent indisponible'}</option>}
+        {entries.map(a=><option key={a.id} value={a.id}>{[agentLabel(a),byAgency.get(a.agencyId??'')?.name,a.phone].filter(Boolean).join(' · ')}</option>)}
+      </select>
+    </label>
+    {error&&<small role="alert">{error}</small>}
+    {query.trim()&&agents?.length&&!entries.some(a=>matchesAgent(query,a,byAgency.get(a.agencyId??'')))?<small>Aucun résultat pour cette recherche.</small>:null}
+    <small>Le choix pré-remplit le téléphone, le lien Info et l’intro. La carte et l’e-mail ne sont pas ajoutés automatiquement.</small>
+    <div className="nv-agency-actions-start">
+      {onManage&&<button type="button" className="tool" onClick={onManage}>Gérer les agences et agents</button>}
+      {chosen?.cardUrl&&isDirectoryHttps(chosen.cardUrl)&&onUseCard&&<button type="button" className="tool" onClick={()=>onUseCard(chosen.cardUrl!)}>Utiliser la carte comme lien Info</button>}
+    </div>
+  </div>;
 }

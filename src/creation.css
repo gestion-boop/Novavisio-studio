@@ -391,3 +391,16 @@
 
 .nv-sp-sphere-sample{display:block;min-width:0;background:transparent;border:0;padding:0;box-shadow:none}
 .nv-sp-sphere-sample:focus-visible{outline:2px solid var(--nv-sphere-locator,#ffd166);outline-offset:-3px}
+
+/* Private directory editor. */
+dialog.nv-agency-directory{width:min(640px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 28px);margin:auto;box-sizing:border-box;overflow:auto;color:#e6f6f8;color-scheme:dark}
+dialog.nv-agency-directory::backdrop{background:#041019bf}
+.nv-agency-tabs,.nv-agency-actions-start{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.nv-agency-tabs button[aria-pressed=true]{background:#176b73;border-color:#76d6c9;color:#fff}
+.nv-agency-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:8px 0}
+.nv-agency-filters label,.nv-agent-picker>label{display:grid;min-width:0;gap:4px}
+.nv-agency-filters input,.nv-agency-filters select,.nv-agent-picker input,.nv-agent-picker select{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+.nv-agents .nv-agency-row:not(#nv-x){flex-direction:row;align-items:center;gap:10px}
+.nv-agency-row span{display:grid;gap:4px;overflow-wrap:anywhere}
+.nv-agency-row img{object-fit:contain;flex:none;border-radius:6px;background:#d7e9ef}
+.nv-agent-picker{gap:8px}
