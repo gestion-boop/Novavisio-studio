@@ -44,3 +44,43 @@
  37%,100%{transform:translate(79%,calc(19% + var(--nv-bird-y,0%)));opacity:0}
 }
 @media (prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){.nv-panorama-birds{display:none}.nv-panorama-birds *{animation:none}}
+.nv-flight-bounded{container-type:inline-size}
+.nv-flight-bounded .nv-butterfly{width:clamp(12px,15cqw,42px)}
+.nv-flight-bounded .nv-butterfly-trajectory:nth-child(2) .nv-butterfly{width:clamp(9px,12cqw,32px)}
+.nv-flight-bounded .nv-distant-bird{width:clamp(5px,4.2cqw,16px)}
+.nv-flight-bounded .nv-butterfly-trajectory{animation-name:nv-butterfly-zone-left}
+.nv-flight-bounded .nv-butterfly-trajectory:nth-child(2){animation-name:nv-butterfly-zone-right}
+.nv-flight-bounded .nv-bird-trajectory{animation-name:nv-birds-zone}
+@keyframes nv-butterfly-zone-left{
+ 0%{transform:translate(8%,63%);opacity:0}
+ 11%{transform:translate(28%,38%);opacity:.86}
+ 24%{transform:translate(54%,64%);opacity:.94}
+ 32%{transform:translate(78%,41%);opacity:.8}
+ 40%,100%{transform:translate(89%,53%);opacity:0}
+}
+@keyframes nv-butterfly-zone-right{
+ 0%{transform:translate(91%,67%);opacity:0}
+ 11%{transform:translate(73%,45%);opacity:.84}
+ 24%{transform:translate(48%,65%);opacity:.91}
+ 32%{transform:translate(24%,36%);opacity:.8}
+ 40%,100%{transform:translate(12%,47%);opacity:0}
+}
+@keyframes nv-birds-zone{
+ 0%{transform:translate(9%,calc(64% + 5 * var(--nv-bird-y,0%)));opacity:0}
+ 9%{opacity:.68}
+ 20%{transform:translate(53%,calc(52% + 5 * var(--nv-bird-y,0%)));opacity:.82}
+ 29%{opacity:.68}
+ 41%,100%{transform:translate(87%,calc(34% + 5 * var(--nv-bird-y,0%)));opacity:0}
+}
+.nv-flight-guides,.nv-flight-draw{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;user-select:none;pointer-events:none;z-index:16}
+.nv-flight-guides polygon{fill:#ffd77517;stroke:#ffda8b;stroke-width:2;stroke-dasharray:6 4}
+.nv-flight-guides polygon[data-flight-kind=birds]{fill:#8de5fa19;stroke:#91e7ff}
+.nv-flight-draw{z-index:35;pointer-events:auto;cursor:crosshair;touch-action:none}
+.nv-flight-draw-label{position:absolute;top:10px;left:50%;max-width:90%;transform:translateX(-50%);padding:7px 12px;border-radius:8px;background:#102633ee;border:1px solid #89b6c4;color:white;font:600 13px/1.35 system-ui;text-align:center;pointer-events:none}
+.nv-flight-draw-rectangle{position:absolute;pointer-events:none;border:2px dashed #ffda8b;background:#ffda8b24}
+.nv-flight-draw[data-flight-kind=birds] .nv-flight-draw-rectangle{border-color:#91e7ff;background:#91e7ff24}
+.nv-flight-settings{display:grid;gap:6px;padding:8px 0}
+.nv-flight-zone-actions{display:flex;flex-wrap:wrap;gap:6px}
+.nv-flight-tracing #nv-panorama-inspector{visibility:hidden!important;pointer-events:none!important}
+.nv-flight-zone-actions button{background:#193747;color:#e3f3f5;border:1px solid #5b8291;border-radius:8px;padding:7px 10px;cursor:pointer;font:600 12px/1.35 system-ui}
+.nv-flight-zone-actions button:hover,.nv-flight-zone-actions button:focus-visible{background:#285465;color:#fff}

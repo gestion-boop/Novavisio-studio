@@ -228,14 +228,14 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
   useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
   useEffect(()=>{
     if(!container.current)return;
-    const effect=createPanoramaButterflies(container.current);butterfliesRef.current=effect;
-    const birds=createPanoramaBirds(container.current);birdsRef.current=birds;
+    const effect=createPanoramaButterflies(container.current,()=>viewer.current);butterfliesRef.current=effect;
+    const birds=createPanoramaBirds(container.current,()=>viewer.current);birdsRef.current=birds;
     return ()=>{effect.destroy();birds.destroy();birdsRef.current=null;butterfliesRef.current=null;};
   },[]);
   useEffect(()=>{
-    if(loadedScene.current===scene.id&&!transition.current?.pending)butterfliesRef.current?.set(!night&&scene.ambientButterflies===true?scene.id:undefined);
-    if(loadedScene.current===scene.id&&!transition.current?.pending)birdsRef.current?.set(!night&&scene.ambientBirds===true?scene.id:undefined);
-  },[scene.id,scene.ambientButterflies,scene.ambientBirds,night]);
+    if(loadedScene.current===scene.id&&!transition.current?.pending)butterfliesRef.current?.set(!night&&scene.ambientButterflies===true?scene.id:undefined,scene.flightZones?.butterflies);
+    if(loadedScene.current===scene.id&&!transition.current?.pending)birdsRef.current?.set(!night&&scene.ambientBirds===true?scene.id:undefined,scene.flightZones?.birds);
+  },[scene.id,scene.ambientButterflies,scene.ambientBirds,scene.flightZones,night]);
   useEffect(()=>{
     const instance=viewer.current;
     const controller=transition.current;
@@ -255,8 +255,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       loadedScene.current=scene.id;
       currentTexture.current=texture;
       sunRef.current?.set(night?undefined:destination.sunFlare);
-      butterfliesRef.current?.set(!current.night&&destination.ambientButterflies===true?destination.id:undefined);
-      birdsRef.current?.set(!current.night&&destination.ambientBirds===true?destination.id:undefined);
+      butterfliesRef.current?.set(!current.night&&destination.ambientButterflies===true?destination.id:undefined,destination.flightZones?.butterflies);
+      birdsRef.current?.set(!current.night&&destination.ambientBirds===true?destination.id:undefined,destination.flightZones?.birds);
       gradeRef.current?.set(destination.grade??null);
       resetMarkers(instance,visibleVideoFrames(destination.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,isNight)).flatMap(h=>[
         publicMarker(h,current.icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,destination.hotspots),

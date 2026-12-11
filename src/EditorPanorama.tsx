@@ -1,3 +1,4 @@
+import {drawFlightZone,showFlightGuides,type FlightKind,type FlightZone} from './flightZone';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
 import {directionArrowFor,directionArrowHtml} from './directionArrow';
 import {sphereDiameter} from './sphereMotion';
@@ -72,6 +73,7 @@ export function launchLink(link:string) {
   return true;
 }
 export type PanoramaProps = {
+  flightDraw?:FlightKind;showZones?:boolean;onFlightDraw?:(zone:FlightZone|null)=>void;
   /** Détourage : points du contour en cours de tracé (yaw, pitch) et clic qui ajoute un point au lieu de créer un point interactif. */
   maskDraft?:[number,number][];onMaskClick?:(yaw:number,pitch:number)=>void;
   /** Retouche en direct de la photo du panorama (jamais des incrustations). */
@@ -158,7 +160,7 @@ export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,sel
 /** Lightweight, read-only spherical preview for a hovered gallery entry.
  * Only one instance exists, and it never changes the editor's active scene.
  */
-export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGrade=false,liveNight=false}:{scene:Scene;thumb?:string;liveGrade?:boolean;liveNight?:boolean;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
+export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGrade=false,liveNight=false,showZones=false}:{scene:Scene;thumb?:string;liveGrade?:boolean;liveNight?:boolean;showZones?:boolean;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
   const host=useRef<HTMLDivElement>(null);
   const [ready,setReady]=useState(false);
   const liveGradeRef=useRef<GradeHandle|null>(null);
@@ -198,14 +200,18 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
   useEffect(()=>{if(!liveGrade||liveNight)return;return subscribeSunFlare(scene.id,next=>liveSunRef.current?.set(next));},[scene.id,liveGrade,liveNight]);
   useEffect(()=>{
     if(!liveGrade||liveNight||scene.ambientButterflies!==true||!host.current)return;
-    const effect=createPanoramaButterflies(host.current);effect.set(scene.id);
+    const effect=createPanoramaButterflies(host.current,()=>liveViewerRef.current);effect.set(scene.id,scene.flightZones?.butterflies);
     return ()=>effect.destroy();
-  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade,liveNight,scene.ambientButterflies]);
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade,liveNight,scene.ambientButterflies,scene.flightZones?.butterflies]);
   useEffect(()=>{
     if(!liveGrade||liveNight||scene.ambientBirds!==true||!host.current)return;
-    const effect=createPanoramaBirds(host.current);effect.set(scene.id);
+    const effect=createPanoramaBirds(host.current,()=>liveViewerRef.current);effect.set(scene.id,scene.flightZones?.birds);
     return ()=>effect.destroy();
-  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade,liveNight,scene.ambientBirds]);
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade,liveNight,scene.ambientBirds,scene.flightZones?.birds]);
+  useEffect(()=>{
+    if(!showZones||liveNight||!liveViewerRef.current||!host.current||!scene.flightZones)return;
+    return showFlightGuides(liveViewerRef.current,host.current,scene.flightZones);
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,scene.flightZones,liveGrade,liveNight,showZones]);
   return <div className="nv-hover-preview-media">
     {thumb&&<img className={'nv-hover-preview-thumb'+(ready?' is-loaded':'')} src={thumb} alt="" draggable={false}/>}
     <div ref={host} className="nv-hover-preview-viewer" aria-label={'Vue 360° de '+scene.name}/>
@@ -213,8 +219,9 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
   </div>;
 }
 
-export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
+export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
   const box = useRef<HTMLDivElement>(null);
+  const flightCallback=useRef(onFlightDraw);flightCallback.current=onFlightDraw;
   const viewerRef = useRef<Viewer|null>(null);
   const sunRef=useRef<SunFlareHandle|null>(null);
   const butterfliesRef=useRef<PanoramaButterflies|null>(null);
@@ -347,8 +354,8 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
       loadedSceneRef.current=scene.id;
       currentTextureRef.current=texture;
       sunRef.current?.set(night?undefined:destination.sunFlare);
-      butterfliesRef.current?.set(!a.night&&destination.ambientButterflies===true?destination.id:undefined);
-      birdsRef.current?.set(!a.night&&destination.ambientBirds===true?destination.id:undefined);
+      butterfliesRef.current?.set(!a.night&&destination.ambientButterflies===true?destination.id:undefined,destination.flightZones?.butterflies);
+      birdsRef.current?.set(!a.night&&destination.ambientBirds===true?destination.id:undefined,destination.flightZones?.birds);
       gradeRef.current?.set(destination.id===a.scene.id?gradeNow.current??null:destination.grade??null);
       resetMarkers(viewer,markersForScene(destination,a.icons,box.current?.clientHeight||550,a.selectedId,a.preview,viewer.getZoomLevel(),a.autoNavigation,night));
       const camera=viewer.getPosition();
@@ -410,14 +417,14 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
   useEffect(()=>{if(loadedSceneRef.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
   useEffect(()=>{
     if(!box.current)return;
-    const effect=createPanoramaButterflies(box.current);butterfliesRef.current=effect;
-    const birds=createPanoramaBirds(box.current);birdsRef.current=birds;
+    const effect=createPanoramaButterflies(box.current,()=>viewerRef.current);butterfliesRef.current=effect;
+    const birds=createPanoramaBirds(box.current,()=>viewerRef.current);birdsRef.current=birds;
     return ()=>{effect.destroy();birds.destroy();birdsRef.current=null;butterfliesRef.current=null;};
   },[]);
   useEffect(()=>{
-    if(loadedSceneRef.current===scene.id&&!transition.current?.pending)butterfliesRef.current?.set(!night&&scene.ambientButterflies===true?scene.id:undefined);
-    if(loadedSceneRef.current===scene.id&&!transition.current?.pending)birdsRef.current?.set(!night&&scene.ambientBirds===true?scene.id:undefined);
-  },[scene.id,scene.ambientButterflies,scene.ambientBirds,night]);
+    if(loadedSceneRef.current===scene.id&&!transition.current?.pending)butterfliesRef.current?.set(!night&&scene.ambientButterflies===true?scene.id:undefined,scene.flightZones?.butterflies);
+    if(loadedSceneRef.current===scene.id&&!transition.current?.pending)birdsRef.current?.set(!night&&scene.ambientBirds===true?scene.id:undefined,scene.flightZones?.birds);
+  },[scene.id,scene.ambientButterflies,scene.ambientBirds,scene.flightZones,night]);
   useEffect(()=>{if(night||preview)return;return subscribeSunFlare(scene.id,next=>sunRef.current?.set(next));},[scene.id,night,preview]);
   useEffect(()=>{
     const root=box.current;
@@ -764,6 +771,16 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
     el.addEventListener('pointerdown',pd,true);el.addEventListener('pointerup',pu,true);
     return ()=>{el.removeEventListener('pointerdown',pd,true);el.removeEventListener('pointerup',pu,true);};
   },[tracing]);
+  useEffect(()=>{
+    const viewer=viewerRef.current,host=box.current;
+    if(!flightDraw||preview||!host||!viewer)return;
+    return drawFlightZone(viewer,host,flightDraw,zone=>flightCallback.current?.(zone));
+  },[flightDraw,scene.id,preview]);
+  useEffect(()=>{
+    const viewer=viewerRef.current,host=box.current;
+    if(!showZones||preview||!host||!viewer||!scene.flightZones)return;
+    return showFlightGuides(viewer,host,scene.flightZones);
+  },[scene.id,scene.flightZones,showZones,preview]);
   // Zoom d'arrivée réglé au curseur : le panorama affiché suit en direct (le cap n'est pas touché).
   const arrivalZoomNow=panoramaArrivalZoom(scene);
   const lastZoomSet=useRef<{id:string;z:number}|null>(null);
