@@ -1,3 +1,4 @@
+import {inayaVisitSpanish} from './inayaVisit';
 import './webDesktopTools.css';
 import {sphereDiameter} from './sphereMotion';
 import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
@@ -1776,7 +1777,7 @@ function App(){
   function adopt(p:StudioProject,stamp:string|null){
     setPreparationOpen(false);
     setActiveSpaceId(null);setSpaceManagerOpen(false);
-    const upgraded=ensureFrameReferences(validateProject(p),viewAreaRef.current?.clientHeight||550);
+    const upgraded=ensureFrameReferences(inayaVisitSpanish(validateProject(p)),viewAreaRef.current?.clientHeight||550);
     savedRef.current=upgraded;baseRef.current=stamp;
     resetProject(upgraded);setActiveId(startSceneId(upgraded.scenes));setSelectedId('');setMode(null);
   }

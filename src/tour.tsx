@@ -1,3 +1,4 @@
+import {inayaVisitSpanish} from './inayaVisit';
 import {sphereDiameter} from './sphereMotion';
 import {gtAutoPageInLanguage,localizeGtAuto} from './gtAutoLanguage';
 import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
@@ -294,8 +295,9 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
     try{const el=document.getElementById('nv-project-data');return el?JSON.parse(el.textContent??'null'):null;}catch{return null;}
   });
   const rawProject=given??fromPage;
-  const sourceProject=useMemo(()=>localizeGtAuto(rawProject),[rawProject]);
-  const gtAuto=!!rawProject&&sourceProject!==rawProject;
+  const gtProject=useMemo(()=>localizeGtAuto(rawProject),[rawProject]);
+  const gtAuto=!!rawProject&&gtProject!==rawProject;
+  const sourceProject=useMemo(()=>gtProject?inayaVisitSpanish(gtProject):gtProject,[gtProject]);
   const [gallerySpace,setGallerySpace]=useState<string|null>(null);
   const chosenSpace=sourceProject?.spaces?.find(space=>space.id===gallerySpace);
   const project=sourceProject&&chosenSpace?projectForSpaceExport(sourceProject,chosenSpace):sourceProject;

@@ -1,3 +1,4 @@
+import {prepareEmbeddedInayaGallery} from './inayaVisit';
 import {useEffect,useRef} from 'react';
 import {embeddedPlaybackUrl,isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
 
@@ -22,5 +23,5 @@ export function EmbeddedPage({url,title,playback,onSound}:{url:string;title:stri
     preload="metadata" style={{width:'100%',height:'100%',minHeight:0,objectFit:'contain',background:'#000'}}
     onPlaying={e=>syncVideo(e.currentTarget)} onVolumeChange={e=>syncVideo(e.currentTarget)}
     onPause={()=>onSound?.(false)} onEnded={()=>onSound?.(false)} onError={()=>onSound?.(false)}/>
- :<iframe ref={frame} title={title} src={src} sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="strict-origin-when-cross-origin" allow={playback?.linkAutoplay===false?"autoplay 'none'; fullscreen; encrypted-media":"autoplay; fullscreen; encrypted-media"}/>}</div>;
+ :<iframe ref={frame} title={title} src={src} onLoad={event=>prepareEmbeddedInayaGallery(event.currentTarget,src)} sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="strict-origin-when-cross-origin" allow={playback?.linkAutoplay===false?"autoplay 'none'; fullscreen; encrypted-media":"autoplay; fullscreen; encrypted-media"}/>}</div>;
 }
