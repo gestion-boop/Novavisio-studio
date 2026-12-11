@@ -438,3 +438,19 @@ dialog.nv-agency-directory::backdrop{background:#041019bf}
 
 .nv-media-pdf-thumb{display:grid;place-content:center;justify-items:center;gap:7px;width:100%;height:100%;min-height:80px;color:#c5f1ee;background:#1a3b45}
 .nv-media-pdf-thumb b{font-size:.75rem;letter-spacing:.1em}
+
+.nv-sp-sphere-fallback {
+  display:block;margin:auto;inline-size:var(--nv-sphere-demo-size,70px);aspect-ratio:1;border-radius:50%;
+  border:1px solid var(--nv-sphere-demo-rim,#9fe3ff);position:relative;
+  background:radial-gradient(circle at 32% 28%,#d0f7ff,#4682a0 33%,#244565 61%,#081925);
+}
+.nv-sp-sphere-fallback.has-halo::after {
+  content:"";position:absolute;inset:-8%;border:2px solid var(--nv-sphere-locator,#ffd166);
+  border-radius:50%;opacity:.64;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .nv-sp-sphere-fallback.has-bounce {animation:nv-sphere-sample-bounce .98s ease-in-out both}
+  .nv-sp-sphere-fallback.has-halo::after {animation:nv-sphere-sample-wave .98s ease-in-out both}
+}
+@keyframes nv-sphere-sample-bounce {0%,100%{transform:scale(1)}32%{transform:scale(1.09)}69%{transform:scale(.94)}}
+@keyframes nv-sphere-sample-wave {0%,100%{transform:scale(1);opacity:.64}48%{transform:scale(1.12);opacity:.88}}

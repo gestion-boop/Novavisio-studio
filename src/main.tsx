@@ -3626,12 +3626,12 @@ function App(){
     const size=sphereDiameter(selected.iconSize);
     return <fieldset style={{display:'grid',gap:8,border:'1px solid #ffffff25',borderRadius:10,padding:10}}>
       <legend>Repérage de la sphère</legend>
-      {([{key:'sphereBounce',label:'Léger rebond avant et arrière',amount:'Amplitude du rebond',initial:45},{key:'sphereRipple',label:'Onde douce autour de la sphère',amount:'Intensité de l’onde',initial:38}] as const).map(({key,label,amount,initial})=>{
+      {([{key:'sphereBounce',label:'Léger rebond avant et arrière',amount:'Amplitude du rebond',initial:50},{key:'sphereRipple',label:'Onde douce autour de la sphère',amount:'Intensité de l’onde',initial:50}] as const).map(({key,label,amount,initial})=>{
         const level=selected[key]??0;
         return <div key={key}><label className="toggle-row"><input type="checkbox" checked={level>0} onChange={e=>patchPoint({[key]:e.target.checked?initial:0})}/> {label}</label>
           {level>0&&<label>{amount} : {level} %<input type="range" min="5" max="100" step="1" value={level} onChange={e=>patchPoint({[key]:Number(e.target.value)})}/></label>}</div>;
       })}
-      <small>Clique sur la sphère de l’aperçu à droite pour rejouer les effets. Si l’appareil réduit les animations, le halo reste fixe dans l’aperçu.</small>
+      <small>Les effets se jouent dans l’aperçu à droite. Clique sur la sphère pour les rejouer. En visite, le halo reste visible même si l’appareil réduit les animations.</small>
       <button type="button" className="tool" onClick={()=>{setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.sphere&&h.type==='navigation'?{...h,iconSize:size}:h)}))}));setStatus('Diamètre de '+size+' px appliqué à toutes les sphères, sans changer leurs couleurs ni leurs effets.');}}>Uniformiser le diamètre à {size} px</button>
     </fieldset>;
   }
