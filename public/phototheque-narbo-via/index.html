@@ -51,9 +51,9 @@ footer{display:flex;align-items:center;justify-content:center;gap:16px;padding:8
 var TOTAL=6,pages=[];for(var i=1;i<=TOTAL;i++)pages.push('pages/p0'+i+'.webp');
 var $=function(i){return document.getElementById(i)},main=document.querySelector('main'),book=$('book'),flip=null,s=null,shown=false;
 var RATIO=595.276/841.89;
-function size(){var w=main.clientWidth-16,h=main.clientHeight;
+function size(){var cs=getComputedStyle(main),w=main.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-4,h=main.clientHeight;
  var portrait=(w<720&&h>w*.8)||(h>w*1.05&&w<900);
- var pageH=Math.max(40,Math.min(h-12,(portrait?w-8:(w-16)/2)/RATIO));return{w:pageH*RATIO,h:pageH,portrait:portrait}}
+ var pageH=Math.max(40,Math.min(h-12,(portrait?w-8:w/2)/RATIO));pageH=Math.floor(pageH);return{w:Math.floor(pageH*RATIO),h:pageH,portrait:portrait}}
 function build(start){
  var fresh=document.createElement('div');fresh.id='book';if(shown)fresh.classList.add('ready');
  book.parentNode.replaceChild(fresh,book);book=fresh;
