@@ -484,3 +484,25 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 @media(forced-colors:active){
   :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:focus-visible{outline-color:Highlight}
 }
+
+/* Center exactly three panorama cards without changing their size or larger galleries. */
+.nv-gallery-grid:has(> .nv-gallery-cell:nth-child(3):last-child){
+  grid-template-columns:repeat(8,minmax(0,1fr))!important;
+}
+.nv-gallery-grid:has(> .nv-gallery-cell:nth-child(3):last-child) > .nv-gallery-cell{
+  grid-column:span 2;
+}
+.nv-gallery-grid:has(> .nv-gallery-cell:nth-child(3):last-child) > .nv-gallery-cell:first-child{
+  grid-column:2 / span 2;
+}
+@media(max-width:480px){
+  .nv-gallery-grid:has(> .nv-gallery-cell:nth-child(3):last-child){
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  }
+  .nv-gallery-grid:has(> .nv-gallery-cell:nth-child(3):last-child) > .nv-gallery-cell:first-child{
+    grid-column:span 2;
+  }
+  .nv-gallery-grid:has(> .nv-gallery-cell:nth-child(3):last-child) > .nv-gallery-cell:last-child{
+    grid-column:2 / span 2;
+  }
+}
