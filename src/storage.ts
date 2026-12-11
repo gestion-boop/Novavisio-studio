@@ -43,7 +43,7 @@ export type Hotspot = LinkPlaybackOptions & {
   titleTranslations?: Partial<Record<'en'|'es'|'de'|'nl'|'it',string>>;
   /** Style d'ouverture propre à ce point (sinon : réglage général des Paramètres). */
   openAnimation?: WindowAnimation;
-  iconId?:string;hoverIconId?:string;pressedIconId?:string;iconSize?:number;/** Flèche « Sphère » : boule 3D qui tourne et montre le panorama de destination (diamètre = iconSize). */sphere?:boolean;/** Contour de la sphère : couleur (#rrggbb) et intensité 0-100. */sphereRimColor?:string;sphereThemeColor?:'button'|'buttonOutline'|'icon';sphereFillColor?:string;sphereAccentColor?:string;sphereRimIntensity?:number;/** Zoom de la sphère : 0 à 100, de quoi elle grossit et vient vers le visiteur au survol (défaut 25). */sphereZoom?:number;/** Photo hébergée ailleurs (https) : affichée en fenêtre. */imageUrl?:string;/** Vidéo à lire dans un lecteur intégré (ex. Google Drive). */videoEmbed?:string;url?:string;
+  iconId?:string;hoverIconId?:string;pressedIconId?:string;iconSize?:number;/** Flèche « Sphère » : boule 3D qui tourne et montre le panorama de destination (diamètre = iconSize). */sphere?:boolean;/** Contour de la sphère : couleur (#rrggbb) et intensité 0-100. */sphereRimColor?:string;sphereThemeColor?:'button'|'buttonOutline'|'icon';sphereFillColor?:string;sphereAccentColor?:string;sphereRimIntensity?:number;/** Zoom de la sphère : 0 à 100, de quoi elle grossit et vient vers le visiteur au survol (défaut 25). */sphereZoom?:number;sphereBounce?:number;sphereRipple?:number;/** Photo hébergée ailleurs (https) : affichée en fenêtre. */imageUrl?:string;/** Vidéo à lire dans un lecteur intégré (ex. Google Drive). */videoEmbed?:string;url?:string;
   mediaDisplay?:'popup'|'inline';
   fontFamily?:string;linkMode?:'embed'|'tab';
   imageDataUrl?:string;
@@ -572,6 +572,7 @@ export function validateProject(value:unknown):StudioProject {
           (h.galleryCardTheme.ink !== undefined && !/^#[0-9a-f]{6}$/i.test(String(h.galleryCardTheme.ink))))) ||
         (h.iconSize !== undefined && (typeof h.iconSize !== 'number' || h.iconSize < 16 || h.iconSize > 120)) ||
         (h.sphere !== undefined && typeof h.sphere !== 'boolean') ||
+        ([h.sphereBounce,h.sphereRipple].some(v=>v!==undefined&&(typeof v!=='number'||!Number.isFinite(v)||v<0||v>100))) ||
         (h.sphereZoom !== undefined && (typeof h.sphereZoom !== 'number' || !Number.isFinite(h.sphereZoom) || h.sphereZoom < 0 || h.sphereZoom > 100)) ||
         (h.imageUrl !== undefined && h.imageUrl !== '' && !isSafeMediaUrl(h.imageUrl)) ||
         (h.videoEmbed !== undefined && h.videoEmbed !== '' && !isSafeMediaUrl(h.videoEmbed)) ||

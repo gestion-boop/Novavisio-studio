@@ -1,3 +1,4 @@
+import {sphereDiameter} from './sphereMotion';
 import {gtAutoPageInLanguage,localizeGtAuto} from './gtAutoLanguage';
 import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
@@ -93,8 +94,8 @@ function publicMarker(h:Hotspot,icons:CustomIcon[],height:number,zoom:number,lan
   const isMedia=(h.type==='image'||h.type==='video')&&!isPopupMedia(h);
   const size=isMedia?responsiveFrameSize(h,height,zoom):null;
   const isSphere=h.type==='navigation'&&!!h.sphere&&!!h.target;
-  const back=isReturnLink(h),k=back?.8:1; // flèche retour : un peu plus petite, pour ne pas être prise pour la flèche d'avancée
-  const w=k*(isSphere?Math.max(40,Math.min(120,h.iconSize??90)):size?.width??(isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.min(120,Math.max(16,h.iconSize??28))));
+  const back=isReturnLink(h),k=back&&!isSphere?.8:1; // Seules les flèches 2D de retour sont réduites.
+  const w=k*(isSphere?sphereDiameter(h.iconSize):size?.width??(isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.min(120,Math.max(16,h.iconSize??28))));
   const hh=size?.height??w;
   const custom=icons.find(icon=>icon.id===h.iconId);
   const html=isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),w,hh,pick(h.title,h.titleTranslations,lang)):
@@ -104,7 +105,7 @@ function publicMarker(h:Hotspot,icons:CustomIcon[],height:number,zoom:number,lan
     '<span class="tour-marker'+(back?' tour-marker-return':'')+'">'+(back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i')+'</span>';
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},size:{width:w,height:hh},...(back?{className:'nv-return-marker'}:{}),
     anchor:'center center',html:isSphere?html:effectHtml(h,html),tooltip:pick(h.title,h.titleTranslations,lang),
-    ...(isSphere?{data:{nvSphere:{effect:h.interactiveEffect,size:w,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom}}}:{})};
+    ...(isSphere?{data:{nvSphere:{effect:h.interactiveEffect,size:w,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:h.sphereBounce,ripple:h.sphereRipple}}}:{})};
 }
 type ViewerProps={
   sphereImage:(sceneId:string)=>string|undefined;

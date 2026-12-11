@@ -1,3 +1,4 @@
+import {sphereDiameter} from './sphereMotion';
 import type {LinkPlaybackOptions} from './linkPlayback';
 import {immersiveOrigin} from './immersiveZoom';
 import {effectHtml} from './interactiveEffects';
@@ -110,7 +111,7 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   const isMedia=(h.type==='image'||h.type==='video')&&!isPopupMedia(h);
   const isSphere=h.type==='navigation'&&!!h.sphere&&!!h.target;
   const back=isReturnLink(h);
-  const sz=(back?.8:1)*(isSphere?Math.max(40,Math.min(120,h.iconSize??90)):isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.max(16,Math.min(120,h.iconSize??28)));
+  const sz=(back&&!isSphere?.8:1)*(isSphere?sphereDiameter(h.iconSize):isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.max(16,Math.min(120,h.iconSize??28)));
   const scaled=isMedia?responsiveFrameSize(h,viewerHeight,zoom):null;
   const width=scaled?.width??sz;
   const height=scaled?.height??sz;
@@ -129,7 +130,7 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},
     html,...(back?{className:'nv-return-marker'}:{}),
     size:{width,height},anchor:'center center',tooltip:h.title,
-    ...(isSphere?{data:{nvSphere:{effect:preview?h.interactiveEffect:undefined,size:sz,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom}}}:{})};
+    ...(isSphere?{data:{nvSphere:{effect:preview?h.interactiveEffect:undefined,size:sz,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:preview?h.sphereBounce:0,ripple:preview?h.sphereRipple:0}}}:{})};
 }
 /** Contour de détourage en cours de tracé, mis à jour par le composant avant chaque synchronisation des marqueurs. */
 let maskDraftNow:[number,number][]|undefined;

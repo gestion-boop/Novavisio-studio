@@ -1,3 +1,4 @@
+import {sphereDiameter} from './sphereMotion';
 import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
 import {LinkPlaybackSettings} from './LinkPlaybackSettings';
@@ -3434,7 +3435,7 @@ function App(){
   function iconSizeControl(){
     if(!selected)return null;
     if(selected.type==='navigation'&&selected.sphere){
-      const d=Math.max(40,Math.min(120,selected.iconSize??90));
+      const d=sphereDiameter(selected.iconSize);
       return <label className="nv-size-control">Diamètre de la sphère : <b>{d} px</b>
         <input type="range" min="40" max="120" step="2" value={d} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/></label>;
     }
@@ -3536,9 +3537,23 @@ function App(){
   /** Transforme toutes les flèches de la visite en sphères du même diamètre que la flèche sélectionnée. */
   function applySphereToAll(){
     if(!selected||selected.type!=='navigation')return;
-    const size=Math.max(40,Math.min(120,selected.iconSize??90));
-    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type==='navigation'?{...h,sphere:true,iconSize:size,sphereRimColor:selected.sphereRimColor,sphereThemeColor:selected.sphereThemeColor,sphereFillColor:selected.sphereFillColor,sphereAccentColor:selected.sphereAccentColor,sphereRimIntensity:selected.sphereRimIntensity,sphereZoom:selected.sphereZoom}:h)}))}));
+    const size=sphereDiameter(selected.iconSize);
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type==='navigation'?{...h,sphere:true,iconSize:size,sphereRimColor:selected.sphereRimColor,sphereThemeColor:selected.sphereThemeColor,sphereFillColor:selected.sphereFillColor,sphereAccentColor:selected.sphereAccentColor,sphereRimIntensity:selected.sphereRimIntensity,sphereZoom:selected.sphereZoom,sphereBounce:selected.sphereBounce,sphereRipple:selected.sphereRipple}:h)}))}));
     setStatus('Sphère de '+size+' px appliquée à toutes les flèches de la visite');
+  }
+  function sphereMotionControls(){
+    if(!selected?.sphere||selected.type!=='navigation')return null;
+    const size=sphereDiameter(selected.iconSize);
+    return <fieldset style={{display:'grid',gap:8,border:'1px solid #ffffff25',borderRadius:10,padding:10}}>
+      <legend>Repérage de la sphère</legend>
+      {([{key:'sphereBounce',label:'Léger rebond avant et arrière',amount:'Amplitude du rebond',initial:45},{key:'sphereRipple',label:'Onde douce autour de la sphère',amount:'Intensité de l’onde',initial:38}] as const).map(({key,label,amount,initial})=>{
+        const level=selected[key]??0;
+        return <div key={key}><label className="toggle-row"><input type="checkbox" checked={level>0} onChange={e=>patchPoint({[key]:e.target.checked?initial:0})}/> {label}</label>
+          {level>0&&<label>{amount} : {level} %<input type="range" min="5" max="100" step="1" value={level} onChange={e=>patchPoint({[key]:Number(e.target.value)})}/></label>}</div>;
+      })}
+      <small>Les effets sont visibles en aperçu et dans la visite, sauf si l’appareil a activé la réduction des animations.</small>
+      <button type="button" className="tool" onClick={()=>{setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.sphere&&h.type==='navigation'?{...h,iconSize:size}:h)}))}));setStatus('Diamètre de '+size+' px appliqué à toutes les sphères, sans changer leurs couleurs ni leurs effets.');}}>Uniformiser le diamètre à {size} px</button>
+    </fieldset>;
   }
   function destinationNameField(id:string){
     const scene=project.scenes.find(sc=>sc.id===id);
@@ -3593,6 +3608,7 @@ function App(){
         <label>Intensité du contour : <b>{selected.sphereRimIntensity??7}</b>
           <input type="range" min="0" max="100" step="1" value={selected.sphereRimIntensity??7} onChange={e=>patchPoint({sphereRimIntensity:Number(e.target.value)})}/></label>
       </div>}
+      {sphereMotionControls()}
       {selected.sphere&&<button type="button" className="style-reset" onClick={applySphereToAll} title="Toutes les flèches de la visite deviennent des sphères de ce diamètre, avec ce contour et cette intensité">Appliquer à toute la visite</button>}
       <small>✥ Glisse la poignée à côté de la flèche pour la déplacer.</small>
     </div>;
@@ -6509,6 +6525,7 @@ function App(){
         <label>Intensité du contour : <b>{selected.sphereRimIntensity??7}</b>
           <input type="range" min="0" max="100" step="1" value={selected.sphereRimIntensity??7} onChange={e=>patchPoint({sphereRimIntensity:Number(e.target.value)})}/></label>
       </div>}
+      {sphereMotionControls()}
       {selected.sphere&&<button type="button" className="style-reset" onClick={async()=>{if(await confirmAsk('Transformer toutes les flèches de la visite en sphères avec ces réglages ?'))applySphereToAll();}} title="Toutes les flèches de la visite deviennent des sphères de ce diamètre, avec ce contour et cette intensité">Appliquer à toute la visite</button>}
 
             </>}
