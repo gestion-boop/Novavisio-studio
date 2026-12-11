@@ -45,7 +45,7 @@ for(const e of ['pause','ended','emptied','error'])v.addEventListener(e,()=>{pla
 v.addEventListener('volumechange',sound);
 addEventListener('pagehide',()=>{playing=false;sound()});
 function go(){v.muted=false;if(v.ended)v.currentTime=0;v.play().catch(()=>{})}
-v.addEventListener('click',()=>{v.paused?go():v.pause()});
+v.addEventListener('click',()=>{if(v.paused)go()});
 /* Lecture automatique : par défaut, comme la vidéo Au Bureau ; ?nvAutoplay=0 la désactive. Si le navigateur la bloque, un clic sur la vidéo la lance (aucun bouton Play). */
 if(q.get('nvAutoplay')!=='0')go();
 </script>
