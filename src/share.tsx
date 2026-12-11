@@ -1,3 +1,4 @@
+import {stagingStyles,type StagingStyle} from './staging';
 import {pdfPlaceholder} from './pdfMedia';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -81,6 +82,7 @@ function hydrate(snapshot:StudioProject,loaded:Map<string,string>):StudioProject
     scene.dataUrl=swap(scene.dataUrl)??'';
     // Photo de nuit : sans ce téléchargement, le bouton Nuit affichait « The panorama cannot be loaded » (référence non résolue).
     scene.nightDataUrl=swap(scene.nightDataUrl);
+    if(scene.stagingViews)for(const style of stagingStyles(scene.stagingViews))scene.stagingViews[style]=swap(scene.stagingViews[style])??'';
     scene.audioDataUrl=swap(scene.audioDataUrl);
     scene.video360DataUrl=swap(scene.video360DataUrl);
     scene.hotspots.forEach(h=>{h.imageDataUrl=swap(h.imageDataUrl);h.videoDataUrl=swap(h.videoDataUrl);if(h.pdf)h.pdf.data=swap(h.pdf.data)??'';});
@@ -194,7 +196,7 @@ function Share(){
     // Gallery backgrounds can refer to any panorama or the first panorama of a space.
     for(const item of project.bottomBar){const bg=item.galleryBackground;if(bg?.startsWith('scene:'))ids.add(bg.slice(6));else if(bg?.startsWith('space:')){const space=project.spaces?.find(s=>s.id===bg.slice(6));if(space)ids.add(project.scenes.find(s=>space.sceneIds.includes(s.id))?.id);}}
     const protectedRefs=new Set([...sharedRefs.current,...panoramaOrder(project,scene),...previewRefs.current,...pending.current.keys()]);
-    for(const s of project.scenes)if(ids.has(s.id)){if(isRef(s.dataUrl))protectedRefs.add(s.dataUrl);if(isRef(s.nightDataUrl))protectedRefs.add(s.nightDataUrl);}
+    for(const s of project.scenes)if(ids.has(s.id)){if(isRef(s.dataUrl))protectedRefs.add(s.dataUrl);if(isRef(s.nightDataUrl))protectedRefs.add(s.nightDataUrl);if(s.id===id)for(const ref of Object.values(s.stagingViews??{}))if(isRef(ref))protectedRefs.add(ref);}
     const removed=coldPanoramas(panoramaSizes.current,protectedRefs,Math.max(24*1024*1024,budget.current));
     for(const ref of removed){const url=loaded.current.get(ref);if(!url)continue;
       panoramaBytes.current-=panoramaSizes.current.get(ref)??0;panoramaSizes.current.delete(ref);loaded.current.delete(ref);panoramaLane.current.attempted.delete(ref);mediaLane.current.attempted.delete(ref);
@@ -294,7 +296,7 @@ function Share(){
         validateProject(probe);
         const snap=res.snapshot;
         snapshotRef.current=snap;
-        panoramaRefs.current=new Set(snap.scenes.flatMap(scene=>[scene.dataUrl,scene.nightDataUrl]).filter(isRef));
+        panoramaRefs.current=new Set(snap.scenes.flatMap(scene=>[scene.dataUrl,scene.nightDataUrl,...Object.values(scene.stagingViews??{})]).filter(isRef));
         sharedRefs.current=new Set(mediaSlots(snap).filter(s=>s.kind!=='panorama').map(s=>s.get()).filter(isRef));
         // Show the intro NOW, before downloading the first panorama or its icons.
         // The viewer is preloaded under the intro; no intermediate loading screen.
@@ -351,6 +353,10 @@ function Share(){
     return ()=>window.clearTimeout(timer);
   },[phase]);
 
+  const ensureStaging=useCallback(async(sceneId:string,id:StagingStyle)=>{
+    const ref=snapshotRef.current?.scenes.find(scene=>scene.id===sceneId)?.stagingViews?.[id];
+    return !!ref&&(!isRef(ref)||await fetchRef(ref));
+  },[fetchRef]);
   const project=useMemo(()=>phase.kind==='ok'?hydrate(phase.snapshot,loaded.current):null,[phase,version]);
 
   if(phase.kind==='loading')return <main className="nv-share-firstpaint" role="status" aria-live="polite">
@@ -360,7 +366,7 @@ function Share(){
   if(phase.kind==='expired')return <Message title="Ce lien a expiré" text="La durée d’accès à cette visite est terminée. Demande un nouveau lien à la personne qui te l’a envoyé."/>;
   if(phase.kind==='invalid')return <Message title="Lien invalide" text="Ce lien n’existe pas ou est incomplet. Vérifie l’adresse reçue."/>;
   if(phase.kind==='error')return <Message title="Visite indisponible" text={phase.message+'. Réessaie dans un instant.'}/>;
-  return <Tour project={project??undefined} onNeedScene={ensureScene} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas}/>;
+  return <Tour project={project??undefined} onNeedScene={ensureScene} onNeedStaging={ensureStaging} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas}/>;
 }
 installErrorLog();
 createRoot(document.getElementById('share-root')!).render(<ErrorBoundary label="visite publique"><Share/></ErrorBoundary>);

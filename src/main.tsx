@@ -37,6 +37,8 @@ import {previewDevices,type PreviewDevice} from './devicePreview';
 import {GradePanel} from './GradePanel';
 import {ZoomPanel} from './ZoomPanel';
 import {normalizeGrade} from './photoGrade';
+import {StagingPicker} from './StagingPicker';
+import {STAGING_STYLES,stagingLabels,type StagingStyle} from './staging';
 import {PanoramaPreviewEditor} from './PanoramaPreviewEditor';
 import {overlayClose} from './overlayClose';
 import {FloorPlanEditor,FloorPlanDialog,PlanMiniMap} from './FloorPlan';
@@ -416,6 +418,7 @@ function App(){
     window.location.reload();
   }
   const [activeId,setActiveId]=useState('');
+  const [staging,setStaging]=useState<{sceneId:string;id:StagingStyle}>();
   const [nightSceneId,setNightSceneId]=useState<string|null>(null);
   const [infoLanguage,setInfoLanguage]=useState<StudioLanguage>('fr');
   const visitorPrefs=useVisitorPrefs();
@@ -2737,6 +2740,36 @@ function App(){
     }
     if(nightInput.current)nightInput.current.value='';
   }
+  async function importStaging(sceneId:string,id:StagingStyle,file?:File){
+    if(!file)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>40*1024*1024){
+      setStatus('Ambiance : JPG, PNG ou WebP, 40 Mo maximum');return;
+    }
+    const original=projectRef.current.scenes.find(sc=>sc.id===sceneId)?.dataUrl;
+    try{
+      const image=await createImageBitmap(file);
+      const is360=image.width===2*image.height;
+      image.close();
+      if(!is360){setStatus('Choisis un panorama 360° au format 2:1 (largeur = 2 × hauteur).');return;}
+      const data=await readPanorama(file);
+      setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===sceneId&&sc.dataUrl===original?{...sc,stagingViews:{...sc.stagingViews,[id]:data}}:sc)}));
+      setStatus('Ambiance importée. Vérifie en Aperçu, puis enregistre le projet.');
+    }catch{setStatus('Impossible de lire ce panorama d’ambiance.');}
+  }
+  function stagingControls(scene:Scene,expanded=false){
+    if(scene.kind==='video360')return null;
+    const ids=STAGING_STYLES;
+    return <details className="nv-staging-uploads" open={expanded||undefined}><summary>Ambiances déco · {Object.keys(scene.stagingViews??{}).length}/5</summary>
+      <p className="hint">Ajoute une variante 360° (2:1) prise du même point de vue. Seules les ambiances importées s’affichent aux visiteurs. L’original et les points sont conservés.</p>
+      {ids.map((id,i)=><div className="nv-staging-upload" key={id}>
+        <strong>{stagingLabels()[2+i]}{scene.stagingViews?.[id]?' · ✓':''}</strong>
+        {scene.stagingViews?.[id]&&<button type="button" aria-label={'Retirer '+stagingLabels()[2+i]} onClick={()=>setProject(p=>({...p,scenes:p.scenes.map(sc=>{
+          if(sc.id!==scene.id)return sc;const next={...sc.stagingViews};delete next[id];return {...sc,stagingViews:Object.keys(next).length?next:undefined};
+        })}))}>Retirer</button>}
+        <input aria-label={'Importer '+stagingLabels()[2+i]} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{void importStaging(scene.id,id,e.target.files?.[0]);e.target.value='';}}/>
+      </div>)}
+    </details>;
+  }
   function nightSceneControls(scene:Scene,open=false){
     const source=project.scenes.find(other=>other.id===scene.nightSourceSceneId);
     const configured=!!(scene.nightDataUrl||source);
@@ -4822,7 +4855,7 @@ function App(){
           {devicePreviewData&&previewDevice!=='desktop'?<DevicePreviewFrame device={previewDevice} data={devicePreviewData}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
           {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {active.name}</span></div>}
-          {active?<Panorama flightDraw={editingFlightZones&&flightDraw?.sceneId===active.id&&(!tourActive||tourActive.id===active.id)?flightDraw.kind:undefined} onFlightDraw={finishFlightZone} showZones={editingFlightZones} photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation&&!preview} night={nightActive} nightTexture={nightTexture} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
+          {active?<Panorama flightDraw={editingFlightZones&&flightDraw?.sceneId===active.id&&(!tourActive||tourActive.id===active.id)?flightDraw.kind:undefined} onFlightDraw={finishFlightZone} showZones={editingFlightZones} photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation&&!preview} night={nightActive} nightTexture={nightTexture} stagingTexture={preview&&staging?.sceneId===active.id?active.stagingViews?.[staging.id]:undefined} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
             onWorldFrameChange={(id,corners,center)=>patchScene(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.id===id?
               {...h,frameSphericalCorners:corners,yaw:center?.yaw??h.yaw,pitch:center?.pitch??h.pitch}:h)}))}
             onSceneError={id=>{if(visibleIds.has(id))selectScene(id);setStatus('Impossible de charger ce panorama.');}}
@@ -4923,6 +4956,9 @@ function App(){
             <Menu size={20}/><span>Réglages</span>
           </button>}
           {creationFullscreen&&!desktopPreview&&<small className="nv-build-stamp" title="Date et heure de compilation de cette version">Build {new Date(__NV_BUILD_TIME__).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}</small>}
+          {preview&&active&&active.kind!=='video360'&&<StagingPicker key={active.id} views={active.stagingViews} current={staging?.sceneId===active.id?staging.id:undefined} belowNight={!!nightTexture} night={nightActive} lang={visitorLang} choose={async(id)=>{
+            setNightSceneId(null);setStaging(id?{sceneId:active.id,id}:undefined);return true;
+          }}/>}
           {nightTexture&&<div className="nv-daynight-switch" role="group" aria-label="Mode jour et nuit">
             <button type="button" className={!nightActive?'is-active':''} aria-pressed={!nightActive} onClick={()=>setNightSceneId(null)}>☀ <span>Jour</span></button>
             <button type="button" className={nightActive?'is-active':''} aria-pressed={nightActive} onClick={()=>setNightSceneId(activeId)}>☾ <span>Nuit</span></button>
@@ -5324,6 +5360,7 @@ function App(){
                   <SceneRoomNameOptions scene={active} onChange={v=>patchScene(sc=>({...sc,...v}))}/>
                   <TranslationInputs label="Nom traduit" values={active.nameTranslations} onChange={t=>patchScene(sc=>({...sc,nameTranslations:t}))}/>
                   {nightSceneControls(active)}
+                  {stagingControls(active)}
                   <button type="button" className="nv-quick-primary" onClick={saveArrivalView}>
                     <Eye size={15}/> Définir cette vue comme arrivée
                   </button>
@@ -5515,7 +5552,7 @@ function App(){
       <aside id="nv-panorama-inspector" className={'right panel'+(panel==='panoramas'?' nv-pano-module':'')+(panel==='tool'?' nv-unified-tool':'')+(panel==='bar'?' nv-visitor-bar-module':'')+(panel==='settings'?' nv-settings-module':'')+(panel==='agencies'?' nv-agency-inspector-panel':'')+(webPointInspector&&panel==='points'&&selected?' nv-pilot-point':'')}>
         <div className="nv-inspector-resize" onPointerDown={startInspectorResize} onDoubleClick={()=>setInspectorWidth(inspectorVw<58?66:40)} role="separator" aria-orientation="vertical" aria-label="Glisser pour élargir ou réduire la colonne (double-clic : agrandir / normal)" title="Glisser pour élargir · double-clic : agrandir / normal"><i/></div>
         <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Réduire en colonne latérale':'Ouvrir l’interface complète'}>{wideSheet?'Colonne latérale':'Interface complète'}</button><button type="button" onClick={()=>{setRightHidden(true);setMode(null);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
-        {panel==='panoramas'?<nav className="nv-right-tabs" aria-label="Rubriques des panoramas">{[['gallery','Galerie'],['import','Importer'],['name','Informations'],['arrival','Vue d’arrivée'],['zoom','Zoom'],['grade','Retouches'],['daynight','Jour / Nuit'],['sun','Effets soleil'],['ambience','Effets d’ambiance'],['video360','Vidéo 360°'],['spaces','Espaces']].map(([key,label])=><button type="button" key={key} className={panoSection===key?'is-active':''} onClick={()=>{setPanoSection(key);setPanoNightPreview(false);}}>{label}</button>)}</nav>:panel==='icons'?<nav className="nv-right-tabs" aria-label="Rubriques des icônes">
+        {panel==='panoramas'?<nav className="nv-right-tabs" aria-label="Rubriques des panoramas">{[['gallery','Galerie'],['import','Importer'],['name','Informations'],['arrival','Vue d’arrivée'],['zoom','Zoom'],['grade','Retouches'],['daynight','Jour / Nuit'],['staging','Ambiance'],['sun','Effets soleil'],['ambience','Effets d’ambiance'],['video360','Vidéo 360°'],['spaces','Espaces']].map(([key,label])=><button type="button" key={key} className={panoSection===key?'is-active':''} onClick={()=>{setPanoSection(key);setPanoNightPreview(false);}}>{label}</button>)}</nav>:panel==='icons'?<nav className="nv-right-tabs" aria-label="Rubriques des icônes">
           <button type="button" className={iconSection==='general'?'is-active':''} onClick={()=>{setIconSection('general');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><LayoutGrid size={17} style={{flexShrink:0}}/>Bibliothèque générale</span></button>
           <button type="button" className={iconSection==='glossy'?'is-active':''} onClick={()=>{setIconSection('glossy');setLibraryFor(null);setSelectedId('');setSelectedBarId('');}}>Thèmes Glossy</button>
           <button type="button" className={iconSection==='packs'?'is-active':''} onClick={()=>{setIconSection('packs');setLibraryFor(null);}}><span style={{display:'flex',alignItems:'center',gap:8,textAlign:'left'}}><Star size={17} style={{flexShrink:0}}/>Mes icônes</span></button>
@@ -6068,6 +6105,7 @@ function App(){
                       setStatus('Retouche appliquée à '+ids.size+' panorama'+(ids.size>1?'s':'')+'.');}}/>},
                   ...(active&&(active.kind==='video360'||!!localVideoFor(active.id))?[{key:'video360',title:'Vidéo 360°',hint:active.video360Muted===true?'Son coupé · musique en avant':'Son, lecture, boucle',icon:<Play size={26}/>,tone:'#e4608f',content:video360Settings(active)}]:[]),
                   {key:'daynight',title:'Jour / nuit',hint:active.nightDataUrl||active.nightSourceSceneId?'✓ Configuré':'Non configuré',icon:<Moon size={26}/>,tone:'#7f8cff',content:nightSceneControls(active,true)},
+                  {key:'staging',title:'Ambiance',hint:Object.keys(active.stagingViews??{}).length+' sur 5',icon:<Sparkles size={26}/>,tone:'#ffc56d',content:stagingControls(active,true)},
                   {key:'sun',title:'Effets lumineux',hint:active.sunFlare?'✓ Activé':'Désactivé',icon:<SunGlyph size={26}/>,tone:'#ffc53d',content:<SunFlareEditor key={active.id} sceneId={active.id} onPlace={panel==='panoramas'?()=>{const v=panoViewRef.current;if(!v||v.id!==active.id){setStatus('Attends le chargement de l’aperçu 360°');return undefined;}return {yaw:Math.round(Math.atan2(Math.sin(v.yaw),Math.cos(v.yaw))*180/Math.PI),pitch:Math.max(-80,Math.min(80,Math.round(v.pitch*180/Math.PI)))};}:undefined} value={active.sunFlare} defaultValue={project.sunFlareDefault} onChange={next=>setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===active.id?{...sc,sunFlare:next}:sc)}))} onSaveDefault={()=>{if(!active.sunFlare){setStatus('Active d’abord le reflet sur ce panorama');return;}setProject(p=>({...p,sunFlareDefault:active.sunFlare}));setStatus('Réglage de soleil enregistré par défaut');}} onApplyAll={()=>{if(!active.sunFlare){setStatus('Active d’abord le reflet sur ce panorama');return;}const f=active.sunFlare;setProject(p=>({...p,sunFlareDefault:f,scenes:p.scenes.map(sc=>({...sc,sunFlare:f}))}));setStatus('Réglage de soleil appliqué à tous les panoramas');}}/>},
                   {key:'ambience',title:'Effets d’ambiance',hint:[active.ambientButterflies?'Papillons':null,active.ambientBirds?'Oiseaux':null].filter(Boolean).join(' · ')||'Désactivés',icon:<Sparkles size={26}/>,tone:'#ffc56d',content:<div className="properties">
                     {(['butterflies','birds'] as const).map(kind=>{

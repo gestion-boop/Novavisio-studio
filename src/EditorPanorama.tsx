@@ -81,7 +81,7 @@ export type PanoramaProps = {
   sphereImage:(sceneId:string)=>string|undefined;
   /** Option « Libellé sous les sphères » : nom du panorama de destination par id ; absent = pas de libellé. */
   sphereNames?:Record<string,string>;
-  scene: Scene; icons: CustomIcon[]; mode: EditMode; preview: boolean; autoNavigation:boolean; night:boolean; nightTexture?:string;
+  scene: Scene; icons: CustomIcon[]; mode: EditMode; preview: boolean; autoNavigation:boolean; night:boolean; nightTexture?:string; stagingTexture?:string;
   onCreate: (yaw:number,pitch:number)=>void;
   onPick: (id:string)=>void;
   onRemoveNavigation:(id:string)=>void;
@@ -219,7 +219,7 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
   </div>;
 }
 
-export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
+export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,stagingTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
   const box = useRef<HTMLDivElement>(null);
   const flightCallback=useRef(onFlightDraw);flightCallback.current=onFlightDraw;
   const viewerRef = useRef<Viewer|null>(null);
@@ -248,7 +248,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
   },[]);
   useEffect(()=>{
     if (!box.current) return;
-    const initialTexture=night&&nightTexture?nightTexture:scene.dataUrl;
+    const initialTexture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     const viewer = new Viewer({
       container:box.current, panorama:initialTexture,
       // Le bouton plein écran natif n'agrandit que le lecteur 360° et cache les éléments personnalisés.
@@ -345,7 +345,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     const arrivalFor=arrival?.sceneId===scene.id?arrival:null;
     const position=returning?viewer.getPosition():{yaw:arrivalFor?.yaw??scene.arrivalYaw??0,pitch:arrivalFor?.pitch??scene.arrivalPitch??0};
     const zoom=returning?viewer.getZoomLevel():arrivalFor?.zoom??panoramaArrivalZoom(scene);
-    const texture=returning?currentTextureRef.current:night&&nightTexture?nightTexture:scene.dataUrl;
+    const texture=returning?currentTextureRef.current:night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?actions.current.sphereImage(h.target):undefined));
     const {transitionMs,transitionStyle}=getSceneTransition(scene);
     void controller.change({texture,position,zoom},transitionMs,()=>{
@@ -374,7 +374,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     // Jour/Nuit : on change seulement la texture, sans toucher à la caméra ni aux points.
     const viewer=viewerRef.current;
     if(!viewer||loadedSceneRef.current!==scene.id)return;
-    const texture=night&&nightTexture?nightTexture:scene.dataUrl;
+    const texture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     if(currentTextureRef.current===texture)return;
     let disposed=false;
     const here=viewer.getPosition(),hereZoom=viewer.getZoomLevel();
@@ -385,11 +385,11 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
       if(scene.nightYaw!==undefined&&scene.nightPitch!==undefined){position={yaw:scene.nightYaw,pitch:scene.nightPitch};if(scene.nightZoom!==undefined)zoom=scene.nightZoom;}
     }else if(dayViewRef.current){position={yaw:dayViewRef.current.yaw,pitch:dayViewRef.current.pitch};zoom=dayViewRef.current.zoom;dayViewRef.current=null;}
     void viewer.setPanorama(texture,{
-      showLoader:false,transition:{effect:'fade',rotation:false,speed:750},position,zoom
+      showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom
     }).then(success=>{if(success&&!disposed)currentTextureRef.current=texture;})
       .catch(()=>{/* Garde la photo précédente si la variante ne charge pas. */});
     return ()=>{disposed=true;};
-  },[scene.id,night,nightTexture,scene.dataUrl]);
+  },[scene.id,night,nightTexture,stagingTexture,scene.dataUrl]);
   useEffect(()=>{
     const refresh=()=>{
       const element=box.current;

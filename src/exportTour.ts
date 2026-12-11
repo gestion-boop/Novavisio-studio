@@ -51,6 +51,7 @@ function publicProject(zip:JSZip,source:StudioProject):StudioProject {
     bottomBar:source.bottomBar?.map((b,bi)=>b.photos?.length?{...b,photos:b.photos.map((m,mi)=>m.data?{...m,data:m.kind==='pdf'?addPdf(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')):m.kind==='photo'?addImage(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')+'-'+m.id):addSoundOrVideo(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')+'-'+m.id)}:m)}:b),
     scenes:source.scenes.map((scene,i)=>({
       ...scene,
+      stagingViews:scene.stagingViews?Object.fromEntries(Object.entries(scene.stagingViews).map(([id,url])=>[id,addImage(zip,url,'media/panoramas/ambiance-'+(i+1)+'-'+id)])):undefined,
       dataUrl:addImage(zip,scene.dataUrl,'media/panoramas/pano-'+String(i+1).padStart(3,'0')+'-'+scene.id),
       nightDataUrl:(scene.nightDataUrl??source.scenes.find(other=>other.id===scene.nightSourceSceneId)?.dataUrl)
         ?addImage(zip,(scene.nightDataUrl??source.scenes.find(other=>other.id===scene.nightSourceSceneId)?.dataUrl)!, 'media/panoramas/nuit-'+String(i+1).padStart(3,'0')+'-'+scene.id):undefined,

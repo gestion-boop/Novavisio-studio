@@ -72,6 +72,7 @@ export function mediaSlots(p:StudioProject):Slot[]{
   (p.mediaLibrary??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':m.kind);});
   p.bottomBar?.forEach(b=>(b.photos??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':m.kind);}));
   p.scenes.forEach(s=>{
+    if(s.stagingViews)for(const key of Object.keys(s.stagingViews))add(s.stagingViews,key as keyof typeof s.stagingViews,'panorama');
     add(s,'dataUrl','panorama');add(s,'nightDataUrl','panorama');add(s,'audioDataUrl','audio');add(s,'video360DataUrl','video');
     s.hotspots.forEach(h=>{add(h,'imageDataUrl','frame');add(h,'videoDataUrl','video');if(h.type==='image'&&h.pdf)add(h.pdf,'data','pdf');if(h.galleryBackgroundImage)add(h,'galleryBackgroundImage','frame');});
   });
