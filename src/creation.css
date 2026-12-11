@@ -190,7 +190,7 @@
 .nv-studio-pro.nv-wide .right.panel .nv-inspector-top .nv-panorama-settings-title{position:absolute;left:50%;top:50%;translate:-50% -50%;pointer-events:none;opacity:0}
 .nv-studio-pro.nv-wide .right.panel .nv-inspector-top .nv-inspector-back{position:absolute;left:18px;top:50%;translate:0 -50%;width:auto;padding:0 14px 0 8px;gap:4px;display:inline-flex;align-items:center}
 .nv-studio-pro.nv-wide .right.panel .nv-inspector-top .nv-wide-toggle{position:absolute!important;right:18px;top:50%;translate:0 -50%;margin:0!important;width:auto!important;white-space:nowrap}
-.nv-studio-pro.nv-wide .right.panel .nv-inspector-top>button[aria-label="Fermer les réglages"]{width:46px;height:46px;border-radius:50%;background:var(--nv-button-bg,#311820);border:var(--nv-button-border-width,2px) solid var(--nv-button-outline,#d3c1b6);color:var(--nv-icon-color,#fff)}
+.nv-studio-pro.nv-wide .right.panel .nv-inspector-top>button[aria-label="Fermer les réglages"]{width:46px;height:46px;border-radius:50%}
 .nv-studio-pro.nv-wide .right.panel .nv-right-tabs{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:6px;margin:0;padding:16px 12px;border:0;border-right:1px solid #26475a;border-radius:0;background:#0c1a22}
 .nv-studio-pro.nv-wide .right.panel .nv-right-tabs button{justify-content:flex-start;min-height:48px;padding:0 16px;font-size:15px;border-radius:12px}
 .nv-studio-pro.nv-wide .right.panel .nv-right-tabs button small{margin-left:auto}
