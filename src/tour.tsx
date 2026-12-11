@@ -32,7 +32,7 @@ import {syncMarkers,resetMarkers} from './markerSync';
 import {attachSphereLayer} from './sphereLayer';
 import {setSphereNames,sphereLabelHtml,sphereNamesFor,createSphereNamesMemo} from './sphereLabel';
 import {startPosterBounce} from './posterBounce';
-import {PanoramaGallery,hasAuBureauGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
+import {PanoramaGallery,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
@@ -593,7 +593,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
       const raw=project.bottomBar?.find(b=>b.id===galleryId&&b.type==='gallery');
       if(!raw)return null;
       const item=resolveVrGalleryItem({...project,bottomBar:[raw,...(project.bottomBar??[]).filter(b=>b.id!==raw.id)]});
-      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
+      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
         entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)}))}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setGalleryId(null);}} onClose={()=>setGalleryId(null)}/>;
     })()}
@@ -601,7 +601,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes,onSceneSettled,i
       const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
       if(!point)return null;
       const item=pointGalleryItem(point);
-      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
+      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
         entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)}))}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setPointGalleryId(null);}} onClose={()=>setPointGalleryId(null)}/>;
     })()}

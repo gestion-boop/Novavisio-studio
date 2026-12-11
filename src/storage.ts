@@ -92,6 +92,7 @@ export type Hotspot = LinkPlaybackOptions & {
    * raccourcis vers ces panoramas, au lieu du texte. Mêmes réglages que le bouton Panoramas de la barre du bas.
    */
   gallery?:GalleryItem[];gallerySpaceIds?:string[];galleryTitle?:string;galleryBackground?:string;galleryBackgroundImage?:string;
+  galleryFrameSkin?:'narbo-info'|'default';
   galleryCardTheme?:{normal:string;hover:string;pressed:string;ink?:string};
 };
 /** Lien vers une photo ou une vidéo hébergée hors Supabase (Google Drive, kDrive…). */
@@ -167,6 +168,7 @@ export type BottomBarItem = LinkPlaybackOptions & {
   /** Photo importée par l'utilisateur comme fond du panneau (image compressée) : prioritaire sur galleryBackground. */
   galleryBackgroundImage?: string;
   /** Couleurs des cartes du panneau d'espaces : normal, survol, pressé (+ texte facultatif). */
+  galleryFrameSkin?:'narbo-info'|'default';
   galleryCardTheme?: {normal:string;hover:string;pressed:string;ink?:string};
   gallerySpaceIds?:string[];linkMode?:'embed'|'tab';fontFamily?:string;
   target: string;

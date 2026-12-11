@@ -123,7 +123,7 @@ import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
 import {SharePanel} from './SharePanel';
 import {PrivatePanel} from './PrivatePanel';
 import {ProjectUsers} from './ProjectUsers';
-import {PanoramaGallery,hasAuBureauGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
+import {PanoramaGallery,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,preserveNarboGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
 import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
@@ -3050,7 +3050,7 @@ function App(){
   }
   function patchBar(update:Partial<BottomBarItem>){
     setProject(p=>{
-      const bottomBar=p.bottomBar.map(b=>b.id===selectedBarId?{...b,...update}:b);
+      const bottomBar=p.bottomBar.map(b=>b.id===selectedBarId?{...b,...preserveNarboGallerySkin(p.name,b,update)}:b);
       // Locked proportions: the bar height always follows the biggest button.
       return 'iconSize' in update?{...p,bottomBar,barStyle:{...p.barStyle,height:barHeightFor(bottomBar)}}:{...p,bottomBar};
     });
@@ -3748,7 +3748,7 @@ function App(){
     dismissDeletedPoint(h.id);setStatus('Point supprimé');
   }
   function patchPoint(update:Partial<Hotspot>){
-    patchScene(s=>({...s,hotspots:s.hotspots.map(h=>{if(h.id!==selectedId)return h;const next=update.title!==undefined?keepReturnFlag(h,update.title):h;return {...next,...update};})}));
+    patchScene(s=>({...s,hotspots:s.hotspots.map(h=>{if(h.id!==selectedId)return h;const next=update.title!==undefined?keepReturnFlag(h,update.title):h;const adjusted=hasPointGallery(h)?preserveNarboGallerySkin(projectRef.current.name,pointGalleryItem(h),update as Partial<BottomBarItem>):update;return {...next,...update,...('galleryFrameSkin' in adjusted?{galleryFrameSkin:adjusted.galleryFrameSkin}:{})};})}));
   }
   /** Donne le même nom à tous les points du même type (flèches de navigation) dans tout le projet. */
   function applyPointNameToAll(title:string,type:Hotspot['type']){
@@ -5259,6 +5259,7 @@ function App(){
                     <label className="nv-context-rename"><span><Edit3 size={15}/> Nom du bouton</span>
                       <input value={selectedBar.title} onChange={e=>patchBar(selectedBar.type==='gallery'&&selectedBar.galleryTitle?{title:e.target.value,galleryTitle:undefined}:{title:e.target.value})}/>
                     </label>
+                    {selectedBar.type==='gallery'&&<label>Titre affiché du panneau<input value={selectedBar.galleryTitle??''} placeholder={selectedBar.title||'Espaces et panoramas'} onChange={e=>patchBar({galleryTitle:e.target.value})}/></label>}
                     {selectedBar.type==='navigation'&&<label>Panorama de destination
                       <select value={selectedBar.target} onChange={e=>patchBar({target:e.target.value})}>
                         <option value="">Sélectionner…</option>
@@ -5461,7 +5462,7 @@ function App(){
             const raw=project.bottomBar.find(b=>b.id===galleryOpen&&b.type==='gallery');
             if(!raw)return null;
             const item=resolveVrGalleryItem({...project,bottomBar:[raw,...project.bottomBar.filter(b=>b.id!==raw.id)]});
-            return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} lang={visitorLang} title={localizedGalleryTitle(item,visitorLang)} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
+            return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} lang={visitorLang} title={localizedGalleryTitle(item,visitorLang)} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
               entries={localizedGalleryEntries(item,visibleScenes.filter(sc=>!sc.excluded),project.spaces,visitorLang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
               onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setGalleryOpen(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setGalleryOpen(null)}/>;
           })()}
@@ -5469,7 +5470,7 @@ function App(){
             const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
             if(!point)return null;
             const item=pointGalleryItem(point);
-            return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} lang={visitorLang} title={localizedGalleryTitle(item,visitorLang)} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
+            return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} lang={visitorLang} title={localizedGalleryTitle(item,visitorLang)} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
               entries={localizedGalleryEntries(item,visibleScenes.filter(sc=>!sc.excluded),project.spaces,visitorLang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
               onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setPointGalleryId(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setPointGalleryId(null)}/>;
           })()}
@@ -5938,10 +5939,10 @@ function App(){
                     <small className="hint-inline">Choisis des panoramas : au clic, ce point ouvre une galerie qui mène directement à chacun d’eux (à la place du texte). Les panoramas choisis restent dans la visite.</small>
                     <BarGalleryEditor renderPreview={id=>{const scene=project.scenes.find(sc=>sc.id===id);return scene?<FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[id]}/>:null;}}
                       item={pointGalleryItem(selected)} scenes={project.scenes} spaces={project.spaces??[]} thumbs={sceneThumbs} tab={barGalleryTab} onTabChange={setBarGalleryTab}
-                      onChange={patch=>{const keys=['gallery','gallerySpaceIds','galleryTitle','galleryBackground','galleryBackgroundImage','galleryCardTheme'] as const;
+                      onChange={patch=>{const keys=['gallery','gallerySpaceIds','galleryTitle','galleryBackground','galleryBackgroundImage','galleryCardTheme','galleryFrameSkin'] as const;
                         const next:Record<string,unknown>={};for(const key of keys)if(key in patch)next[key]=(patch as Record<string,unknown>)[key];patchPoint(next as Partial<Hotspot>);}}
                       onPreview={()=>{setPreview(true);setMode(null);setSelectedId('');setIntroVisible(false);setPointGalleryId(selected.id);}}/>
-                    {hasPointGallery(selected)&&<button type="button" className="style-reset" onClick={()=>patchPoint({gallery:undefined,gallerySpaceIds:undefined,galleryTitle:undefined,galleryBackground:undefined,galleryBackgroundImage:undefined,galleryCardTheme:undefined})}>Retirer la galerie de ce point</button>}
+                    {hasPointGallery(selected)&&<button type="button" className="style-reset" onClick={()=>patchPoint({gallery:undefined,gallerySpaceIds:undefined,galleryTitle:undefined,galleryBackground:undefined,galleryBackgroundImage:undefined,galleryCardTheme:undefined,galleryFrameSkin:undefined})}>Retirer la galerie de ce point</button>}
                   </InspectorSection>
                 </>
               )}

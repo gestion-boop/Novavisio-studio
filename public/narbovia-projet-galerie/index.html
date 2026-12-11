@@ -50,6 +50,14 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:6px 16px 40p
 .nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .nv-langbar svg{width:100%;height:100%;display:block}
 /* /nv-lang-css */
+/* Shared editorial palette with Narbo Via’s Point Info; no gallery behavior changes. */
+:root{--ink:#221c18;--muted:#655952;--bg:#f9f4eb;--acc:#8a3928}
+body{background:radial-gradient(ellipse at 82% 0%,#efe1d0 0%,transparent 48%),linear-gradient(155deg,#fffaf0,#f5eddf);min-height:100vh}
+.nv-langbar{background:#fffaf0;border-bottom:1px solid #e4d7c3}
+.nv-langbar button{background:#f0e2d0}
+.nv-langbar button:hover{background:#e8d1bd}
+.nv-langbar button[aria-pressed="true"],.nv-langbar button:focus-visible{border-color:#8a3928;outline-color:#8a3928}
+.sub{color:#8a3928}
 </style>
 </head>
 <body>

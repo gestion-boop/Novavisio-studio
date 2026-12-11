@@ -31,9 +31,20 @@ export function hasAuBureauGallerySkin(projectName:string,item:BottomBarItem):bo
   return projectName.trim().toLocaleLowerCase('fr')==='au bureau narbonne' &&
     (item.galleryTitle||item.title).trim().toLocaleLowerCase('fr')==='espaces';
 }
+/** Editorial frame for the Narbo Via “Appeler” gallery only. */
+export function hasNarboInfoGallerySkin(projectName:string,item:BottomBarItem):boolean{
+  if(item.galleryFrameSkin)return item.galleryFrameSkin==='narbo-info';
+  const project=projectName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const title=(item.galleryTitle||item.title).trim().toLowerCase();
+  return /(?:^|[^a-z])narbo[\s._-]*via(?:$|[^a-z])/.test(project)&&title==='appeler';
+}
+export function preserveNarboGallerySkin(projectName:string,item:BottomBarItem,update:Partial<BottomBarItem>):Partial<BottomBarItem>{
+  if('galleryFrameSkin' in update||!('title' in update||'galleryTitle' in update)||item.type!=='gallery'||!hasNarboInfoGallerySkin(projectName,item))return update;
+  return {...update,galleryFrameSkin:'narbo-info'};
+}
 export function localizedGalleryTitle(item:BottomBarItem,lang:string):string{
-  const title=item.galleryTitle||item.title;
-  return visitLabel(title,title===item.title?item.titleTranslations:undefined,lang)||ui('panoramas',lang);
+  const override=item.galleryTitle?.trim();
+  return override||visitLabel(item.title,item.titleTranslations,lang)||ui('panoramas',lang);
 }
 export function localizedGalleryEntries(item:BottomBarItem,scenes:Scene[],spaces:StudioProject['spaces'],lang:string){
   const sceneById=new Map(scenes.map(scene=>[scene.id,scene]));
@@ -58,7 +69,7 @@ export function galleryBackgroundSrc(item:BottomBarItem,scenes:Scene[],spaces:St
 }
 export type GalleryCard={sceneId:string;label:string;thumb?:string;spaceId?:string};
 /** Galerie de raccourcis vers les panoramas : un clic sur une vignette emmène directement au panorama. */
-export function PanoramaGallery({title,lang='fr',warmSkin=false,entries,currentId,background,cardTheme,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{cardTheme?:BottomBarItem['galleryCardTheme'];title:string;lang?:string;warmSkin?:boolean;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
+export function PanoramaGallery({title,lang='fr',warmSkin=false,narboInfoSkin=false,entries,currentId,background,cardTheme,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{cardTheme?:BottomBarItem['galleryCardTheme'];title:string;lang?:string;warmSkin?:boolean;narboInfoSkin?:boolean;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
   const [views,setViews]=useState<Record<string,string>>({});
   const completed=useRef(new Map<string,string>());
   const viewRef=useRef(viewSource),entriesRef=useRef(entries);viewRef.current=viewSource;entriesRef.current=entries;
@@ -106,7 +117,7 @@ export function PanoramaGallery({title,lang='fr',warmSkin=false,entries,currentI
     return ()=>document.removeEventListener('keydown',onKey);
   },[onClose,look]);
   return <div className="nv-gallery-overlay" {...overlayClose(onClose)} role="presentation">
-    <section className={'nv-gallery'+(background?' has-bg':'')+(warmSkin&&!background?' nv-gallery-warm':'')} role="dialog" aria-label={title} onClick={e=>e.stopPropagation()}
+    <section className={'nv-gallery'+(background?' has-bg':'')+(warmSkin&&!background?' nv-gallery-warm':'')+(narboInfoSkin&&!background?' nv-gallery-narbo-info':'')} role="dialog" aria-label={title} onClick={e=>e.stopPropagation()}
       style={{...galleryThemeVars(cardTheme),...(background?{backgroundImage:'linear-gradient(rgba(4,14,20,.58),rgba(4,14,20,.84)),url("'+background.replace(/"/g,'%22')+'")',backgroundSize:'cover',backgroundPosition:'center'}:{})} as CSSProperties}>
       <header><h2>{title}</h2>{warmSkin&&!background&&<p className="nv-gallery-subtitle">{ui('gallerySubtitle',lang)}</p>}<button type="button" className="nv-gallery-close" onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();onClose();}} aria-label={ui('close',lang)}><X size={20}/></button></header>
       {entries.length?<div className="nv-gallery-grid" ref={grid}>{entries.map(e=><div className="nv-gallery-cell" data-preview-scene={onVisibleScenes?e.sceneId:undefined} key={e.spaceId??e.sceneId}>
@@ -133,5 +144,5 @@ export const hasPointGallery=(h:Pick<Hotspot,'type'|'gallery'|'gallerySpaceIds'>
 export function pointGalleryItem(h:Hotspot):BottomBarItem{
   return {id:h.id,title:h.title,titleTranslations:h.titleTranslations as BottomBarItem['titleTranslations'],type:'gallery',target:'',text:'',url:'',
     gallery:h.gallery,gallerySpaceIds:h.gallerySpaceIds,galleryTitle:h.galleryTitle,galleryBackground:h.galleryBackground,
-    galleryBackgroundImage:h.galleryBackgroundImage,galleryCardTheme:h.galleryCardTheme};
+    galleryBackgroundImage:h.galleryBackgroundImage,galleryCardTheme:h.galleryCardTheme,galleryFrameSkin:h.galleryFrameSkin};
 }

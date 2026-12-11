@@ -48,7 +48,8 @@ export function BarGalleryEditor({item,scenes,spaces,thumbs,tab,onTabChange,onCh
   };
   const thumb=(id:string)=><button type="button" aria-label={"Aperçu de "+(scenes.find(sc=>sc.id===id)?.name??id)} onClick={()=>setSelectedId(id)} className="gallery-thumb">{thumbs[id]&&<img src={thumbs[id]} alt="" draggable={false}/>}</button>;
   const content=<div className="gallery-editor">
-    <label>Titre du panneau<input value={item.galleryTitle??''} placeholder={item.title||'Espaces et panoramas'} onChange={event=>onChange({galleryTitle:event.target.value})}/></label>
+    <label>Titre affiché du panneau<input value={item.galleryTitle??''} placeholder={item.title||'Espaces et panoramas'} onChange={event=>onChange({galleryTitle:event.target.value})}/></label>
+    <label>Fond du panneau<select value={item.galleryFrameSkin??''} onChange={event=>onChange({galleryFrameSkin:(event.target.value||undefined) as BottomBarItem['galleryFrameSkin']})}><option value="">Automatique</option><option value="narbo-info">Point Info · Narbo Via</option><option value="default">Fond habituel</option></select></label>
     <div className="nv-gc-box">
       <div className="section-title">COULEURS DES CARTES (normal · survol · pressé)</div>
       <div className="nv-gc-presets">{CARD_THEMES.map(t=><button type="button" key={t.name} className="nv-gc-preset" onClick={()=>onChange({galleryCardTheme:{normal:t.normal,hover:t.hover,pressed:t.pressed}})}><i style={{background:t.normal}}/><i style={{background:t.hover}}/><i style={{background:t.pressed}}/>{t.name}</button>)}</div>
