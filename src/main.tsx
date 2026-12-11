@@ -1,3 +1,4 @@
+import './webDesktopTools.css';
 import {sphereDiameter} from './sphereMotion';
 import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
@@ -181,6 +182,7 @@ function mediaAspect(h:Hotspot):Promise<number|null>{
   });
 }
 const sphereNamesMemo=createSphereNamesMemo();
+const webPointInspector=true;
 function App(){
   const studioRef=useRef<HTMLDivElement>(null);
   const topMenusRef=useRef<HTMLDivElement>(null);
@@ -666,6 +668,15 @@ function App(){
   const [fullscreenCommandDrawerOpen,setFullscreenCommandDrawerOpen]=useState(false);
   const [quickLinkMode,setQuickLinkMode]=useState(true);
   const [toolsMenuOpen,setToolsMenuOpen]=useState(false);
+  const desktopToolsDialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const dialog=desktopToolsDialog.current;
+    if(!dialog)return;
+    const show=toolsMenuOpen&&!creationFullscreen;
+    if(show&&!dialog.open)dialog.showModal();
+    else if(!show&&dialog.open)dialog.close();
+  },[toolsMenuOpen,creationFullscreen]);
+
   // « Retour » : quand une fenêtre s'ouvre depuis le rideau d'outils ou le menu Partager, la croix ramène à ce rideau / menu.
   const returnTo=useRef<'tools'|'share'|null>(null);
   function backFrom(){const r=returnTo.current;returnTo.current=null;if(r==='tools')setToolsMenuOpen(true);else if(r==='share')setShareMenuOpen(true);}
@@ -1534,14 +1545,26 @@ function App(){
                 );
               })}
             </div>;
-    return (
-        <div id={fs?'nv-fs-tools-options':'nv-header-tools-options'} className={'nv-tools-curtain nv-tools-organized'+(toolsMenuOpen?' is-open':'')+(fs?' nv-in-fullscreen':'')} role="dialog" aria-label="Tous les outils" aria-hidden={!toolsMenuOpen}>
-          <div className="nv-tools-curtain-inner">
-            <div className="nv-tools-heading"><div><strong>Outils NovaStudio</strong><small>Configure et personnalise ta visite immersive</small></div><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-tools-view-toggle" aria-pressed={customToolsOrder} onClick={()=>setCustomToolsOrder(v=>!v)}><LayoutGrid size={16}/>{customToolsOrder?'Par famille':'Mon ordre'}</button></div>
-            {customToolsOrder?<><div className="nv-tiles-title"><small>{canDragTools?'Glisse les tuiles pour personnaliser ton ordre (ou Alt + Flèches)':'Ton ordre personnalisé'}</small></div>{renderTiles(toolOrder)}</>:<div className="nv-tools-families">{groups.map(group=><section key={group.title} className="nv-tools-family"><h3>{group.title}</h3>{renderTiles(group.keys)}</section>)}</div>}
-            {!fs&&<>
-            <div className="nv-tiles-title nv-tiles-title-second">Fichier et équipe</div>
-            <div className="nv-tiles">
+    if(!fs)return <dialog ref={desktopToolsDialog} id="nv-header-tools-options" className="nv-pilot-tools nv-web-tools" aria-labelledby="nv-web-tools-title"
+      onCancel={event=>{event.preventDefault();if(!dragTool)setToolsMenuOpen(false);}}>
+      <div className="nv-tools-curtain-inner">
+        <header className="nv-pilot-tools-header">
+          <div className="nv-pilot-tools-brand"><div>
+            <button type="button" className="nv-pilot-tools-back" onClick={()=>setToolsMenuOpen(false)}><ChevronLeft size={17}/> Retour à l’atelier</button>
+            <small><LayoutGrid size={16}/> Espace outils</small><h2 id="nv-web-tools-title">Outils NovaStudio</h2><p>{project.name} · Atelier 360°</p>
+          </div></div>
+          <div className="nv-pilot-tools-actions">
+            <button type="button" aria-pressed={customToolsOrder} onClick={()=>setCustomToolsOrder(v=>!v)}><LayoutGrid size={16}/>{customToolsOrder?'Par famille':'Mon ordre'}</button>
+            <button type="button" className="nv-pilot-see" onClick={()=>{setToolsMenuOpen(false);setMode(null);setSelectedId('');setPreview(true);setIntroVisible(false);}} disabled={!active}><Eye size={16}/> Voir le panorama</button>
+            <button type="button" onClick={()=>setToolsMenuOpen(false)}><Minimize2 size={16}/> Réduire</button>
+            <button type="button" aria-label="Fermer les outils" onClick={()=>setToolsMenuOpen(false)}><X size={18}/></button>
+          </div>
+        </header>
+        {customToolsOrder&&<div className="nv-tools-order"><div className="nv-tiles-title"><small>Glisse les outils pour les réorganiser (ou Alt + Flèches)</small></div>{renderTiles(toolOrder)}</div>}
+        <div className="nv-tools-families">
+          {!customToolsOrder&&groups.map(group=><section key={group.title} className="nv-tools-family"><h3>{group.title}</h3>{renderTiles(group.keys)}</section>)}
+          <section className="nv-tools-family"><h3>Fichier et équipe</h3><div className="nv-tiles">
+
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className={'nv-app-tile nv-tile-save'+(project!==savedRef.current?' is-dirty':'')}
                 disabled={!ready||savingManually||!!lock} onClick={()=>{setToolsMenuOpen(false);void manualSave();}} title="Enregistrer (⌘S / Ctrl+S)"
                 style={{'--tile-tone':'#e8873a'} as CSSProperties}>
@@ -1564,8 +1587,17 @@ function App(){
                 title="Travailler à deux sur le même projet : voir la souris de l’autre et se passer la main">
                 <span className="nv-app-tile-icon"><Users size={22}/></span><span className="nv-app-tile-label">Écran partagé</span></button></div>
               <div className="nv-tile-wrap nv-tile-hand"><WriteHand onStatus={setStatus}/></div>
-            </div>
-            </>}
+          </div></section>
+        </div>
+        <footer className="nv-pilot-tools-footer"><span>Atelier 360°</span><span><kbd>Échap</kbd> Revenir à l’atelier</span></footer>
+      </div>
+    </dialog>;
+    return (
+        <div id={fs?'nv-fs-tools-options':'nv-header-tools-options'} className={'nv-tools-curtain nv-tools-organized'+(toolsMenuOpen?' is-open':'')+(fs?' nv-in-fullscreen':'')} role="dialog" aria-label="Tous les outils" aria-hidden={!toolsMenuOpen}>
+          <div className="nv-tools-curtain-inner">
+            <div className="nv-tools-heading"><div><strong>Outils NovaStudio</strong><small>Configure et personnalise ta visite immersive</small></div><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-tools-view-toggle" aria-pressed={customToolsOrder} onClick={()=>setCustomToolsOrder(v=>!v)}><LayoutGrid size={16}/>{customToolsOrder?'Par famille':'Mon ordre'}</button></div>
+            {customToolsOrder?<><div className="nv-tiles-title"><small>{canDragTools?'Glisse les tuiles pour personnaliser ton ordre (ou Alt + Flèches)':'Ton ordre personnalisé'}</small></div>{renderTiles(toolOrder)}</>:<div className="nv-tools-families">{groups.map(group=><section key={group.title} className="nv-tools-family"><h3>{group.title}</h3>{renderTiles(group.keys)}</section>)}</div>}
+
           </div>
         </div>
     );
@@ -3573,7 +3605,7 @@ function App(){
       setClassicDestinationPreviewId(selected.target||suggestDestinations(active.id)[0]?.id||visibleScenes.find(sc=>sc.id!==active.id)?.id||null);
       setClassicDestinationOpen(true);
     };
-    const goIcon=()=>document.querySelector<HTMLElement>('aside.right')?.querySelectorAll('.section-title').forEach(el=>{if(el.textContent?.includes('ICÔNE'))el.scrollIntoView({behavior:'smooth',block:'center'});});
+    const goIcon=()=>{if(webPointInspector){setPointDetail('appearance');return;}document.querySelector<HTMLElement>('aside.right')?.querySelectorAll('.section-title').forEach(el=>{if(el.textContent?.includes('ICÔNE'))el.scrollIntoView({behavior:'smooth',block:'center'});});};
     return <div className="nv-navigation-edit-card">
       <strong>Flèche{selected.targetSpaceId?' → espace « '+((project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId)?.name??'introuvable')+' »':target?' → '+target.name:' · sans destination'}</strong>
       {target&&!selected.targetSpaceId&&destinationNameField(target.id)}
@@ -3585,7 +3617,7 @@ function App(){
           returnTo.current=null;setRightHidden(true);
           setStatus('Test : arrivée dans « '+(target?.name??'le panorama')+' »');}}} title="Tester : aller au panorama d’arrivée"><Play size={26}/><span>Tester</span></button>
         <button type="button" className="nv-act" disabled={!canGo} onClick={()=>reverseNavigation(selected)} title={hasBack?'Ouvrir la flèche retour existante':'Créer la flèche retour vers ce panorama'}><Undo2 size={26}/><span>{hasBack?'Voir le retour':'Créer le retour'}</span></button>
-        <button type="button" className="nv-act" disabled={!canGo} onClick={()=>document.querySelector('.nv-arrival-inline')?.scrollIntoView({behavior:'smooth',block:'center'})} title="Régler la vue d’arrivée juste en dessous"><Eye size={26}/><span>Vue d’arrivée</span></button>
+        <button type="button" className="nv-act" disabled={!canGo} onClick={()=>{if(webPointInspector)setPointDetail('arrival');else document.querySelector('.nv-arrival-inline')?.scrollIntoView({behavior:'smooth',block:'center'});}} title="Régler la vue d’arrivée juste en dessous"><Eye size={26}/><span>Vue d’arrivée</span></button>
         <button type="button" className="nv-act" onClick={goIcon} title="Changer l’icône et la taille"><Star size={26}/><span>Icône</span></button>
         <button type="button" className={'nv-act'+(selected.sphere?' is-on':'')} aria-pressed={!!selected.sphere} onClick={()=>patchPoint({sphere:!selected.sphere,iconSize:selected.iconSize&&selected.iconSize>=40?selected.iconSize:90})} title={selected.target?'Remplacer la flèche par une sphère 3D qui montre le panorama de destination et tourne sur elle-même':'Choisis d’abord la destination : la sphère affiche ce panorama'}><Globe size={26}/><span>{selected.sphere?'Sphère : oui':'Sphère 3D'}</span></button>
         <button type="button" className="nv-act is-danger" onClick={()=>removeAutoNavigationArrow(selected.id)} title="Supprimer cette flèche"><Trash2 size={26}/><span>Supprimer</span></button>
@@ -5343,7 +5375,7 @@ function App(){
           }}/>}
 
       </main>
-      <aside id="nv-panorama-inspector" className={'right panel'+(panel==='panoramas'?' nv-pano-module':'')+(panel==='tool'?' nv-unified-tool':'')+(panel==='bar'?' nv-visitor-bar-module':'')+(panel==='settings'?' nv-settings-module':'')}>
+      <aside id="nv-panorama-inspector" className={'right panel'+(panel==='panoramas'?' nv-pano-module':'')+(panel==='tool'?' nv-unified-tool':'')+(panel==='bar'?' nv-visitor-bar-module':'')+(panel==='settings'?' nv-settings-module':'')+(webPointInspector&&panel==='points'&&selected?' nv-pilot-point':'')}>
         <div className="nv-inspector-resize" onPointerDown={startInspectorResize} onDoubleClick={()=>setInspectorWidth(inspectorVw<58?66:40)} role="separator" aria-orientation="vertical" aria-label="Glisser pour élargir ou réduire la colonne (double-clic : agrandir / normal)" title="Glisser pour élargir · double-clic : agrandir / normal"><i/></div>
         <div className="nv-inspector-top">{(()=>{const back=inspectorBack();return back?<button type="button" className="nv-inspector-back" onClick={back} aria-label="Retour à l’écran précédent" title="Retour"><ChevronLeft size={20}/><span>Retour</span></button>:null;})()}{active&&panel==='points'&&!selected&&<strong className="nv-panorama-settings-title">Réglages du panorama</strong>}<button type="button" className="nv-wide-toggle" onClick={toggleWideSheet} aria-pressed={wideSheet} title={wideSheet?'Réduire en colonne latérale':'Ouvrir l’interface complète'}>{wideSheet?'Colonne latérale':'Interface complète'}</button><button type="button" onClick={()=>{setRightHidden(true);setMode(null);backFrom();}} aria-label="Fermer les réglages" title="Fermer"><X size={20}/></button></div>
         {panel==='panoramas'?<nav className="nv-right-tabs" aria-label="Rubriques des panoramas">{[['gallery','Galerie'],['import','Importer'],['name','Informations'],['arrival','Vue d’arrivée'],['zoom','Zoom'],['grade','Retouches'],['daynight','Jour / Nuit'],['sun','Effets soleil'],['video360','Vidéo 360°'],['spaces','Espaces']].map(([key,label])=><button type="button" key={key} className={panoSection===key?'is-active':''} onClick={()=>{setPanoSection(key);setPanoNightPreview(false);}}>{label}</button>)}</nav>:panel==='icons'?<nav className="nv-right-tabs" aria-label="Rubriques des icônes">
@@ -5522,8 +5554,17 @@ function App(){
                 </div>
               </div>
 
+              {webPointInspector&&<>
+                <div className="nv-point-tabs" role="group" aria-label="Rubriques du point">
+                  {([['point','Point'],['appearance','Apparence'],['animation','Effets'],...selected.type==='navigation'?[['arrival','Arrivée']]:[]] as [string,string][]).map(([key,title])=><button type="button" key={key} aria-pressed={(pointDetail==='position'?'appearance':pointDetail??'point')===key} onClick={()=>setPointDetail(key==='point'?null:key)}>{title}</button>)}
+                </div>
+                <span className="nv-point-kicker">Inspecteur de point</span>
+              </>}
+              <div className="nv-point-pane" hidden={webPointInspector&&!!pointDetail&&pointDetail!=='point'}>
               <PointNameField value={selected.title} {...(selected.type==='navigation'?{total:navigationPointCount,onApplyAll:()=>applyPointNameToAll(selected.title,'navigation')}:{})} placeholder="Nom du point…" onChange={title=>patchPoint({title})}/>
+              {!webPointInspector&&<>
               <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
+              </>}
               {navigationEditor()}
               <div className="nv-phase-pick" role="group" aria-label="Affichage jour ou nuit">
                 <small>Affiché en mode</small>
@@ -5667,6 +5708,7 @@ function App(){
               </> : selected.type==='navigation' ? (
                 <>
                 {/* Destination, test, retour et vue d'arrivée : voir les tuiles d'action en haut du panneau */}
+                {!webPointInspector&&<>
                 <div className="arrival-view-card is-inspector nv-arrival-inline">
                   <div className="section-title">VUE D’ARRIVÉE · destination et orientation</div>
                   {(project.spaces??[]).length>0&&<label className="nv-arrival-dest">Type de destination
@@ -5708,6 +5750,7 @@ function App(){
                     </>;
                   })()}
                 </div>
+                </>}
                 </>
               ) : selected.type==='lien' ? (
                 <div className="nv-link-form">
@@ -5765,11 +5808,68 @@ function App(){
                 </>
               )}
 
-              <details className="nv-more" key={selected.id+String(pointDetail)} open={pointDetail==='appearance'||pointDetail==='animation'||pointDetail==='position'?true:undefined}>
-                <summary>Apparence, position et animations</summary>
-                <div className="nv-more-body">
+              </div>
+              {webPointInspector&&selected.type==='navigation'&&<div className="nv-point-pane" hidden={pointDetail!=='arrival'}>
+                <div className="arrival-view-card is-inspector nv-arrival-inline">
+                  <div className="section-title">VUE D’ARRIVÉE · destination et orientation</div>
+                  {(project.spaces??[]).length>0&&<label className="nv-arrival-dest">Type de destination
+                    <select aria-label="Type de destination" value={selected.targetSpaceId?'space':'scene'}
+                      onChange={e=>{if(e.target.value==='scene')setNavigationDestination(selected.target,undefined);else if(project.spaces?.[0])setNavigationSpace(project.spaces[0].id);}}>
+                      <option value="scene">Panorama</option>
+                      <option value="space">Espace existant</option>
+                    </select>
+                  </label>}
+                  {selected.targetSpaceId&&<label className="nv-arrival-dest">Espace de destination
+                    <select aria-label="Espace de destination" value={selected.targetSpaceId} onChange={e=>setNavigationSpace(e.target.value)}>
+                      {(project.spaces??[]).filter(sp=>sp.sceneIds.some(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded))).map(sp=>
+                        <option key={sp.id} value={sp.id}>{sp.name} · premier panorama : {project.scenes.find(sc=>sc.id===sp.sceneIds[0])?.name??'Non défini'}</option>)}
+                    </select>
+                  </label>}
+                  {!selected.targetSpaceId&&<label className="nv-arrival-dest">Panorama de destination
+                    <select aria-label="Panorama de destination" value={selected.target||''} onChange={e=>{if(e.target.value)setNavigationDestination(e.target.value);}}>
+                      <option value="" disabled>Choisir un panorama…</option>
+                      {[...visibleScenes].filter(sc=>sc.id!==activeId).sort((x,y)=>{const sg=suggestDestinations(activeId).map(g=>g.id);const rx=sg.indexOf(x.id),ry=sg.indexOf(y.id);return (rx<0?999:rx)-(ry<0?999:ry);}).map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}
+                    </select>
+                  </label>}
+                  {(()=>{
+                    const space=selected.targetSpaceId?(project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId):null;
+                    const resolvedId=space?space.sceneIds.find(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded)):selected.target;
+                    const dest=project.scenes.find(sc=>sc.id===resolvedId);
+                    if(!dest)return <small>Choisis d’abord le panorama de destination.</small>;
+                    const view:Scene={...dest,arrivalYaw:selected.arrivalYaw??dest.arrivalYaw,arrivalPitch:selected.arrivalPitch??dest.arrivalPitch,arrivalZoom:selected.arrivalZoom??dest.arrivalZoom,arrivalZoomModel:selected.arrivalZoomModel??dest.arrivalZoomModel};
+                    return <>
+                      <div className="nv-arrival-view" key={selected.id+':'+dest.id+':'+(selected.arrivalYaw??'d')}>
+                        <FullscreenGalleryHoverPreview scene={view} thumb={sceneThumbs[dest.id]} onOrientation={v=>{arrivalDraftRef.current={id:selected.id,...v};}}/>
+                        <div className="nv-target-center" aria-hidden="true"><span/><span/><i/></div>
+                      </div>
+                      <small>Tourne et zoome le panorama « {dest.name} » : au centre de la cible, c’est la vue exacte qu’aura le visiteur en arrivant.</small>
+                      <div className="nv-arrival-actions">
+                        <button type="button" className="nv-arrival-save" onClick={()=>{const d=arrivalDraftRef.current;if(!d||d.id!==selected.id){setStatus('Bouge un peu le panorama pour définir la vue');return;}patchPoint({arrivalYaw:d.yaw,arrivalPitch:d.pitch,arrivalZoom:d.zoom,arrivalZoomModel:'wide',arrivalCustom:true});setStatus('Vue d’arrivée enregistrée · enregistre avec la disquette');}}>✓ Utiliser cette vue à l’arrivée</button>
+                        {selected.arrivalYaw!==undefined&&<button type="button" onClick={()=>{patchPoint({arrivalYaw:undefined,arrivalPitch:undefined,arrivalZoom:undefined,arrivalCustom:undefined});setStatus('Vue d’arrivée de la flèche réinitialisée');}}>Réinitialiser</button>}
+                      </div>
+                      {selected.arrivalYaw!==undefined?<small className="arrival-saved">✓ Vue enregistrée · angle {Math.round(selected.arrivalYaw*180/Math.PI)}° · zoom {Math.round(selected.arrivalZoom??60)}%</small>:<small>Pas de vue propre : la vue par défaut du panorama de destination est utilisée.</small>}
+                    </>;
+                  })()}
+                </div>
+              </div>}
+              {webPointInspector&&<div className="nv-point-pane" hidden={pointDetail!=='animation'}>
                   <div className="nv-qe-inline"><label>Animation<select value={selected.openAnimation??''} onChange={e=>patchPoint({openAnimation:e.target.value?e.target.value as WindowAnimation:undefined})}><option value="">Comme le réglage général</option>{WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
                     <button type="button" className="nv-test-anim" title="Tester l’animation" onClick={()=>{document.documentElement.dataset.windowAnim=selected.openAnimation??project.windowAnimation??'fade';setWindowDemo(false);window.setTimeout(()=>setWindowDemo(true),30);}}>▶ Tester</button></div>
+              <InspectorSection title="Effets interactifs" initiallyOpen><InteractiveEffectsPanel key={selected.id} point={selected} onPatchPoint={patchPoint} onChange={interactiveEffect=>patchPoint({interactiveEffect})} onApplyAll={interactiveEffect=>{const type=selected.type;setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.type===type?{...h,interactiveEffect}:h)}))}));setStatus('Effet appliqué aux points du même type');}}/></InspectorSection>
+              </div>}
+              <div className="nv-point-pane" hidden={webPointInspector&&pointDetail!=='appearance'&&pointDetail!=='position'}>
+              {webPointInspector&&(selected.type==='image'||selected.type==='video')&&<>
+                {isPopupMedia(selected)&&popupIconSettings(selected,selected.type)}
+                {isPopupMedia(selected)&&iconSizeControl()}
+                {selected.type==='image'&&<PhotoFramePicker value={selected.imageFrameStyle} onChange={imageFrameStyle=>patchPoint({imageFrameStyle})}/>}
+              </>}
+              <details className="nv-more" key={selected.id+String(pointDetail)} open={webPointInspector||pointDetail==='appearance'||pointDetail==='animation'||pointDetail==='position'?true:undefined}>
+                <summary>{webPointInspector?'Icône et position':'Apparence, position et animations'}</summary>
+                <div className="nv-more-body">
+                  {!webPointInspector&&<>
+                  <div className="nv-qe-inline"><label>Animation<select value={selected.openAnimation??''} onChange={e=>patchPoint({openAnimation:e.target.value?e.target.value as WindowAnimation:undefined})}><option value="">Comme le réglage général</option>{WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
+                    <button type="button" className="nv-test-anim" title="Tester l’animation" onClick={()=>{document.documentElement.dataset.windowAnim=selected.openAnimation??project.windowAnimation??'fade';setWindowDemo(false);window.setTimeout(()=>setWindowDemo(true),30);}}>▶ Tester</button></div>
+                  </>}
                   {!['image','video'].includes(selected.type) && <>
                     <label>Taille de l'icône : {selected.iconSize??28} px
                       <input type="range" min="16" max="120" step="2" value={selected.iconSize??28} onChange={e=>patchPoint({iconSize:Number(e.target.value)})}/>
@@ -5787,6 +5887,8 @@ function App(){
                   <small className="hint-inline">Position 360° : {selected.yaw.toFixed(2)} / {selected.pitch.toFixed(2)} rad · glisse le point dans le panorama pour le déplacer.</small>
                 </div>
               </details>
+              </div>
+              {webPointInspector&&<div className="nv-point-footer"><button type="button" className="tool" onClick={()=>{setMode(null);setSelectedId('');setPointSection('existing');setPanel('elements');}}>Liste des points</button></div>}
             </div>
           ) : (
             /* ============================================================== */
