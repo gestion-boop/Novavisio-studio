@@ -1562,8 +1562,8 @@ function App(){
       onCancel={event=>{event.preventDefault();if(!dragTool)setToolsMenuOpen(false);}}>
       <div className="nv-tools-curtain-inner">
         <header className="nv-pilot-tools-header">
+          <button type="button" className="nv-pilot-tools-close" aria-label="Fermer les outils" title="Fermer les outils (Échap)" onClick={()=>setToolsMenuOpen(false)}><X size={22} aria-hidden="true"/></button>
           <div className="nv-pilot-tools-brand"><img src="./brand/novatour-logo.png" alt="NovaTour" width={48} height={48}/><div>
-            <button type="button" className="nv-pilot-tools-back" onClick={()=>setToolsMenuOpen(false)}><ChevronLeft size={17}/> Retour à l’atelier</button>
             <small><LayoutGrid size={16}/> Espace outils</small><h2 id="nv-web-tools-title">Outils NovaStudio</h2><p>{project.name} · Atelier 360°</p>
           </div></div>
           <div className="nv-pilot-tools-actions">
@@ -1571,7 +1571,6 @@ function App(){
             <button type="button" className="nv-pilot-see" onClick={()=>{setToolsMenuOpen(false);setMode(null);setSelectedId('');setPreview(true);setIntroVisible(false);}} disabled={!active}><Eye size={16}/> Voir le panorama</button>
             <button type="button" onClick={()=>setToolsMenuOpen(false)}><Minimize2 size={16}/> Réduire</button>
           </div>
-          <button type="button" className="nv-pilot-tools-close" aria-label="Fermer les outils" title="Fermer les outils (Échap)" onClick={()=>setToolsMenuOpen(false)}><X size={22} aria-hidden="true"/></button>
         </header>
         {customToolsOrder&&<div className="nv-tools-order"><div className="nv-tiles-title"><small>Glisse les outils pour les réorganiser (ou Alt + Flèches)</small></div>{renderTiles(toolOrder)}</div>}
         <div className="nv-tools-families">

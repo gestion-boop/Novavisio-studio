@@ -50,9 +50,6 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
   .nv-pilot-tools .nv-tools-families,.nv-pilot-tools .nv-tools-order>.nv-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .nv-pilot-focus-view .nv-fs-topbar[hidden]{display:none!important}
-.nv-pilot-tools-back{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;margin:0 0 7px;border:1px solid #3c6171;border-radius:8px;color:#dcfcf8;background:#163343;font:700 12px system-ui;cursor:pointer}
-.nv-pilot-tools-back:hover{background:#1e4454}
-.nv-pilot-tools-back:focus-visible{outline:2px solid #9af4ed;outline-offset:2px}
 .nv-pilot-preview-actions{display:flex;gap:7px;flex-shrink:0}
 .nv-pilot-tools-brand{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .nv-pilot-tools-brand>img{width:48px;height:48px;display:block;flex:none;border-radius:50%;object-fit:contain;filter:drop-shadow(0 2px 6px #0005)}
@@ -163,9 +160,17 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
 }
 
 /* NovaTour blue is sampled from the blue rim of the NovaTour mark. */
-.nv-web-tools .nv-pilot-tools-header{position:relative;padding-inline-end:54px}
+.nv-web-tools .nv-pilot-tools-header{position:relative}
+.nv-web-tools .nv-pilot-tools-brand>div{min-width:0;overflow-wrap:anywhere}
+@media(min-width:751px){
+  .nv-web-tools .nv-pilot-tools-brand,.nv-web-tools .nv-pilot-tools-actions{max-width:calc(50% - 30px)}
+  .nv-web-tools .nv-pilot-tools-actions{justify-content:flex-end}
+}
+@media(max-width:750px){
+  .nv-web-tools .nv-pilot-tools-header{padding-block-start:52px}
+}
 .nv-web-tools .nv-pilot-tools-close{
-  position:absolute;inset:0 0 auto auto;display:grid;place-items:center;
+  position:absolute;top:0;left:50%;translate:-50% 0;display:grid;place-items:center;
   width:42px;height:42px;padding:0;border:1px solid #679bdb;border-radius:10px;
   color:#fff;background:#315a97;cursor:pointer;transition:background-color .16s ease;
 }
