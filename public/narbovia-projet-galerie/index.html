@@ -28,14 +28,17 @@ header{text-align:center;padding:60px 0 14px}
 .p figcaption b{font-size:.95rem;line-height:1.25}
 .p figcaption small{font-size:.7rem;opacity:.8}
 footer{text-align:center;color:var(--muted);font-size:.8rem;padding:6px 16px 40px}
-.lb{position:fixed;inset:0;z-index:100;background:rgba(15,12,8,.94);display:grid;place-items:center;padding:56px 64px;cursor:zoom-out}
-.lb[hidden]{display:none}
-.lb figure{max-width:min(1100px,100%);display:grid;gap:10px;justify-items:center;color:#eee;text-align:center}
-.lb img{max-height:80vh;max-width:100%;border-radius:12px;object-fit:contain}
-.lb button{position:absolute;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:1.8rem;cursor:pointer;line-height:1}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(15,12,8,.94);box-sizing:border-box;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;padding:48px clamp(8px,3vw,34px) max(10px,env(safe-area-inset-bottom))}
+.lb[hidden],.lb button[hidden]{display:none}
+.lb figure{width:100%;height:100%;min-height:0;margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;justify-items:center;color:#eee;text-align:center}
+.lb img{display:block;width:100%;height:100%;min-height:0;object-fit:contain;object-position:center}
+.lb figcaption{line-height:1.2;min-height:1.2em}
+.lb-nav{display:flex;justify-content:center;gap:10px}
+.lb button{display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:50%;width:44px;height:44px;padding:0;font:inherit;font-size:1.6rem;cursor:pointer;line-height:1}
 .lb button:hover{background:var(--acc)}
-.lb-p{left:12px;top:50%}.lb-n{right:12px;top:50%}
-@media(max-width:600px){.lb{padding:60px 8px}.lb-p,.lb-n{top:auto;bottom:14px}}
+.lb button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.lb .lb-close{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:36px;height:36px;border-radius:10px;background:var(--acc)}
+.lb.is-embedded{padding-top:10px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .gal{columns:3 280px}header.wrap{padding-top:44px;padding-bottom:6px}main.wrap{padding-top:14px}.partner{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--muted);font-size:.78rem;padding:4px 16px 14px}.partner img{height:34px;width:auto;mix-blend-mode:multiply}
 /* nv-lang-css */
@@ -65,9 +68,12 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:6px 16px 40p
 <p class="partner"><span data-i="by">Un projet de</span><img src="assets/img/logo-grand-narbonne.webp" alt="Grand Narbonne Communauté d’agglomération" width="120" height="42"></p>
 <footer data-i="credit">Photos © Narbo Via et photographes cités</footer>
 <div class="lb" id="lb" hidden>
-  <button class="lb-p" id="lbp" aria-label="Précédent">‹</button>
-  <button class="lb-n" id="lbn" aria-label="Suivant">›</button>
+  <button class="lb-close" id="lbx" type="button" aria-label="Fermer" hidden>×</button>
   <figure><img id="lbi" alt=""><figcaption id="lbc"></figcaption></figure>
+  <div class="lb-nav">
+    <button class="lb-p" id="lbp" type="button" aria-label="Précédent">‹</button>
+    <button class="lb-n" id="lbn" type="button" aria-label="Suivant">›</button>
+  </div>
 </div>
 <script>
 {
@@ -76,8 +82,15 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:6px 16px 40p
   const show=n=>{const v=vis();k=(n+v.length)%v.length;const f=v[k],im=f.querySelector('img');li.src=im.src;li.alt=im.alt;lc.textContent=f.querySelector('b').textContent+' · '+f.querySelector('small').textContent;lb.hidden=false};
   all.forEach(f=>{f.addEventListener('click',()=>show(vis().indexOf(f)));f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(vis().indexOf(f))}})});
   document.getElementById('lbp').onclick=e=>{e.stopPropagation();show(k-1)};document.getElementById('lbn').onclick=e=>{e.stopPropagation();show(k+1)};
-  lb.addEventListener('click',e=>{if(!e.target.closest('.lb-p,.lb-n'))lb.hidden=true});
-  document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
+  // Nova Studio fournit déjà sa croix centrée au-dessus de la galerie.
+  const qs=new URLSearchParams(location.search);
+  const embedded=window.self!==window.top&&qs.has('langs')&&qs.has('lang');
+  const close=document.getElementById('lbx');
+  lb.classList.toggle('is-embedded',embedded);
+  close.hidden=embedded;
+  close.onclick=()=>{lb.hidden=true;vis()[k]?.focus()};
+  document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
+
 }
 </script>
 <script id="nv-lang">

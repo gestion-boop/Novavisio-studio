@@ -212,7 +212,11 @@ footer{text-align:center;color:var(--muted);font-size:.82rem;padding:30px 16px 4
   /* ?langs=fr,en limite les langues proposées ; ?lang=xx impose la langue de départ (sinon langue du navigateur) */
   const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>D[x]);
   const list=allowed.length?allowed:all,nav=(navigator.language||'fr').slice(0,2).toLowerCase();
-  let cur=list.includes(q.get('lang'))?q.get('lang'):list.includes(nav)?nav:list[0];
+  // Dans la visite, le sélecteur parent transmet la langue et la liste du projet.
+  // Le lien ouvert seul garde son propre sélecteur.
+  const visitControls=window.self!==window.top&&q.has('lang')&&q.has('langs');
+  const requested=q.get('lang');
+  let cur=list.includes(requested)?requested:visitControls?(list.includes('fr')?'fr':list[0]):list.includes(nav)?nav:list[0];
   const bar=document.createElement('div');bar.className='nv-langbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Langue');
   function apply(k){cur=k;document.documentElement.lang=k;const d=D[k];
    document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.textContent=v});
@@ -221,8 +225,9 @@ footer{text-align:center;color:var(--muted);font-size:.82rem;padding:30px 16px 4
    if(d._title)document.title=d._title;
    [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
    if(onChange)onChange(k,d);}
-  if(list.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
-  document.body.appendChild(bar);apply(cur);
+  if(!visitControls&&list.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
+  if(bar.childElementCount)document.body.appendChild(bar);
+  apply(cur);
  };
 })();
 
