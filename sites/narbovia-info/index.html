@@ -15,16 +15,19 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(assets/
 body::after{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(80% 60% at 50% 0%,rgba(246,241,231,.0),rgba(246,241,231,.55));pointer-events:none}
 .progress{position:fixed;top:0;left:0;height:3px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--acc),var(--gold));z-index:90}
 .wrap{max-width:1040px;margin:0 auto;padding:0 clamp(14px,3vw,32px)}
-/* bandeau mosaïque en parallaxe */
-.hero{position:relative;height:clamp(200px,34vw,340px);overflow:hidden;background:#d8cdb6}
-.hero img{position:absolute;left:0;top:-12%;width:100%;height:124%;object-fit:cover;object-position:50% 30%;will-change:transform;animation:kb 26s ease-in-out infinite alternate}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(246,241,231,0) 40%,rgba(246,241,231,.95) 100%)}
-@keyframes kb{from{scale:1}to{scale:1.08}}
-.plate{position:relative;z-index:2;margin:-74px auto 0;width:min(560px,92%);background:rgba(255,253,248,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:22px;padding:22px 24px 20px;text-align:center;box-shadow:0 22px 50px rgba(60,40,20,.18)}
-.plate::before{content:"";position:absolute;left:18px;right:18px;top:8px;height:12px;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 11V1h10v8H4V5h2v2h2V3H2v8zM12 11V1h10v10z' fill='none' stroke='%239c3d26' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x center/auto 12px;opacity:.55}
-.logo{height:clamp(46px,8vw,66px);width:auto;margin:12px auto 0;display:block}
-.sub{margin-top:10px;color:var(--muted);letter-spacing:.24em;text-transform:uppercase;font-size:.74rem;font-weight:700}
-.status{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:7px 14px;border-radius:99px;font-size:.86rem;font-weight:700;background:#eef0e6;color:#2f5d34;opacity:0;transition:opacity .4s}
+/* Bandeau compact : la mosaïque reste visible sans repousser les informations. */
+.hero{position:relative;height:clamp(112px,13vw,164px);overflow:hidden;background:#d8cdb6}
+.hero img{position:absolute;left:0;top:-10%;width:100%;height:120%;object-fit:cover;object-position:50% 45%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(28,27,25,.22),transparent 52%,rgba(246,241,231,.80) 100%)}
+.plate{position:relative;z-index:2;margin:-28px auto 0;width:100%;display:flex;align-items:center;gap:14px 20px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-top:3px solid var(--acc);border-radius:14px;padding:12px clamp(14px,2.4vw,24px);box-shadow:0 10px 24px rgba(60,40,20,.09)}
+.logo{height:clamp(28px,4vw,42px);width:auto;display:block;flex:none}
+.sub{padding-inline-start:18px;border-inline-start:1px solid var(--line);color:var(--ink);letter-spacing:.13em;text-transform:uppercase;font-size:clamp(.7rem,2.3vw,.87rem);font-weight:750}
+.status{display:inline-flex;align-items:center;gap:8px;margin-inline-start:auto;padding:5px 11px;border-radius:99px;font-size:.81rem;font-weight:700;background:#eef0e6;color:#2f5d34;opacity:0;transition:opacity .4s}
+@media(max-width:600px){
+  .plate{gap:7px 10px;padding-block:9px}
+  .sub{padding-inline-start:10px}
+  .status{margin-inline-start:0}
+}
 .status.show{opacity:1}
 .status i{width:9px;height:9px;border-radius:50%;background:#2e8b3d;box-shadow:0 0 0 0 rgba(46,139,61,.5);animation:ping 2s infinite}
 .status.off{background:#f3e7e2;color:#8a3623}.status.off i{background:#c0472f;animation:none}
@@ -163,7 +166,7 @@ footer{text-align:center;color:var(--muted);font-size:.82rem;padding:30px 16px 4
   observe();
   /* barre de progression + parallaxe du bandeau */
   const prog=$('#prog'),hero=$('#heroimg');let tick=false;
-  function onScroll(){if(tick)return;tick=true;requestAnimationFrame(()=>{const h=document.documentElement,max=h.scrollHeight-innerHeight;prog.style.transform='scaleX('+(max>0?scrollY/max:0)+')';if(!reduce&&scrollY<600)hero.style.transform='translateY('+(scrollY*.28)+'px)';tick=false})}
+  function onScroll(){if(tick)return;tick=true;requestAnimationFrame(()=>{const h=document.documentElement,max=h.scrollHeight-innerHeight;prog.style.transform='scaleX('+(max>0?scrollY/max:0)+')';if(!reduce)hero.style.transform='translateY('+Math.min(scrollY*.12,hero.parentElement.clientHeight*.09)+'px)';tick=false})}
   addEventListener('scroll',onScroll,{passive:true});onScroll();
   /* lueur dorée qui suit le pointeur + inclinaison 3D des photos */
   if(matchMedia('(hover:hover)').matches&&!reduce){
