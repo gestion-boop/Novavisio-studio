@@ -1,4 +1,4 @@
-import {sphereMotion,sphereProjectedRadius} from './sphereMotion';
+import {sphereMotion,sphereProjectedRadius,spherePreviewMotion,SPHERE_LOCATOR_YELLOW} from './sphereMotion';
 import {validInteractiveEffect,type InteractiveEffect} from './storage';
 import {BackSide,CanvasTexture,Group,Mesh,MeshBasicMaterial,ShaderMaterial,SphereGeometry,SRGBColorSpace,Vector3,RepeatWrapping,Scene,PerspectiveCamera,WebGLRenderer,Color} from 'three';
 import type {Viewer,events} from '@photo-sphere-viewer/core';
@@ -196,7 +196,7 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       e.mat.uniforms.opacity.value=op*SPHERE_ALPHA;e.haloMat.color.set(rimOf(data));
       e.haloMat.opacity=Math.min(1,((data.glow??DEFAULT_GLOW)/100)*op*(1+e.hover));
       e.wave.visible=motion.rippleAlpha>0.005;e.wave.scale.setScalar(motion.rippleSize);
-      if(e.wave.visible){e.waveMat.color.copy(e.haloMat.color);e.waveMat.opacity=motion.rippleAlpha*op;}
+      if(e.wave.visible){e.waveMat.color.set(SPHERE_LOCATOR_YELLOW);e.waveMat.opacity=motion.rippleAlpha*op;}
       if(fx&&strength&&['halo','outline','shine','dot'].includes(fx.kind)){e.haloMat.color.set(fx.color);e.haloMat.opacity=Math.min(1,e.haloMat.opacity+strength*phase);}
       // On ne redessine en continu que si une sphère est dans le champ de vision (batterie).
       const dy=Math.atan2(Math.sin(cfg.position.yaw-cam.yaw),Math.cos(cfg.position.yaw-cam.yaw)),dp=cfg.position.pitch-cam.pitch;
@@ -217,7 +217,7 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
 }
 
 /** Aperçu autonome : même géométrie, shader, texture et halo que les sphères de la visite. */
-export function mountSpherePreview(host:HTMLElement,read:()=>{size:number;rim?:string;glow?:number;zoom?:number;bounce?:number;ripple?:number;fill?:string;accent?:string;hover:boolean;pressed:boolean},url?:string):()=>void{
+export function mountSpherePreview(host:HTMLElement,read:()=>{size:number;rim?:string;glow?:number;zoom?:number;bounce?:number;ripple?:number;replayAt:number;fill?:string;accent?:string;hover:boolean;pressed:boolean},url?:string):()=>void{
   const geometry=new SphereGeometry(1,44,30);
   const scene=new Scene(),camera=new PerspectiveCamera(40,1,.1,100);camera.position.z=5;
   const renderer=new WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.setClearColor(0x000000,0);host.appendChild(renderer.domElement);
@@ -230,6 +230,6 @@ export function mountSpherePreview(host:HTMLElement,read:()=>{size:number;rim?:s
   if(lease)void lease.promise.then(t=>{if(alive&&t){mat.uniforms.panorama.value=t;mat.uniforms.hasPanorama.value=true;}});
   function tick(now:number){if(!alive)return;if(document.hidden){last=now;raf=requestAnimationFrame(tick);return;}const dt=Math.min(64,now-(last||now));last=now;const p=read();hover+=((p.hover?1:0)-hover)*Math.min(1,dt/90);const zoom=Math.max(0,Math.min(100,p.zoom??DEFAULT_ZOOM))/100;
     const nw=host.clientWidth||240,nh=host.clientHeight||200;if(nw!==w||nh!==h){w=nw;h=nh;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
-    const basePixels=Math.min(p.size*1.35,Math.min(w,h)*.82/(1+HOVER_GROW));const motion=sphereMotion(now,'preview',p.bounce,p.ripple,reduced.matches);const pixels=basePixels*(1+HOVER_GROW*zoom*hover)*(p.pressed?.94:1)*motion.grow;group.position.z=motion.pull;group.scale.setScalar((5-motion.pull)*Math.tan(20*Math.PI/180)*pixels/h);wave.visible=motion.rippleAlpha>.005;wave.scale.setScalar(motion.rippleSize);waveMat.opacity=motion.rippleAlpha;waveMat.color.set(p.rim??DEFAULT_RIM);spin=(spin+dt*SPIN*(1+2.5*hover)/(2*Math.PI))%1;mat.uniforms.spin.value=spin;mat.uniforms.hasFill.value=!!p.fill;mat.uniforms.hasAccent.value=!!p.accent;if(p.fill)mat.uniforms.fillColor.value.set(p.fill);if(p.accent)mat.uniforms.accentColor.value.set(p.accent);haloMat.color.set(p.rim??DEFAULT_RIM);haloMat.opacity=Math.min(1,(p.glow??DEFAULT_GLOW)/100*(1+hover));renderer.render(scene,camera);raf=requestAnimationFrame(tick);}
+    const basePixels=Math.min(p.size*1.35,Math.min(w,h)*.82/(1+HOVER_GROW));const motion=spherePreviewMotion(now-p.replayAt,p.bounce,p.ripple,reduced.matches);const pixels=basePixels*(1+HOVER_GROW*zoom*hover)*(p.pressed?.94:1)*motion.grow;group.position.z=motion.pull;group.scale.setScalar((5-motion.pull)*Math.tan(20*Math.PI/180)*pixels/h);wave.visible=motion.rippleAlpha>.005;wave.scale.setScalar(motion.rippleSize);waveMat.opacity=motion.rippleAlpha;waveMat.color.set(SPHERE_LOCATOR_YELLOW);spin=(spin+dt*SPIN*(1+2.5*hover)/(2*Math.PI))%1;mat.uniforms.spin.value=spin;mat.uniforms.hasFill.value=!!p.fill;mat.uniforms.hasAccent.value=!!p.accent;if(p.fill)mat.uniforms.fillColor.value.set(p.fill);if(p.accent)mat.uniforms.accentColor.value.set(p.accent);haloMat.color.set(p.rim??DEFAULT_RIM);haloMat.opacity=Math.min(1,(p.glow??DEFAULT_GLOW)/100*(1+hover));renderer.render(scene,camera);raf=requestAnimationFrame(tick);}
   raf=requestAnimationFrame(tick);return()=>{alive=false;cancelAnimationFrame(raf);mat.dispose();haloMat.dispose();waveMat.dispose();lease?.release();geometry.dispose();renderer.dispose();renderer.domElement.remove();};
 }

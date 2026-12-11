@@ -3551,7 +3551,7 @@ function App(){
         return <div key={key}><label className="toggle-row"><input type="checkbox" checked={level>0} onChange={e=>patchPoint({[key]:e.target.checked?initial:0})}/> {label}</label>
           {level>0&&<label>{amount} : {level} %<input type="range" min="5" max="100" step="1" value={level} onChange={e=>patchPoint({[key]:Number(e.target.value)})}/></label>}</div>;
       })}
-      <small>Les effets sont visibles en aperçu et dans la visite, sauf si l’appareil a activé la réduction des animations.</small>
+      <small>Clique sur la sphère de l’aperçu à droite pour rejouer les effets. Si l’appareil réduit les animations, le halo reste fixe dans l’aperçu.</small>
       <button type="button" className="tool" onClick={()=>{setProject(p=>({...p,scenes:p.scenes.map(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.sphere&&h.type==='navigation'?{...h,iconSize:size}:h)}))}));setStatus('Diamètre de '+size+' px appliqué à toutes les sphères, sans changer leurs couleurs ni leurs effets.');}}>Uniformiser le diamètre à {size} px</button>
     </fieldset>;
   }
