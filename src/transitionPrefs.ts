@@ -2,17 +2,17 @@
  * Réglage « Transitions » : durée du fondu entre deux panoramas (0 = instantané). Commun à tout le projet.
  * Lu au moment de chaque changement de panorama, dans l'éditeur comme dans la visite.
  */
-export const DEFAULT_TRANSITION_MS = 200;
+export const DEFAULT_TRANSITION_MS = 450;
 export type TransitionStyle = 'dark' | 'crossfade';
 type TransitionSettings = {transitionMs?:number;transitionStyle?:TransitionStyle};
 type ResolvedTransition = Required<TransitionSettings>;
 const validDuration=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n);
 const clampDuration=(n:number)=>Math.max(0,Math.min(3000,Math.round(n)));
-let current:ResolvedTransition={transitionMs:DEFAULT_TRANSITION_MS,transitionStyle:'dark'};
+let current:ResolvedTransition={transitionMs:DEFAULT_TRANSITION_MS,transitionStyle:'crossfade'};
 export function resolveSceneTransition(scene:TransitionSettings,defaults:TransitionSettings):ResolvedTransition{
   const transitionMs=validDuration(scene.transitionMs)?scene.transitionMs:validDuration(defaults.transitionMs)?defaults.transitionMs:DEFAULT_TRANSITION_MS;
   const transitionStyle=scene.transitionStyle==='crossfade'||scene.transitionStyle==='dark'?scene.transitionStyle:
-    defaults.transitionStyle==='crossfade'?'crossfade':'dark';
+    defaults.transitionStyle==='dark'?'dark':'crossfade';
   return {transitionMs:clampDuration(transitionMs),transitionStyle};
 }
 export function setTransitionMs(ms?:number,style?:TransitionStyle){

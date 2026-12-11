@@ -3,7 +3,7 @@ import type {TransitionStyle} from './transitionPrefs';
 
 type Destination = {texture:string;position:{yaw:number;pitch:number};zoom:number};
 
-/** Explicit preview opt-in: the existing transition stays unchanged on normal links. */
+/** Preview override: try the direct blend even with a deliberately saved dark preset. */
 function previewCrossfade(){
   return typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('fondu')==='enchaine';
 }
@@ -34,8 +34,8 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
     async change(destination:Destination,duration:number,commit:()=>void,onError:()=>void,style?:TransitionStyle){
       const request=++generation;
       pending=true;
-      const crossfade=style==='crossfade'||previewCrossfade();
-      const animate=duration>0&&!(crossfade&&typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      const crossfade=style!=='dark'||previewCrossfade();
+      const animate=duration>0&&!(typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
       const blend=crossfade&&animate;
       const half=animate&&!blend?Math.round(duration/2):0;
       if(half){

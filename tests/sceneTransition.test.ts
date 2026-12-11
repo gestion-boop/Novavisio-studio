@@ -38,7 +38,7 @@ describe('scene transition preview',()=>{
       expect(host.appendChild).not.toHaveBeenCalled();
     }
   });
-  it('preserves the dark veil on the default link',async()=>{
+  it('preserves the dark veil when it has been explicitly selected',async()=>{
     const veil={setAttribute:vi.fn(),style:{} as Record<string,string>,isConnected:false,remove:vi.fn(),animate:vi.fn(()=>({cancel:vi.fn(),finished:Promise.resolve()}))};
     const host={appendChild:vi.fn(()=>{veil.isConnected=true;})};
     vi.stubGlobal('document',{createElement:()=>veil});
@@ -47,7 +47,7 @@ describe('scene transition preview',()=>{
     const setPanorama=vi.fn().mockResolvedValue(true);
     const viewer={setPanorama,hideError:vi.fn(),needsUpdate:vi.fn()};
     const controller=createSceneTransition(viewer as unknown as Viewer,host as unknown as HTMLElement);
-    await controller.change(first,600,vi.fn(),vi.fn());
+    await controller.change(first,600,vi.fn(),vi.fn(),'dark');
     expect(host.appendChild).toHaveBeenCalledOnce();
     expect(veil.animate).toHaveBeenCalledTimes(2);
     expect(setPanorama).toHaveBeenCalledWith(first.texture,expect.objectContaining({transition:false}));
@@ -78,11 +78,12 @@ describe('scene transition preview',()=>{
 
 describe('project and per-panorama transition settings',()=>{
   afterEach(()=>setTransitionMs());
-  it('uses the visit default unless the destination sets a value, including 0',async()=>{
+  it('defaults to image blending and preserves explicitly saved settings, including instant mode',async()=>{
     setTransitionMs(600,'crossfade');
     expect(getSceneTransition({})).toEqual({transitionMs:600,transitionStyle:'crossfade'});
     expect(getSceneTransition({transitionMs:0,transitionStyle:'dark'})).toEqual({transitionMs:0,transitionStyle:'dark'});
-    expect(resolveSceneTransition({},{})).toEqual({transitionMs:200,transitionStyle:'dark'});
+    expect(resolveSceneTransition({},{})).toEqual({transitionMs:450,transitionStyle:'crossfade'});
+    expect(resolveSceneTransition({}, {transitionMs:240,transitionStyle:'dark'})).toEqual({transitionMs:240,transitionStyle:'dark'});
     const {controller,setPanorama}=setup('');
     const style=getSceneTransition({}).transitionStyle;
     await controller.change(first,600,vi.fn(),vi.fn(),style);

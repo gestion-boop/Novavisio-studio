@@ -6090,15 +6090,15 @@ function App(){
                 <p className="hint">Règle l’arrivée sur ce panorama, ou applique le même réglage à toute la visite.</p>
                 <label>Type de fondu
                   <select value={settings.transitionStyle} onChange={e=>patchScene(sc=>({...sc,transitionStyle:e.target.value==='crossfade'?'crossfade':'dark'}))}>
-                    <option value="dark">Fondu au sombre</option>
-                    <option value="crossfade">Fondu enchaîné (sans écran sombre)</option>
+                    <option value="dark">Fondu au sombre (option)</option>
+                    <option value="crossfade">Fondu entre les images</option>
                   </select>
                 </label>
                 <label>Durée : <b>{settings.transitionMs===0?'instantané':settings.transitionMs+' ms'}</b>
                   <input aria-label="Durée du fondu" type="range" min={0} max={1500} step={50} value={settings.transitionMs} onChange={e=>patchScene(sc=>({...sc,transitionMs:Number(e.target.value)}))}/>
                 </label>
                 <div className="nv-close-colors">
-                  {([['Instantané',0],['Rapide',150],['Normal',300],['Doux',600],['Lent',1000]] as const).map(([name,v])=>
+                  {([['Instantané',0],['Rapide',150],['Normal',450],['Doux',600],['Lent',1000]] as const).map(([name,v])=>
                     <button type="button" key={v} className={'nv-trans-preset'+(settings.transitionMs===v?' is-on':'')} onClick={()=>patchScene(sc=>({...sc,transitionMs:v}))}>{name}</button>)}
                 </div>
                 <button type="button" className="primary" onClick={()=>{setProject(p=>applyTransitionToAll(p,settings));setStatus('Type et durée du fondu appliqués à tous les panoramas. Enregistre puis republie pour mettre à jour le lien public.');}}>Appliquer à tous les panoramas</button>
