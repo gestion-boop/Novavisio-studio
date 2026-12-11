@@ -1,4 +1,4 @@
-import {createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
+import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
 import {directionArrowFor,directionArrowHtml} from './directionArrow';
 import {PointPdfDialog} from './PointPdfDialog';
 import {inayaVisitSpanish} from './inayaVisit';
@@ -148,6 +148,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
   const viewer=useRef<Viewer|null>(null);
   const sunRef=useRef<SunFlareHandle|null>(null);
   const butterfliesRef=useRef<PanoramaButterflies|null>(null);
+  const birdsRef=useRef<PanoramaButterflies|null>(null);
   const loadedScene=useRef<string|null>(null);
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
@@ -228,11 +229,13 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
   useEffect(()=>{
     if(!container.current)return;
     const effect=createPanoramaButterflies(container.current);butterfliesRef.current=effect;
-    return ()=>{effect.destroy();butterfliesRef.current=null;};
+    const birds=createPanoramaBirds(container.current);birdsRef.current=birds;
+    return ()=>{effect.destroy();birds.destroy();birdsRef.current=null;butterfliesRef.current=null;};
   },[]);
   useEffect(()=>{
     if(loadedScene.current===scene.id&&!transition.current?.pending)butterfliesRef.current?.set(!night&&scene.ambientButterflies===true?scene.id:undefined);
-  },[scene.id,scene.ambientButterflies,night]);
+    if(loadedScene.current===scene.id&&!transition.current?.pending)birdsRef.current?.set(!night&&scene.ambientBirds===true?scene.id:undefined);
+  },[scene.id,scene.ambientButterflies,scene.ambientBirds,night]);
   useEffect(()=>{
     const instance=viewer.current;
     const controller=transition.current;
@@ -253,6 +256,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,arrival,na
       currentTexture.current=texture;
       sunRef.current?.set(night?undefined:destination.sunFlare);
       butterfliesRef.current?.set(!current.night&&destination.ambientButterflies===true?destination.id:undefined);
+      birdsRef.current?.set(!current.night&&destination.ambientBirds===true?destination.id:undefined);
       gradeRef.current?.set(destination.grade??null);
       resetMarkers(instance,visibleVideoFrames(destination.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,isNight)).flatMap(h=>[
         publicMarker(h,current.icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,destination.hotspots),

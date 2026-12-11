@@ -25,3 +25,22 @@
  39%,100%{transform:translate(66%,59%);opacity:0}
 }
 @media (prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){.nv-panorama-butterflies{display:none}.nv-panorama-butterflies *{animation:none}}
+.nv-panorama-birds{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;contain:layout paint}
+.nv-panorama-birds *{pointer-events:none}
+.nv-bird-trajectory{position:absolute;inset:0;opacity:0;animation:nv-birds-cross 23s linear var(--nv-bird-delay,1.65s) infinite both}
+.nv-bird-trajectory:nth-child(2){--nv-bird-delay:1.9s;--nv-bird-y:2%;--nv-bird-size:.86}
+.nv-bird-trajectory:nth-child(3){--nv-bird-delay:2.25s;--nv-bird-y:-1%;--nv-bird-size:.71}
+.nv-bird-trajectory:nth-child(4){--nv-bird-delay:2.55s;--nv-bird-y:1%;--nv-bird-size:.62}
+.nv-distant-bird{position:absolute;left:0;top:0;width:clamp(7px,1vw,17px);transform:rotate(-8deg) scale(var(--nv-bird-size,1));color:#233945}
+.nv-distant-bird svg{width:100%;height:auto;display:block}
+.nv-bird-wing{transform-box:view-box;transform-origin:20px 11px;animation:nv-distant-beat .56s ease-in-out infinite alternate}
+.nv-bird-trajectory:nth-child(2n) .nv-bird-wing{animation-delay:-.21s}
+@keyframes nv-distant-beat{0%,15%{transform:scaleY(1)}78%,100%{transform:scaleY(-.45)}}
+@keyframes nv-birds-cross{
+ 0%{transform:translate(59%,calc(25% + var(--nv-bird-y,0%)));opacity:0}
+ 6%{opacity:.68}
+ 19%{transform:translate(68%,calc(22% + var(--nv-bird-y,0%)));opacity:.82}
+ 29%{opacity:.68}
+ 37%,100%{transform:translate(79%,calc(19% + var(--nv-bird-y,0%)));opacity:0}
+}
+@media (prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){.nv-panorama-birds{display:none}.nv-panorama-birds *{animation:none}}

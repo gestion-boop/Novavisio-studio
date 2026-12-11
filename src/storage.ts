@@ -237,6 +237,8 @@ export type Scene = {
   sunFlare?:SunFlare;
   /** Animation de deux papillons en vue 360° classique, désactivée par défaut. */
   ambientButterflies?:boolean;
+  /** Optional distant birds, shown only on desktop in the daytime panorama. */
+  ambientBirds?:boolean;
   /** Nom du panorama dans les autres langues de la visite (le français reste dans « name »). */
   nameTranslations?:Partial<Record<'en'|'es'|'de'|'nl',string>>;
   dataUrl:string;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). */nightYaw?:number;nightPitch?:number;nightZoom?:number;hotspots:Hotspot[];
