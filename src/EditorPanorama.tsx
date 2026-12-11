@@ -288,8 +288,8 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,sphereNam
           else a.onInfo(h);
         }
         else if(h.type==='lien' && h.url) a.onLink(h.title,h.url,h.linkMode,undefined,h);
-        else if(h.type==='image'&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
-        else if(h.type==='image') a.onImage(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
+        else if(h.type==='image'&&!h.pdf&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
+        else if(h.type==='image') a.onImage(h,!h.pdf&&h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
         else if(h.type==='video'&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
         else if(h.type==='video' && (isPopupMedia(h)||h.videoOpenFullscreen!==false)) a.onVideo(h,lastPointer.current);
       } else {

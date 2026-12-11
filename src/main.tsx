@@ -1,3 +1,6 @@
+import {PointPdfDialog} from './PointPdfDialog';
+import {PointPdfSettings,PointPdfInput} from './PointPdfSettings';
+import {readPointPdf,type PointPdf} from './pdfMedia';
 import {isBookPackName} from './generalIconCatalog';
 import {inayaVisitSpanish} from './inayaVisit';
 import './webDesktopTools.css';
@@ -550,6 +553,7 @@ function App(){
   const [info,setInfo]=useState<Hotspot|null>(null);
   const [frame,setFrame]=useState<(EmbedFrame&{barInfo?:BottomBarItem})|null>(null);
   const [embedSound,setEmbedSound]=useState(false); // la page intégrée ouverte joue un son
+  const [pointPdfModal,setPointPdfModal]=useState<{pdf:PointPdf;title:string}|null>(null);
   const [imageZoom,setImageZoom]=useState<Hotspot|null>(null);
   const [zoomFrom,setZoomFrom]=useState<ZoomOrigin|null>(null);
   const [videoZoom,setVideoZoom]=useState<Hotspot|null>(null);
@@ -2367,6 +2371,20 @@ function App(){
       setStatus('Import photo : '+message);
     }
   }
+  async function attachPointPdf(file:File,sceneId:string,pointId:string){
+    const pdf=await readPointPdf(file);
+    setProject(p=>{
+      if(!p.scenes.some(sc=>sc.id===sceneId&&sc.hotspots.some(h=>h.id===pointId&&h.type==='image')))return p;
+      return {...p,scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.id===pointId&&h.type==='image'?{...h,pdf}:h)})};
+    });
+    setMediaPicker(current=>current?.sceneId===sceneId&&current.hotspotId===pointId?null:current);
+    setStatus('PDF « '+pdf.name+' » ajouté au point Photo.');
+  }
+  function pointPdfSettings(h:Hotspot){
+    return <PointPdfSettings key={h.id} pdf={h.pdf} onImport={file=>attachPointPdf(file,activeId,h.id)}
+      onPreview={()=>{if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});}}}
+      onRemove={()=>{patchPoint({pdf:undefined});setStatus('PDF retiré du point Photo.');}}/>;
+  }
   function importFromPicker(){
     if(!mediaPicker)return;
     pendingMediaPlacement.current={sceneId:mediaPicker.sceneId,hotspotId:mediaPicker.hotspotId,type:mediaPicker.type};
@@ -2391,7 +2409,7 @@ function App(){
     setStatus((target.type==='image'?'Point photo':'Point vidéo')+' créé sans média : choisis-le avec « '+(target.type==='image'?'Choisir une photo déjà utilisée':'Choisir une vidéo déjà utilisée')+' », ou règle son icône et sa taille.');
   }
   function mediaPickerEl(){
-    return mediaPicker?<MediaPicker kind={mediaPicker.type} project={project} version={mediaVersion} onPick={pickFromLibrary} onDeleteLibrary={id=>setProject(p=>({...p,mediaLibrary:(p.mediaLibrary??[]).filter(m=>m.id!==id)}))} onImport={importFromPicker} onClose={closeMediaPicker} banner={issueFocus?<IssueBanner focus={issueFocus}/>:undefined}/>:null;
+    return mediaPicker?<MediaPicker kind={mediaPicker.type} project={project} version={mediaVersion} onPick={pickFromLibrary} onDeleteLibrary={id=>setProject(p=>({...p,mediaLibrary:(p.mediaLibrary??[]).filter(m=>m.id!==id)}))} onImport={importFromPicker} extraImport={mediaPicker.type==='image'?<PointPdfInput label="Importer un PDF depuis l’ordinateur" onImport={file=>attachPointPdf(file,mediaPicker.sceneId,mediaPicker.hotspotId)}/>:undefined} onClose={closeMediaPicker} banner={issueFocus?<IssueBanner focus={issueFocus}/>:undefined}/>:null;
   }
   const [splitTargetId,setSplitTargetId]=useState<string>('');
   const defaultSplitTarget=(sourceId:string):Scene|undefined=>{
@@ -2468,7 +2486,7 @@ function App(){
     if(currentSpace&&!visibleIds.has(id)){setStatus('Ce panorama n’appartient pas à l’espace sélectionné');return;}
     // Navigation directe : toujours revenir à la vue d'arrivée par défaut du panorama.
     // Une arrivée personnalisée PAR FLÈCHE ne s'applique qu'au clic sur cette flèche.
-    setArrivedVia(null);nextArrivalRef.current=null;setActiveId(id);
+    setArrivedVia(null);nextArrivalRef.current=null;setActiveId(id);setPointPdfModal(null);
     setSelectedId('');setMode(null);
   }
   // Réutiliser le jeu Navigation réellement employé par le projet.
@@ -4730,7 +4748,7 @@ function App(){
           {devicePreviewData&&previewDevice!=='desktop'?<DevicePreviewFrame device={previewDevice} data={devicePreviewData}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
           {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {active.name}</span></div>}
-          {active?<Panorama photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation} night={nightActive} nightTexture={nightTexture} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setZoomFrom(from??null);setImageZoom(h);setInfo(null);setFrame(null);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
+          {active?<Panorama photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation} night={nightActive} nightTexture={nightTexture} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
             onWorldFrameChange={(id,corners,center)=>patchScene(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.id===id?
               {...h,frameSphericalCorners:corners,yaw:center?.yaw??h.yaw,pitch:center?.pitch??h.pitch}:h)}))}
             onSceneError={id=>{if(visibleIds.has(id))selectScene(id);setStatus('Impossible de charger ce panorama.');}}
@@ -5046,6 +5064,7 @@ function App(){
                         <input type="file" accept="image/*,.heic,.heif"
                           onChange={e=>{void addFrameImage(e.target.files?.[0]);e.currentTarget.value='';}}/>
                       </label>
+                      {pointPdfSettings(selected)}
                       <label className="nv-quick-check"><input type="checkbox" checked={selected.fadeOnClick!==false}
                         onChange={e=>patchPoint({fadeOnClick:e.target.checked})}/> Agrandir en fondu au clic</label>
                       {!isPopupMedia(selected)&&<ImmersiveZoomSettingsPanel hotspot={selected} onChange={patchPoint} onApply={(settings,scope)=>{setProject(p=>({...p,scenes:p.scenes.map(sc=>scope==='scene'&&sc.id!==activeId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.type==='image'&&h.mediaDisplay!=='popup'?{...h,immersiveZoom:{...settings}}:h)})}));setStatus(scope==='scene'?'Zoom immersif appliqué aux images du panorama':'Zoom immersif appliqué aux images de la visite');}} onTest={()=>{setPreview(true);setStatus('Clique sur l’image dans le panorama pour tester le zoom immersif 3D.');}}/>}
@@ -5380,6 +5399,7 @@ function App(){
               entries={localizedGalleryEntries(item,visibleScenes.filter(sc=>!sc.excluded),project.spaces,visitorLang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
               onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setPointGalleryId(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setPointGalleryId(null)}/>;
           })()}
+          {pointPdfModal&&<PointPdfDialog pdf={pointPdfModal.pdf} title={pointPdfModal.title} variant="studio" onClose={()=>setPointPdfModal(null)}/>}
           {(imageZoom?.imageDataUrl||imageZoom?.imageUrl) && (zoomFrom?.immersive&&imageZoom.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={imageZoom.immersiveZoom} alt={imageZoom.title} closeTheme={barCss} customClose={!!closeIcon} onClose={()=>setImageZoom(null)}/>:<ZoomImage canDownload variant="studio" animation={imageZoom.openAnimation??project.windowAnimation} frameStyle={imageZoom.imageFrameStyle} closeShiftY={imageZoom.closeShiftY} src={(imageZoom.imageDataUrl||imageZoom.imageUrl)!} alt={imageZoom.title} origin={zoomFrom} animate={imageZoom.fadeOnClick!==false} onClose={()=>setImageZoom(null)}/>)}
           {frame && <div className="embed-overlay" role="presentation">
             <section className={'embed-shell'+(frame.full?' is-full':'')} aria-label={'Contenu intégré : '+frame.title} onClick={event=>event.stopPropagation()}>
@@ -5661,6 +5681,7 @@ function App(){
                   <span>Cliquer ici ou déposer une photo dans ce cadre</span>
                   <input type="file" accept="image/*,.heic,.heif" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void addFrameImage(file);e.currentTarget.value='';}}/>
                 </label>
+                {pointPdfSettings(selected)}
                 {photoFeedback&&<div role="status" className="photo-feedback">{photoFeedback}</div>}
                 {selected.imageDataUrl&&<img className="photo-preview-uploaded" src={selected.imageDataUrl} alt="Photo intégrée au cadre"/>}
                 <div className="nv-qe-row">

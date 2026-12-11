@@ -1,4 +1,4 @@
-import {isSafePdfData} from './pdfMedia';
+import {isSafePdfData,type PointPdf} from './pdfMedia';
 import {validLinkPlayback,type LinkPlaybackOptions} from './linkPlayback';
 
 import type {TransitionStyle} from './transitionPrefs';
@@ -48,6 +48,8 @@ export type Hotspot = LinkPlaybackOptions & {
   mediaDisplay?:'popup'|'inline';
   fontFamily?:string;linkMode?:'embed'|'tab';
   imageDataUrl?:string;
+  /** Document volontairement affiché au clic sur ce point Photo (lecture Web). */
+  pdf?:PointPdf;
   imageBounce?:boolean;
   immersiveZoom?:ImmersiveZoomSettings;
   /** Affichage du point : jour seulement (défaut), nuit seulement, ou les deux. */
@@ -579,6 +581,8 @@ export function validateProject(value:unknown):StudioProject {
         (h.videoEmbed !== undefined && h.videoEmbed !== '' && !isSafeMediaUrl(h.videoEmbed)) ||
         (h.url !== undefined && (typeof h.url !== 'string' || h.url.length > 2048)) ||
         (h.imageDataUrl !== undefined && (h.imageDataUrl.length > 12_000_000 || !isSafeFrameImage(h.imageDataUrl))) ||
+        (h.pdf !== undefined && (h.type!=='image'||!h.pdf||typeof h.pdf!=='object'||
+          typeof h.pdf.name!=='string'||!h.pdf.name.trim()||h.pdf.name.length>120||!isSafePdfData(h.pdf.data))) ||
         (h.fontFamily!==undefined&&(typeof h.fontFamily!=='string'||h.fontFamily.length>50)) ||
         (h.phase!==undefined&&!['day','night','both'].includes(h.phase)) ||
         !validLinkPlayback(h) ||

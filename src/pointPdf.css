@@ -1,0 +1,15 @@
+.nv-point-pdf-shell:is(.embed-shell,.tour-dialog){width:min(920px,100%);height:fit-content;max-height:calc(100dvh - 24px);min-height:0;box-sizing:border-box;background:#0d2430;color:#eaf8ff}
+.nv-point-pdf-shell:has(.nv-pdf-attachment-frame):is(.embed-shell,.tour-dialog){height:min(820px,calc(100dvh - 24px))}
+.nv-point-pdf-body{min-height:0;flex:1;overflow:auto;display:grid;place-items:center;padding:clamp(10px,2vw,20px)}
+.nv-point-pdf-shell:is(.embed-shell,.tour-dialog)>header{position:relative;min-height:48px}
+.nv-point-pdf-settings{min-width:0;display:grid;gap:6px;margin-block:8px 12px}
+.nv-point-pdf-name{overflow-wrap:anywhere}
+.nv-point-pdf-settings small{color:#aacbd5}
+.nv-point-pdf-input{min-width:0}
+.nv-point-pdf-input label.nv-quick-upload{display:flex;position:relative;align-items:center;gap:7px;min-height:36px;width:100%;box-sizing:border-box}
+.nv-point-pdf-input label input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.nv-point-pdf-input label:focus-within{outline:2px solid #9af4ed;outline-offset:2px}
+
+.nv-media-popup-marker.nv-point-pdf-marker{font-size:clamp(7px,.65em,12px);letter-spacing:.015em;font-weight:800}
+dialog.nv-point-pdf-overlay{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;border:0}
+dialog.nv-point-pdf-overlay::backdrop{background:transparent}

@@ -460,6 +460,7 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
     opts.previewScenes?.(latest.hotspots.filter(h=>h.type==='navigation'&&!!h.target).map(h=>h.target));
     for(const h of latest.hotspots){
       if(ended)return false;
+      if(h.type==='image'&&h.pdf&&!h.imageDataUrl&&!h.imageUrl)continue;
       const m=await makeHotspot(h,latest.hotspots);
       if(ended){if(m)disposeNode(m);return false;}
       if(m){hotspotGroup.add(m);clickables.push(m as Clickable);}

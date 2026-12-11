@@ -8,9 +8,9 @@ import type {StudioProject} from './storage';
  * Choisir un média : on voit d'abord les photos / vidéos déjà utilisées (projet + mémoire du logiciel).
  * « Importer depuis l'ordinateur » ouvre le sélecteur du système ; l'annuler laisse cette fenêtre ouverte.
  */
-export function MediaPicker({kind,project,version,onPick,onImport,onClose,onDeleteLibrary,banner}:{
+export function MediaPicker({kind,project,version,onPick,onImport,onClose,onDeleteLibrary,banner,extraImport}:{
   kind:MediaKind;project:StudioProject;version:number;onDeleteLibrary?:(id:string)=>void;
-  onPick:(item:{name:string;dataUrl?:string;url?:string})=>void;onImport:()=>void;onClose:()=>void;banner?:ReactNode;
+  onPick:(item:{name:string;dataUrl?:string;url?:string})=>void;onImport:()=>void;onClose:()=>void;banner?:ReactNode;extraImport?:ReactNode;
 }){
   const [stored,setStored]=useState<MediaItem[]|null>(null);
   const [removed,setRemoved]=useState<Set<string>>(new Set());
@@ -44,6 +44,7 @@ export function MediaPicker({kind,project,version,onPick,onImport,onClose,onDele
         <button type="button" onClick={onClose} aria-label="Fermer"><X size={20}/></button></header>
       {banner}
       <button type="button" className="nv-mediapicker-import" onClick={onImport}><Upload size={18}/> Importer {kind==='image'?'une photo':'une vidéo'} depuis l’ordinateur</button>
+      {extraImport}
       {stored===null&&<p className="nv-mediapicker-info">Chargement…</p>}
       {stored!==null&&items.length===0&&<p className="nv-mediapicker-info">Aucune {label} pour l’instant. Celles que tu importes ici seront gardées pour les réutiliser.</p>}
       {memoryCount>0&&(project.mediaLibrary??[]).some(m=>m.kind===(kind==='image'?'photo':'video'))&&<button type="button" className="nv-mediapicker-memory" onClick={()=>setShowMemory(v=>!v)}>{showMemory?'Masquer':'Afficher aussi'} les {memoryCount} {label}{memoryCount>1?'s':''} en mémoire du logiciel (autres visites)</button>}

@@ -62,6 +62,7 @@ function publicProject(zip:JSZip,source:StudioProject):StudioProject {
         'media/audio/scene-'+String(i+1).padStart(3,'0')+'-'+scene.id):scene.audioUrl,
       hotspots:scene.hotspots.map((h,j)=>({
         ...h,
+        ...(h.type==='image'&&h.pdf?{pdf:{...h.pdf,data:addPdf(zip,h.pdf.data,'media/points/point-'+(i+1)+'-'+(j+1))}}:{}),
         imageDataUrl:h.imageDataUrl?addImage(zip,h.imageDataUrl,'media/cadres/cadre-'+String(i+1).padStart(3,'0')+'-'+String(j+1).padStart(3,'0')+'-'+h.id):undefined,
         videoDataUrl:undefined,
         videoUrl:h.videoDataUrl?addSoundOrVideo(zip,h.videoDataUrl,

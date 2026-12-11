@@ -17,11 +17,24 @@ export async function assertPdfFile(file: Blob) {
   if (!hasHeader(new TextDecoder().decode(await file.slice(0,8).arrayBuffer()))) throw new Error('ce fichier n’est pas un PDF valide.');
 }
 
+export type PointPdf = {name:string;data:string};
+export async function readPointPdf(file:File):Promise<PointPdf>{
+  await assertPdfFile(file);
+  const data=await new Promise<string>((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(new Blob([file],{type:'application/pdf'}));
+  });
+  const name=file.name.replace(/\.pdf$/i,'').replace(/[\x00-\x1f\x7f]/g,'').trim().slice(0,120)||'Document PDF';
+  return {name,data};
+}
+
 /** Convert the app's validated data URI, signed-media blob or exported ZIP
  * attachment into a typed PDF URL. Never embed or trust arbitrary web URLs. */
 export async function openableLocalPdf(source: string, signal?: AbortSignal): Promise<Blob> {
   const blobUrl = source.startsWith('blob:') && new URL(source).origin === window.location.origin;
-  const zipPath = /^media\/galerie\/bouton-\d+-\d+\.pdf$/.test(source);
+  const zipPath = /^media\/(?:galerie\/bouton|points\/point)-\d+-\d+\.pdf$/.test(source);
   if (!isSafePdfData(source) && !blobUrl && !zipPath) throw new Error('Fichier PDF indisponible.');
   const response = await fetch(source,{signal});
   if (!response.ok) throw new Error('Fichier PDF indisponible.');

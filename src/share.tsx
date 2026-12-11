@@ -53,7 +53,7 @@ function mediaOrder(project:StudioProject,scene:StudioProject['scenes'][number])
   return [
     ...project.audioTracks.filter(track=>track.id===scene.musicTrackId||track.id===project.defaultMusicTrackId).map(track=>track.dataUrl),
     scene.video360DataUrl,scene.nightDataUrl,scene.audioDataUrl,
-    ...scene.hotspots.map(h=>h.videoDataUrl),
+    ...scene.hotspots.flatMap(h=>[h.videoDataUrl,h.pdf?.data]),
     ...[project.floorPlan,...(project.floorPlans??[])].map(plan=>plan?.imageDataUrl),
     ...project.icons.map(icon=>icon.dataUrl),
     ...project.bottomBar.flatMap(item=>[item.galleryBackgroundImage,...(item.photos??[]).map(media=>media.data)]),
@@ -83,7 +83,7 @@ function hydrate(snapshot:StudioProject,loaded:Map<string,string>):StudioProject
     scene.nightDataUrl=swap(scene.nightDataUrl);
     scene.audioDataUrl=swap(scene.audioDataUrl);
     scene.video360DataUrl=swap(scene.video360DataUrl);
-    scene.hotspots.forEach(h=>{h.imageDataUrl=swap(h.imageDataUrl);h.videoDataUrl=swap(h.videoDataUrl);});
+    scene.hotspots.forEach(h=>{h.imageDataUrl=swap(h.imageDataUrl);h.videoDataUrl=swap(h.videoDataUrl);if(h.pdf)h.pdf.data=swap(h.pdf.data)??'';});
   });
   return p;
 }
