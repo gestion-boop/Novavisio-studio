@@ -435,3 +435,6 @@ dialog.nv-agency-directory::backdrop{background:#041019bf}
   .nv-studio-pro.nv-sheet-open.nv-wide .workspace>.right.panel.nv-agency-inspector-panel{grid-template-columns:clamp(174px,14vw,250px) minmax(0,1fr)}
   .nv-studio-pro.nv-wide .right.panel.nv-agency-inspector-panel .properties{grid-template-columns:minmax(0,1fr)}
 }
+
+.nv-media-pdf-thumb{display:grid;place-content:center;justify-items:center;gap:7px;width:100%;height:100%;min-height:80px;color:#c5f1ee;background:#1a3b45}
+.nv-media-pdf-thumb b{font-size:.75rem;letter-spacing:.1em}

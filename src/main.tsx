@@ -1,6 +1,7 @@
 import {PointPdfDialog} from './PointPdfDialog';
 import {PointPdfSettings,PointPdfInput} from './PointPdfSettings';
 import {readPointPdf,type PointPdf} from './pdfMedia';
+import {canRememberPointMedia,indexLegacyPointPdfs,rememberPointMedia} from './pointMediaMemory';
 import {isBookPackName} from './generalIconCatalog';
 import {inayaVisitSpanish} from './inayaVisit';
 import './webDesktopTools.css';
@@ -312,7 +313,7 @@ function App(){
     setHistTick(t=>t+1);
   },[]);
   /** Remplace tout le projet (ouverture, nouveau projet…) : l'historique repart de zéro. */
-  const resetProject=useCallback((p:StudioProject)=>{setRecoveryDocument(crypto.randomUUID());histRef.current={past:[],future:[],last:0,ops:0};setProjectRaw(p);setHistTick(t=>t+1);},[]);
+  const resetProject=useCallback((p:StudioProject)=>{setRecoveryDocument(crypto.randomUUID());histRef.current={past:[],future:[],last:0,ops:0};setProjectRaw(indexLegacyPointPdfs(p));setHistTick(t=>t+1);},[]);
   const [ready,setReady]=useState(false);
   const [preparationOpen,setPreparationOpen]=useState(false);
   const [aiAssistantOpen,setAiAssistantOpen]=useState(false);
@@ -1786,7 +1787,7 @@ function App(){
   function adopt(p:StudioProject,stamp:string|null){
     setPreparationOpen(false);
     setActiveSpaceId(null);setSpaceManagerOpen(false);
-    const upgraded=ensureFrameReferences(inayaVisitSpanish(validateProject(p)),viewAreaRef.current?.clientHeight||550);
+    const upgraded=indexLegacyPointPdfs(ensureFrameReferences(inayaVisitSpanish(validateProject(p)),viewAreaRef.current?.clientHeight||550));
     savedRef.current=upgraded;baseRef.current=stamp;
     resetProject(upgraded);setActiveId(startSceneId(upgraded.scenes));setSelectedId('');setMode(null);
   }
@@ -2282,7 +2283,8 @@ function App(){
     try{
       const data=await readImage(file);
       if(!isSafeVideoData(data))throw Error('Fichier vidéo incompatible');
-      setProject(p=>({...p,scenes:p.scenes.map(scene=>scene.id===sceneId?{...scene,hotspots:scene.hotspots.map(h=>h.id===hotspotId?{...h,videoDataUrl:data,videoUrl:'',...(placement?{title:file.name.replace(/\.[^.]+$/,'').slice(0,120)}:{})}:h)}:scene)}));
+      if(!canRememberPointMedia(projectRef.current,'video',data)){setStatus('Bibliothèque pleine (300 médias). Libère une place avant l’import.');return;}
+      setProject(p=>({...rememberPointMedia(p,'video',file.name,data),scenes:p.scenes.map(scene=>scene.id===sceneId?{...scene,hotspots:scene.hotspots.map(h=>h.id===hotspotId?{...h,videoDataUrl:data,videoUrl:'',...(placement?{title:file.name.replace(/\.[^.]+$/,'').slice(0,120)}:{})}:h)}:scene)}));
       setStatus('Vidéo ajoutée à l’écran');
       {const added=project.scenes.find(sc=>sc.id===sceneId)?.hotspots.find(h=>h.id===hotspotId);if(!added||!isPopupMedia(added))requestLoupeFull(hotspotId);}   // incrustation : loupe en plein écran tout de suite
       void rememberMedia('video',file.name.replace(/\.[^.]+$/,''),data).then(()=>setMediaVersion(v=>v+1));
@@ -2362,7 +2364,8 @@ function App(){
         data=canvas.toDataURL('image/jpeg',0.78);
       }
       if(!isSafeFrameImage(data)||data.length>12_000_000)throw Error('Image trop lourde après conversion. Réduis sa résolution.');
-      setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{
+      if(!canRememberPointMedia(projectRef.current,'photo',data))throw Error('Bibliothèque pleine (300 médias). Libère une place avant l’import.');
+      setProject(p=>({...rememberPointMedia(p,'photo',file.name,data),scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{
         ...sc,hotspots:sc.hotspots.map(h=>h.id===hotspotId?{...h,imageDataUrl:data,...(placement?{title:file.name.replace(/\.[^.]+$/,'').slice(0,120)}:{})}:h)
       })}));
       setPhotoFeedback('Photo importée avec succès.');
@@ -2378,12 +2381,17 @@ function App(){
   }
   async function attachPointPdf(file:File,sceneId:string,pointId:string){
     const pdf=await readPointPdf(file);
+    if(!canRememberPointMedia(projectRef.current,'pdf',pdf.data))throw Error('Bibliothèque pleine (300 médias). Libère une place avant l’import.');
+    applyPointPdf(pdf,sceneId,pointId,true);
+  }
+  function applyPointPdf(pdf:PointPdf,sceneId:string,pointId:string,remember=false){
     setProject(p=>{
-      if(!p.scenes.some(sc=>sc.id===sceneId&&sc.hotspots.some(h=>h.id===pointId&&h.type==='image')))return p;
-      return {...p,scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.id===pointId&&h.type==='image'?{...h,pdf}:h)})};
+      const stored=remember?rememberPointMedia(p,'pdf',pdf.name,pdf.data):p;
+      if(!p.scenes.some(sc=>sc.id===sceneId&&sc.hotspots.some(h=>h.id===pointId&&h.type==='image')))return stored;
+      return {...stored,scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.id===pointId&&h.type==='image'?{...h,pdf}:h)})};
     });
     setMediaPicker(current=>current?.sceneId===sceneId&&current.hotspotId===pointId?null:current);
-    setStatus('PDF « '+pdf.name+' » ajouté au point Photo.');
+    setStatus('PDF « '+pdf.name+' » ajouté au point Photo'+(remember?' et à la bibliothèque.':'.'));
   }
   function pointPdfSettings(h:Hotspot){
     return <PointPdfSettings key={h.id} pdf={h.pdf} onImport={file=>attachPointPdf(file,activeId,h.id)}
@@ -2396,8 +2404,9 @@ function App(){
     const input=placedMediaInput.current;
     if(input){input.accept=mediaPicker.type==='image'?'image/*,.heic,.heif':'video/mp4,video/webm';input.value='';input.click();}
   }
-  function pickFromLibrary(item:{name:string;dataUrl?:string;url?:string}){
+  function pickFromLibrary(item:{name:string;dataUrl?:string;url?:string;pdf?:PointPdf}){
     const target=mediaPicker;if(!target)return;
+    if(item.pdf&&target.type==='image'){applyPointPdf(item.pdf,target.sceneId,target.hotspotId);return;}
     setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id!==target.sceneId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.id!==target.hotspotId?h:{
       ...h,
       ...(target.type==='image'?{imageDataUrl:item.dataUrl}:item.dataUrl?{videoDataUrl:item.dataUrl,videoUrl:''}:{videoUrl:item.url??'',videoDataUrl:undefined}),
@@ -4146,20 +4155,26 @@ function App(){
       if(clientProfile.logoUrl&&clientProfile.logoUrl!==previousLogo)setStatus('Logo mis à jour. Les couleurs de la barre ne changent pas : pour reprendre celles du logo, ouvre Barre → Couleurs et contours.');
     }}
     onAddLink={addClientLink} canPlaceVideo={!!active} onPlaceVideo={placeClientVideo}
-    onImportPhotos={items=>setProject(p=>({...p,mediaLibrary:[...items,...(p.mediaLibrary??[])].slice(0,300)}))}
+    onImportPhotos={items=>setProject(p=>({...p,mediaLibrary:[...items.slice(0,Math.max(0,300-(p.mediaLibrary?.length??0))),...(p.mediaLibrary??[])]}))}
     libraryNames={(project.mediaLibrary??[]).map(item=>item.name)} libraryRoom={Math.max(0,300-(project.mediaLibrary??[]).length)}/>;
   /** La grande fenêtre cache le panorama : dès qu'un point est sélectionné (poignées des coins, contour à tracer…) on garde la colonne étroite. */
   const liveTuning=panel==='points'&&!selectedId&&(hubOpen.scene==='zoom'||hubOpen.scene==='grade');   // zoom et retouche : on doit voir le panorama bouger
   const wideNow=wideSheet&&!preview&&!(selectedId&&panel==='points')&&!mode&&!autoNavigation&&!maskDraw&&!liveTuning;
   const desktopPreview=preview&&previewDevice==='desktop';
-  const leaveDesktopPreview=useCallback((openTools:boolean)=>{
+  const leaveDesktopPreview=useCallback((returnToCanvas:boolean)=>{
     ++deviceTransitionRevision.current;
     deviceTransitionRef.current?.skipTransition();
     setPreview(false);
     setIntroVisible(false);
     setSettingsOpen(false);
-    if(openTools)setToolsMenuOpen(true);
-    else requestAnimationFrame(()=>{
+    setToolsMenuOpen(false);
+    if(returnToCanvas){
+      setRightHidden(true);
+      setNavigationDrawerOpen(false);
+      setSpacesDrawerOpen(false);
+      setMode(null);
+    }
+    requestAnimationFrame(()=>{
       if(previewEntryRef.current?.isConnected)previewEntryRef.current.focus({preventScroll:true});
     });
   },[]);
@@ -4779,9 +4794,9 @@ function App(){
         {(()=>{const splitAuto=autoNavigation&&!preview&&!!active&&visibleScenes.length>=2;const splitTarget=splitAuto?(visibleScenes.find(sc=>sc.id===splitTargetId&&sc.id!==active.id)??defaultSplitTarget(active.id)):undefined;return (
         <div className={'view-area'+(devicePreviewData?' nv-device-preview-active':preview&&active?' nv-device-preview-desktop':'')+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
           {desktopPreview&&<button ref={desktopPreviewToolsRef} type="button" className="nv-desktop-preview-tools nv-no-fx"
-            aria-label="Outils : revenir à l’éditeur" aria-keyshortcuts="Escape" title="Revenir à l’éditeur et ouvrir les outils (Échap pour quitter l’aperçu)"
-            onClick={()=>leaveDesktopPreview(true)}>
-            <LayoutGrid size={16} aria-hidden="true"/><span>Outils</span>
+            aria-label="Éditer : revenir à l’éditeur" aria-keyshortcuts="Escape" title="Revenir à l’éditeur (Échap pour quitter l’aperçu)"
+            onClick={()=>{leaveDesktopPreview(true);if(creationFullscreen)void toggleCreationFullscreen();}}>
+            <Edit3 size={16} aria-hidden="true"/><span>Éditer</span>
           </button>}
           {creationFullscreen&&!desktopPreview&&<div className="nv-fs-topbar" ref={fsToolsRef}>
             {modeSwitch(true)}
@@ -6229,7 +6244,10 @@ function App(){
           <InspectorSection title="Photos, vidéos et PDF de cette visite" initiallyOpen>
             <MediaLibraryPanel items={project.mediaLibrary??[]} onChange={items=>setProject(p=>({...p,mediaLibrary:items}))} selected={selected}
               onApply={item=>{
-                if(item.kind==='pdf')return;
+                if(item.kind==='pdf'){
+                  if(selected?.type==='image'&&item.provider==='local'&&item.data)applyPointPdf({name:item.name.slice(0,120),data:item.data},activeId,selected.id);
+                  return;
+                }
                 const r=resolveLink(item);
                 const retitle=selected&&(!selected.title||/^(photo|image|vid)/i.test(selected.title))?{title:item.name}:{};
                 if(item.provider==='local'&&item.data){

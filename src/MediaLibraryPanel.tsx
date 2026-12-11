@@ -66,8 +66,9 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
     }
     setBusy('');
     if(next.length){
-      if(items.length+next.length>300)problems.push('300 éléments maximum : certains fichiers n’ont pas été ajoutés.');
-      onChange([...next,...items].slice(0,300));
+      const room=Math.max(0,300-items.length);
+      if(next.length>room)problems.push('Bibliothèque limitée à 300 médias. Imports non ajoutés : '+next.slice(room).map(item=>item.name).join(', ')+'.');
+      if(room)onChange([...next.slice(0,room),...items]);
     }
     setError(problems.join(' '));
     if(fileInput.current)fileInput.current.value='';
@@ -105,7 +106,7 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
     <ul className="nv-medialib-list" data-sort-scope="nv-medialib">
       {shown.map(item=>{
         const r=resolveLink(item);
-        const canApply=targetKind===item.kind&&!r.problem;
+        const canApply=(targetKind===item.kind||(targetKind==='photo'&&item.kind==='pdf'&&item.provider==='local'))&&!r.problem;
         return <li key={item.id} {...(sortable?mediaSort.itemProps(item.id):{})}>
           {sortable&&mediaSort.grip(item.id,item.name)}
           <div className="nv-medialib-thumb" draggable={item.kind!=='pdf'&&!r.problem}
