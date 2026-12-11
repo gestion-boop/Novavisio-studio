@@ -318,3 +318,16 @@
 @media(max-width:540px){
   :root:not(#nv-x) .nv-gallery.nv-gallery-warm>header{padding:0 38px 6px!important}
 }
+
+/* Narbo Via Point Info: ivory paper, stone border and a hint of terracotta. */
+.nv-gallery.nv-gallery-narbo-info:not(#nv-x){
+  color:#221c18;
+  background:radial-gradient(ellipse at 86% 0%,#efe1d0 0%,transparent 54%),linear-gradient(155deg,#fffaf0,#f5eddf);
+  border-color:#cdb59a;
+  box-shadow:0 24px 75px #20130c64,inset 0 0 0 1px #fffaf0;
+  scrollbar-color:#a67343 #eee1d0;
+}
+.nv-gallery.nv-gallery-narbo-info:not(#nv-x) h2{
+  color:#51291f;text-shadow:none;font-family:Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:-.02em;
+}
+.nv-gallery.nv-gallery-narbo-info:not(#nv-x) .nv-gallery-empty{color:#655952}
