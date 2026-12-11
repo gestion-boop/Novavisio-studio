@@ -179,13 +179,13 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
 }
 .nv-web-tools .nv-pilot-tools-close{
   position:absolute;top:0;left:50%;translate:-50% 0;display:grid;place-items:center;
-  width:42px;height:42px;padding:0;border-radius:10px;
+  width:42px;height:42px;padding:0;
 }
 .nv-studio-pro :is(.nv-web-tools .nv-pilot-tools-close,
                   #nv-panorama-inspector .nv-inspector-top>button[aria-label="Fermer les réglages"],
                   #nv-fullscreen-tools .nv-fullscreen-tools-head>button[aria-label="Fermer les réglages"]){
   background:var(--nv-studio-close-bg);border:1px solid var(--nv-studio-close-border);
-  color:var(--nv-studio-close-ink);cursor:pointer;transition:background-color .16s ease;
+  color:var(--nv-studio-close-ink);border-radius:50%;cursor:pointer;transition:background-color .16s ease;
 }
 .nv-studio-pro :is(.nv-web-tools .nv-pilot-tools-close,
                   #nv-panorama-inspector .nv-inspector-top>button[aria-label="Fermer les réglages"],
@@ -210,6 +210,7 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
   background:var(--nv-studio-close-bg)!important;
   border:1px solid var(--nv-studio-close-border)!important;
   color:var(--nv-studio-close-ink)!important;
+  border-radius:50%!important;
 }
 :root:not(#nv-x) .nv-studio-pro>.overlay:not(.info-in-view)>.modal>.close:hover{
   background:var(--nv-studio-close-hover)!important;
