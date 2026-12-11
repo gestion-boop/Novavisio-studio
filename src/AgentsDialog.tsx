@@ -1,8 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Building2,Trash2} from 'lucide-react';
+import {Building2,Trash2,Upload} from 'lucide-react';
+import {encodeAgencyLogo} from './agencyLogo';
 import {XMark} from './XMark';
 import type {ClientProfile} from './storage';
-import {agentError,agentLabel,agencyError,deleteAgency,deleteAgent,emptyAgency,emptyAgent,isDirectoryHttps,listAgencies,listAgents,matchesAgency,matchesAgent,saveAgency,saveAgent,type Agency,type Agent} from './agents';
+import {agentError,agentLabel,agencyError,deleteAgency,deleteAgent,emptyAgency,emptyAgent,isAgencyLogo,isDirectoryHttps,listAgencies,listAgents,matchesAgency,matchesAgent,saveAgency,saveAgent,type Agency,type Agent} from './agents';
 
 const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
 type Draft={kind:'agency';value:Agency}|{kind:'agent';value:Agent};
@@ -32,6 +33,7 @@ export function AgentsDialog({onClose}:{onClose:()=>void}){
   const [agencyId,setAgencyId]=useState('');
   const [draft,setDraft]=useState<Draft|null>(null);
   const [busy,setBusy]=useState(false);
+  const [logoBusy,setLogoBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [problem,setProblem]=useState('');
   const dialog=useRef<HTMLDialogElement>(null);
@@ -40,8 +42,15 @@ export function AgentsDialog({onClose}:{onClose:()=>void}){
   const edit=(next:Draft)=>{setDraft(next);setMessage('');setProblem('');};
   const changeAgent=(patch:Partial<Agent>)=>setDraft(d=>d?.kind==='agent'?{kind:'agent',value:{...d.value,...patch}}:d);
   const changeAgency=(patch:Partial<Agency>)=>setDraft(d=>d?.kind==='agency'?{kind:'agency',value:{...d.value,...patch}}:d);
+  const pickLogo=async(file:File)=>{
+    if(!draft||draft.kind!=='agency'||busy||logoBusy)return;
+    setLogoBusy(true);setProblem('');
+    try{changeAgency({logoUrl:await encodeAgencyLogo(file)});}
+    catch(e){setProblem(errorText(e));}
+    finally{setLogoBusy(false);}
+  };
   const save=async()=>{
-    if(!draft||busy)return;
+    if(!draft||busy||logoBusy)return;
     const err=draft.kind==='agency'?agencyError(draft.value):agentError(draft.value);
     if(err){setProblem(err);return;}
     setBusy(true);setProblem('');
@@ -92,13 +101,13 @@ export function AgentsDialog({onClose}:{onClose:()=>void}){
   });
   const constrained=!!(query.trim()||region||(tab==='agents'&&agencyId));
   return <dialog ref={dialog} className="modal nv-agents nv-agency-directory" aria-label="Agences et agents immobiliers"
-    onCancel={e=>{e.preventDefault();if(!busy)onClose();}}>
-    <button type="button" className="close" onClick={onClose} disabled={busy} aria-label="Fermer"><XMark/></button>
+    onCancel={e=>{e.preventDefault();if(!busy&&!logoBusy)onClose();}}>
+    <button type="button" className="close" onClick={onClose} disabled={busy||logoBusy} aria-label="Fermer"><XMark/></button>
     <h2><Building2 size={20}/> Agences et agents immobiliers</h2>
     <p className="nv-agents-help">Tes agences, les e-mails et les cartes restent privés. Comme avant, les comptes connectés peuvent consulter les noms, téléphones et liens Info/Intro du répertoire d’agents. Choisis un agent dans la visite pour y ajouter sa carte.</p>
     <div className="nv-agency-tabs" role="group" aria-label="Section de l’annuaire">
-      <button type="button" aria-pressed={tab==='agents'} disabled={busy} onClick={()=>{setDeleteKind(null);toggle('agents');}}>Agents ({agents?.length??0})</button>
-      <button type="button" aria-pressed={tab==='agencies'} disabled={busy} onClick={()=>{setDeleteKind(null);toggle('agencies');}}>Agences ({agencies.length})</button>
+      <button type="button" aria-pressed={tab==='agents'} disabled={busy||logoBusy} onClick={()=>{setDeleteKind(null);toggle('agents');}}>Agents ({agents?.length??0})</button>
+      <button type="button" aria-pressed={tab==='agencies'} disabled={busy||logoBusy} onClick={()=>{setDeleteKind(null);toggle('agencies');}}>Agences ({agencies.length})</button>
     </div>
     {(error||problem)&&<p className="nv-agents-msg" role="alert">{problem||error}</p>}
     {message&&<p className="nv-agents-msg" role="status">{message}</p>}
@@ -113,7 +122,7 @@ export function AgentsDialog({onClose}:{onClose:()=>void}){
         <ul className="nv-agents-list">
           {visibleAgencies.map(a=><li key={a.id}>
             <button type="button" className="nv-agents-pick nv-agency-row" onClick={()=>edit({kind:'agency',value:a})}>
-              {isDirectoryHttps(a.logoUrl)?<img src={a.logoUrl} alt="" width={40} height={40} referrerPolicy="no-referrer" loading="lazy"/>:<Building2 size={24} aria-hidden="true"/>}
+              {isAgencyLogo(a.logoUrl)?<img src={a.logoUrl} alt="" width={40} height={40} referrerPolicy="no-referrer" loading="lazy"/>:<Building2 size={24} aria-hidden="true"/>}
               <span><b>{a.name}</b><small>{[a.address,a.region].filter(Boolean).join(' · ')||'Adresse non renseignée'} · {agents.filter(agent=>agent.agencyId===a.id).length} agent(s)</small></span>
             </button>
             <button type="button" className="nv-agents-del" aria-label={'Supprimer '+a.name} disabled={busy} onClick={()=>removeAgency(a)}><Trash2 size={16}/></button>
@@ -145,7 +154,19 @@ export function AgentsDialog({onClose}:{onClose:()=>void}){
         <label>Nom de l’agence<input value={draft.value.name} required maxLength={120} onChange={e=>changeAgency({name:e.target.value})} autoFocus/></label>
         <label>Adresse<input value={draft.value.address} maxLength={300} onChange={e=>changeAgency({address:e.target.value})}/></label>
         <label>Région <small>Facultatif, pour filtrer les résultats.</small><input value={draft.value.region} maxLength={100} onChange={e=>changeAgency({region:e.target.value})}/></label>
-        <label>Logo (lien HTTPS)<input type="url" value={draft.value.logoUrl} placeholder="https://…" maxLength={2048} onChange={e=>changeAgency({logoUrl:e.target.value})}/></label>
+        <fieldset className="nv-agency-logo">
+          <legend>Logo de l’agence</legend>
+          <div className="nv-agency-logo-controls">
+            {isAgencyLogo(draft.value.logoUrl)&&<img src={draft.value.logoUrl} alt="Aperçu du logo" width={52} height={52} referrerPolicy="no-referrer"/>}
+            <label className="nv-agency-logo-upload"><Upload size={15} aria-hidden="true"/>
+              <span>{logoBusy?'Préparation…':draft.value.logoUrl?'Remplacer le logo':'Importer le logo'}</span>
+              <input aria-label="Importer le logo depuis l’ordinateur" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" disabled={busy||logoBusy}
+                onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(file)void pickLogo(file);}}/>
+            </label>
+            {!!draft.value.logoUrl&&<button type="button" disabled={busy||logoBusy} onClick={()=>changeAgency({logoUrl:''})}>Retirer le logo</button>}
+          </div>
+          <small>PNG, JPG ou WebP · 5 Mo max. Enregistre l’agence pour conserver le logo.</small>
+        </fieldset>
       </>:<>
         <div className="nv-agency-filters nv-agency-name-fields">
           <label>Prénom<input value={draft.value.firstName} maxLength={80} onChange={e=>changeAgent({firstName:e.target.value})} autoFocus/></label>
@@ -161,8 +182,8 @@ export function AgentsDialog({onClose}:{onClose:()=>void}){
         <label>Intro (lien)<input type="url" value={draft.value.introUrl} maxLength={2048} placeholder="https://…" onChange={e=>changeAgent({introUrl:e.target.value})}/></label>
       </>}
       <div className="nv-agents-actions">
-        <button type="button" disabled={busy} onClick={()=>{setDraft(null);setProblem('');}}>Annuler</button>
-        <button type="submit" className="primary" disabled={busy}>{busy?'Enregistrement…':draft.kind==='agency'?'Enregistrer l’agence':'Enregistrer l’agent'}</button>
+        <button type="button" disabled={busy||logoBusy} onClick={()=>{setDraft(null);setProblem('');}}>Annuler</button>
+        <button type="submit" className="primary" disabled={busy||logoBusy}>{busy?'Enregistrement…':draft.kind==='agency'?'Enregistrer l’agence':'Enregistrer l’agent'}</button>
       </div>
     </form>}
   </dialog>;

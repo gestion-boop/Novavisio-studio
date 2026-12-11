@@ -404,3 +404,11 @@ dialog.nv-agency-directory::backdrop{background:#041019bf}
 .nv-agency-row span{display:grid;gap:4px;overflow-wrap:anywhere}
 .nv-agency-row img{object-fit:contain;flex:none;border-radius:6px;background:#d7e9ef}
 .nv-agent-picker{gap:8px}
+
+.nv-agency-logo{min-width:0;margin:0;padding:10px 12px 12px;border:1px solid #335866;border-radius:10px}
+.nv-agency-logo legend{padding:0 6px;font-weight:700}
+.nv-agency-logo-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.nv-agency-logo-controls img{object-fit:contain;background:#ffffff13;border-radius:8px}
+.nv-agency-logo-controls label.nv-agency-logo-upload{position:relative;display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid #597f8d;border-radius:8px;cursor:pointer}
+.nv-agency-logo-upload:focus-within{outline:2px solid #a8e8fd;outline-offset:2px}
+.nv-agency-logo-upload input[type=file]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}

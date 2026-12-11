@@ -1,3 +1,4 @@
+import {isUploadedAgencyLogo} from './agencyLogo';
 import {supabase} from './cloud';
 import {emptyClientProfile,uid,type StudioProject} from './storage';
 import {barKind} from './barKind';
@@ -16,13 +17,14 @@ export const isDirectoryHttps=(value?:string):boolean=>{
   if(raw.length>2048||!/^https:\/\/[^\s]+$/i.test(raw))return false;
   try{const url=new URL(raw);return !!url.hostname&&!url.username&&!url.password;}catch{return false;}
 };
+export const isAgencyLogo=(value:string)=>isDirectoryHttps(value)||isUploadedAgencyLogo(value);
 const httpsOrEmpty=(v?:string)=>!v?.trim()||isDirectoryHttps(v);
 
 export const emptyAgency=():Agency=>({id:'',name:'',address:'',region:'',logoUrl:''});
 export function agencyError(a:Agency):string|null{
   if(!a.name.trim())return 'Saisis le nom de l’agence.';
   if(a.name.length>120||a.address.length>300||a.region.length>100)return 'Le nom, l’adresse ou la région est trop long.';
-  if(!httpsOrEmpty(a.logoUrl))return 'Le lien du logo doit commencer par https://.';
+  if(a.logoUrl.trim()&&!isAgencyLogo(a.logoUrl.trim()))return 'Le logo sélectionné n’est pas valide.';
   return null;
 }
 const normalizeSearch=(v:string)=>v.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('fr');

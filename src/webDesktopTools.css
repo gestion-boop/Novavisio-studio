@@ -245,7 +245,7 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
 }
 .nv-studio-pro.nv-desktop-preview>.workspace>.editor{grid-column:1;grid-row:1;min-width:0}
 .nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools{
-  position:absolute;z-index:28;top:50%;right:max(12px,env(safe-area-inset-right));translate:0 -50%;
+  position:absolute;z-index:28;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
   display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 10px;
   border:1px solid #638898;border-radius:9px;background:#102633ef;color:#ecf9fc;
   box-shadow:0 3px 12px #0005;font:700 12px system-ui;cursor:pointer;
