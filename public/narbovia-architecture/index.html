@@ -12,7 +12,7 @@ html{scroll-behavior:smooth}
 body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.7;overflow-x:clip}
 .progress{position:fixed;top:0;left:0;height:3px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--acc),var(--gold));z-index:90}
 .wrap{max-width:980px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
-.hero{position:relative;height:clamp(166px,24vw,260px);overflow:hidden;background:#d8cdb6}
+.hero{position:relative;height:clamp(134px,19vw,196px);overflow:hidden;background:#d8cdb6}
 .hero img{position:absolute;left:0;top:-10%;width:100%;height:120%;object-fit:cover;object-position:50% 34%;animation:kb 15s ease-out both}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(246,241,231,0) 45%,rgba(246,241,231,.97) 100%)}
 @keyframes kb{from{transform:translateX(-1.1%) scale(1.055)}to{transform:translateX(0) scale(1.055)}}
@@ -26,7 +26,7 @@ h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(1.6rem,4.6vw,2.5r
 .stat b{display:block;font-family:Georgia,serif;font-size:clamp(1.4rem,4vw,2.1rem);color:var(--acc);line-height:1.1}
 .stat span{display:block;margin-top:4px;font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
 .sec{display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,4vw,44px);align-items:center;margin:40px 0}
-.sec:first-of-type{margin-top:17px}
+.sec:first-of-type{margin-top:14px}
 .sec.rev .ph{order:2}
 .ph{position:relative;border-radius:20px;overflow:hidden;box-shadow:0 18px 40px rgba(60,40,20,.2);aspect-ratio:4/3;background:#d8cdb6}
 .ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.05s var(--ease)}
@@ -55,7 +55,7 @@ footer{padding:34px 0 46px;text-align:center;color:var(--muted);font-size:.78rem
  @keyframes copy-in{from{opacity:.28;transform:translateX(-15px)}to{opacity:1;transform:none}}
 }
 @media(max-width:720px){
- .hero{height:clamp(134px,39vw,188px)}.plate{margin-top:-64px;padding:10px 14px 12px}
+ .hero{height:clamp(106px,36vw,151px)}.plate{margin-top:-64px;padding:10px 14px 12px}
  .sec,.sec.rev{grid-template-columns:1fr;gap:12px}.sec.rev .ph{order:0}
  .stats{grid-template-columns:repeat(2,1fr);margin:10px 0 0;gap:6px}.stat{padding:7px 5px}
  .sec{margin:29px 0}.sec:first-of-type{margin-top:10px}
@@ -74,12 +74,6 @@ footer{padding:34px 0 46px;text-align:center;color:var(--muted);font-size:.78rem
   <p class="lead">Le long du canal de la Robine, à l’entrée Est de la ville.</p>
  </div>
 
- <div class="stats">
-  <div class="stat"><b>8 000 m²</b><span>de plain-pied</span></div>
-  <div class="stat"><b>760</b><span>blocs au mur lapidaire</span></div>
-  <div class="stat"><b>76 × 10 m</b><span>le mur lapidaire</span></div>
-  <div class="stat"><b>200</b><span>places à l’auditorium</span></div>
- </div>
 
  <section class="sec">
   <div class="ph"><img src="assets/img/header.jpg" alt="Façade du musée" loading="lazy"></div>
@@ -110,6 +104,13 @@ footer{padding:34px 0 46px;text-align:center;color:var(--muted);font-size:.78rem
    <p>Trois ateliers accueillent les publics, et des salles d’étude et de restauration les équipes scientifiques.</p>
   </div>
  </section>
+
+ <div class="stats" role="group" aria-label="Le musée en chiffres">
+  <div class="stat"><b>8 000 m²</b><span>de plain-pied</span></div>
+  <div class="stat"><b>760</b><span>blocs au mur lapidaire</span></div>
+  <div class="stat"><b>76 × 10 m</b><span>le mur lapidaire</span></div>
+  <div class="stat"><b>200</b><span>places à l’auditorium</span></div>
+ </div>
 
  <div class="sig"><b>Élégance et fluidité.</b> Le parti architectural s’inspire de principes constructifs antiques : des espaces fluides et fonctionnels, posés sur un podium entouré de paysage le long de la Robine. Une structure épurée, synonyme de modularité et de durabilité.</div>
 </div>
