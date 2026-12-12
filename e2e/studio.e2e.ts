@@ -259,6 +259,7 @@ test('NovaStudio AI démarre une visite vierge et conserve le brouillon précéd
   };
   await openAssistant();
   const assistant=page.getByRole('dialog',{name:'NovaStudio AI'});
+  await assistant.getByRole('button',{name:/Sans site : saisie rapide/}).click();
   const client=assistant.getByPlaceholder(/Le Mas des Oliviers/);
   await expect(client).toHaveValue('');
   await expect(assistant.getByText('Appliquer à la visite en cours')).toHaveCount(0);
@@ -266,11 +267,11 @@ test('NovaStudio AI démarre une visite vierge et conserve le brouillon précéd
   await assistant.getByRole('button',{name:'Annuler'}).click();
   await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Visite précédente');
 
+  // Le brouillon express est repris à la réouverture, directement au récapitulatif.
   await openAssistant();
-  await expect(client).toHaveValue('');
+  await expect(client).toHaveValue('Essai annulé');
   await client.fill('Atelier du Canal');
-  await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
-  await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
+  await assistant.getByRole('button',{name:'Créer la visite',exact:true}).click();
   await expect(assistant).toHaveCount(0);
   await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Atelier du Canal');
   await expect(page.locator('.panorama canvas')).toHaveCount(0);
@@ -284,11 +285,13 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await page.getByRole('button',{name:'Ouvrir le menu de navigation'}).click();
   await page.getByRole('navigation',{name:'Navigation NovaStudio'}).getByRole('button',{name:'NovaStudio AI',exact:true}).click();
   const assistant=page.getByRole('dialog',{name:'NovaStudio AI'});
+  await assistant.getByRole('button',{name:/Sans site : saisie rapide/}).click();
   await assistant.getByPlaceholder(/Le Mas des Oliviers/).fill('Identité du client');
   const logo=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><path fill="#380608" d="M0 0h75v100H0z"/><path fill="#f4d69a" d="M75 0h25v100H75z"/></svg>');
-  await assistant.locator('input[accept*="image/svg+xml"]').setInputFiles({name:'logo-client.svg',mimeType:'image/svg+xml',buffer:logo});
+  await assistant.locator('input[accept*="image/svg+xml"]').first().setInputFiles({name:'logo-client.svg',mimeType:'image/svg+xml',buffer:logo});
   await expect(assistant.getByText('Couleurs du logo :', {exact:false})).toContainText('#380608');
-  await assistant.getByRole('button',{name:/Icônes & Boutons/}).click();
+  await assistant.getByRole('button',{name:'Continuer avec ce logo'}).click();
+  await assistant.getByRole('button',{name:'Icônes & boutons',exact:true}).click();
   await expect(assistant.getByText(/Palette des boutons issue du logo client/)).toContainText('#f4d69a');
   const sample=assistant.locator('.nv-ai-icon-card img').first();
   const formats=[];
@@ -298,7 +301,7 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   }
   expect(formats[0]).toContain('fill="#380608"');
   expect(new Set(formats).size).toBe(3);
-  await assistant.getByRole('button',{name:/Introduction personnalisée/}).click();
+  await assistant.getByRole('button',{name:'Introduction',exact:true}).click();
   await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveAttribute('aria-pressed','true');
   await assistant.getByText('Prompt iris NovaTour à réutiliser').click();
   const vercel=assistant.getByLabel('Lien Vercel de l’intro', {exact:false});
@@ -308,7 +311,7 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await expect(assistant.getByRole('link',{name:'Ouvrir l’introduction Vercel'})).toHaveAttribute('href','https://intro-test.vercel.app/');
   await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveCount(0);
   await vercel.fill('http://intro-test.vercel.app/');
-  await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
+  await assistant.getByRole('button',{name:'Interface & menus',exact:true}).click();
   const sector=assistant.getByLabel('Secteur de la visite');
   const menuTitles=assistant.locator('.nv-ai-proposal-input');
   const barPreview=assistant.locator('.nv-ai-five-preview');
@@ -330,7 +333,7 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
 
   await sector.selectOption('hebergement');
   expect(await menuTitles.evaluateAll(elements=>elements.map(e=>(e as HTMLInputElement).value))).toEqual(['Réservation','Photos','Panoramas','Appel','Info']);
-  await expect(assistant.getByLabel('Lien de réservation')).toBeVisible();
+  await expect(assistant.getByLabel('Lien de réservation',{exact:true})).toBeVisible();
   await sector.selectOption('restaurant');
   expect(await menuTitles.evaluateAll(elements=>elements.map(e=>(e as HTMLInputElement).value))).toEqual(['Carte','Photos','Panoramas','Appel','Info']);
   await assistant.getByLabel('Lien de la carte').fill('https://example.com/carte.pdf');
@@ -340,12 +343,12 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await assistant.getByLabel('Libellé du bouton 2').fill('Notre site');
   await expect(barPreview.getByText('Notre site',{exact:true})).toBeVisible();
 
-  await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
+  await assistant.getByRole('button',{name:'Créer la visite',exact:true}).click();
   await expect(assistant.getByRole('alert')).toContainText('Colle le lien HTTPS');
   await assistant.getByRole('button',{name:'Utiliser l’iris NovaTour'}).click();
   await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveAttribute('aria-pressed','true');
-  await assistant.getByRole('button',{name:/Interface & Menus automatiques/}).click();
-  await assistant.getByRole('button',{name:'Créer la nouvelle visite',exact:true}).click();
+  await assistant.getByRole('button',{name:'Interface & menus',exact:true}).click();
+  await assistant.getByRole('button',{name:'Créer la visite',exact:true}).click();
   await expect(assistant).toHaveCount(0);
   const panoramaFile=page.waitForEvent('filechooser');
   await page.getByRole('button',{name:'Importer les panoramas',exact:true}).click();
