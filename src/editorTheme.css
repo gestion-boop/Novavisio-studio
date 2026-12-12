@@ -68,3 +68,25 @@
 .nv-studio-pro .topbar.nv-topbar-v3 :is(.nv-header-burger,.mode-btn,.nv-device-icon,.nv-v3-icon-btn):focus-visible{
   outline:2px solid #0e9aa7;outline-offset:2px;
 }
+
+/* A solid selection stays distinct from hover and keyboard focus in either theme. */
+.nv-studio-pro .topbar.nv-topbar-v3{
+  --nv-mode-selected-fill:#006775;
+  --nv-mode-selected-ink:#fff;
+  --nv-mode-selected-ring:#a8e7ed;
+}
+[data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3{
+  --nv-mode-selected-fill:#6de0e3;
+  --nv-mode-selected-ink:#092832;
+  --nv-mode-selected-ring:#236474;
+}
+.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group :is(.mode-btn,.nv-device-icon)[aria-pressed="true"]{
+  background:var(--nv-mode-selected-fill)!important;
+  color:var(--nv-mode-selected-ink)!important;
+  border-color:var(--nv-mode-selected-fill)!important;
+  box-shadow:inset 0 0 0 2px var(--nv-mode-selected-ring)!important;
+}
+.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn[aria-expanded="true"]{
+  border-color:var(--nv-editor-accent)!important;
+  color:var(--nv-editor-accent)!important;
+}
