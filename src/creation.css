@@ -373,7 +373,7 @@
 .nv-cloud2-thumb{flex:none;display:grid;place-items:center;width:56px;height:42px;border-radius:10px;color:#fff;
   font:800 .82rem/1 system-ui,sans-serif;letter-spacing:.05em;text-shadow:0 1px 3px #0009;border:1px solid #ffffff2e}
 .nv-cloud2-thumb.tone-0{background:linear-gradient(135deg,#4d9db8,#1d6f63)}
-.nv-cloud2-thumb.tone-1{background:linear-gradient(135deg,#c29a4a,#7a4a21)}
+.nv-cloud2-thumb.tone-1{background:linear-gradient(135deg,#af8843,#57506f)}
 .nv-cloud2-thumb.tone-2{background:linear-gradient(135deg,#7d94c4,#33477a)}
 .nv-cloud2-thumb.tone-3{background:linear-gradient(135deg,#c47d8a,#6e2f42)}
 .nv-cloud2-date{font-size:.82rem}.nv-cloud2-date small{font-size:.72rem}

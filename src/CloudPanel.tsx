@@ -45,7 +45,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [filter,setFilter]=useState<'all'|'mine'|'shared'|'public'>('all');
   const [sort,setSort]=useState<'recent'|'name'|'panos'>('recent');
   const [grouped,setGrouped]=useState(true);
-  const [openGroups,setOpenGroups]=useState<Set<string>>(new Set());
+  const [groupOverrides,setGroupOverrides]=useState<Map<string,boolean>>(new Map());
   const [published,setPublished]=useState<Set<string>>(new Set());
   const [showInstall,setShowInstall]=useState(false);
   const [showSettings,setShowSettings]=useState(false);
@@ -56,9 +56,12 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       const projects=await listCloudProjects();
       setItems(projects);
       const ownedIds=projects.filter(item=>!item.shared).map(item=>item.id);
-      setRecipients(await listOwnedProjectRecipients(ownedIds));
-      setError('');setSpaces(await listCloudSpaces().catch(()=>[]));
-      setPublished(await listActivePublicationIds().catch(()=>new Set<string>()));
+      const [nextRecipients,nextSpaces,nextPublished]=await Promise.all([
+        listOwnedProjectRecipients(ownedIds).catch(()=>({})),
+        listCloudSpaces().catch(()=>[]),
+        listActivePublicationIds().catch(()=>new Set<string>()),
+      ]);
+      setError('');setRecipients(nextRecipients);setSpaces(nextSpaces);setPublished(nextPublished);
     }
     catch(e){setError(e instanceof Error?e.message:String(e));}
   }
@@ -156,17 +159,26 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   });
   // ---- Liste affichée : recherche, filtre, tri, regroupement par client (début du nom avant « - ») ----
   const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const clientOf=(item:CloudProject)=>item.clientName?.trim()||item.name.split(/\s+[-–]\s+/)[0].trim()||item.name;
+  const spacesByProject=new Map<string,CloudSpace[]>();
+  for(const space of spaces){
+    const existing=spacesByProject.get(space.project_id);
+    if(existing)existing.push(space);else spacesByProject.set(space.project_id,[space]);
+  }
+  const terms=norm(query.trim()).split(/\s+/).filter(Boolean);
+  const matchesSearch=(item:CloudProject)=>!terms.length||terms.every(term=>
+    [item.name,clientOf(item),...(spacesByProject.get(item.id)??[]).map(space=>space.name)]
+      .some(label=>norm(label).includes(term)));
   const counts={all:items.length,mine:items.filter(i=>!i.shared).length,shared:items.filter(i=>i.shared).length,public:items.filter(i=>published.has(i.id)).length};
-  const visible=items.filter(i=>(filter==='all'||(filter==='mine'&&!i.shared)||(filter==='shared'&&i.shared)||(filter==='public'&&published.has(i.id)))&&(!query.trim()||norm(i.name).includes(norm(query.trim()))))
+  const visible=items.filter(i=>(filter==='all'||(filter==='mine'&&!i.shared)||(filter==='shared'&&i.shared)||(filter==='public'&&published.has(i.id)))&&matchesSearch(i))
     .sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'fr')||(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0)
       :sort==='panos'?(b.scenes??-1)-(a.scenes??-1)||(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0)
       :(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0)||a.name.localeCompare(b.name,'fr'));
-  const clientOf=(name:string)=>name.split(/\s+[-–]\s+/)[0].trim()||name;
   type Group={key:string;items:CloudProject[]};
   const groups:Group[]=[];
   if(grouped){
     const byKey=new Map<string,Group>();
-    for(const it of visible){const k=clientOf(it.name);let g=byKey.get(k);if(!g){g={key:k,items:[]};byKey.set(k,g);groups.push(g);}g.items.push(it);}
+    for(const it of visible){const k=clientOf(it);let g=byKey.get(k);if(!g){g={key:k,items:[]};byKey.set(k,g);groups.push(g);}g.items.push(it);}
   }else for(const it of visible)groups.push({key:it.id,items:[it]});
   const linked=link?items.find(i=>i.id===link.projectId):undefined;
   const mismatch=!!linked&&!!project.name&&!sameProjectName(linked.name,project.name);
@@ -213,8 +225,8 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
         </span>}
       </div>
     </div>
-    {spaces.filter(sp=>sp.project_id===item.id).length>0&&<div className="nv-cloud-spaces">
-      {spaces.filter(sp=>sp.project_id===item.id).map(sp=>{
+    {!!spacesByProject.get(item.id)?.length&&<div className="nv-cloud-spaces">
+      {spacesByProject.get(item.id)?.map(sp=>{
         const key=item.id+':'+sp.space_id,isOpen=spaceMenu===key;
         return <span key={sp.space_id} className="nv-cloud-space-chip">
           <button type="button" className={'quiet'+(isOpen?' is-picked':'')} disabled={!!busy} aria-expanded={isOpen} onClick={()=>setSpaceMenu(isOpen?null:key)}>
@@ -265,7 +277,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     :<>
       {mismatch&&linked&&<div className="nv-cloud2-warn" role="alert">⚠ <div><b>Projet ouvert dans l’éditeur : « {project.name} »</b> — lié au Cloud « {linked.name} ». Les noms ne correspondent pas : à l’enregistrement, une confirmation te sera demandée. Pour garder deux projets séparés, utilise « Envoyer comme nouvelle visite ».</div></div>}
       <div className="nv-cloud2-tools">
-        <input className="nv-cloud2-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un projet, un client, un espace…" aria-label="Rechercher un projet"/>
+        <input className="nv-cloud2-search" type="search" value={query} onChange={e=>{setQuery(e.target.value);setGroupOverrides(new Map());}} placeholder="Rechercher un projet, un client, un espace…" aria-label="Rechercher un projet"/>
         <button type="button" className={'nv-cloud2-chip'+(grouped?' is-on':'')} aria-pressed={grouped} onClick={()=>setGrouped(true)}>Regrouper par client</button>
         <button type="button" className={'nv-cloud2-chip'+(!grouped?' is-on':'')} aria-pressed={!grouped} onClick={()=>setGrouped(false)}>Liste simple</button>
         <button type="button" className={'nv-cloud2-chip'+(showSettings?' is-on':'')} aria-expanded={showSettings} onClick={()=>setShowSettings(v=>!v)}>Réglages Cloud {showSettings?'▴':'▾'}</button>
@@ -301,11 +313,11 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       <div className="nv-cloud-scroll nv-cloud2-list" role="region" aria-label="Liste des projets Cloud" tabIndex={0}>
         {groups.map(g=>{
           if(g.items.length===1)return projectRow(g.items[0],false);
-          const open=openGroups.has(g.key)||g.items.length<=3||!!query.trim()||g.items.some(i=>i.id===link?.projectId);
+          const open=groupOverrides.get(g.key)??(g.items.length<=3||!!query.trim()||g.items.some(i=>i.id===link?.projectId));
           const total=g.items.reduce((n,i)=>n+(i.scenes??0),0);
           const best=g.items.reduce((a,i)=>(i.scenes??0)>(a.scenes??0)?i:a,g.items[0]);
           return <section key={g.key} className="nv-cloud2-group">
-            <button type="button" className="nv-cloud2-group-head" aria-expanded={open} onClick={()=>setOpenGroups(prev=>{const n=new Set(prev);if(n.has(g.key))n.delete(g.key);else n.add(g.key);return n;})}>
+            <button type="button" className="nv-cloud2-group-head" aria-expanded={open} onClick={()=>setGroupOverrides(prev=>new Map(prev).set(g.key,!open))}>
               <span>{open?'▾':'▸'} <b>{g.key}</b> <small>{plural(g.items.length,'projet')}</small></span>
               <small>plus grande visite : {typeof best.scenes==='number'?plural(best.scenes,'panorama'):'? panoramas'}{total>0?' · '+total+' au total (copies comprises)':''}</small>
             </button>
