@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Vitrines Immosphera (Christophe, Isabelle, Karine, Laetitia, Pauline) mises en ligne sur novavisio-studio.vercel.app, avec un lien par agent.',
     'Design unique Novastudio : le design du panneau « Mes projets Cloud » (bleu nuit, cartes, boutons menthe) s’applique partout, y compris l’assistant de création, Lien public, Lien privé, Mes skins et les fenêtres de réglages. Les skins visiteur et l’intro iris gardent leurs couleurs.',
     'Mes projets Cloud : les cartes affichent le logo du client en cercle seul, sans vignette rectangulaire derrière ; sans logo, les initiales sont en cercle seul aussi.',
     'Lien public et Lien privé : les panneaux reprennent le même design que « Mes projets Cloud » (fond bleu nuit, cartes, boutons menthe, croix en haut à droite) ; lien permanent, copie, révision publiée, mise à jour automatique et droits de partage inchangés ; les cases du Lien privé sont alignées à gauche de leur libellé.',
