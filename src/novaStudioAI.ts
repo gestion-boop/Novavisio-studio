@@ -162,6 +162,26 @@ export function inferCategory(name: string, description?: string, services?: str
   return 'autre';
 }
 
+/**
+ * Réconcilie la catégorie affichée avec ce que le site analysé dit vraiment.
+ * Un brouillon repris peut porter une ancienne catégorie (ex. « Immobilier »
+ * pour Grill Lounge) : sans choix manuel explicite, une catégorie devinée
+ * précise remplace l'ancienne, et les menus suivent. Un choix manuel de
+ * l'utilisateur n'est jamais écrasé, et sans signal clair on ne touche à rien.
+ */
+export function reconcileCategory(
+  current: ActivityCategory,
+  manual: boolean,
+  name: string,
+  description?: string,
+  services?: string[],
+  extra?: string,
+): ActivityCategory {
+  if (manual) return current;
+  const inferred = inferCategory(name, description, services, extra);
+  return inferred !== 'autre' ? inferred : current;
+}
+
 /** Prépare la charte graphique initiale à partir des éléments détectés ou par défaut */
 export function buildInitialBrandKit(
   category: ActivityCategory,

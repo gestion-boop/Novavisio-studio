@@ -1,6 +1,6 @@
 /* Private desktop pilot only: the existing studio actions, laid out as compact cards. */
 dialog.nv-pilot-tools{
-  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;
+  position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;
   padding:0;border:0;color:#eaf5fa;color-scheme:dark;overflow:auto;overscroll-behavior:contain;
   background:radial-gradient(ellipse at 86% 0%,#1b3141,#0a1420 65%);
 }

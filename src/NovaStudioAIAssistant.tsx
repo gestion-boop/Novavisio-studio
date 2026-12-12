@@ -31,7 +31,7 @@ import {
   analyzeLogoColors,
   analyzeSourceImage,
   buildInitialBrandKit,
-  inferCategory
+  reconcileCategory
 } from './novaStudioAI';
 import {
   STYLES,
@@ -142,7 +142,7 @@ function httpsIntroUrl(value: string) {
 const EXPRESS_DRAFT_KEY = 'novastudio-creation-express-draft';
 type ExpressDraft = {
   sourceUrl?: string; clientName?: string; projectName?: string;
-  activityCategory?: ActivityCategory; visitType?: VisitType; selectedLanguages?: StudioLanguage[];
+  activityCategory?: ActivityCategory; categoryManual?: boolean; visitType?: VisitType; selectedLanguages?: StudioLanguage[];
   website?: string; address?: string; city?: string; phone?: string; email?: string;
   bookingUrl?: string; facebook?: string; instagram?: string; logoUrl?: string;
   styleId?: StyleId; seedColor?: string; colors?: Partial<BrandColors>;
@@ -167,7 +167,7 @@ function clearExpressDraft() {
 export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   const [project] = useState(() => ({...newProject(), name: '', introEnabled: true}) as StudioProject);
   const [initialDraft] = useState(loadExpressDraft);
-  const [draftRestored] = useState(() => !!(initialDraft?.clientName?.trim() || initialDraft?.sourceUrl?.trim()));
+  const [draftRestored, setDraftRestored] = useState(() => !!(initialDraft?.clientName?.trim() || initialDraft?.sourceUrl?.trim()));
   // Flux de création en 8 étapes validé par Sylvain : Départ/langues -> Analyse/fiche ->
   // Skin/intro -> Panoramas -> Photos -> Plans -> Musique -> Récapitulatif (création en dernier).
   const [flowStep, setFlowStep] = useState<CreationStep>(initialDraft?.step && initialDraft.step > 1 ? initialDraft.step : draftRestored ? 2 : 1);
@@ -181,8 +181,18 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // ==========================================
   const [clientName, setClientName] = useState(cleanClientName(initialDraft?.clientName || project.clientProfile?.name || project.name, initialDraft?.sourceUrl || initialDraft?.website));
   const [projectName, setProjectName] = useState(cleanClientName(initialDraft?.projectName, initialDraft?.sourceUrl || initialDraft?.website));
-  const [activityCategory, setActivityCategory] = useState<ActivityCategory>(
-    initialDraft?.activityCategory || (project.clientProfile?.activityCategory as ActivityCategory) || 'autre'
+  // Brouillon repris : une ancienne catégorie qui contredit le nom/site du
+  // brouillon (ex. Immobilier pour Grill Lounge) est assainie dès l'ouverture,
+  // sauf si Sylvain l'avait choisie à la main (categoryManual).
+  const [categoryManual, setCategoryManual] = useState(!!initialDraft?.categoryManual);
+  const [activityCategory, setActivityCategory] = useState<ActivityCategory>(() =>
+    reconcileCategory(
+      initialDraft?.activityCategory || (project.clientProfile?.activityCategory as ActivityCategory) || 'autre',
+      !!initialDraft?.categoryManual,
+      [initialDraft?.clientName, initialDraft?.projectName].filter(Boolean).join(' '),
+      undefined, undefined,
+      [initialDraft?.sourceUrl, initialDraft?.website].filter(Boolean).join(' '),
+    )
   );
   const [website, setWebsite] = useState(cleanTrackingUrl(initialDraft?.website || project.clientProfile?.website || ''));
   const [address, setAddress] = useState(initialDraft?.address || project.clientProfile?.address || '');
@@ -372,6 +382,15 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     setBarButtons(defaultBarButtons(skinId, !!bookingUrl.trim()));
   }, [bookingUrl, skinId, barEdited]);
 
+  // Échap ferme l'assistant (sauf pendant la création), comme la croix.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !creating) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [creating, onClose]);
+
   const selectSkin = (id: CreationSkinId) => {
     const skin = creationSkin(id);
     if (!skin.available) return;
@@ -492,9 +511,11 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       }
 
       const name = cleanClientName(clientName, url) || detectedName || 'Visite 360°';
-      const category = activityCategory === 'autre'
-        ? inferCategory(name, data.description, data.services, `${data.bookingUrl || ''} ${url}`)
-        : activityCategory;
+      const category = reconcileCategory(
+        activityCategory, categoryManual,
+        [name, data.name].filter(Boolean).join(' '),
+        data.description, data.services, `${data.bookingUrl || ''} ${url}`,
+      );
       setActivityCategory(category);
       if (!cleanClientName(introTitle, url)) setIntroTitle(name);
       const initial = buildInitialBrandKit(category, data, palette, styleId);
@@ -558,7 +579,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   useEffect(() => {
     if (!clientName.trim() && !sourceUrl.trim() && !projectName.trim()) return;
     const draft: ExpressDraft = {
-      sourceUrl, clientName, projectName, activityCategory, visitType, selectedLanguages,
+      sourceUrl, clientName, projectName, activityCategory, categoryManual, visitType, selectedLanguages,
       website, address, city, phone, email, bookingUrl, facebook, instagram,
       logoUrl: logoUrl.startsWith('http') || logoUrl.length < 200000 ? logoUrl : '',
       styleId, seedColor, colors, introTitle, introSubtitle, introButtonLabel,
@@ -572,7 +593,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       const now = new Date().toLocaleTimeString('fr-FR', {hour12: false});
       setDraftSavedAt(current => current === now ? current : now);
     } catch { /* quota ou stockage indisponible */ }
-  }, [sourceUrl, clientName, projectName, activityCategory, visitType, selectedLanguages,
+  }, [sourceUrl, clientName, projectName, activityCategory, categoryManual, visitType, selectedLanguages,
     website, address, city, phone, email, bookingUrl, facebook, instagram, logoUrl,
     styleId, seedColor, colors, introTitle, introSubtitle, introButtonLabel, barLayout, iconShape, iconFinish,
     flowStep, skinId, skinColors, introVersion, introBackground, introPrompt, introCreated, barButtons,
@@ -581,7 +602,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   const resetExpress = () => {
     clearExpressDraft();
     setSourceUrl(''); setHtmlFile(null); setHtmlInputKey(key => key + 1);
-    setClientName(''); setProjectName(''); setActivityCategory('autre'); setVisitType('premium');
+    setClientName(''); setProjectName(''); setActivityCategory('autre'); setCategoryManual(false); setVisitType('premium'); setSelectedLanguages(['fr', 'en']); setDraftRestored(false);
     setWebsite(''); setAddress(''); setCity(''); setPhone(''); setEmail('');
     setBookingUrl(''); setFacebook(''); setInstagram('');
     setLogoUrl(''); setLogoColors(null); setDetected(null); setAnalysisError('');
@@ -593,7 +614,47 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     setSelectedPhotoUrls(null); setPhotoNames({}); setMediaError('');
   };
 
+  // Remise à zéro de la seule fiche (étape Analyse), demandée par Sylvain :
+  // nom, projet, catégorie, type, langues, coordonnées, logo, palette, intro
+  // et menus repartent à l'état initial. Le lien du site (étape Départ), le
+  // skin choisi et les médias importés (panoramas, photos, plans, musique)
+  // sont conservés, et aucun projet existant n'est touché.
+  const resetFiche = () => {
+    const hasContent = !!(clientName.trim() || projectName.trim() || website.trim() || address.trim()
+      || city.trim() || phone.trim() || email.trim() || bookingUrl.trim() || facebook.trim()
+      || instagram.trim() || logoUrl || detected || draftRestored);
+    if (hasContent && !window.confirm(
+      'Réinitialiser la fiche ?\n\nNom, catégorie, type, langues, coordonnées, logo, palette, introduction et menus repartent à zéro. '
+      + 'Le lien du site, le skin choisi et les panoramas, photos, plans et musique importés sont conservés. Aucun projet existant n’est touché.')) return;
+    clearExpressDraft();
+    setDraftRestored(false);
+    setClientName(''); setProjectName('');
+    setActivityCategory('autre'); setCategoryManual(false);
+    setVisitType('premium'); setSelectedLanguages(['fr', 'en']);
+    setWebsite(''); setAddress(''); setCity(''); setPhone(''); setEmail('');
+    setBookingUrl(''); setFacebook(''); setInstagram('');
+    setLogoUrl(''); setLogoColors(null); setLogoWarning('');
+    setDetected(null); setAnalysisError('');
+    const autre = ACTIVITY_CATEGORIES.find(c => c.id === 'autre');
+    const seed = autre?.defaultSeed || '#2f8fb5';
+    const style = autre?.defaultStyle || 'moderne';
+    setStyleId(style); setSeedColor(seed); setColors(generateBrand(seed, style));
+    setManualColorKeys(new Set()); setGlossyColors({});
+    setIconShape('circle'); setIconFinish('plat');
+    const preset = generateAutoIntroPreset({category: 'autre', clientName: 'Visite 360°', colors: generateBrand(seed, style)});
+    setIntroEnabled(true); setIntroAnimation('iris'); setIntroStyleId(preset.styleId);
+    setIntroTitle(''); setIntroSubtitle(preset.subtitle); setIntroButtonLabel(preset.buttonLabel);
+    setIntroDuration(6); setIntroLogoShape('original');
+    setIntroVersion(2); setIntroBackground(''); setIntroPrompt(''); setIntroCreated(false);
+    setIntroVercelLink(''); setUseExternalIntro(false); setIntroLinkError(''); setPreviewIntroActive(false);
+    setBarLayout('discrete'); setMenuCustomTitles({}); setPickedMenuSector(null); setMenuUrl('');
+    setCustomMenuSlots(null); setBarEdited(false);
+    setBarButtons(defaultBarButtons(skinId, false)); setLibraryIndex(null);
+    setOpenSection(null);
+  };
+
   const changeCategory = (cat: ActivityCategory) => {
+    setCategoryManual(true);
     setActivityCategory(cat);
     const cfg = ACTIVITY_CATEGORIES.find((c) => c.id === cat);
     if (cfg) {
@@ -659,7 +720,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       }
       setClientName(profile.name);
       setProjectName('');
-      if (profile.activityCategory) setActivityCategory(profile.activityCategory as ActivityCategory);
+      if (profile.activityCategory) { setCategoryManual(true); setActivityCategory(profile.activityCategory as ActivityCategory); }
       if (profile.visitType) setVisitType(profile.visitType as VisitType);
       setWebsite(profile.website || ''); setAddress(profile.address || ''); setCity(profile.city || '');
       setPhone(profile.phone || ''); setEmail(profile.email || '');
@@ -1135,12 +1196,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
               <p>Assistant de création de visite immersive</p>
             </div>
           </div>
+          <button type="button" className="nv-ai-close-btn" onClick={close} title="Fermer (Échap)" aria-label="Fermer">
+            <X size={18} />
+          </button>
           <p className="nv-ai-draft-saved" aria-live="polite">
             {draftSavedAt ? `Brouillon enregistré à ${draftSavedAt}` : 'Brouillon auto-sauvegardé'}
           </p>
-          <button className="nv-ai-close-btn" onClick={close} title="Fermer" aria-label="Fermer">
-            <X size={18} />
-          </button>
         </header>
 
         {/* Parcours express : 3 temps, aucun onglet tronqué */}
@@ -1394,6 +1455,13 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                   </div>
                 </div>
               )}
+
+              <div className="nv-ai-reset-row">
+                <button type="button" className="nv-ai-btn-ghost nv-ai-reset-btn" onClick={resetFiche}>
+                  Réinitialiser la fiche
+                </button>
+                <span>Remet nom, catégorie, type, langues, coordonnées, logo, palette, intro et menus à zéro. Le lien du site et les médias importés sont conservés.</span>
+              </div>
 
               <div className="nv-ai-grid">
                 <div className="nv-ai-field">

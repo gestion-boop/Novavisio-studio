@@ -701,6 +701,15 @@ function App(){
   useEffect(()=>{
     if(!toolsMenuOpen)return;
     const fit=()=>{
+      // En plein écran de création, l'en-tête et le dock du mode fenêtré sont
+      // hors de l'élément plein écran : leurs rectangles donnent une hauteur
+      // trop courte et le rideau Outils ne se déploie pas jusqu'en bas.
+      // Le rideau part sous la barre du haut du plein écran (10 + 44 + 10 px)
+      // et descend jusqu'à 20 px du bas de l'écran.
+      if(creationFullscreen){
+        document.documentElement.style.setProperty('--nv-curtain-max',Math.max(160,Math.floor(window.innerHeight-84))+'px');
+        return;
+      }
       const top=document.querySelector('.topbar')?.getBoundingClientRect().bottom??0;
       const bar=document.querySelector('.nv-sortable-toolbar,.nv-dock');
       const barTop=bar&&bar.getClientRects().length?bar.getBoundingClientRect().top:null;
@@ -708,8 +717,9 @@ function App(){
       document.documentElement.style.setProperty('--nv-curtain-max',Math.max(160,Math.floor(limit-top))+'px');
     };
     fit();const t=window.setTimeout(fit,450);window.addEventListener('resize',fit);
-    return ()=>{window.clearTimeout(t);window.removeEventListener('resize',fit);};
-  },[toolsMenuOpen]);
+    document.addEventListener('fullscreenchange',fit);
+    return ()=>{window.clearTimeout(t);window.removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',fit);};
+  },[toolsMenuOpen,creationFullscreen]);
   const [hubOpen,setHubOpen]=useState<Record<string,string|null>>({});
   const [panelBack,setPanelBack]=useState<{panel:PanelTab;hub:Record<string,string|null>;barId:string;pointId:string}|null>(null);
   const prevPanelRef=useRef<PanelTab>('points');
