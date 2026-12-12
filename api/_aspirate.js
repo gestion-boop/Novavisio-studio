@@ -91,6 +91,84 @@ const asArray = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 const dayName = (d) => String(d).replace(/^.*\//, '').replace(/s$/i, '');
 const DAY_FR = {Monday: 'Lundi', Tuesday: 'Mardi', Wednesday: 'Mercredi', Thursday: 'Jeudi', Friday: 'Vendredi', Saturday: 'Samedi', Sunday: 'Dimanche'};
 
+/* Adresse et horaires dans le texte visible (en-tête, pied de page, bloc contact) :
+ * beaucoup de sites les affichent sans données structurées. Le texte visible ne sert
+ * qu'en complément : il ne remplace jamais une valeur structurée déjà trouvée. */
+const STREET_TYPE = '(?:rue|avenue|av\\.|boulevard|bd\\.|place|impasse|chemin|route|allée|allee|quai|cours|passage|square|montée|descente|traverse)';
+const CITY_WORD = "[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*";
+const CITY_NAME = `${CITY_WORD}(?:[- ](?:${CITY_WORD}|le|la|les|de|des|du|sur|en|aux?)){0,3}`;
+const cleanCity = (s) => clean(s, 80).replace(/\s+France$/i, '').trim();
+const validPostal = (s) => /^(?:0[1-9]|[1-8]\d|9[0-8])\d{3}$/.test(s);
+
+export function extractVisibleAddress(plain) {
+  const text = plain.replace(/\s+/g, ' ');
+  const re = new RegExp(`\\b(\\d{1,4}(?:\\s*(?:bis|ter|quater))?)\\s*,?\\s+(${STREET_TYPE})\\s+([^,;|•]{2,60}?)(?=\\s*,|\\s+-\\s|\\s+\\d{5}\\b|\\s+(?:0\\d|\\+33)\\b|$)`, 'gi');
+  let best = null;
+  for (const m of text.matchAll(re)) {
+    let name = clean(m[3], 80);
+    let city = '', postal = '';
+    const inName = new RegExp(`^(.*?)\\s+à\\s+(${CITY_NAME})$`).exec(name);
+    if (inName) { name = inName[1]; city = cleanCity(inName[2]); }
+    if (!/[A-Za-zÀ-ÿ]{2}/.test(name) || /^(?:de la carte|du menu|des prix)\b/i.test(name)) continue;
+    const tail = text.slice(m.index + m[0].length, m.index + m[0].length + 90);
+    let t;
+    if ((t = new RegExp(`^\\s*,?\\s*(\\d{5})\\s+(${CITY_NAME})`).exec(tail)) && validPostal(t[1])) {
+      postal = t[1]; city = cleanCity(t[2]);
+    } else if ((t = new RegExp(`^\\s*,\\s*(${CITY_NAME})\\s*,?\\s*(\\d{5})\\b`).exec(tail)) && validPostal(t[2])) {
+      city = cleanCity(t[1]); postal = t[2];
+    } else if ((t = new RegExp(`^\\s*,\\s*(${CITY_NAME})(?=\\s*(?:[-–—|•]|$)|\\s+(?:0\\d|\\+33)\\b)`).exec(tail))) {
+      city = cleanCity(t[1]);
+    }
+    const street = clean(`${m[1]} ${m[2].toLowerCase()} ${name}`, 160);
+    const score = (postal ? 4 : 0) + (city ? 3 : 0) + (/(?:0\d|\+33)[\s.-]?\d/.test(tail) ? 1 : 0);
+    if (!best || score > best.score) best = {address: postal ? `${street} ${postal}` : street, city, score};
+  }
+  return best ? {address: best.address, city: best.city} : {address: '', city: ''};
+}
+
+const DAY_INDEX = {lundi: 0, mardi: 1, mercredi: 2, jeudi: 3, vendredi: 4, samedi: 5, dimanche: 6};
+const DAY_LABEL = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const DAY_FULL = '(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)';
+const expandDays = (from, to) => {
+  const days = [];
+  for (let d = from; ; d = (d + 1) % 7) { days.push(d); if (d === to || days.length > 7) break; }
+  return days;
+};
+const timeLabel = (h, min) => `${Number(h)}h${min && min !== '00' ? min : ''}`;
+
+export function extractVisibleHours(plain) {
+  const text = plain.replace(/\s+/g, ' ');
+  const out = [];
+  const dayRe = new RegExp(`\\b(?:du\\s+|de\\s+|le\\s+|les\\s+)?${DAY_FULL}(?:\\s+(?:au|à|-|–|—)\\s+(?:le\\s+)?${DAY_FULL})?(?:\\s+et\\s+(?:le\\s+)?${DAY_FULL})?`, 'gi');
+  for (const m of text.matchAll(dayRe)) {
+    const before = text.slice(Math.max(0, m.index - 45), m.index);
+    if (/ferm/i.test(before)) continue;
+    const window = text.slice(m.index + m[0].length, m.index + m[0].length + 110)
+      .split(new RegExp(`\\b${DAY_FULL}\\b`, 'i'))[0];
+    const ranges = [];
+    for (const r of window.matchAll(/(\d{1,2})\s*[h:]\s*(\d{2})?\s*(?:à|-|–|—)\s*(\d{1,2})\s*[h:]\s*(\d{2})?/g)) {
+      const [, h1, min1, h2, min2] = r;
+      if (Number(h1) > 23 || Number(h2) > 24 || Number(min1 || 0) > 59 || Number(min2 || 0) > 59) continue;
+      ranges.push(`${timeLabel(h1, min1)}–${timeLabel(h2, min2)}`);
+      if (ranges.length >= 3) break;
+    }
+    if (!ranges.length) continue;
+    const from = DAY_INDEX[m[1].toLowerCase()];
+    const days = m[2] ? expandDays(from, DAY_INDEX[m[2].toLowerCase()])
+      : m[3] ? [from, DAY_INDEX[m[3].toLowerCase()]] : [from];
+    const label = m[2] ? `${DAY_LABEL[from]} au ${m[2].toLowerCase()}`
+      : m[3] ? `${DAY_LABEL[from]} et ${m[3].toLowerCase()}` : DAY_LABEL[from];
+    out.push({label: `${label} : ${[...new Set(ranges)].join(', ')}`, days, ranges: [...new Set(ranges)]});
+  }
+  for (const m of text.matchAll(/\b(ferm(?:é|ée|és|ées|eture))\b([^.;•]{0,80})/gi)) {
+    const segment = clean(`${m[1]}${m[2]}`, 110).replace(/\s*[-–—]\s*$/, '');
+    const days = [...segment.matchAll(new RegExp(DAY_FULL, 'gi'))].map((d) => DAY_INDEX[d[1].toLowerCase()]);
+    if (!days.length) continue;
+    out.push({label: segment.charAt(0).toUpperCase() + segment.slice(1), days: [...new Set(days)], ranges: [], closed: true});
+  }
+  return out;
+}
+
 /** Analyse d'UNE page : renvoie tout ce qui est utile, sans rien décider. */
 export function parsePage(html, pageUrl) {
   const found = {
@@ -215,11 +293,33 @@ export function parsePage(html, pageUrl) {
     for (const m of plain.matchAll(/(?:(?:\+|00)33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/g)) found.phones.push(m[0].trim());
   }
 
-  // Horaires en texte libre : lignes avec un jour et deux heures.
+  // Adresse dans le texte visible, en complément des données structurées.
+  if (!found.address || !found.city) {
+    const visible = extractVisibleAddress(plain);
+    if (!found.address && visible.address) found.address = visible.address;
+    if (!found.city && visible.city) found.city = visible.city;
+  }
+
+  // Horaires en texte libre : jour(s) et plages, même répartis sur plusieurs éléments
+  // (« du mercredi au samedi » puis « de 12h à 13h30 et de 19h30 à 21h30 »).
+  // Les horaires structurés déjà trouvés priment : on ne complète que les jours absents.
+  const structuredDays = new Set();
+  for (const h of found.hours) {
+    for (const d of h.matchAll(new RegExp(DAY_FULL, 'gi'))) structuredDays.add(DAY_INDEX[d[1].toLowerCase()]);
+    for (const d of h.matchAll(/\b(Mo|Tu|We|Th|Fr|Sa|Su)\b/g)) structuredDays.add(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].indexOf(d[1]));
+  }
+  const visibleHours = extractVisibleHours(plain)
+    .filter((h) => h.closed || !h.days.every((d) => structuredDays.has(d)));
+  for (const h of visibleHours) if (!found.hours.includes(h.label)) found.hours.push(h.label);
+  // Lignes brutes en repli (formats abrégés « lun. 9h-12h »), sans doublon avec ce qui précède.
   for (const line of plain.split('\n')) {
     const l = line.replace(/\s+/g, ' ').trim();
     if (l.length < 6 || l.length > 150) continue;
-    if (HOURS_LINE.test(l) || CLOSED_LINE.test(l)) found.hours.push(l);
+    if (!(HOURS_LINE.test(l) || CLOSED_LINE.test(l))) continue;
+    const lineDays = [...l.matchAll(new RegExp(DAY_FULL, 'gi'))].map((d) => DAY_INDEX[d[1].toLowerCase()]);
+    if (lineDays.length && lineDays.every((d) => structuredDays.has(d))) continue;
+    if (lineDays.length && visibleHours.some((h) => lineDays.every((d) => h.days.includes(d)))) continue;
+    if (!found.hours.includes(l)) found.hours.push(l);
   }
 
   // Images : <img>, data-src, srcset, <source>, fonds CSS.
