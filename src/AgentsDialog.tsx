@@ -2,6 +2,7 @@ import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Building2,ChevronDown,Trash2,Upload} from 'lucide-react';
 import {encodeAgencyLogo} from './agencyLogo';
 import {XMark} from './XMark';
+import {agentCallLink,agentInfoLink} from './agentBarContact';
 import type {ClientProfile} from './storage';
 import {agentError,agentLabel,agencyError,deleteAgency,deleteAgent,emptyAgency,emptyAgent,isAgencyLogo,isDirectoryHttps,listAgencies,listAgents,matchesAgency,matchesAgent,saveAgency,saveAgent,type Agency,type Agent} from './agents';
 
@@ -212,6 +213,44 @@ export function AgentPicker({value,profile,onPick,onManage,onUseCard,managementO
       {chosen?.cardUrl&&isDirectoryHttps(chosen.cardUrl)&&onUseCard&&<button type="button" className="tool" onClick={()=>onUseCard(chosen.cardUrl!)}>Utiliser la carte comme lien Info</button>}
     </div>
   </div>;
+}
+
+export function AgentBarContactPicker({hasCall,onPick}:{hasCall:boolean;onPick:(agent:Agent)=>void}){
+  const [open,setOpen]=useState(false);
+  return <div className="nv-agent-picker">
+    <button type="button" className="tool" aria-expanded={open} onClick={()=>setOpen(!open)}>Choisir un conseiller de l’annuaire</button>
+    {open&&<AgentBarContactOptions hasCall={hasCall} onPick={onPick}/>}
+  </div>;
+}
+
+function AgentBarContactOptions({hasCall,onPick}:{hasCall:boolean;onPick:(agent:Agent)=>void}){
+  const {agents,agencies,error}=useDirectory();
+  const [agencyId,setAgencyId]=useState('');
+  const [agentId,setAgentId]=useState('');
+  const eligible=(agents??[]).filter(agent=>agentInfoLink(agent));
+  const options=agencies.filter(agency=>eligible.some(agent=>agent.agencyId===agency.id));
+  const members=eligible.filter(agent=>agent.agencyId===agencyId);
+  const chosen=members.find(agent=>agent.id===agentId);
+  if(error)return <p role="alert">{error}</p>;
+  if(agents===null)return <p role="status">Chargement de l’annuaire…</p>;
+  if(!options.length)return <p className="hint-inline">Aucun conseiller rattaché à une agence n’a de lien web enregistré.</p>;
+  return <fieldset>
+    <legend>Lien et téléphone du conseiller</legend>
+    <label>Agence immobilière<select value={agencyId} onChange={e=>{setAgencyId(e.target.value);setAgentId('');}}>
+      <option value="">Choisir une agence…</option>
+      {options.map(agency=><option key={agency.id} value={agency.id}>{agency.name}</option>)}
+    </select></label>
+    <label>Conseiller<select disabled={!agencyId} value={agentId} onChange={e=>{
+      const agent=members.find(a=>a.id===e.target.value);
+      setAgentId(e.target.value);if(agent)onPick(agent);
+    }}>
+      <option value="">Choisir un conseiller…</option>
+      {members.map(agent=><option key={agent.id} value={agent.id}>{agentLabel(agent)}</option>)}
+    </select></label>
+    <small className="hint-inline">{!chosen?'Le choix remplace le lien Info et, si possible, le numéro du bouton Appeler.':
+      !hasCall?'Lien Info renseigné. Aucun bouton Appeler à modifier.':
+      agentCallLink(chosen.phone)?'Lien Info et numéro d’appel renseignés.':'Lien Info renseigné. Aucun numéro valide dans cette fiche : le bouton Appeler reste inchangé.'}</small>
+  </fieldset>;
 }
 
 /** Browse account-private agencies without editing the current visit. */
