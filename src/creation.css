@@ -193,6 +193,7 @@
 .nv-studio-pro.nv-wide .right.panel .nv-inspector-top>button[aria-label="Fermer les réglages"]{width:46px;height:46px;border-radius:50%}
 .nv-studio-pro.nv-wide .right.panel .nv-right-tabs{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:6px;margin:0;padding:16px 12px;border:0;border-right:1px solid #26475a;border-radius:0;background:#0c1a22}
 .nv-studio-pro.nv-wide .right.panel .nv-right-tabs button{justify-content:flex-start;min-height:48px;padding:0 16px;font-size:15px;border-radius:12px}
+.nv-studio-pro.nv-wide .right.panel.nv-pano-module .nv-right-tabs > button{text-align:start}
 .nv-studio-pro.nv-wide .right.panel .nv-right-tabs button small{margin-left:auto}
 .nv-studio-pro.nv-wide .right.panel .nv-studio-body{display:block;grid-column:2;grid-row:2;min-width:0;overflow-y:auto;padding:22px 28px 30px;overscroll-behavior:contain}
 .nv-studio-pro.nv-wide .right.panel .properties{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
