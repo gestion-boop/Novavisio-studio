@@ -33,6 +33,23 @@ describe('introduction native (logique pure)',()=>{
     expect(()=>validateIntroDesign({...ok,logoDataUrl:'data:image/png;base64,'+'A'.repeat(INTRO_LIMITS.logoChars)})).toThrow();
     expect(()=>validateIntroDesign({...ok,logoDataUrl:'data:image/png;base64,iVBORw0KGgo='})).not.toThrow();
   });
+  it('accepte le logo distant https détecté par l’analyse du site client',()=>{
+    for(const logo of [
+      'https://maison.saintcrescent.com/wp-content/uploads/logo.png',
+      'https://exemple.fr/logo.JPG?v=2',
+      'https://exemple.fr/assets/logo.webp#v1',
+    ])expect(validateIntroDesign({...ok,logoDataUrl:logo}).logoDataUrl).toBe(logo);
+  });
+  it('refuse un logo distant non https, non image ou trop long',()=>{
+    for(const logo of [
+      'http://exemple.fr/logo.png',
+      'https://exemple.fr/logo.svg',
+      'https://exemple.fr/page.html',
+      'https://exemple.fr/logo.png avec espace',
+      'https://exemple.fr/'+'a'.repeat(2048)+'.png',
+      'javascript:alert(1)',
+    ])expect(()=>validateIntroDesign({...ok,logoDataUrl:logo})).toThrow('Logo d’introduction invalide');
+  });
   it('une URL externe existante reste prioritaire',()=>{
     expect(nativeIntroActive({introUrl:'https://intro.exemple.fr/',introDesign:ok})).toBe(false);
     expect(nativeIntroActive({introUrl:'',introDesign:ok})).toBe(true);

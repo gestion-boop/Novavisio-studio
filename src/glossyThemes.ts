@@ -21,30 +21,42 @@ export type GlossyTheme = {
   bottomBar?: ReadonlyArray<Pick<BottomBarItem,'title'|'type'|'builtinIcon'>>;
 };
 
-/** Skin Restaurant (demande de Syl) : Carte, Photos, Appeler, Informations. Couleurs sobres par défaut, modifiables ensuite via la charte de la barre. */
+/** Skin Restaurant (modèle validé par Sylvain) : Carte, Photos, Espaces au centre, Réserver si un lien de réservation existe sinon Appeler, Informations. Couleurs sobres par défaut, modifiables ensuite via la charte de la barre. */
 export const RESTAURANT_BAR: NonNullable<GlossyTheme['bottomBar']> = [
   {title:'Carte',type:'information',builtinIcon:'utensils'},
   {title:'Photos',type:'photos',builtinIcon:'images'},
+  {title:'Espaces',type:'navigation',builtinIcon:'grid'},
   {title:'Appeler',type:'lien',builtinIcon:'phone'},
   {title:'Informations',type:'information',builtinIcon:'info'},
 ];
 const RESTAURANT_ALIASES: Record<string,string[]> = {
   utensils:['carte','menu','restaurant'],
   images:['photos','galerie','images'],
+  grid:['espaces','panoramas','navigation'],
   phone:['appeler','appel','telephone','téléphone'],
+  calendar:['reserver','reservation','booking'],
   info:['informations','information','info'],
 };
 /**
- * Barre du skin Restaurant : exactement les 4 boutons, dans l'ordre.
- * Le contenu déjà saisi (texte de la carte, photos, numéro, infos) est repris
- * du bouton équivalent existant ; rien n'est inventé ni effacé d'autre.
+ * Barre du skin Restaurant : exactement les 5 boutons, dans l'ordre, Espaces au centre.
+ * Le 4e bouton est « Réserver » si un lien de réservation existe (fiche client
+ * ou bouton Réserver déjà présent), sinon « Appeler ». Le contenu déjà saisi
+ * (texte de la carte, photos, numéro, infos) est repris du bouton équivalent
+ * existant ; aucun lien n'est inventé.
  */
-export function restaurantBottomBar(existing: BottomBarItem[]): BottomBarItem[] {
+export function restaurantBottomBar(existing: BottomBarItem[], bookingUrl?: string): BottomBarItem[] {
   const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const used=new Set<string>();
-  return RESTAURANT_BAR.map(preset=>{
+  const existingBooking=existing.find(item=>item.type==='lien'&&/^https:\/\/[^\s]+$/i.test(item.url.trim())
+    &&(item.builtinIcon==='calendar'||RESTAURANT_ALIASES.calendar.includes(norm(item.title))));
+  const booking=(bookingUrl??'').trim();
+  const reserveUrl=/^https:\/\/[^\s]+$/i.test(booking)?booking:(existingBooking?.url.trim()??'');
+  const presets=RESTAURANT_BAR.map(preset=>preset.builtinIcon==='phone'&&reserveUrl
+    ?{title:'Réserver',type:'lien' as const,builtinIcon:'calendar'}:preset);
+  return presets.map(preset=>{
     const aliases=RESTAURANT_ALIASES[preset.builtinIcon!].map(norm);
-    const found=existing.find(item=>!used.has(item.id)&&(item.builtinIcon===preset.builtinIcon||aliases.includes(norm(item.title))));
+    const found=preset.builtinIcon==='calendar'?existingBooking
+      :existing.find(item=>!used.has(item.id)&&(item.builtinIcon===preset.builtinIcon||aliases.includes(norm(item.title))));
     if(found)used.add(found.id);
     const keepLink=found?.type==='lien'&&!!found.url.trim()&&preset.type==='information';
     return {
@@ -52,6 +64,7 @@ export function restaurantBottomBar(existing: BottomBarItem[]): BottomBarItem[] 
       title:preset.title,
       type:keepLink?'lien' as const:preset.type,
       builtinIcon:preset.builtinIcon,
+      ...(preset.builtinIcon==='calendar'?{url:reserveUrl}:{}),
       ...(preset.type==='photos'?{photos:found?.photos??[]}:{}),
     } as BottomBarItem;
   });
@@ -79,7 +92,7 @@ export const GLOSSY_THEMES: ReadonlyArray<GlossyTheme> = [
 /** Pictogrammes de la barre (par clé) et boutons globaux (son, paramètres). */
 const GLOBAL_KEYS = ['soundOn', 'soundOff', 'settings', 'video', 'plan'] as const;
 const LABELS: Record<string, string> = {
-  utensils: 'Restaurant', images: 'Images', grid: 'Espaces', phone: 'Appeler', info: 'Information',
+  utensils: 'Restaurant', images: 'Images', grid: 'Espaces', phone: 'Appeler', calendar: 'Réserver', info: 'Information',
   soundOn: 'Son activé', soundOff: 'Son coupé', settings: 'Paramètres', video: 'Vidéo', plan: 'Plan',
 };
 /** Clé du pictogramme d'un bouton de la barre : un bouton de type « plan » prend le pictogramme du plan. */
@@ -91,7 +104,7 @@ const MAX_ICONS = 147;
  * plus le son et les paramètres. Les icônes sont en WebP 512 px pour rester légères.
  */
 export async function applyGlossyTheme(project: StudioProject, theme: GlossyTheme, options: {defaults?: boolean} = {}): Promise<StudioProject> {
-  const sourceBar = theme.bottomBar ? restaurantBottomBar(project.bottomBar) : project.bottomBar;
+  const sourceBar = theme.bottomBar ? restaurantBottomBar(project.bottomBar,project.clientProfile?.bookingUrl) : project.bottomBar;
   const barKeys = [...new Set(sourceBar.map(keyOfItem).filter((k): k is string => !!k && k in glyphs))];
   const keys = [...new Set([...barKeys, ...GLOBAL_KEYS, ...(options.defaults ? ['arrow', 'camera'] : []), ...(theme.mioza ? ['close','arrow','camera','info','web'] : [])])];
   const retained=project.icons;

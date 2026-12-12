@@ -8,8 +8,9 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Correctif : le logo détecté sur le site du client ne bloque plus l’application d’un skin ni la reprise du brouillon (« Logo d’introduction invalide »).',
     'API agent : ton assistant peut maintenant préparer un brouillon de visite depuis le lien du client — fiche client, logo, couleurs, intro et menus rangés au bon endroit, sans rien publier.',
-    'Skin Restaurant : dans « Mes skins », le thème Restaurant règle la barre du bas sur Carte, Photos, Appeler et Informations (les contenus déjà saisis sont conservés) ; les couleurs par défaut restent modifiables dans la charte.',
+    'Skin Restaurant : dans « Mes skins », le thème Restaurant règle la barre du bas sur Carte, Photos, Espaces au centre, Réserver (ou Appeler sans lien de réservation) et Informations (les contenus déjà saisis sont conservés) ; les couleurs par défaut restent modifiables dans la charte.',
     'Création express : colle le site du client (ou choisis un client existant) et la visite se prépare toute seule — tu ne corriges que ce qui manque, les réglages fins restent repliés dans « Personnaliser », et ton brouillon est repris si tu fermes la fenêtre.',
     'Mes projets Cloud : panneau plus clair — recherche en premier, réglages sensibles repliés dans « Réglages Cloud », projets en cartes avec vignette, bouton Ouvrir toujours au même endroit et autres actions rangées dans un menu « … ».',
   ]},
