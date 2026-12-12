@@ -99,7 +99,7 @@ describe('panneau Lien public en blanc/bleu', () => {
     const css = read('src/novastudioWhiteBlue.css');
     expect(share).toContain('nv-share-cloud');
     expect(css).toContain('.nv-share-cloud>h2');
-    expect(css).toContain('background:#ffffff!important');
+    expect(css).toContain('background:var(--nv-editor-surface, #ffffff)!important');
     expect(share).toContain('Mettre à jour maintenant');
     expect(share).toContain('Mettre à jour ce lien à chaque enregistrement');
     expect(share).toContain('LIEN PERMANENT · NOVATOUR & NOVAWEB');
@@ -142,7 +142,7 @@ describe('interface blanche/bleue de l’assistant partout', () => {
     const ai = read('src/novaStudioAI.css');
     const css = read('src/novastudioWhiteBlue.css');
     const main = read('src/main.tsx');
-    expect(ai).toContain('.nv-ai-modal{max-width:1120px;max-height:calc(100dvh - 28px);min-height:0;background:#ffffff');
+    expect(ai).toContain('.nv-ai-modal{max-width:1120px;max-height:calc(100dvh - 28px);min-height:0;background:var(--nv-editor-surface, #ffffff)');
     expect(ai).not.toContain('.nv-ai-modal{background:#0b1d32!important');
     expect(main).toContain("import './novastudioWhiteBlue.css';");
     expect(css).toContain('linear-gradient(120deg,#0a2e37 0%,#0d4a57 55%,#0e7d8c 100%)');
@@ -154,7 +154,7 @@ describe('interface blanche/bleue de l’assistant partout', () => {
     expect(css).toContain('.right.panel');
     expect(css).toContain('.nv-navigation-drawer');
     expect(css).toContain('.topbar.nv-topbar-v3');
-    expect(css).toContain('background:#f4f7f7!important');
+    expect(css).toContain('background:var(--nv-editor-card, #f4f7f7)!important');
     expect(css).toContain('border-radius:999px!important');
     expect(css).not.toContain('background:#0b1d32!important');
   });
