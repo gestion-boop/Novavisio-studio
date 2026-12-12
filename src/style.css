@@ -4842,7 +4842,13 @@ body.nv-is-sorting{cursor:grabbing !important;user-select:none !important}
 .nv-fs-exit{position:absolute;right:14px;top:0;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;border:1px solid rgba(123,209,211,.55);background:rgba(8,27,40,.88);color:#e8fbfc;cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 7px 30px rgba(0,0,0,.48)}
 .nv-fs-exit:hover{background:linear-gradient(160deg,#46aed6,#2f8fb5);border-color:#9fdcf3}
 .nv-fs-exit:active{transform:scale(.94);box-shadow:inset 0 4px 10px #0009}
-.nv-fs-topbar .nv-tools-curtain{left:50%;right:auto;transform:translateX(-50%);width:min(1000px,94%);top:calc(100% + 10px);border:1px solid #426b77;border-radius:18px}
+.nv-fs-topbar .nv-tools-curtain{left:50%;right:auto;transform:translateX(-50%);width:min(1000px,94%);top:calc(100% + 10px);border:1px solid #426b77;border-radius:18px;
+  /* Plein écran de création : le rideau descend jusqu'à 20 px du bas de
+     l'écran (barre du haut à 10 px + 44 px + 10 px d'écart = départ à 64 px),
+     avec défilement interne propre pour atteindre tout le contenu. */
+  max-height:calc(100vh - 84px);max-height:calc(100dvh - 84px - env(safe-area-inset-bottom,0px));
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#456c77 transparent}
+.nv-fs-topbar .nv-tools-curtain.is-open{height:calc(100vh - 84px);height:calc(100dvh - 84px - env(safe-area-inset-bottom,0px))}
 
 /* Bibliothèque d'icônes : jeux normal · survol · pressé, classés par couleur */
 .nv-icons-panel{display:block!important}
