@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'API agent : ton assistant peut maintenant préparer un brouillon de visite depuis le lien du client — fiche client, logo, couleurs, intro et menus rangés au bon endroit, sans rien publier.',
     'Création express : colle le site du client (ou choisis un client existant) et la visite se prépare toute seule — tu ne corriges que ce qui manque, les réglages fins restent repliés dans « Personnaliser », et ton brouillon est repris si tu fermes la fenêtre.',
     'Mes projets Cloud : panneau plus clair — recherche en premier, réglages sensibles repliés dans « Réglages Cloud », projets en cartes avec vignette, bouton Ouvrir toujours au même endroit et autres actions rangées dans un menu « … ».',
   ]},
