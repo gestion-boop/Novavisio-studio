@@ -38,6 +38,11 @@ const writeFp=(v:{projectId:string;version:number;fp:string}|null)=>{try{if(v)lo
 const plainLink=(l:CloudLink):CloudLink=>({projectId:l.projectId,revision:l.revision,...(l.version!==undefined?{version:l.version}:{})});
 
 /** `onRemote` remplace le projet affiché par celui d'une autre personne et renvoie l'objet projet réellement affiché. */
+const OVERWRITE_KEY='nvstudio-always-overwrite';
+/** Écraser automatiquement la version Cloud plus récente (la précédente reste archivée dans l'historique). Activé par défaut ; réglage propre à cet appareil. */
+export function alwaysOverwrite():boolean{try{return localStorage.getItem(OVERWRITE_KEY)!=='0';}catch{return true;}}
+export function setAlwaysOverwrite(on:boolean){try{localStorage.setItem(OVERWRITE_KEY,on?'1':'0');}catch{/* stockage indisponible */}}
+
 export function useCloudSync(project:StudioProject,active:boolean,onRemote:(project:StudioProject,by:string|null)=>StudioProject,manualOnly=false){
   const [userId,updateUserId]=useState<string|null>(null);
   const userIdRef=useRef<string|null>(null);
@@ -133,11 +138,16 @@ export function useCloudSync(project:StudioProject,active:boolean,onRemote:(proj
       setState({kind:'saved',at:Date.now(),note});
     }catch(e){
       if(e instanceof CloudConflictError){
-        if(manualOnly){
+        if(manualOnly&&!alwaysOverwrite()){
           // In manual mode, never silently replace an existing cloud version.
           conflictVersionRef.current=e.cloudVersion;
           lastErrorRef.current='Conflit de version : une autre personne a enregistré une version plus récente. Ne recharge pas sans protéger tes modifications locales.';
           setState({kind:'error',message:'Le cloud a une version plus récente. Ouvre l’historique dans Cloud avant de décider.'});
+        }else if(takeoverRef.current){
+          // L'écrasement lui-même a été refusé : on s'arrête au lieu de boucler.
+          takeoverRef.current=false;attemptRef.current++;
+          lastErrorRef.current='Écrasement refusé par le Cloud (droits d’écriture ?). Tes modifications restent sur cet appareil.';
+          setState({kind:'error',message:lastErrorRef.current});
         }else{
           const link=readLink();
           if(link)writeLink({...link,version:e.cloudVersion});

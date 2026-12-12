@@ -1,7 +1,7 @@
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useState} from 'react';
 import {overlayClose} from './overlayClose';
-import {addMember,getWriteState,setWriteHolder,cloudConfigured,createCollaboratorAccount,listMembers,listCloudProjects,readLink,removeMember,saveToCloud,supabase,type Member} from './cloud';
+import {addMember,getWriteState,setWriteHolder,cloudConfigured,createCollaboratorAccount,listMembers,listCloudProjects,readLink,removeMember,saveToCloud,setMemberPublish,setMemberRole,supabase,type Member} from './cloud';
 import type {SyncState} from './cloudSync';
 import {studioUrl} from './share';
 import {LoginBox} from './LoginBox';
@@ -36,6 +36,8 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
   const [includeSpaces,setIncludeSpaces]=useState(true);
   const [selectedSpaceIds,setSelectedSpaceIds]=useState<string[]>(()=>space?[space.id]:[]);
   const [shareWholeProject,setShareWholeProject]=useState(!space);
+  const [grantPublish,setGrantPublish]=useState(false);    // droit de publier (mettre à jour les liens publics)
+  const [transferAdmin,setTransferAdmin]=useState(false);    // « transfert du projet » : la personne devient administratrice
   const [giveHand,setGiveHand]=useState(false);              // lui donner aussi la main pour enregistrer
   const [includePw,setIncludePw]=useState(false); // compte créé à la main dans Supabase : le mot de passe saisi ici est celui du compte
   const [projectId,setProjectId]=useState<string|null>((space?readSpaceCloudLink(space.id,'private'):readLink())?.projectId??null);
@@ -116,6 +118,7 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
         link=readLink();
         if(!done||!link)throw new Error('Le projet complet n’est pas encore enregistré dans le Cloud.');
         await addMember(link.projectId,clean,includeSpaces);
+        await applyRights(link.projectId,clean);
         setProjectId(link.projectId);
         lastGrantedProjectId=link.projectId;
         granted.push('Projet complet');
@@ -134,6 +137,7 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
           const saved=await saveToCloud(isolated,readSpaceCloudLink(selectedSpace.id,'private'),setBusy);
           writeSpaceCloudLink(selectedSpace.id,'private',saved);
           await addMember(saved.projectId,clean,false);
+          await applyRights(saved.projectId,clean);
           setProjectId(saved.projectId);
           lastGrantedProjectId=saved.projectId;
           granted.push(selectedSpace.name);
@@ -145,6 +149,28 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
       onStatus('Accès privé créé pour '+clean+' · '+granted.join(', '));
       setEmail('');setChosenKnown('');setPassword(generatePassword());
       await refresh(lastGrantedProjectId);
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy('');}
+  }
+  /** Droits donnés en même temps que l'accès : administrateur (transfert du projet) ou simple droit de publier. */
+  async function applyRights(id:string,clean:string){
+    if(transferAdmin)await setMemberRole(id,clean,'admin');
+    else if(grantPublish)await setMemberPublish(id,clean,true);
+  }
+  async function toggleRight(m:Member,right:'publish'|'admin'){
+    if(!projectId)return;
+    setBusy('Mise à jour des droits…');setError('');
+    try{
+      if(right==='admin'){
+        const makeAdmin=m.role!=='admin';
+        if(makeAdmin&&!await confirmAsk('Transférer la gestion du projet à '+m.email+' ? Cette personne deviendra administratrice : elle pourra publier, gérer les accès et choisir qui enregistre.'))return;
+        await setMemberRole(projectId,m.email,makeAdmin?'admin':'collaborator');
+        onStatus(m.email+(makeAdmin?' est maintenant administratrice du projet.':' n’est plus administratrice.'));
+      }else{
+        await setMemberPublish(projectId,m.email,!m.can_publish);
+        onStatus(m.email+(m.can_publish?' ne peut plus publier.':' peut maintenant publier.'));
+      }
+      await refresh(projectId);
     }catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy('');}
   }
@@ -207,6 +233,12 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
           </label>}
           {!shareWholeProject&&<small>Seuls les espaces cochés seront accessibles. Le projet complet reste privé.</small>}
         </fieldset>
+        <fieldset className="nv-private-space-picker">
+          <legend>Droits de cette personne</legend>
+          <label className="toggle-row"><input type="checkbox" checked={grantPublish||transferAdmin} disabled={transferAdmin} onChange={e=>setGrantPublish(e.target.checked)}/> Droit de publication : peut publier la visite et mettre à jour les liens publics</label>
+          <label className="toggle-row"><input type="checkbox" checked={transferAdmin} onChange={e=>setTransferAdmin(e.target.checked)}/> Transférer le projet : la personne devient administratrice (publie, gère les accès, choisit qui enregistre)</label>
+          <small>Tu restes propriétaire. Les liens publics restent attachés au projet, pas à la personne qui les crée.</small>
+        </fieldset>
         {!space&&shareWholeProject&&<label className="toggle-row"><input type="checkbox" checked={giveHand} onChange={e=>setGiveHand(e.target.checked)}/> Donner aussi la main pour enregistrer (vous ne pourrez plus enregistrer tant que vous ne l'avez pas reprise)</label>}
         <button className="primary" type="submit" disabled={!!busy||!email.includes('@')||(!chosenKnown&&password.length<8)||(!shareWholeProject&&!selectedSpaceIds.length)}>{chosenKnown?'Partager avec cet utilisateur':'Créer l’accès privé'}</button>
       </form>
@@ -223,7 +255,9 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
       {members.length>0&&<>
         <h3>Personnes ayant accès à cette visite</h3>
         <ul className="cloud-list">{members.map(m=><li key={m.email}>
-          <span><b>{m.email}</b><small>accès donné le {fmt(m.created_at)}</small></span>
+          <span><b>{m.email}</b><small>accès donné le {fmt(m.created_at)}{m.role==='admin'?' · administratrice':m.can_publish?' · peut publier':''}</small></span>
+          <button className="quiet" disabled={!!busy||m.role==='admin'} title={m.role==='admin'?'Une administratrice peut toujours publier':undefined} onClick={()=>void toggleRight(m,'publish')}>{m.can_publish||m.role==='admin'?'✓ Peut publier':'Autoriser à publier'}</button>
+          <button className="quiet" disabled={!!busy} onClick={()=>void toggleRight(m,'admin')}>{m.role==='admin'?'Retirer l’admin':'Transférer le projet (admin)'}</button>
           <button className="quiet" disabled={!!busy} onClick={()=>void revoke(m)}>Retirer l’accès</button>
         </li>)}</ul>
       </>}

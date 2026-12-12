@@ -1,5 +1,6 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,type StudioProject,type ClientProfile} from './storage';
+import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
 
 /**
  * Cloud sync — ADDITIVE ONLY.
@@ -11,7 +12,18 @@ const env=import.meta.env;
 const URL_ENV=env.VITE_SUPABASE_URL??env.NEXT_PUBLIC_SUPABASE_URL;
 // Clé publique uniquement (anon / publishable). Jamais service_role.
 const KEY_ENV=env.VITE_SUPABASE_ANON_KEY??env.VITE_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-if(KEY_ENV&&/service_role|^sb_secret_/.test(KEY_ENV))throw new Error('Clé secrète détectée : utilise uniquement la clé publishable/anon.');
+function isPublicSupabaseKey(key:string):boolean{
+  if(/^sb_publishable_/.test(key))return true;
+  if(/^sb_secret_/.test(key))return false;
+  try{
+    const parts=key.split('.');
+    if(parts.length!==3)return false;
+    const raw=parts[1].replace(/-/g,'+').replace(/_/g,'/');
+    const claims=JSON.parse(atob(raw.padEnd(Math.ceil(raw.length/4)*4,'='))) as {role?:string};
+    return claims.role==='anon';
+  }catch{return false;}
+}
+if(KEY_ENV&&!isPublicSupabaseKey(KEY_ENV))throw new Error('Clé Supabase non publique : utilise uniquement la clé publishable/anon.');
 export const cloudConfigured=!!URL_ENV&&!!KEY_ENV&&/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(URL_ENV);
 export const BUCKET='nvstudio-media';
 export const MEDIA_PREFIX='nvmedia:';
@@ -43,7 +55,7 @@ export function writeLink(link:CloudLink|null){
   try{if(link)localStorage.setItem(LINK_KEY,JSON.stringify(link));else localStorage.removeItem(LINK_KEY);}catch{/* storage unavailable */}
 }
 
-export type MediaKind='panorama'|'icon'|'frame'|'video'|'audio';
+export type MediaKind='panorama'|'icon'|'frame'|'video'|'audio'|'pdf';
 export type Slot={kind:MediaKind;get:()=>string|undefined;set:(v:string)=>void};
 export function mediaSlots(p:StudioProject):Slot[]{
   const slots:Slot[]=[];
@@ -57,15 +69,16 @@ export function mediaSlots(p:StudioProject):Slot[]{
   p.icons.forEach(i=>add(i,'dataUrl','icon'));
   p.audioTracks.forEach(t=>add(t,'dataUrl','audio'));
   p.bottomBar?.forEach(b=>{if(b.galleryBackgroundImage)add(b,'galleryBackgroundImage','frame');});
-  (p.mediaLibrary??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':'video');});
-  p.bottomBar?.forEach(b=>(b.photos??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':'video');}));
+  (p.mediaLibrary??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':m.kind);});
+  p.bottomBar?.forEach(b=>(b.photos??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':m.kind);}));
   p.scenes.forEach(s=>{
-    add(s,'dataUrl','panorama');add(s,'nightDataUrl','panorama');add(s,'audioDataUrl','audio');
-    s.hotspots.forEach(h=>{add(h,'imageDataUrl','frame');add(h,'videoDataUrl','video');});
+    if(s.stagingViews)for(const key of Object.keys(s.stagingViews))add(s.stagingViews,key as keyof typeof s.stagingViews,'panorama');
+    add(s,'dataUrl','panorama');add(s,'nightDataUrl','panorama');add(s,'audioDataUrl','audio');add(s,'video360DataUrl','video');
+    s.hotspots.forEach(h=>{add(h,'imageDataUrl','frame');add(h,'videoDataUrl','video');if(h.type==='image'&&h.pdf)add(h.pdf,'data','pdf');if(h.galleryBackgroundImage)add(h,'galleryBackgroundImage','frame');});
   });
   return slots;
 }
-const EXT:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','audio/mpeg':'mp3','audio/mp3':'mp3','audio/ogg':'ogg','audio/wav':'wav','audio/x-wav':'wav','audio/webm':'weba','audio/mp4':'m4a'};
+const EXT:Record<string,string>={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','audio/mpeg':'mp3','audio/mp3':'mp3','audio/ogg':'ogg','audio/wav':'wav','audio/x-wav':'wav','audio/webm':'weba','audio/mp4':'m4a'};
 async function sha256(blob:Blob){
   const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
   return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
@@ -247,6 +260,25 @@ function cloneStructure<T>(value:T):T{
 const uploadedMedia=new Map<string,Map<string,string>>();
 /** Médias déjà présents en mémoire (envoyés ou téléchargés) : on ne les retélécharge pas quand une autre personne modifie la visite. */
 const mediaByRef=new Map<string,string>();
+/** Coupure réseau passagère (« Failed to fetch », « Load failed »…) : la requête n'a pas abouti, on peut la refaire sans risque pour un envoi de média identique. */
+export const isNetworkFailure=(message:string)=>/failed to fetch|networkerror|load failed|network request failed|fetch failed|err_network|connection (?:reset|closed)/i.test(message);
+/** Message clair à la place du texte brut du navigateur. */
+export const friendlyNetworkMessage=(message:string)=>isNetworkFailure(message)
+  ?'Connexion interrompue avec le Cloud ('+message+'). Rien n’a été remplacé : vérifie ta connexion (Wi-Fi, VPN, extension qui bloque les requêtes), puis réessaie avec la disquette.'
+  :message;
+async function withNetworkRetry<T>(run:()=>Promise<T>,attempts=3):Promise<T>{
+  for(let i=1;;i++){
+    try{
+      const result=await run();
+      const message=(result as {error?:{message?:string}|null}|null)?.error?.message;
+      if(message&&isNetworkFailure(message)&&i<attempts){await new Promise(r=>setTimeout(r,i*1200));continue;}
+      return result;
+    }catch(error){
+      if(isNetworkFailure(error instanceof Error?error.message:String(error))&&i<attempts){await new Promise(r=>setTimeout(r,i*1200));continue;}
+      throw error;
+    }
+  }
+}
 async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,onProgress:(msg:string)=>void){
   const db=supabase();
   const cache=uploadedMedia.get(projectId)??new Map<string,string>();
@@ -265,7 +297,7 @@ async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,on
     onProgress('Envoi des fichiers utiles '+n+'/'+todo+'…');
     const blob=await (await fetch(dataUrl)).blob();
     const path=uid+'/'+projectId+'/'+await sha256(blob)+'.'+(EXT[blob.type]??'bin');
-    const {error}=await db.storage.from(BUCKET).upload(path,blob,{upsert:false,contentType:blob.type});
+    const {error}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,blob,{upsert:false,contentType:blob.type}));
     // Un objet identique déjà présent (même hash) est un succès : on ne le réécrit jamais.
     if(error&&!/already exists|duplicate|409/i.test(error.message+' '+((error as {statusCode?:string}).statusCode??'')))
       throw new Error('Envoi d’un média impossible : '+error.message);
@@ -322,8 +354,18 @@ export async function saveToCloud(project:StudioProject,link:CloudLink|null,onPr
   await uploadMedia(snapshot,projectId!,uid,onProgress);
   onProgress('Enregistrement de la révision…');
   const revision=base+1;
-  const {error}=await db.from('nvstudio_revisions').insert({project_id:projectId,revision,name:project.name.slice(0,200)||'Visite',snapshot});
-  if(error){const denied=writeDenied(error);if(denied)throw denied;throw new Error('Révision refusée (rien n’a été écrasé) : '+error.message);}
+  // La révision est enregistrée au nom du PROJET (fonction Cloud) : le propriétaire, un administrateur, une personne qui a le droit de publier
+  // ou le titulaire de la main peuvent la créer. Sans cette fonction (migration pas installée), on retombe sur l'ancien enregistrement direct.
+  let {error}=await db.rpc('nvstudio_add_revision',{p_project:projectId,p_revision:revision,p_name:project.name.slice(0,200)||'Visite',p_snapshot:snapshot});
+  if(error&&/nvstudio_add_revision|Could not find the function|schema cache/i.test(error.message)){
+    ({error}=await db.from('nvstudio_revisions').insert({project_id:projectId,revision,name:project.name.slice(0,200)||'Visite',snapshot}));
+  }
+  if(error){
+    const denied=writeDenied(error);if(denied)throw denied;
+    if(/row-level security/i.test(error.message))throw new Error('Enregistrement de la version refusé par le Cloud : clique sur « Actualiser » (en bas à droite) puis réessaie. Si ça recommence, demande au propriétaire de te donner le droit de publication. (rien n’a été écrasé)');
+    if(/not_owner/.test(error.message))throw new Error('Tu n’as pas le droit de publier cette visite : demande au propriétaire ou à un administrateur de te donner le droit de publication.');
+    throw new Error('Révision refusée (rien n’a été écrasé) : '+error.message);
+  }
   return {...(link??{}),projectId:projectId!,revision};   // conserve la version de la copie de travail déjà connue
 }
 export async function cloudLatestRevision(projectId:string):Promise<number>{return latestRevision(projectId);}
@@ -393,6 +435,62 @@ export async function saveWorking(project:StudioProject,link:CloudLink|null,onPr
   return {projectId,revision:link?.revision??0,version:out.version,updatedBy:out.updated_by};
 }
 
+/** Works without opening the WebGL editor. Saves only the matched daytime media references. */
+export async function replaceCloudPanoramaImages(
+  projectId:string, files:readonly File[], approve:(names:string[])=>Promise<boolean>, onProgress:(message:string)=>void
+):Promise<number>{
+  const db=supabase();
+  const uid=await currentUserId();
+  if(!files.length)return 0;
+  if(files.length>20)throw new Error('Sélectionne 20 panoramas au maximum par envoi.');
+  await Promise.all(files.map(assertReplacementPhoto));
+  const {data,error}=await db.from('nvstudio_projects').select('name,working,working_version').eq('id',projectId).single();
+  if(error||!data?.working||typeof data.working_version!=='number'||data.working_version<1)
+    throw new Error('Aucune copie de travail accessible pour cette visite.');
+  const snapshot=data.working as StudioProject;
+  if(!Array.isArray(snapshot.scenes))throw new Error('La liste des panoramas est introuvable.');
+  const matched=matchPanoramaReplacements(snapshot.scenes,files.map(file=>file.name));
+  if(matched.some(scene=>scene.kind==='video360'||scene.video360DataUrl||scene.video360Url))
+    throw new Error('Un fichier correspond à un panorama vidéo. Aucun panorama n’a été remplacé.');
+  if(!await approve(matched.map(scene=>scene.name)))return 0;
+  const urls=new Map<string,string>();
+  for(let i=0;i<files.length;i++){
+    const file=files[i];
+    onProgress('Envoi des panoramas '+(i+1)+'/'+files.length+'…');
+    const path=uid+'/'+projectId+'/'+await sha256(file)+'.'+EXT[file.type];
+    const {error:uploadError}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type}));
+    if(uploadError&&!/already exists|duplicate|409/i.test(uploadError.message+' '+((uploadError as {statusCode?:string}).statusCode??'')))
+      throw new Error('Panorama non envoyé : '+uploadError.message);
+    urls.set(matched[i].id,MEDIA_PREFIX+path);
+  }
+  const updated={...snapshot,scenes:keepSceneSettings(snapshot.scenes,urls)};
+  const {error:saveError}=await db.rpc('nvstudio_save_working',{
+    p_project:projectId,p_expected:data.working_version,p_name:data.name,p_snapshot:updated,p_takeover:true
+  });
+  if(saveError){
+    const denied=writeDenied(saveError);if(denied)throw denied;
+    if(/conflict/.test(saveError.message))throw new Error('La visite a été modifiée ailleurs. Aucun panorama n’a été remplacé.');
+    throw new Error('Enregistrement refusé : '+saveError.message);
+  }
+  return files.length;
+}
+
+/** Télécharge un média du cloud avec délai maximal et nouveaux essais : une requête bloquée ne doit jamais figer toute l'ouverture. */
+async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,timeoutMs=60_000):Promise<Blob>{
+  let last='';
+  for(let i=1;i<=attempts;i++){
+    try{
+      const result=await Promise.race([
+        supabase().storage.from(BUCKET).download(path),
+        new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error('délai dépassé')),timeoutMs))
+      ]);
+      if(!result.error&&result.data)return result.data;
+      last=result.error?.message??'média vide';
+    }catch(err){last=err instanceof Error?err.message:String(err);}
+    if(i<attempts)onRetry();
+  }
+  throw new Error('Impossible de récupérer un média du cloud après '+attempts+' essais : '+last+' ('+path.slice(-24)+'). Vérifie ta connexion puis rouvre la visite.');
+}
 /** Remplace les références `nvmedia:` d'un instantané par les vrais médias téléchargés. */
 async function hydrateSnapshot(snapshot:StudioProject,onProgress:(msg:string)=>void):Promise<StudioProject>{
   // Deduplicate the references first; download large 360 panoramas in a small
@@ -407,8 +505,7 @@ async function hydrateSnapshot(snapshot:StudioProject,onProgress:(msg:string)=>v
       const ref=refs[next++];
       const cached=mediaByRef.get(ref);
       if(cached){downloaded.set(ref,cached);completed++;onProgress('Chargement des médias '+completed+'/'+refs.length+'…');continue;}
-      const {data:blob,error}=await supabase().storage.from(BUCKET).download(ref.slice(MEDIA_PREFIX.length));
-      if(error||!blob)throw new Error('Impossible de récupérer un média du cloud : '+(error?.message??ref));
+      const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),()=>onProgress('Chargement des médias '+completed+'/'+refs.length+'… (nouvel essai)'));
       const dataUrl=await blobToDataUrl(blob);
       downloaded.set(ref,dataUrl);
       mediaByRef.set(ref,dataUrl);
@@ -474,7 +571,7 @@ export async function loadFromCloud(projectId:string,onProgress:(msg:string)=>vo
 }
 
 /* ---------- Travail à plusieurs (« lien privé ») ---------- */
-export type Member={email:string;created_at:string};
+export type Member={email:string;created_at:string;role?:'admin'|'collaborator';can_publish?:boolean};
 const collabFriendly=(m:string)=>
   /write_control_not_manager/.test(m)?'Seul le propriétaire, ou la personne qui a la main, peut la transmettre.':
   /write_control_conflict/.test(m)?'La main vient de changer ailleurs. Réessaie.':
@@ -485,9 +582,12 @@ const collabFriendly=(m:string)=>
   /nvstudio_add_member|nvstudio_remove_member|nvstudio_members|schema cache|Could not find the function|does not exist/i.test(m)?
     'Le travail à plusieurs n’est pas encore installé : exécute le fichier SQL « 20261110030000_nvstudio_collaboration » dans Supabase.':m;
 export async function listMembers(projectId:string):Promise<Member[]>{
-  const {data,error}=await supabase().from('nvstudio_members').select('email,created_at').eq('project_id',projectId).order('created_at',{ascending:true});
-  if(error)throw new Error(collabFriendly(error.message));
-  return (data??[]) as Member[];
+  let res=await supabase().from('nvstudio_members').select('email,created_at,role,can_publish').eq('project_id',projectId).order('created_at',{ascending:true});
+  if(res.error&&/can_publish|role/.test(res.error.message)){
+    res=await supabase().from('nvstudio_members').select('email,created_at').eq('project_id',projectId).order('created_at',{ascending:true}) as typeof res;
+  }
+  if(res.error)throw new Error(collabFriendly(res.error.message));
+  return (res.data??[]) as Member[];
 }
 export async function addMember(projectId:string,email:string,includeSpaces=true){
   let {error}=await supabase().rpc('nvstudio_invite_member',{p_project:projectId,p_email:email,p_include_spaces:includeSpaces});
@@ -517,6 +617,11 @@ export async function setMemberRole(projectId:string,email:string,role:'admin'|'
   const {data,error}=await supabase().rpc('nvstudio_set_member_role',{p_project:projectId,p_email:email,p_role:role});
   if(error)throw new Error(/Could not find the function|schema cache/i.test(error.message)?'Les rôles ne sont pas encore activés : exécute le fichier SQL « 20261113130000_nvstudio_admin_roles » dans Supabase.':collabFriendly(error.message));
   return data as WriteState;
+}
+/** Droit de publier (mettre à jour les liens publics) pour une personne invitée : réservé au propriétaire et aux administrateurs. */
+export async function setMemberPublish(projectId:string,email:string,canPublish:boolean):Promise<void>{
+  const {error}=await supabase().rpc('nvstudio_set_member_publish',{p_project:projectId,p_email:email,p_can_publish:canPublish});
+  if(error)throw new Error(/Could not find the function|schema cache/i.test(error.message)?'Le droit de publication n’est pas encore activé sur ton Cloud : migration « 20261130100000_nvstudio_publish_rights_project_bound ».':collabFriendly(error.message));
 }
 export type CloudSpace={project_id:string;space_id:string;name:string;panorama_count:number};
 export async function listCloudSpaces():Promise<CloudSpace[]>{

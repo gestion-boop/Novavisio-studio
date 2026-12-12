@@ -1,5 +1,21 @@
+import {StagingPicker} from './StagingPicker';
+import type {StagingStyle} from './staging';
+import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
+import {directionArrowFor,directionArrowHtml} from './directionArrow';
+import {PointPdfDialog} from './PointPdfDialog';
+import {inayaVisitSpanish} from './inayaVisit';
+import {sphereDiameter} from './sphereMotion';
+import {gtAutoPageInLanguage,localizeGtAuto} from './gtAutoLanguage';
+import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
+import {VisitorLanguageSelect} from './VisitorLanguageSelect';
+import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
+import {ImmersiveZoom} from './immersiveZoom';
+import {immersiveOrigin} from './immersiveZoom';
+import {effectHtml} from './interactiveEffects';
+import {watchWebGL} from './webglRecovery';
+import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
-import {barUsesIconImage} from './storage';
+import {barUsesIconImage,barButtonColorVars} from './storage';
 import {FloorPlanDialog,PlanMiniMap} from './FloorPlan';
 import {overlayClose} from './overlayClose';
 import {getFloorPlans,refusesEmbedding,roomNameVisible} from './storage';
@@ -8,20 +24,21 @@ import {informationFont} from './InformationEditor';
 import {projectForSpaceExport} from './spaces';
 import {isPopupMedia,popupMediaMarkerHtml} from './mediaDisplay';
 import {framedPhotoSource} from './photoFrame';
-import {useEffect,useRef,useState,type CSSProperties,useCallback} from 'react';
-import {ui,pick} from './i18n';
+import {useEffect,useRef,useState,type CSSProperties,useCallback,useMemo} from 'react';
+import {ui,pick,visitLabel} from './i18n';
 import {Viewer} from '@photo-sphere-viewer/core';
-import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom} from './panoramaLens';
+import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
 import {MarkersPlugin,type MarkerConfig} from '@photo-sphere-viewer/markers-plugin';
 import {frameWorldCorners,haloMarkers,straightenFrames,frameIdsOf,visibleVideoFrames} from './sphericalFrame';
 import {syncMarkers,resetMarkers} from './markerSync';
 import {attachSphereLayer} from './sphereLayer';
+import {setSphereNames,sphereLabelHtml,sphereNamesFor,createSphereNamesMemo} from './sphereLabel';
 import {startPosterBounce} from './posterBounce';
-import {PanoramaGallery,galleryEntries,galleryBackgroundSrc} from './gallery';
+import {PanoramaGallery,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
-import {Maximize,Minimize,X,ArrowRight,Globe,Home,Phone,CalendarDays,Info,Images,LayoutGrid,Utensils,MapPin,Menu,Star,Settings} from 'lucide-react';
+import {X,ArrowRight,Globe,Home,Phone,CalendarDays,Info,Images,LayoutGrid,Utensils,MapPin,Menu,Star,Settings} from 'lucide-react';
 import {barIconSize,barHeightFor,defaultBarStyle,defaultFrameCorners,STUDIO_LANGUAGES,type StudioProject,type Scene,type Hotspot,type BottomBarItem,type WindowAnimation,type CustomIcon} from './storage';
 import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,IconStateVisual,videoMarkerHtml,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
@@ -30,20 +47,28 @@ import {inPhase} from './phase';
 import {installPhotoGrade,type GradeHandle} from './photoGrade';
 import {occluderMarkers} from './frameOcclusion';
 import {PhotoGallery} from './PhotoGallery';
-import {settingsButtonBarStyle,settingsSize} from './settingsButton';
+import {closeIconCssVars} from './closeIconVars';
+import {settingsAtTopLeft,settingsBurgerAppearance,settingsButtonBarStyle,settingsFollowBar,settingsPanelStyle,settingsSize,topLeftSettingsStyle} from './settingsButton';
+import {SettingsBurger} from './SettingsBurger';
 import {useEffectiveBarTheme,popupThemeVars} from './barImageTheme';
 import {useVisitorPrefs,setSound,setLang,effectiveLang} from './visitorPrefs';
-import {startVr,vrSupported} from './vr';
+/** Test léger de disponibilité du casque : le gros module VR (three, menus 3D) n'est chargé qu'au clic sur « Visite VR ». */
+async function vrSupported():Promise<boolean>{
+  try{
+    const xr=(navigator as Navigator&{xr?:{isSessionSupported:(m:string)=>Promise<boolean>}}).xr;
+    return !!xr&&await xr.isSessionSupported('immersive-vr');
+  }catch{return false;}
+}
 import './visitor.css';
 import {NativeIntro} from './nativeIntro';
 import {nativeIntroActive,introDurationSec} from './introDesign';
 import './windowAnim.css';
 import {initWindowAnimOrigin} from './windowAnimOrigin';
 import {applyCloseColor} from './closeColor';
-import {getTransitionMs,setTransitionMs,warmPanoramas} from './transitionPrefs';
+import {getSceneTransition,setTransitionMs,warmPanoramas} from './transitionPrefs';
 import {createSceneTransition} from './sceneTransition';
 initWindowAnimOrigin();
-import {attachSunFlare} from './sunFlare';
+import {createSunFlare,type SunFlareHandle} from './sunFlare';
 import './media.css';
 
 const symbols={home:Home,info:Info,calendar:CalendarDays,map:MapPin,phone:Phone,web:Globe,arrow:ArrowRight,menu:Menu,star:Star,utensils:Utensils,images:Images,grid:LayoutGrid};
@@ -59,7 +84,7 @@ function checkedLink(raw:string):string|null {
 }
 // Loading media have no interactive surface in the public viewer.
 function publicMediaReady(h:Hotspot):boolean{
-  if(h.type==='image')return !!(h.imageDataUrl||h.imageUrl);
+  if(h.type==='image')return !!(h.imageDataUrl||h.imageUrl||h.pdf);
   if(h.type==='video')return !!(h.videoDataUrl||h.videoUrl);
   return true;
 }
@@ -75,40 +100,44 @@ function publicMarker(h:Hotspot,icons:CustomIcon[],height:number,zoom:number,lan
   const isMedia=(h.type==='image'||h.type==='video')&&!isPopupMedia(h);
   const size=isMedia?responsiveFrameSize(h,height,zoom):null;
   const isSphere=h.type==='navigation'&&!!h.sphere&&!!h.target;
-  const back=isReturnLink(h),k=back?.8:1; // flèche retour : un peu plus petite, pour ne pas être prise pour la flèche d'avancée
-  const w=k*(isSphere?Math.max(40,Math.min(120,h.iconSize??90)):size?.width??(isPopupMedia(h)?Math.min(80,Math.max(16,h.iconSize??42)):Math.min(80,Math.max(16,h.iconSize??28))));
+  const back=isReturnLink(h),k=back&&!isSphere?.8:1; // Seules les flèches 2D de retour sont réduites.
+  const arrow=directionArrowFor(h);
+  const w=arrow?.size??k*(isSphere?sphereDiameter(h.iconSize):size?.width??(isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.min(120,Math.max(16,h.iconSize??28))));
   const hh=size?.height??w;
   const custom=icons.find(icon=>icon.id===h.iconId);
-  const html=isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),w,hh,pick(h.title,h.titleTranslations,lang)):
+  const html=arrow?directionArrowHtml(arrow):isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),w,hh,pick(h.title,h.titleTranslations,lang)):
     h.type==='video'?videoMarkerHtml(h,w,hh):
-    isSphere?'<span class="nv-sphere-hit"></span>':
-    custom?iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId,'tour-marker'):
+    isSphere?'<span class="nv-sphere-hit"></span>'+sphereLabelHtml(h.target):
+    custom&&iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId,'tour-marker')||
     '<span class="tour-marker'+(back?' tour-marker-return':'')+'">'+(back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i')+'</span>';
-  return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},size:{width:w,height:hh},...(back?{className:'nv-return-marker'}:{}),
-    anchor:'center center',html,tooltip:pick(h.title,h.titleTranslations,lang),
-    ...(isSphere?{data:{nvSphere:{size:w,target:h.target,rim:h.sphereRimColor,glow:h.sphereRimIntensity}}}:{})};
+  return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},size:{width:w,height:hh},...(arrow&&h.type==='information'?{className:'nv-direction-passive'}:back?{className:'nv-return-marker'}:{}),
+    anchor:'center center',html:isSphere||arrow?html:effectHtml(h,html),tooltip:pick(h.title,h.titleTranslations,lang),
+    ...(isSphere?{data:{nvSphere:{effect:h.interactiveEffect,size:w,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:h.sphereBounce,ripple:h.sphereRipple}}}:{})};
 }
 type ViewerProps={
   sphereImage:(sceneId:string)=>string|undefined;
+  /** Option « Libellé sous les sphères » : nom du panorama de destination (dans la langue du visiteur) ; absent = pas de libellé. */
+  sphereNames?:Record<string,string>;
   scene:Scene;
   icons:CustomIcon[];
   night:boolean;
-  nightTexture?:string;
+  nightTexture?:string; stagingTexture?:string;
   navigate:(id:string,via?:Hotspot)=>void;
   arrival?:{sceneId:string;yaw:number;pitch:number;zoom:number}|null;
   info:(h:Hotspot)=>void;
-  linked:(title:string,url:string,mode?:'embed'|'tab')=>void;
+  linked:(title:string,url:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions)=>void;
   image:(h:Hotspot,from?:ZoomOrigin|null)=>void;
   video:(h:Hotspot,from?:ZoomOrigin|null)=>void;
   onReady:(sceneId:string)=>void;
   onDisplayed:(sceneId:string)=>void;
   onSceneError:(sceneId:string)=>void;
 };
-function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,lang='fr'}:ViewerProps&{lang?:string}){
+function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTexture,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,lang='fr'}:ViewerProps&{lang?:string}){
   // Un détourage (objet devant un écran) est prêt : on réaffiche les cadres pour le montrer.
   const [occTick,setOccTick]=useState(0);
   useEffect(()=>{const on=()=>setOccTick(n=>n+1);window.addEventListener('nv-occluder-ready',on);return()=>window.removeEventListener('nv-occluder-ready',on);},[]);
   const langRef=useRef(lang);langRef.current=lang;
+  setSphereNames(sphereNames);
   const container=useRef<HTMLDivElement>(null);
   const lastPointer=useRef<ZoomOrigin|null>(null); // dernier clic : point de départ du zoom photo/vidéo
   useEffect(()=>{
@@ -119,6 +148,9 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
     return ()=>root.removeEventListener('pointerdown',remember,true);
   },[]);
   const viewer=useRef<Viewer|null>(null);
+  const sunRef=useRef<SunFlareHandle|null>(null);
+  const butterfliesRef=useRef<PanoramaButterflies|null>(null);
+  const birdsRef=useRef<PanoramaButterflies|null>(null);
   const loadedScene=useRef<string|null>(null);
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
@@ -130,7 +162,7 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
   const dayView=useRef<{yaw:number;pitch:number;zoom:number}|null>(null);
   useEffect(()=>{
     if(!container.current)return;
-    const initialTexture=night&&nightTexture?nightTexture:scene.dataUrl;
+    const initialTexture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     const initialArrival=arrival?.sceneId===scene.id?arrival:null;
     const instance=new Viewer({
       container:container.current,
@@ -155,25 +187,28 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
     const plugin=instance.getPlugin(MarkersPlugin) as MarkersPlugin;
     const detachSpheres=attachSphereLayer(instance,id=>handlers.current.sphereImage(id));
     instance.addEventListener('before-render',()=>{
+      if(loadedScene.current!==handlers.current.scene.id||transition.current?.pending)return;
       const ids=frameIdsOf(handlers.current.scene.hotspots);
-      if(ids.length)straightenFrames(plugin,ids);
+      if(ids.length)straightenFrames(plugin,ids,handlers.current.scene.hotspots);
     });
     plugin.addEventListener('select-marker',({marker})=>{
       const a=handlers.current;
       const hid=marker.id.endsWith(':occ')?marker.id.slice(0,-4):marker.id;   // le calque de découpe représente son écran
-      if(loadedScene.current!==a.scene.id)return;
+      if(loadedScene.current!==a.scene.id||transition.current?.pending)return;
       const h=a.scene.hotspots.find(x=>x.id===hid);
-      if(!h)return;
+      if(!h||(h.type==='information'&&directionArrowFor(h)))return;
       if(h.type==='navigation'){if(h.target)a.navigate(h.target,h);}
-      else if(h.type==='image'||(h.type==='information'&&h.imageDataUrl))a.image(h,lastPointer.current);
+      else if(h.type==='image'&&!h.pdf&&h.url&&h.imageLinkOff!==true&&checkedLink(h.url))a.linked(h.title,h.url,h.linkMode,undefined,h);
+      else if(h.type==='image'||(h.type==='information'&&h.imageDataUrl))a.image(h,!h.pdf&&h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(instance,container.current,h)}:lastPointer.current);
+      else if(h.type==='video'&&h.url&&h.imageLinkOff!==true&&checkedLink(h.url))a.linked(h.title,h.url,h.linkMode,undefined,h);
       else if(h.type==='video' && (isPopupMedia(h)||h.videoOpenFullscreen!==false))a.video(h,lastPointer.current);
-      else if(h.url && checkedLink(h.url))a.linked(h.title,h.url,h.linkMode);
+      else if(h.url && checkedLink(h.url))a.linked(h.title,h.url,h.linkMode,undefined,h);
       else if(h.type==='information')a.info(h);
     });
     const refreshMarkers=()=>{
       const viewHeight=container.current?.clientHeight||550;
       const current=handlers.current;
-      if(loadedScene.current!==current.scene.id)return;
+      if(loadedScene.current!==current.scene.id||transition.current?.pending)return;
       syncMarkers(instance,visibleVideoFrames(current.scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
         publicMarker(h,current.icons,viewHeight,instance.getZoomLevel(),langRef.current,current.scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:current.scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
     };
@@ -188,13 +223,21 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
     if(container.current)observer.observe(container.current);
     // Léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
-    return ()=>{sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+    const stopRecovery=watchWebGL(container.current,()=>instance.needsUpdate());
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+  },[]);
+  useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
+  useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
+  useEffect(()=>{
+    if(!container.current)return;
+    const effect=createPanoramaButterflies(container.current,()=>viewer.current);butterfliesRef.current=effect;
+    const birds=createPanoramaBirds(container.current,()=>viewer.current);birdsRef.current=birds;
+    return ()=>{effect.destroy();birds.destroy();birdsRef.current=null;butterfliesRef.current=null;};
   },[]);
   useEffect(()=>{
-    const instance=viewer.current;
-    if(!instance)return;
-    return attachSunFlare(instance,scene.sunFlare);
-  },[scene.id,scene.sunFlare?.yaw,scene.sunFlare?.pitch,scene.sunFlare?.intensity,scene.sunFlare?.length,scene.sunFlare?.orientation,scene.sunFlare?.rays]);
+    if(loadedScene.current===scene.id&&!transition.current?.pending)butterfliesRef.current?.set(!night&&scene.ambientButterflies===true?scene.id:undefined,scene.flightZones?.butterflies);
+    if(loadedScene.current===scene.id&&!transition.current?.pending)birdsRef.current?.set(!night&&scene.ambientBirds===true?scene.id:undefined,scene.flightZones?.birds);
+  },[scene.id,scene.ambientButterflies,scene.ambientBirds,scene.flightZones,night]);
   useEffect(()=>{
     const instance=viewer.current;
     const controller=transition.current;
@@ -204,14 +247,18 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
     const arrivalFor=arrival?.sceneId===scene.id?arrival:null;
     const position=returning?instance.getPosition():{yaw:arrivalFor?.yaw??scene.arrivalYaw??0,pitch:arrivalFor?.pitch??scene.arrivalPitch??0};
     const zoom=returning?instance.getZoomLevel():arrivalFor?.zoom??panoramaArrivalZoom(scene);
-    const texture=returning?currentTexture.current:night&&nightTexture?nightTexture:scene.dataUrl;
+    const texture=returning?currentTexture.current:night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?handlers.current.sphereImage(h.target):undefined));
-    void controller.change({texture,position,zoom},getTransitionMs(),()=>{
+    const {transitionMs,transitionStyle}=getSceneTransition(scene);
+    void controller.change({texture,position,zoom},transitionMs,()=>{
       const current=handlers.current;
       const destination=current.scene.id===scene.id?current.scene:scene;
       const isNight=!!(night&&nightTexture);
       loadedScene.current=scene.id;
       currentTexture.current=texture;
+      sunRef.current?.set(night?undefined:destination.sunFlare);
+      butterfliesRef.current?.set(!current.night&&destination.ambientButterflies===true?destination.id:undefined,destination.flightZones?.butterflies);
+      birdsRef.current?.set(!current.night&&destination.ambientBirds===true?destination.id:undefined,destination.flightZones?.birds);
       gradeRef.current?.set(destination.grade??null);
       resetMarkers(instance,visibleVideoFrames(destination.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,isNight)).flatMap(h=>[
         publicMarker(h,current.icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,destination.hotspots),
@@ -220,12 +267,12 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
       current.onDisplayed(scene.id);
     },()=>{
       if(loadedScene.current)handlers.current.onSceneError(loadedScene.current);
-    });
+    },transitionStyle);
   },[scene.id,scene.dataUrl]);
   useEffect(()=>{
     const instance=viewer.current;
     if(!instance||loadedScene.current!==scene.id)return;
-    const texture=night&&nightTexture?nightTexture:scene.dataUrl;
+    const texture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     if(currentTexture.current===texture)return;
     let disposed=false;
     const here=instance.getPosition(),hereZoom=instance.getZoomLevel();
@@ -236,20 +283,21 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
       dayView.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
       if(scene.nightYaw!==undefined&&scene.nightPitch!==undefined){position={yaw:scene.nightYaw,pitch:scene.nightPitch};if(scene.nightZoom!==undefined)zoom=scene.nightZoom;}
     }else if(dayView.current){position={yaw:dayView.current.yaw,pitch:dayView.current.pitch};zoom=dayView.current.zoom;dayView.current=null;}
-    void instance.setPanorama(texture,{showLoader:false,transition:{effect:'fade',rotation:false,speed:750},position,zoom})
+    void instance.setPanorama(texture,{showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom})
       .then(success=>{if(success&&!disposed)currentTexture.current=texture;})
       .catch(()=>{/* Conserve la version précédente si la photo de nuit ne charge pas. */});
     return ()=>{disposed=true;};
-  },[scene.id,night,nightTexture,scene.dataUrl]);
+  },[scene.id,night,nightTexture,stagingTexture,scene.dataUrl]);
   useEffect(()=>{
     const instance=viewer.current;
-    if(!instance||loadedScene.current!==scene.id)return;
+    if(!instance||loadedScene.current!==scene.id||transition.current?.pending)return;
     // Images, icon files and screen videos may arrive after the main panorama.
     syncMarkers(instance,visibleVideoFrames(scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
       publicMarker(h,icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
-  },[scene.id,scene.hotspots,icons,lang,night,nightTexture,occTick]);
+  },[scene.id,scene.hotspots,icons,lang,night,nightTexture,occTick,sphereNames]);
   // Retouche de la photo du panorama (exposition, contraste, couleur…), seule : les incrustations ne sont pas touchées.
   useEffect(()=>{if(loadedScene.current===scene.id)gradeRef.current?.set(scene.grade??null);},[scene.id,scene.grade]);
+  useVideo360(viewer,container,loadedScene,scene,!night,true);
   return <div className="tour-panorama" ref={container}/>;
 }
 /**
@@ -258,42 +306,50 @@ function Pano({sphereImage,scene,icons,night,nightTexture,arrival,navigate,info,
  *  - lien public : le projet est fourni en propriété (et peut se compléter progressivement : `onNeedScene` demande
  *    le chargement d'un panorama pas encore téléchargé).
  */
-export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:StudioProject;onNeedScene?:(id:string)=>void;onPreviewScenes?:(ids:string[])=>void}){
+const sphereNamesMemo=createSphereNamesMemo();
+export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
   const [fromPage]=useState<StudioProject|null>(()=>{
     try{const el=document.getElementById('nv-project-data');return el?JSON.parse(el.textContent??'null'):null;}catch{return null;}
   });
-  const sourceProject=given??fromPage;
+  const rawProject=given??fromPage;
+  const gtProject=useMemo(()=>localizeGtAuto(rawProject),[rawProject]);
+  const gtAuto=!!rawProject&&gtProject!==rawProject;
+  const sourceProject=useMemo(()=>gtProject?inayaVisitSpanish(gtProject):gtProject,[gtProject]);
   const [gallerySpace,setGallerySpace]=useState<string|null>(null);
   const chosenSpace=sourceProject?.spaces?.find(space=>space.id===gallerySpace);
   const project=sourceProject&&chosenSpace?projectForSpaceExport(sourceProject,chosenSpace):sourceProject;
   const vrAllowed=project?.vrEnabled!==false; // Compatibilité des projets publiés avant l'option VR
-  const [sceneId,setSceneId]=useState(()=>project?.scenes[0]?.id??'');
+  const firstSceneId=project?.scenes.find(sc=>sc.id===initialSceneId)?.id??project?.scenes[0]?.id??'';
+  const [staging,setStaging]=useState<{sceneId:string;id:StagingStyle}>();
+  const stagingRequest=useRef(0);
+  const [sceneId,setSceneId]=useState(firstSceneId);
   const [nightSceneId,setNightSceneId]=useState<string|null>(null);
   const prefs=useVisitorPrefs();
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [floorPlanOpen,setFloorPlanOpen]=useState(false);
-  const [modal,setModal]=useState<{title:string;url?:string;text?:string;fontFamily?:string;full?:boolean}|null>(null);
+  const [modal,setModal]=useState<(LinkPlaybackOptions & {title:string;titleTranslations?:Partial<Record<string,string>>;url?:string;text?:string;fontFamily?:string;full?:boolean;barInfo?:BottomBarItem})|null>(null);
+  const [embedSound,setEmbedSound]=useState(false); // la page intégrée ouverte joue un son
+  const [openPdfId,setOpenPdfId]=useState<string|null>(null);
   const [photo,setPhoto]=useState<Hotspot|null>(null);
   const [zoomFrom,setZoomFrom]=useState<ZoomOrigin|null>(null);
   const [galleryId,setGalleryId]=useState<string|null>(null);
+  const [pointGalleryId,setPointGalleryId]=useState<string|null>(null);   // point Information portant une galerie de panoramas
   const [photosId,setPhotosId]=useState<string|null>(null);
   const [arrival,setArrival]=useState<{sceneId:string;yaw:number;pitch:number;zoom:number}|null>(null);
   const [video,setVideo]=useState<Hotspot|null>(null);
-  const [showIntro,setShowIntro]=useState(()=>Boolean(project && nativeIntroActive(project)) || Boolean(
+  const [showIntro,setShowIntro]=useState(()=>!studioPreview&&(Boolean(project && nativeIntroActive(project)) || Boolean(
     project?.introEnabled && project.introUrl?.startsWith('https://') &&
     // A generated Scaleway wrapper already starts the intro at HTML first paint.
     !(window.parent!==window && new URLSearchParams(window.location.search).get('external_intro')==='1')
-  ));
+  )));
   const endNativeIntro=useCallback(()=>setShowIntro(false),[]);
   const [introEnding,setIntroEnding]=useState(false);
   const [introFrameReady,setIntroFrameReady]=useState(false);
   const [firstPanoramaReady,setFirstPanoramaReady]=useState(false);
   const introInitialised=useRef(Boolean(project));
-  const [fullscreen,setFullscreen]=useState(false);
-  const [mobileExpanded,setMobileExpanded]=useState(false);
   // Étape 1 du pilote Quest 3 : détection WebXR explicite et non bloquante.
   // Une visite 360° classique reste utilisable si le navigateur refuse immersive-vr.
   const [vrCapability,setVrCapability]=useState<'checking'|'available'|'unavailable'>('checking');
@@ -305,6 +361,7 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
   const projectRef=useRef<StudioProject|null>(null);
   projectRef.current=project;
   const needSceneRef=useRef(onNeedScene);needSceneRef.current=onNeedScene;
+  const previewScenesRef=useRef(onPreviewScenes);previewScenesRef.current=onPreviewScenes;
   const vrStop=useRef<null|(()=>void)>(null);
   useEffect(()=>{
     let alive=true;
@@ -313,11 +370,16 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     return ()=>{alive=false;vrStop.current?.();};
   },[]);
   const [displayedSceneId,setDisplayedSceneId]=useState<string|null>(null);
-  const firstSceneId=project?.scenes[0]?.id??'';
+  // Trim only after a committed 2D transition; keep full sources during gallery or VR sessions.
+  useEffect(()=>{
+    if(!displayedSceneId||displayedSceneId!==sceneId||vrActive||vrEntry||galleryId||pointGalleryId||floorPlanOpen||showIntro)return;
+    const timer=window.setTimeout(()=>onSceneSettled?.(displayedSceneId,false),1200);
+    return ()=>window.clearTimeout(timer);
+  },[displayedSceneId,sceneId,vrActive,vrEntry,galleryId,pointGalleryId,floorPlanOpen,showIntro,onSceneSettled]);
   // Le projet public peut arriver après le premier rendu (chargement cloud).
   // L'introduction doit alors tout de même se lancer une seule fois.
   useEffect(()=>{
-    if(introInitialised.current||!project)return;
+    if(studioPreview||introInitialised.current||!project)return;
     introInitialised.current=true;
     if(!vrEntry&&project&&nativeIntroActive(project)){setShowIntro(true);return;}
     if(!vrEntry&&project.introEnabled&&project.introUrl?.startsWith('https://')&&
@@ -342,39 +404,14 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     setFirstPanoramaReady(true);
     // The external wrapper can use this to know the viewer is ready;
     // the intro timer itself does not depend on this event.
-    if(window.parent!==window)window.parent.postMessage({type:'novavisio:tour-ready'},'*');
+    if(!studioPreview&&window.parent!==window)window.parent.postMessage({type:'novavisio:tour-ready'},'*');
   };
-  const wrap=useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    const sync=()=>setFullscreen(document.fullscreenElement===wrap.current);
-    document.addEventListener('fullscreenchange',sync);
-    return ()=>document.removeEventListener('fullscreenchange',sync);
-  },[]);
-  useEffect(()=>{
-    // iOS Safari may not expose Element.requestFullscreen. In that case a
-    // fixed viewport mode expands to the usable screen (the browser chrome
-    // is still controlled by Safari). Keep scroll position intact on exit.
-    if(!mobileExpanded)return;
-    const before=document.body.style.overflow;
-    document.body.style.overflow='hidden';
-    document.documentElement.classList.add('nv-tour-mobile-expanded');
-    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setMobileExpanded(false);};
-    document.addEventListener('keydown',escape);
-    return ()=>{
-      document.body.style.overflow=before;
-      document.documentElement.classList.remove('nv-tour-mobile-expanded');
-      document.removeEventListener('keydown',escape);
-    };
-  },[mobileExpanded]);
   const theme=project?.barStyle??defaultBarStyle();
   const viewTheme=useEffectiveBarTheme(project,theme);
+  const settingsBar=useEffectiveBarTheme(project&&settingsFollowBar(project)?project:null,theme,true);
   const popupCloseIcon=project?.icons?.find(icon=>icon.id===project?.closeIconId);
-  const popupCloseHoverIcon=project?.icons?.find(icon=>icon.id===project?.closeIconHoverId);
-  const popupClosePressedIcon=project?.icons?.find(icon=>icon.id===project?.closeIconPressedId);
   const cssVars={
-    '--nv-close-icon-image':popupCloseIcon?`url("${popupCloseIcon.dataUrl}")`:'none',
-    '--nv-close-icon-hover-image':popupCloseHoverIcon?`url("${popupCloseHoverIcon.dataUrl}")`:'none',
-    '--nv-close-icon-pressed-image':popupClosePressedIcon?`url("${popupClosePressedIcon.dataUrl}")`:'none',
+    ...closeIconCssVars(project?.icons,{normal:project?.closeIconId,hover:project?.closeIconHoverId,pressed:project?.closeIconPressedId}),
     '--nv-bar-bg':theme.background,
     '--nv-bar-outline':theme.outline,
     '--nv-button-bg':theme.button,
@@ -388,7 +425,8 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
   } as CSSProperties;
   // Animation d'ouverture des fenêtres : posée sur <html> pour toutes les fenêtres (info, photo, vidéo, galeries, plan).
   useEffect(()=>{applyCloseColor(project?.closeIconId?undefined:project?.closeButtonColor,project?.closeButtonInk);},[project?.closeButtonColor,project?.closeButtonInk,project?.closeIconId]);
-  useEffect(()=>{setTransitionMs(project?.transitionMs);},[project?.transitionMs]);
+  useEffect(()=>{document.documentElement.toggleAttribute('data-no-frame-halo',!!project?.hideFrameHalo);return ()=>document.documentElement.removeAttribute('data-no-frame-halo');},[project?.hideFrameHalo]);
+  useEffect(()=>{setTransitionMs(project?.transitionMs,project?.transitionStyle);},[project?.transitionMs,project?.transitionStyle]);
   useEffect(()=>{document.documentElement.dataset.windowAnim=project?.windowAnimation??'fade';document.documentElement.style.setProperty('--nv-win-dur',(project?.windowAnimationMs??700)+'ms');},[project?.windowAnimation,project?.windowAnimationMs]);
   // Fluidité : on précharge en tâche de fond les panoramas atteignables depuis celui-ci (flèches, boutons de la barre, précédent / suivant).
   const warmCurrentId=(project?.scenes?.find(sc=>sc.id===sceneId)??project?.scenes?.[0])?.id;
@@ -411,40 +449,58 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
   if(!project || !Array.isArray(project.scenes)||!project.scenes.length)return <main className="tour-empty">Cette visite ne contient aucun panorama.</main>;
   const activeLanguages=project.languages??STUDIO_LANGUAGES.map(lang=>lang.code);
   const lang=effectiveLang(prefs,activeLanguages);
+  // Libellé sous les sphères (nom du panorama de destination, dans la langue du visiteur).
+  const sphereNames=sphereNamesMemo(sphereNamesFor(project.sphereLabels,project.scenes,sc=>visitLabel(sc.name,sc.nameTranslations,lang)));
   const settingsIcon=project.settingsIconId??project.settingsHoverIconId??project.settingsPressedIconId;
+  const editableBurger=project.settingsBurger?.enabled?project.settingsBurger:null;
   const hasSettingsIcon=!!project.icons?.find(i=>i.id===settingsIcon&&i.dataUrl);
+  const topLeftSettings=settingsAtTopLeft(project);
+  const SettingsGlyph=topLeftSettings?Menu:Settings;
   const current=project.scenes.find(s=>s.id===sceneId)??project.scenes[0];
   const panoScene=current.dataUrl?current:project.scenes.find(sc=>sc.id===displayedSceneId&&sc.dataUrl);
+  const openPdfPoint=openPdfId?current.hotspots.find(h=>h.id===openPdfId&&h.type==='image'&&h.pdf):undefined;
   const nightSource=project.scenes.find(sc=>sc.id===current.nightSourceSceneId);
   const nightTexture=current.nightDataUrl??nightSource?.dataUrl;
   const nightActive=nightSceneId===current.id&&!!nightTexture;
+  const stagingId=staging?.sceneId===current.id?staging.id:undefined;
+  const chooseStaging=async(id?:StagingStyle)=>{
+    const request=++stagingRequest.current;
+    if(id&&!current.stagingViews?.[id]&&!(await onNeedStaging?.(current.id,id)))return false;
+    if(stagingRequest.current!==request)return false;
+    setStaging(id?{sceneId:current.id,id}:undefined);
+    setNightSceneId(null);
+    return true;
+  };
+  const infoEntry=project.bottomBar?.find(infoSettingsBarItem);
+  const infoSettingsAvailable=!!infoEntry;
   const panoNightTexture=panoScene?.nightDataUrl??project.scenes.find(sc=>sc.id===panoScene?.nightSourceSceneId)?.dataUrl;
-  const move=(id:string,via?:Hotspot)=>{if(project.scenes.some(s=>s.id===id)){onNeedScene?.(id);
-    setArrival(via&&via.arrivalCustom&&via.arrivalYaw!==undefined?{sceneId:id,yaw:via.arrivalYaw,pitch:via.arrivalPitch??0,zoom:panoramaArrivalZoom(via)}:null);
-    setSceneId(id);setModal(null);setPhoto(null);setVideo(null);}};
+  const move=(id:string,via?:Hotspot)=>{if(project.scenes.some(s=>s.id===id)){stagingRequest.current++;setStaging(undefined);onNeedScene?.(id);
+    setArrival(via&&via.arrivalYaw!==undefined&&arrowImposesArrival(via,project.scenes.find(s=>s.id===id))?{sceneId:id,yaw:via.arrivalYaw,pitch:via.arrivalPitch??0,zoom:panoramaArrivalZoom(via)}:null);
+    setSceneId(id);setModal(null);setPhoto(null);setVideo(null);setOpenPdfId(null);}};
   /** Adresse d'une page intégrée (mini-site .vercel.app) avec la langue du visiteur au moment présent :
    *  si le visiteur change de langue pendant que la fenêtre est ouverte, la page se recharge dans la nouvelle langue. */
   const withVisitorLang=(u:string)=>{
+    if(gtAuto){const localized=gtAutoPageInLanguage(u,lang,activeLanguages);if(localized!==u)return localized;}
     try{
       const parsed=new URL(u);
-      if(parsed.hostname.endsWith('.vercel.app')){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
+      if(parsed.hostname.endsWith('.vercel.app')&&!isDirectVideoLink(parsed.href)){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
       return parsed.toString();
     }catch{return u;}
   };
-  const openLink=(title:string,url:string,mode?:'embed'|'tab',full?:boolean)=>{
+  const openLink=(title:string,url:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions,titleTranslations?:Partial<Record<string,string>>,barInfo?:BottomBarItem)=>{
     const checked=checkedLink(url);
     if(!checked)return;
-    if((mode==='tab'||refusesEmbedding(checked))&&/^https?:/.test(checked)){window.open(checked,'_blank','noopener,noreferrer');return;}
+    if((mode==='tab'||refusesEmbedding(checked))&&/^https?:/.test(checked)){window.open(gtAuto?gtAutoPageInLanguage(checked,lang,activeLanguages):checked,'_blank','noopener,noreferrer');return;}
     if(/^https?:\/\//.test(checked)){
       const parsed=new URL(checked);
-      if(parsed.hostname.endsWith('.vercel.app')){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
-      setModal({title,url:parsed.toString(),...(full?{full:true}:{})});
+      if(parsed.hostname.endsWith('.vercel.app')&&!isDirectVideoLink(parsed.href)){parsed.searchParams.set('langs',activeLanguages.join(','));parsed.searchParams.set('lang',lang);}
+      setModal({title,titleTranslations,barInfo,url:parsed.toString(),...(full?{full:true}:{}),linkAutoplay:playback?.linkAutoplay,linkMuteMusic:playback?.linkMuteMusic});
     }
     else window.location.href=checked;
   };
   /** Style d'ouverture de la fenêtre qui s'ouvre : propre au bouton ou au point, sinon réglage général. */
   const openWith=(own?:WindowAnimation)=>{document.documentElement.dataset.windowAnim=own??project.windowAnimation??'fade';};
-  const information=(h:Hotspot)=>{openWith(h.openAnimation);setModal({title:pick(h.title,h.titleTranslations,lang),text:lang==='fr'?h.text:(h.translations?.[lang]||h.text),fontFamily:h.fontFamily});};
+  const information=(h:Hotspot)=>{if(hasPointGallery(h)){setModal(null);setPointGalleryId(h.id);return;}openWith(h.openAnimation);setModal({title:pick(h.title,h.titleTranslations,lang),text:lang==='fr'?h.text:(h.translations?.[lang]||h.text),fontFamily:h.fontFamily});};
   const act=(item:BottomBarItem)=>{
     openWith(item.openAnimation);
     if(item.type==='plan'){setFloorPlanOpen(true);return;}
@@ -453,19 +509,21 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     if(item.type==='navigation'){
       move(item.target||project.scenes[0].id);
     }else if(item.url && checkedLink(item.url)){
-      openLink(item.title,item.url,item.linkMode,item.type==='information');
+      openLink(item.title,item.url,item.linkMode,item.type==='information',item,item.titleTranslations,infoSettingsBarItem(item)?item:undefined);
     }else if(item.type==='information'){
-      setModal({title:pick(item.title,item.titleTranslations,lang),text:lang==='fr'?item.text:(item.translations?.[lang]||item.text),fontFamily:item.fontFamily,full:true});
+      setModal({title:item.title,titleTranslations:item.titleTranslations,barInfo:infoSettingsBarItem(item)?item:undefined,text:lang==='fr'?item.text:(item.translations?.[lang]||item.text),fontFamily:item.fontFamily,full:true});
     }
   };
   const enterVr=async()=>{
     if(vrActive||!projectRef.current||projectRef.current.vrEnabled===false)return;
     setVrError('');
     try{
+      const {startVr}=await import('./vr');
       vrStop.current=await startVr({
         getProject:()=>projectRef.current as StudioProject,
         startSceneId:current.id,
         ensureScene:id=>needSceneRef.current?.(id),
+        previewScenes:ids=>previewScenesRef.current?.(ids),
         onSceneChange:id=>setVrSceneId(id),
         onOpenEmbedded:(title,url)=>{
           // Iframe de la visite classique, positionnée en absolu dans
@@ -477,30 +535,16 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
       setVrActive(true);
     }catch(error){setVrError(error instanceof Error?error.message:'Impossible de démarrer la VR.');}
   };
-  const toggleFull=async()=>{
-    if(mobileExpanded){setMobileExpanded(false);return;}
-    if(document.fullscreenElement){
-      try{await document.exitFullscreen();}catch{/* Browser-specific rejection */}
-      return;
-    }
-    const root=wrap.current;
-    if(!root)return;
-    // Prefer native fullscreen (Android Chrome / supporting iOS browsers).
-    // This call is made directly from a visitor click.
-    if(typeof root.requestFullscreen==='function'){
-      try{await root.requestFullscreen();return;}catch{/* Switch to mobile viewport fallback */}
-    }
-    setMobileExpanded(true);
-  };
-  return <main className={'tour-app'+(popupCloseIcon?' nv-custom-close':'')+(mobileExpanded?' nv-tour-viewport-expanded':'')} ref={wrap} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id}>
-    {!showIntro&&firstPanoramaReady&&roomNameVisible(project,current,'visit')&&<div className="nv-tour-room-heading" aria-label="Pièce actuellement visitée">
-      <strong title={pick(current.name,current.nameTranslations,lang)}>{pick(current.name,current.nameTranslations,lang)}</strong>
-      {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString('fr-FR',{maximumFractionDigits:2})} m²</span>}
+  return <main className={'tour-app'+(popupCloseIcon?' nv-custom-close':'')+(window.parent!==window?' nv-tour-embedded':'')} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id} lang={lang}>
+    {!showIntro&&firstPanoramaReady&&roomNameVisible(project,current,'visit')&&<div className="nv-tour-room-heading" aria-label={ui('currentArea',lang)}>
+      <strong title={visitLabel(current.name,current.nameTranslations,lang)}>{visitLabel(current.name,current.nameTranslations,lang)}</strong>
+      {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString(lang,{maximumFractionDigits:2})} m²</span>}
     </div>}
-    {panoScene?<Pano lang={lang} sphereImage={id=>project.scenes.find(x=>x.id===id)?.dataUrl} scene={panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} arrival={arrival} navigate={move} info={information} linked={openLink} image={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">Chargement du panorama…</div>}
-    {nightTexture&&<div className="nv-daynight-switch" role="group" aria-label="Mode jour et nuit">
-      <button type="button" className={!nightActive?'is-active':''} aria-pressed={!nightActive} onClick={()=>setNightSceneId(null)}>☀ <span>Jour</span></button>
-      <button type="button" className={nightActive?'is-active':''} aria-pressed={nightActive} onClick={()=>setNightSceneId(current.id)}>☾ <span>Nuit</span></button>
+    {panoScene?<Pano lang={lang} sphereNames={sphereNames} sphereImage={id=>project.scenes.find(x=>x.id===id)?.dataUrl} scene={panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">{ui('loadingPanorama',lang)}</div>}
+    {!showIntro&&!vrActive&&current.kind!=='video360'&&<StagingPicker key={current.id} views={current.stagingViews} current={stagingId} night={nightActive} belowNight={!!nightTexture} lang={lang} choose={chooseStaging}/>}
+    {nightTexture&&<div className="nv-daynight-switch" role="group" aria-label={ui('dayNight',lang)}>
+      <button type="button" className={!nightActive?'is-active':''} aria-pressed={!nightActive} onClick={()=>setNightSceneId(null)}>☀ <span>{ui('day',lang)}</span></button>
+      <button type="button" className={nightActive?'is-active':''} aria-pressed={nightActive} onClick={()=>setNightSceneId(current.id)}>☾ <span>{ui('night',lang)}</span></button>
     </div>}
     {vrAllowed&&vrAvailable&&!vrEntry&&<button type="button" className="tour-vr" onClick={()=>void enterVr()} disabled={vrActive} aria-label="Passer de la visite 360° à l'immersion dans le casque">{vrActive?'VR en cours…':'🥽 Mode immersif VR'}</button>}
     {vrAllowed&&vrEntry&&!vrPromptDismissed&&!vrActive&&<div role="dialog" aria-label="Mode casque Immosphera360 VR" style={{position:'absolute',inset:0,zIndex:120,background:'rgba(4,19,28,.88)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
@@ -520,35 +564,34 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     </div>}
 
     {vrError&&<div className="tour-vr-error" role="alert" onClick={()=>setVrError('')}>{vrError}</div>}
-    {project.bottomBar?.length>0&&!nightActive&&<nav className="tour-bottom-bar" style={cssVars} aria-label="Navigation de la visite">
-      {project.bottomBar.map(item=>{
+    {project.bottomBar?.length>0&&(!nightActive||infoSettingsAvailable)&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} style={project.iconPaletteSource==='project'?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label={ui('visitNavigation',lang)}>
+      {project.bottomBar.filter(item=>!nightActive||infoSettingsBarItem(item)).map(item=>{
         const icon=barUsesIconImage(theme,item)&&project.icons?.find(i=>i.id===item.iconId);
-        return <button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px'} as CSSProperties} className={'tour-bar-button '+(icon?'has-custom-png':'')} key={item.id} onClick={()=>act(item)} aria-label={pick(item.title,item.titleTranslations,lang)} title={pick(item.title,item.titleTranslations,lang)}>
+        return <button type="button" style={{'--nv-bar-btn':barIconSize(item)+'px',...barButtonColorVars(item.buttonColors)} as CSSProperties} className={'tour-bar-button '+(project.iconPaletteSource==='project'?'nv-no-fx ':'')+(icon?'has-custom-png':'')} key={item.id} onClick={()=>act(item)} aria-label={visitLabel(item.title,item.titleTranslations,lang)} title={visitLabel(item.title,item.titleTranslations,lang)}>
           <span className="tour-bar-icon">{icon?<IconStateVisual icons={project.icons??[]} normal={item.iconId} hover={item.hoverIconId} pressed={item.pressedIconId} size={barIconSize(item)} zoom={(item.iconZoom??100)/100} trim={project.barIconTrim!==false}/>:<Symbol name={item.builtinIcon??'info'}/>}</span>
         </button>;
       })}
     </nav>}
-    {!showIntro&&firstPanoramaReady&&<div className="nv-visitor-settings">
-      <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn'+(hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>setSettingsOpen(o=>!o)}>
-        {hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<Settings size={Math.round(settingsSize(project)*0.42)}/>}
+    {!showIntro&&firstPanoramaReady&&(project.settingsButtonVisible??!infoSettingsAvailable)&&<div className="nv-visitor-settings" style={topLeftSettings?topLeftSettingsStyle:undefined}>
+      <button type="button" style={settingsButtonBarStyle(project,viewTheme)} className={'nv-visitor-settings-btn nv-no-fx'+(editableBurger?' nv-editable-burger':hasSettingsIcon?' has-custom-png':'')} aria-label={ui('settings',lang)} aria-expanded={infoEntry?!!modal?.barInfo:settingsOpen} title={ui('settingsTitle',lang)} onClick={()=>{if(infoEntry){act(infoEntry);return;}setSettingsOpen(o=>!o);}}>
+        {editableBurger?<SettingsBurger {...settingsBurgerAppearance(editableBurger,settingsBar)}/>:hasSettingsIcon?<IconStateVisual icons={project.icons??[]} normal={settingsIcon} hover={project.settingsHoverIconId} pressed={project.settingsPressedIconId} size={settingsSize(project)}/>:<SettingsGlyph size={Math.round(settingsSize(project)*0.42)}/>}
       </button>
-      {settingsOpen&&<div className="nv-visitor-settings-panel" role="dialog" aria-label={ui('settings',lang)}>
-        <button type="button" className="nv-vs-fullscreen" onClick={()=>void toggleFull()} aria-label={(fullscreen||mobileExpanded)?'Réduire la visite':'Agrandir la visite'}>
-          {(fullscreen||mobileExpanded)?<Minimize size={18}/>:<Maximize size={18}/>} {(fullscreen||mobileExpanded)?'Réduire la visite':'Plein écran'}
-        </button>
+      {settingsOpen&&!infoEntry&&<div className="nv-visitor-settings-panel" style={settingsPanelStyle(project,settingsBar)} role="dialog" aria-label={ui('settings',lang)}>
+        <h2 className="nv-vs-heading">{ui('settings',lang)}</h2>
         <strong>{ui('sound',lang)}</strong><div className="nv-vs-row">
-          <button type="button" className={prefs.sound==='on'?'is-on':''} onClick={()=>setSound('on')}>🔊 {ui('soundOn',lang)}</button>
-          <button type="button" className={prefs.sound==='off'?'is-on':''} onClick={()=>setSound('off')}>🔇 {ui('soundOff',lang)}</button>
+          <button type="button" className={prefs.sound==='on'?'is-on':''} aria-pressed={prefs.sound==='on'} onClick={()=>setSound('on')}>🔊 {ui('soundOn',lang)}</button>
+          <button type="button" className={prefs.sound==='off'?'is-on':''} aria-pressed={prefs.sound==='off'} onClick={()=>setSound('off')}>🔇 {ui('soundOff',lang)}</button>
         </div>
-        {activeLanguages.length>1&&<><strong>{ui('language',lang)}</strong><div className="nv-vs-row nv-vs-flags">{STUDIO_LANGUAGES.filter(l=>activeLanguages.includes(l.code)).map(l=><button type="button" key={l.code} title={l.name} aria-label={l.name} aria-pressed={lang===l.code} className={lang===l.code?'is-on':''} onClick={()=>setLang(l.code)}>{l.flag}</button>)}</div></>}
+        <VisitorLanguageSelect label={ui('language',lang)} active={activeLanguages} language={lang} onSelect={setLang}/>
       </div>}
     </div>}
-    <ContinuousMusic project={project} scene={(vrSceneId&&project.scenes.find(x=>x.id===vrSceneId))||current} paused={showIntro||!firstPanoramaReady||(!!video&&video.videoMasterSound!==false)} showToggle={false}/>
-    {video&&<VideoPopup hotspot={video} animation={video.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideo(null)}/>}
-    {modal&&<div className="tour-overlay" {...overlayClose(()=>setModal(null))}>
-      <section className={'tour-dialog'+(modal.full?' is-full':'')} onClick={e=>e.stopPropagation()} aria-label={modal.title}>
-        <header><h2>{modal.title}</h2><button type="button" aria-label={ui('close',lang)} onClick={()=>setModal(null)}><X/></button></header>
-        {modal.url?<EmbeddedPage url={withVisitorLang(modal.url)} title={modal.title}/>:<p className="tour-dialog-text" style={{fontFamily:informationFont(modal.fontFamily)+', Arial, sans-serif'}}>{modal.text||ui('noInfo',lang)}</p>}
+    <ContinuousMusic project={project} scene={(vrSceneId&&project.scenes.find(x=>x.id===vrSceneId))||current} paused={showIntro||!firstPanoramaReady||(!!video&&video.videoMasterSound!==false)||(!!modal?.url&&(embedSound||modal.linkMuteMusic===true))} showToggle={false}/>
+    {video&&<VideoPopup canDownload={project.allowMediaDownload===true} hotspot={video} animation={video.openAnimation??project.windowAnimation} origin={zoomFrom} onClose={()=>setVideo(null)}/>}
+    {modal&&<div className="tour-overlay" {...(modal.url?{}:overlayClose(()=>setModal(null)))}>{/* page intégrée (galerie, info…) : on ne la quitte qu'avec la croix du haut, pas en touchant le côté */}
+      <section className={'tour-dialog'+(modal.full?' is-full':'')} onClick={e=>e.stopPropagation()} aria-label={visitLabel(modal.title,modal.titleTranslations,lang)}>
+        <header><h2>{visitLabel(modal.title,modal.titleTranslations,lang)}</h2><button type="button" aria-label={ui('close',lang)} onClick={()=>setModal(null)}><X/></button></header>
+        {modal.barInfo&&<InfoSettings theme={infoSettingsTheme(modal.url)??'standard'} language={lang} active={activeLanguages} sound={prefs.sound}/>}
+        {modal.url?<EmbeddedPage url={modal.barInfo?withInfoLanguage(infoSettingsPage(modal.url,lang),lang,activeLanguages):withVisitorLang(infoSettingsPage(modal.url,lang))} title={visitLabel(modal.title,modal.titleTranslations,lang)} playback={modal} onSound={setEmbedSound}/>:<p className="tour-dialog-text" style={{fontFamily:informationFont(modal.fontFamily)+', Arial, sans-serif'}}>{(modal.barInfo?(lang==='fr'?modal.barInfo.text:modal.barInfo.translations?.[lang]||modal.barInfo.text):modal.text)||ui('noInfo',lang)}</p>}
 
       </section>
     </div>}
@@ -558,25 +601,34 @@ export function Tour({project:given,onNeedScene,onPreviewScenes}:{project?:Studi
     {photosId&&(()=>{
       const item=project.bottomBar?.find(b=>b.id===photosId&&b.type==='photos');
       const items=item?.photos?.length?item.photos:(resolveVrPhotosItem(project)?.photos??[]);
-      return item?<PhotoGallery title={pick(item.title,item.titleTranslations,lang)||ui('photos',lang)} items={items} onClose={()=>setPhotosId(null)}/>:null;
+      return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,lang)||ui('photos',lang)} items={items} onClose={()=>setPhotosId(null)}/>:null;
     })()}
     {galleryId&&(()=>{
       const raw=project.bottomBar?.find(b=>b.id===galleryId&&b.type==='gallery');
       if(!raw)return null;
       const item=resolveVrGalleryItem({...project,bottomBar:[raw,...(project.bottomBar??[]).filter(b=>b.id!==raw.id)]});
-      return <PanoramaGallery onVisibleScenes={onPreviewScenes} title={item.galleryTitle||pick(item.title,item.titleTranslations,lang)||ui('panoramas',lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
-        entries={galleryEntries(item,project.scenes,project.spaces).map(e=>{const sc=project.scenes.find(x=>x.id===e.sceneId);return {sceneId:e.sceneId,spaceId:e.spaceId,label:sc&&sc.name===e.label?pick(sc.name,sc.nameTranslations,lang):e.label,thumb:e.coverDataUrl??(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)};})}
+      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
+        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)}))}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setGalleryId(null);}} onClose={()=>setGalleryId(null)}/>;
     })()}
-    {(photo?.imageDataUrl||photo?.imageUrl)&&<ZoomImage variant="tour" animation={photo.openAnimation??project.windowAnimation} frameStyle={photo.imageFrameStyle} closeShiftY={photo.closeShiftY} src={(photo.imageDataUrl||photo.imageUrl)!} alt={photo.title} origin={zoomFrom} animate={photo.fadeOnClick!==false} onClose={()=>setPhoto(null)}/>}
+    {pointGalleryId&&(()=>{
+      const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
+      if(!point)return null;
+      const item=pointGalleryItem(point);
+      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
+        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)}))}
+        onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setPointGalleryId(null);}} onClose={()=>setPointGalleryId(null)}/>;
+    })()}
+    {openPdfPoint?.pdf&&<PointPdfDialog pdf={openPdfPoint.pdf} title={pick(openPdfPoint.title,openPdfPoint.titleTranslations,lang)} variant="tour" closeLabel={ui('close',lang)} onClose={()=>setOpenPdfId(null)}/>}
+    {(photo?.imageDataUrl||photo?.imageUrl)&&(zoomFrom?.immersive&&photo.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={photo.immersiveZoom} alt={pick(photo.title,photo.titleTranslations,lang)} closeTheme={{...cssVars,...popupThemeVars(viewTheme)}} customClose={!!popupCloseIcon} onClose={()=>setPhoto(null)}/>:<ZoomImage canDownload={project.allowMediaDownload===true} variant="tour" animation={photo.openAnimation??project.windowAnimation} frameStyle={photo.imageFrameStyle} closeShiftY={photo.closeShiftY} src={(photo.imageDataUrl||photo.imageUrl)!} alt={pick(photo.title,photo.titleTranslations,lang)} origin={zoomFrom} animate={photo.fadeOnClick!==false} onClose={()=>setPhoto(null)}/>)}
     {!showIntro&&!firstPanoramaReady&&<div className="nv-tour-startup-mask" role="status" aria-live="polite">
       <div className="nv-tour-startup-spinner" aria-hidden="true"/>
-      <span>Préparation de votre visite immersive…</span>
+      <span>{ui('preparingVisit',lang)}</span>
     </div>}
     {showIntro&&project&&nativeIntroActive(project)&&project.introDesign&&<NativeIntro design={project.introDesign} cover={current.dataUrl}
       durationSec={introDurationSec(project)} onDone={endNativeIntro}/>}
     {showIntro&&project.introUrl&&<div className={"tour-intro"+(introEnding?" is-ending":"")}>
-      <iframe title={'Introduction de '+project.name} src={project.introUrl}
+      <iframe title={'Introduction de '+project.name} src={gtAuto?gtAutoPageInLanguage(project.introUrl,lang,activeLanguages):project.introUrl}
         onLoad={()=>setIntroFrameReady(true)}
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
         referrerPolicy="strict-origin-when-cross-origin"/>

@@ -1,9 +1,12 @@
 name: Build NovaVisio Studio
 on:
   push:
-    branches: [main, staging, preproduction]
+    branches: [main, staging, preproduction, refonte-ui-02-panoramas, novastudio-unified-v1]
   pull_request:
     branches: [main, staging, preproduction]
+concurrency:
+  group: novastudio-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/refonte-ui-02-panoramas' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -15,6 +18,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
+      - name: Audit locked dependencies
+        run: npm audit --audit-level=low
       - name: Run blocking test suite
         run: npm test
       - run: npm run build

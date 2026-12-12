@@ -177,7 +177,7 @@ export function resolveVrPhotosItem(project: Pick<StudioProject, 'bottomBar' | '
     ?? project.bottomBar.find((b) => isBuiltinPhotosBar(b) && ((b.photos?.length ?? 0) > 0 || !!b.url))
     ?? project.bottomBar.find((b) => b.type === 'photos' || isBuiltinPhotosBar(b));
   if (chosen && (chosen.photos?.length ?? 0) > 0) return chosen;
-  const lib = project.mediaLibrary ?? [];
+  const lib = (project.mediaLibrary ?? []).filter(m=>m.kind!=='pdf'&&!m.pointArchive);
   const libPhotos = lib.filter((m) => m.kind === 'photo');
   const picked = libPhotos.length ? libPhotos : lib;
   if (picked.length) {

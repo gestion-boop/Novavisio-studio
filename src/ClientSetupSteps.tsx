@@ -1,6 +1,6 @@
 import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import {Check,LoaderCircle} from 'lucide-react';
-import type {BarStyle,BottomBarItem,StudioProject} from './storage';
+import {readImage,type BarStyle,type BottomBarItem,type StudioProject} from './storage';
 import {profileLinks} from './ClientPanel';
 import {InfoRow} from './InfoRow';
 import {proposalsFromImages,type SkinProposal} from './skinPalette';
@@ -38,24 +38,33 @@ export function ClientStep({project,setProject}:{project:StudioProject;setProjec
 /** Couleurs proposées d'après le logo du client, dans l'étape « Couleurs & barre ». */
 export function ClientColorProposals({project,onPick}:{project:StudioProject;onPick:(style:Partial<BarStyle>)=>void}){
   const c=project.clientProfile;
-  const sources=[c?.logoUrl,...(c?.photoUrls||[]).slice(0,2)].map(https).filter(Boolean);
+  const [uploadedLogo,setUploadedLogo]=useState('');
+  const [uploadError,setUploadError]=useState('');
+  const logo=uploadedLogo||https(c?.logoUrl);
   const [proposals,setProposals]=useState<SkinProposal[]>([]);
   const [error,setError]=useState('');
   const [picked,setPicked]=useState(-1);
-  const key=sources.join('|');
   useEffect(()=>{
     setProposals([]);setError('');setPicked(-1);
-    if(!sources.length)return;
+    if(!logo)return;
     let alive=true;
-    void proposalsFromImages(sources).then(list=>{if(alive)setProposals(list);}).catch(e=>{if(alive)setError(e instanceof Error?e.message:String(e));});
+    void proposalsFromImages([logo]).then(list=>{if(alive)setProposals(list);})
+      .catch(()=>{if(alive)setError('Impossible de lire le logo en ligne. Importe le fichier original pour retrouver ses couleurs.');});
     return ()=>{alive=false;};
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[key]);
-  if(!c||!sources.length)return null;
+  },[logo]);
   return <section className="nv-setup-proposals">
-    <h4>Couleurs proposées d'après le logo de « {c.name} »</h4>
-    {!proposals.length&&!error&&<p className="nv-directory-muted"><LoaderCircle size={13}/> Analyse du logo…</p>}
-    {error&&<p className="nv-directory-muted">{error} Choisis une palette ci-dessous.</p>}
+    <h4>Couleurs de la barre d’après le logo{c?.name?' de « '+c.name+' »':''}</h4>
+    <label>Importer un logo pour la palette <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" onChange={async e=>{
+      const file=e.currentTarget.files?.[0];
+      e.currentTarget.value='';
+      if(!file)return;
+      setUploadError('');
+      try{setUploadedLogo(await readImage(file));}catch{setUploadError('Impossible de lire ce fichier logo.');}
+    }}/></label>
+    {!logo&&<p className="nv-directory-muted">Aucun logo associé. Tu peux en importer un ici sans modifier la fiche client.</p>}
+    {logo&&!proposals.length&&!error&&<p className="nv-directory-muted"><LoaderCircle size={13}/> Analyse du logo…</p>}
+    {(uploadError||error)&&<p className="nv-directory-muted">{uploadError||error}</p>}
+    {proposals.length>0&&<p className="nv-directory-muted">Sélectionne une proposition pour modifier la barre. Les images des packs personnalisés restent inchangées.</p>}
     {proposals.length>0&&<div className="nv-skin-choices">{proposals.map((p,i)=><button type="button" key={p.name} className={picked===i?'is-selected':''} onClick={()=>{setPicked(i);onPick(p.style);}}>
       <span className="nv-skin-preview" style={{background:p.style.background,borderColor:p.style.outline}}>{[0,1,2].map(k=><i key={k} style={{background:p.style.button,borderColor:p.style.buttonOutline}}><b style={{background:p.style.icon}}/></i>)}</span>
       <span>{p.name}</span></button>)}</div>}

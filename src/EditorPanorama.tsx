@@ -1,3 +1,12 @@
+import {drawFlightZone,showFlightGuides,type FlightKind,type FlightZone} from './flightZone';
+import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
+import {directionArrowFor,directionArrowHtml} from './directionArrow';
+import {sphereDiameter} from './sphereMotion';
+import type {LinkPlaybackOptions} from './linkPlayback';
+import {immersiveOrigin} from './immersiveZoom';
+import {effectHtml} from './interactiveEffects';
+import {watchWebGL} from './webglRecovery';
+import {useVideo360} from './video360';
 import {isReturnLink,displayPitch} from './returnLink';
 import {isPopupMedia,popupMediaMarkerHtml} from './mediaDisplay';
 import {framedPhotoSource} from './photoFrame';
@@ -5,16 +14,17 @@ import {useEffect,useRef,useState} from 'react';
 import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,videoMarkerHtml,type ZoomOrigin} from './media';
 import {attachSphereLayer} from './sphereLayer';
+import {setSphereNames,sphereLabelHtml} from './sphereLabel';
 import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom} from './panoramaLens';
 import {Info} from 'lucide-react';
 import {Viewer} from '@photo-sphere-viewer/core';
 import {MarkersPlugin,type MarkerConfig} from '@photo-sphere-viewer/markers-plugin';
 import {syncMarkers,resetMarkers} from './markerSync';
-import {attachSunFlare} from './sunFlare';
+import {createSunFlare,subscribeSunFlare,type SunFlareHandle} from './sunFlare';
 import {startPosterBounce} from './posterBounce';
 import {isFrame,straightenFrames,frameIdsOf,haloMarkers,frameWorldCorners,visibleVideoFrames,editingFrameControls,cornerMarkerId,centerMarkerId,FRAME_KEYS,type SphericalPoint} from './sphericalFrame';
 import {type Hotspot,type CustomIcon,type Scene,type StudioProject,defaultFrameCorners,type FrameSphericalCorners} from './storage';
-import {getTransitionMs,warmPanoramas} from './transitionPrefs';
+import {getSceneTransition,warmPanoramas} from './transitionPrefs';
 import {createSceneTransition} from './sceneTransition';
 import {glyphs} from './glyphSet';
 import {inPhase} from './phase';
@@ -22,8 +32,8 @@ import {occluderMarkers,maskDraftMarkers,needsOccluder} from './frameOcclusion';
 import {installPhotoGrade,type GradeHandle,type PhotoGrade} from './photoGrade';
 
 export type EditMode = Hotspot['type'] | null;
-export type PanelTab = 'tool' | 'medialib' | 'points' | 'panoramas' | 'bar' | 'icons' | 'intro' | 'elements' | 'music' | 'settings' | 'client' | 'plan';
-export type EmbedFrame = { title:string; url:string; full?:boolean };
+export type PanelTab = 'tool' | 'medialib' | 'points' | 'panoramas' | 'bar' | 'icons' | 'intro' | 'elements' | 'music' | 'settings' | 'client' | 'plan' | 'agencies';
+export type EmbedFrame = LinkPlaybackOptions & { title:string; url:string; full?:boolean };
 export function ensureFrameReferences(project:StudioProject,height:number):StudioProject {
   const baseline=Math.max(100,Math.min(3000,height||550));
   return {...project,scenes:project.scenes.map(s=>({...s,hotspots:s.hotspots.map(h=>
@@ -63,12 +73,15 @@ export function launchLink(link:string) {
   return true;
 }
 export type PanoramaProps = {
+  flightDraw?:FlightKind;showZones?:boolean;onFlightDraw?:(zone:FlightZone|null)=>void;
   /** Détourage : points du contour en cours de tracé (yaw, pitch) et clic qui ajoute un point au lieu de créer un point interactif. */
   maskDraft?:[number,number][];onMaskClick?:(yaw:number,pitch:number)=>void;
   /** Retouche en direct de la photo du panorama (jamais des incrustations). */
   photoGrade?:PhotoGrade|null;
   sphereImage:(sceneId:string)=>string|undefined;
-  scene: Scene; icons: CustomIcon[]; mode: EditMode; preview: boolean; autoNavigation:boolean; night:boolean; nightTexture?:string;
+  /** Option « Libellé sous les sphères » : nom du panorama de destination par id ; absent = pas de libellé. */
+  sphereNames?:Record<string,string>;
+  scene: Scene; icons: CustomIcon[]; mode: EditMode; preview: boolean; autoNavigation:boolean; night:boolean; nightTexture?:string; stagingTexture?:string;
   onCreate: (yaw:number,pitch:number)=>void;
   onPick: (id:string)=>void;
   onRemoveNavigation:(id:string)=>void;
@@ -76,7 +89,7 @@ export type PanoramaProps = {
   onSceneError?: (id:string)=>void;
   arrival?:{sceneId:string;yaw:number;pitch:number;zoom:number}|null; // vue d'arrivée propre à la flèche utilisée
   onInfo: (hotspot:Hotspot)=>void;
-  onLink: (title:string,url:string,mode?:'embed'|'tab')=>void;
+  onLink: (title:string,url:string,mode?:'embed'|'tab',full?:boolean,playback?:LinkPlaybackOptions)=>void;
   onImage: (h:Hotspot,from?:ZoomOrigin|null)=>void;
   onVideo: (h:Hotspot,from?:ZoomOrigin|null)=>void;
   selectedId:string;
@@ -101,26 +114,28 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   }
   const isMedia=(h.type==='image'||h.type==='video')&&!isPopupMedia(h);
   const isSphere=h.type==='navigation'&&!!h.sphere&&!!h.target;
+  const arrow=directionArrowFor(h);
   const back=isReturnLink(h);
-  const sz=(back?.8:1)*(isSphere?Math.max(40,Math.min(120,h.iconSize??90)):isPopupMedia(h)?Math.min(80,Math.max(16,h.iconSize??42)):Math.max(16,Math.min(80,h.iconSize??28)));
+  const sz=arrow?.size??(back&&!isSphere?.8:1)*(isSphere?sphereDiameter(h.iconSize):isPopupMedia(h)?Math.min(120,Math.max(16,h.iconSize??42)):Math.max(16,Math.min(120,h.iconSize??28)));
   const scaled=isMedia?responsiveFrameSize(h,viewerHeight,zoom):null;
   const width=scaled?.width??sz;
   const height=scaled?.height??sz;
   const symbol=back?'↩':h.type==='navigation'?'➜':h.type==='lien'?'↗':'i';
   const iconHtml=iconStateHtml(icons,h.iconId,h.hoverIconId,h.pressedIconId);
-  const content=isSphere?'<span class="nv-sphere-hit"></span>':isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),width,height,h.title):
+  const content=arrow?directionArrowHtml(arrow):isSphere?'<span class="nv-sphere-hit"></span>'+sphereLabelHtml(h.target):isPopupMedia(h)?popupMediaMarkerHtml(h,icons):h.type==='image'?imageMarkerHtml(undefined,h.frameCorners??defaultFrameCorners(),width,height,h.title):
     h.type==='video'?videoMarkerHtml(h,width,height):
     iconHtml||'<span class="nv-marker" style="width:100%;height:100%" aria-label="Point interactif">'+symbol+'</span>';
   const editing=!preview&&selectedId===h.id;
   const autoArrow=!preview&&autoNavigation&&h.type==='navigation';
   const redCross='<button type="button" class="nv-marker-remove-auto" aria-label="Supprimer cet élément" title="Supprimer cet élément"><XMark/></button>';
+  const animated=preview&&!isSphere&&!arrow?effectHtml(h,content):content;
   const html=autoArrow?'<span class="nv-drag-target nv-nav-auto-marker" data-nv-marker-id="'+h.id+'">'+content+redCross+'</span>':
     editing?'<span class="nv-drag-target" data-nv-marker-id="'+h.id+'">'+content+
-      '<button type="button" class="nv-marker-move-grip" aria-label="Déplacer ce point" title="Glisser pour déplacer ce point">✥</button>'+redCross+'</span>':content;
+      '<button type="button" class="nv-marker-move-grip" aria-label="Déplacer ce point" title="Glisser pour déplacer ce point">✥</button>'+redCross+'</span>':animated;
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},
-    html,...(back?{className:'nv-return-marker'}:{}),
+    html,className:arrow&&h.type==='information'&&preview?'nv-direction-passive':back?'nv-return-marker':'',
     size:{width,height},anchor:'center center',tooltip:h.title,
-    ...(isSphere?{data:{nvSphere:{size:sz,target:h.target,rim:h.sphereRimColor,glow:h.sphereRimIntensity}}}:{})};
+    ...(isSphere?{data:{nvSphere:{effect:preview?h.interactiveEffect:undefined,size:sz,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:preview?h.sphereBounce:0,ripple:preview?h.sphereRipple:0}}}:{})};
 }
 /** Contour de détourage en cours de tracé, mis à jour par le composant avant chaque synchronisation des marqueurs. */
 let maskDraftNow:[number,number][]|undefined;
@@ -129,7 +144,7 @@ export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,sel
   // Aperçu comme édition : seuls les points du moment choisi (jour / nuit) sont affichés.
   for(const h of (preview?visibleVideoFrames(scene.hotspots):scene.hotspots).filter(point=>inPhase(point,night))){
     all.push(markerFor(h,icons,height,selectedId,preview,zoom,autoNavigation,scene.hotspots));
-    if(preview)all.push(...(haloMarkers(h) as unknown as MarkerConfig[]));
+    if(preview||h.interactiveEffect)all.push(...(haloMarkers(h) as unknown as MarkerConfig[]));
     const hasMedia=h.type==='image'?!!h.imageDataUrl:
       h.type==='video'?!!(h.videoDataUrl||h.videoUrl):false;
     // Pendant le tracé d'un détourage, les poignées du cadre sont masquées : elles intercepteraient les clics.
@@ -145,9 +160,14 @@ export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,sel
 /** Lightweight, read-only spherical preview for a hovered gallery entry.
  * Only one instance exists, and it never changes the editor's active scene.
  */
-export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation}:{scene:Scene;thumb?:string;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
+export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGrade=false,liveNight=false,showZones=false}:{scene:Scene;thumb?:string;liveGrade?:boolean;liveNight?:boolean;showZones?:boolean;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
   const host=useRef<HTMLDivElement>(null);
   const [ready,setReady]=useState(false);
+  const liveGradeRef=useRef<GradeHandle|null>(null);
+  const liveViewerRef=useRef<Viewer|null>(null);
+  const liveSunRef=useRef<SunFlareHandle|null>(null);
+  const currentGrade=useRef(scene.grade);currentGrade.current=scene.grade;
+  useEffect(()=>{liveGradeRef.current?.set(scene.grade??null);},[scene.grade]);
   const orientationRef=useRef(onOrientation);orientationRef.current=onOrientation;
   useEffect(()=>{
     setReady(false);
@@ -167,13 +187,31 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation}:{scene
         minFov:PANORAMA_MIN_FOV,maxFov:PANORAMA_MAX_FOV,
         fisheye:false,loadingTxt:'',
       });
+      liveViewerRef.current=instance;
+      if(liveGrade){liveSunRef.current=createSunFlare(instance);liveSunRef.current.set(scene.sunFlare);liveGradeRef.current=installPhotoGrade(instance);liveGradeRef.current.set(currentGrade.current??null);}
       const report=()=>{if(alive&&instance)orientationRef.current?.({yaw:instance.getPosition().yaw,pitch:instance.getPosition().pitch,zoom:instance.getZoomLevel()});};
       instance.addEventListener('ready',()=>{if(alive){setReady(true);report();}});
       instance.addEventListener('position-updated',report);
       instance.addEventListener('zoom-updated',report);
     }catch{/* A thumbnail fallback stays visible if WebGL cannot load. */}
-    return ()=>{alive=false;instance?.destroy();};
-  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel]);
+    return ()=>{alive=false;liveSunRef.current?.destroy();liveSunRef.current=null;liveGradeRef.current=null;liveViewerRef.current=null;instance?.destroy();};
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade]);
+  useEffect(()=>{liveSunRef.current?.set(scene.sunFlare);},[scene.sunFlare]);
+  useEffect(()=>{if(!liveGrade||liveNight)return;return subscribeSunFlare(scene.id,next=>liveSunRef.current?.set(next));},[scene.id,liveGrade,liveNight]);
+  useEffect(()=>{
+    if(!liveGrade||liveNight||scene.ambientButterflies!==true||!host.current)return;
+    const effect=createPanoramaButterflies(host.current,()=>liveViewerRef.current);effect.set(scene.id,scene.flightZones?.butterflies);
+    return ()=>effect.destroy();
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade,liveNight,scene.ambientButterflies,scene.flightZones?.butterflies]);
+  useEffect(()=>{
+    if(!liveGrade||liveNight||scene.ambientBirds!==true||!host.current)return;
+    const effect=createPanoramaBirds(host.current,()=>liveViewerRef.current);effect.set(scene.id,scene.flightZones?.birds);
+    return ()=>effect.destroy();
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade,liveNight,scene.ambientBirds,scene.flightZones?.birds]);
+  useEffect(()=>{
+    if(!showZones||liveNight||!liveViewerRef.current||!host.current||!scene.flightZones)return;
+    return showFlightGuides(liveViewerRef.current,host.current,scene.flightZones);
+  },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,scene.flightZones,liveGrade,liveNight,showZones]);
   return <div className="nv-hover-preview-media">
     {thumb&&<img className={'nv-hover-preview-thumb'+(ready?' is-loaded':'')} src={thumb} alt="" draggable={false}/>}
     <div ref={host} className="nv-hover-preview-viewer" aria-label={'Vue 360° de '+scene.name}/>
@@ -181,9 +219,13 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation}:{scene
   </div>;
 }
 
-export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,nightTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
+export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,stagingTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
   const box = useRef<HTMLDivElement>(null);
+  const flightCallback=useRef(onFlightDraw);flightCallback.current=onFlightDraw;
   const viewerRef = useRef<Viewer|null>(null);
+  const sunRef=useRef<SunFlareHandle|null>(null);
+  const butterfliesRef=useRef<PanoramaButterflies|null>(null);
+  const birdsRef=useRef<PanoramaButterflies|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
   const loadedSceneRef=useRef<string|null>(null);
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
@@ -192,6 +234,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
   const lastPointer=useRef<ZoomOrigin|null>(null);
   const suppressMarkerClick=useRef<string|null>(null); // Suppress only the click belonging to a removed or dragged marker.
   maskDraftNow=maskDraft;
+  setSphereNames(sphereNames);
   const gradeNow=useRef<PhotoGrade|null|undefined>(photoGrade);gradeNow.current=photoGrade;
   const actions = useRef({onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange});
   actions.current = {onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange};
@@ -205,7 +248,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
   },[]);
   useEffect(()=>{
     if (!box.current) return;
-    const initialTexture=night&&nightTexture?nightTexture:scene.dataUrl;
+    const initialTexture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     const viewer = new Viewer({
       container:box.current, panorama:initialTexture,
       // Le bouton plein écran natif n'agrandit que le lecteur 360° et cache les éléments personnalisés.
@@ -217,6 +260,10 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
       defaultTransition:{speed:260,rotation:false,effect:'fade'},
       plugins:[MarkersPlugin]
     });
+    // The viewer displays its WebGL error before returning, without initializing plugins.
+    // Leave that message visible rather than crashing the entire editor.
+    const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin|null|undefined;
+    if(!markers)return ()=>{try{viewer.destroy();}catch{/* Viewer was not initialized. */}};
     viewerRef.current = viewer;
     currentTextureRef.current=initialTexture;
     const sceneTransition=createSceneTransition(viewer,box.current);
@@ -242,29 +289,31 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
       });
     };
     viewer.addEventListener('zoom-updated',onZoom);
-    const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
     const detachSpheres=attachSphereLayer(viewer,id=>actions.current.sphereImage(id));
-    viewer.addEventListener('before-render',()=>{const ids=frameIdsOf(actions.current.scene.hotspots);if(ids.length)straightenFrames(markers,ids);});
+    viewer.addEventListener('before-render',()=>{if(loadedSceneRef.current!==actions.current.scene.id||transition.current?.pending)return;const ids=frameIdsOf(actions.current.scene.hotspots);if(ids.length)straightenFrames(markers,ids,actions.current.scene.hotspots);});
     // La loupe de précision (panneau de droite) rend le cadre quasi invisible pendant qu'on règle un coin.
     const onDim=(e:Event)=>{const d=(e as CustomEvent<{id:string;opacity:number}>).detail;try{markers.updateMarker({id:d.id,opacity:d.opacity},false);markers.renderMarkers();viewer.needsUpdate();}catch{/* cadre supprimé */}};
     window.addEventListener('nv-frame-dim',onDim);
     markers.addEventListener('select-marker',({marker})=>{
       const a=actions.current;
       const hid=marker.id.endsWith(':occ')?marker.id.slice(0,-4):marker.id;   // le calque de découpe représente son écran
-      if(loadedSceneRef.current!==a.scene.id)return;
+      if(loadedSceneRef.current!==a.scene.id||transition.current?.pending)return;
       const h=a.scene.hotspots.find(item=>item.id===hid);
       if (!h) return;
       if(a.onMaskClick)return;   // détourage en cours : un clic sur l'écran sert à placer un point du contour
       if(suppressMarkerClick.current===hid){suppressMarkerClick.current=null;return;}
       if (a.preview) {
+        if(h.type==='information'&&directionArrowFor(h))return;
         if(h.type==='navigation' && h.target && !a.night) a.onNavigate(h.target,h);
         else if(h.type==='information') {
-          if (h.imageDataUrl) a.onImage(h,lastPointer.current);
-          else if (h.url && safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode);
+          if (h.imageDataUrl) a.onImage(h,h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
+          else if (h.url && safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
           else a.onInfo(h);
         }
-        else if(h.type==='lien' && h.url) a.onLink(h.title,h.url,h.linkMode);
-        else if(h.type==='image') a.onImage(h,lastPointer.current);
+        else if(h.type==='lien' && h.url) a.onLink(h.title,h.url,h.linkMode,undefined,h);
+        else if(h.type==='image'&&!h.pdf&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
+        else if(h.type==='image') a.onImage(h,!h.pdf&&h.immersiveZoom?.enabled?{...(lastPointer.current??{x:0,y:0}),immersive:immersiveOrigin(viewer,box.current,h)}:lastPointer.current);
+        else if(h.type==='video'&&h.url&&h.imageLinkOff!==true&&safeLink(h.url)) a.onLink(h.title,h.url,h.linkMode,undefined,h);
         else if(h.type==='video' && (isPopupMedia(h)||h.videoOpenFullscreen!==false)) a.onVideo(h,lastPointer.current);
       } else {
         // En mode Éditer, un clic sélectionne TOUJOURS le point pour modifier ses réglages.
@@ -284,7 +333,8 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
     resetMarkers(viewer,markersForScene(scene,icons,height,selectedId,preview,viewer.getZoomLevel(),actions.current.autoNavigation,actions.current.night));
     // Aperçu seulement : léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(viewer,()=>actions.current.scene,()=>actions.current.preview&&loadedSceneRef.current===actions.current.scene.id);
-    return ()=>{sceneTransition.destroy();transition.current=null;detachSpheres();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
+    const stopRecovery=watchWebGL(box.current,()=>viewer.needsUpdate());
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
   },[]);
   useEffect(()=>{
     const viewer=viewerRef.current;
@@ -295,20 +345,24 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
     const arrivalFor=arrival?.sceneId===scene.id?arrival:null;
     const position=returning?viewer.getPosition():{yaw:arrivalFor?.yaw??scene.arrivalYaw??0,pitch:arrivalFor?.pitch??scene.arrivalPitch??0};
     const zoom=returning?viewer.getZoomLevel():arrivalFor?.zoom??panoramaArrivalZoom(scene);
-    const texture=returning?currentTextureRef.current:night&&nightTexture?nightTexture:scene.dataUrl;
+    const texture=returning?currentTextureRef.current:night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?actions.current.sphereImage(h.target):undefined));
-    void controller.change({texture,position,zoom},getTransitionMs(),()=>{
+    const {transitionMs,transitionStyle}=getSceneTransition(scene);
+    void controller.change({texture,position,zoom},transitionMs,()=>{
       const a=actions.current;
       const destination=a.scene.id===scene.id?a.scene:scene;
       loadedSceneRef.current=scene.id;
       currentTextureRef.current=texture;
+      sunRef.current?.set(night?undefined:destination.sunFlare);
+      butterfliesRef.current?.set(!a.night&&destination.ambientButterflies===true?destination.id:undefined,destination.flightZones?.butterflies);
+      birdsRef.current?.set(!a.night&&destination.ambientBirds===true?destination.id:undefined,destination.flightZones?.birds);
       gradeRef.current?.set(destination.id===a.scene.id?gradeNow.current??null:destination.grade??null);
       resetMarkers(viewer,markersForScene(destination,a.icons,box.current?.clientHeight||550,a.selectedId,a.preview,viewer.getZoomLevel(),a.autoNavigation,night));
       const camera=viewer.getPosition();
       a.onCameraChange(camera.yaw,camera.pitch,viewer.getZoomLevel());
     },()=>{
       if(loadedSceneRef.current)actions.current.onSceneError?.(loadedSceneRef.current);
-    });
+    },transitionStyle);
   },[scene.id,scene.dataUrl]);
   useEffect(()=>{
     // Parcours guidé : tourne la vue (ex. demi-tour pour placer le retour) sans changer de panorama.
@@ -320,7 +374,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
     // Jour/Nuit : on change seulement la texture, sans toucher à la caméra ni aux points.
     const viewer=viewerRef.current;
     if(!viewer||loadedSceneRef.current!==scene.id)return;
-    const texture=night&&nightTexture?nightTexture:scene.dataUrl;
+    const texture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     if(currentTextureRef.current===texture)return;
     let disposed=false;
     const here=viewer.getPosition(),hereZoom=viewer.getZoomLevel();
@@ -331,11 +385,11 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
       if(scene.nightYaw!==undefined&&scene.nightPitch!==undefined){position={yaw:scene.nightYaw,pitch:scene.nightPitch};if(scene.nightZoom!==undefined)zoom=scene.nightZoom;}
     }else if(dayViewRef.current){position={yaw:dayViewRef.current.yaw,pitch:dayViewRef.current.pitch};zoom=dayViewRef.current.zoom;dayViewRef.current=null;}
     void viewer.setPanorama(texture,{
-      showLoader:false,transition:{effect:'fade',rotation:false,speed:750},position,zoom
+      showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom
     }).then(success=>{if(success&&!disposed)currentTextureRef.current=texture;})
       .catch(()=>{/* Garde la photo précédente si la variante ne charge pas. */});
     return ()=>{disposed=true;};
-  },[scene.id,night,nightTexture,scene.dataUrl]);
+  },[scene.id,night,nightTexture,stagingTexture,scene.dataUrl]);
   useEffect(()=>{
     const refresh=()=>{
       const element=box.current;
@@ -356,14 +410,22 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
   useEffect(()=>{
     const element=box.current;
     const v=viewerRef.current;
-    if(!element||!v||loadedSceneRef.current!==scene.id)return;
+    if(!element||!v||loadedSceneRef.current!==scene.id||transition.current?.pending)return;
     syncMarkers(v,markersForScene(scene,icons,element.clientHeight||550,selectedId,preview,v.getZoomLevel(),autoNavigation,night));
-  },[scene.id,scene.hotspots,icons,selectedId,preview,autoNavigation,night]);
+  },[scene.id,scene.hotspots,icons,selectedId,preview,autoNavigation,night,sphereNames]);
+  useEffect(()=>{const v=viewerRef.current;if(!v)return;const handle=createSunFlare(v);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
+  useEffect(()=>{if(loadedSceneRef.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
   useEffect(()=>{
-    const v=viewerRef.current;
-    if(!v||loadedSceneRef.current!==scene.id)return;
-    return attachSunFlare(v,scene.sunFlare);
-  },[scene.id,scene.sunFlare?.yaw,scene.sunFlare?.pitch,scene.sunFlare?.intensity,scene.sunFlare?.length,scene.sunFlare?.orientation,scene.sunFlare?.rays]);
+    if(!box.current)return;
+    const effect=createPanoramaButterflies(box.current,()=>viewerRef.current);butterfliesRef.current=effect;
+    const birds=createPanoramaBirds(box.current,()=>viewerRef.current);birdsRef.current=birds;
+    return ()=>{effect.destroy();birds.destroy();birdsRef.current=null;butterfliesRef.current=null;};
+  },[]);
+  useEffect(()=>{
+    if(loadedSceneRef.current===scene.id&&!transition.current?.pending)butterfliesRef.current?.set(!night&&scene.ambientButterflies===true?scene.id:undefined,scene.flightZones?.butterflies);
+    if(loadedSceneRef.current===scene.id&&!transition.current?.pending)birdsRef.current?.set(!night&&scene.ambientBirds===true?scene.id:undefined,scene.flightZones?.birds);
+  },[scene.id,scene.ambientButterflies,scene.ambientBirds,scene.flightZones,night]);
+  useEffect(()=>{if(night||preview)return;return subscribeSunFlare(scene.id,next=>sunRef.current?.set(next));},[scene.id,night,preview]);
   useEffect(()=>{
     const root=box.current;
     if(!root)return;
@@ -709,6 +771,16 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
     el.addEventListener('pointerdown',pd,true);el.addEventListener('pointerup',pu,true);
     return ()=>{el.removeEventListener('pointerdown',pd,true);el.removeEventListener('pointerup',pu,true);};
   },[tracing]);
+  useEffect(()=>{
+    const viewer=viewerRef.current,host=box.current;
+    if(!flightDraw||preview||!host||!viewer)return;
+    return drawFlightZone(viewer,host,flightDraw,zone=>flightCallback.current?.(zone));
+  },[flightDraw,scene.id,preview]);
+  useEffect(()=>{
+    const viewer=viewerRef.current,host=box.current;
+    if(!showZones||preview||!host||!viewer||!scene.flightZones)return;
+    return showFlightGuides(viewer,host,scene.flightZones);
+  },[scene.id,scene.flightZones,showZones,preview]);
   // Zoom d'arrivée réglé au curseur : le panorama affiché suit en direct (le cap n'est pas touché).
   const arrivalZoomNow=panoramaArrivalZoom(scene);
   const lastZoomSet=useRef<{id:string;z:number}|null>(null);
@@ -738,6 +810,7 @@ export function Panorama({photoGrade,maskDraft,onMaskClick,sphereImage,scene,ico
     window.addEventListener('nv-occluder-ready',on);
     return ()=>window.removeEventListener('nv-occluder-ready',on);
   },[]);
+  useVideo360(viewerRef,box,loadedSceneRef,scene,!night,preview);
   return <div ref={box} className="panorama" />;
 }
 

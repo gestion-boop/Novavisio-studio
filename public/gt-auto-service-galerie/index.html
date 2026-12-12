@@ -36,42 +36,46 @@ h2{font-size:clamp(1.6rem,3.2vw,2.3rem);font-weight:800;line-height:1.12;margin-
 .gi:hover span,.gi:focus-visible span{max-height:5em}
 @media(max-width:860px){.gal{grid-template-columns:repeat(2,1fr);grid-auto-rows:190px}.gi.w{grid-column:span 2}.gi span{max-height:5em}}
 @media(max-width:480px){.gal{grid-template-columns:1fr;grid-auto-rows:260px}.gi.w,.gi.f{grid-column:auto}}
-.lb{position:fixed;inset:0;z-index:100;background:rgba(15,18,17,.94);display:grid;place-items:center;padding:56px 64px}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(15,18,17,.94);display:grid;grid-template-rows:minmax(0,1fr) 48px;gap:12px;padding:clamp(10px,4vh,40px) clamp(10px,5vw,64px) max(14px,env(safe-area-inset-bottom))}
 .lb[hidden]{display:none}
-.lb figure{max-width:min(1000px,100%);max-height:100%;display:grid;gap:12px;justify-items:center;color:#fff;text-align:center}
-.lb img{cursor:zoom-out;max-height:72vh;max-width:100%;border-radius:12px;object-fit:contain}
-.lb figcaption{font-size:.95rem;color:#d6dbd9}
-.lb button{position:absolute;background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:1.8rem;cursor:pointer;line-height:1}
-.lb button:hover{background:var(--red)}
-.lb-x{top:14px;left:50%;transform:translateX(-50%)}
-.lb-p{left:12px;top:50%}.lb-n{right:12px;top:50%}
-@media(max-width:600px){.lb{padding:64px 10px}.lb-p,.lb-n{top:auto;bottom:14px}}
+.lb figure{width:min(1000px,100%);height:100%;margin:auto;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;justify-items:center;color:#fff;text-align:center}
+.lb img{cursor:zoom-out;width:100%;height:100%;min-height:0;object-fit:contain;display:block}
+.lb figcaption{font-size:.95rem;color:#d6dbd9;max-height:24vh;overflow:auto;overflow-wrap:anywhere;line-height:1.35}
+.lb-nav{display:flex;align-items:center;justify-content:center;gap:14px}
+.lb button{display:grid;place-items:center;background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:1.8rem;cursor:pointer;line-height:1}
+.lb button:hover,.lb button:focus-visible{background:var(--red)}
+.lb button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(max-height:460px){.lb{gap:6px}.lb figure{gap:6px}.lb figcaption{font-size:.85rem}}
 footer{padding:0 0 36px;text-align:center;color:var(--muted);font-size:.85rem}
 </style>
 </head>
 <body>
-<header><img src="assets/img/logo.png" alt="G.T Auto Service"><p>Garage indépendant · Narbonne · Toutes marques</p></header>
+<header><img src="assets/img/logo.png" alt="G.T Auto Service"><p data-i="hdr">Garage indépendant · Narbonne · Toutes marques</p></header>
 <section id="galerie">
   <div class="wrap">
-    <div class="kicker">Galerie</div>
-    <h2>Le garage en images.</h2>
-    <p class="sub">Mécanique, carrosserie, peinture : un seul interlocuteur, toutes marques, à Narbonne.</p>
+    <div class="kicker" data-i="kick">Galerie</div>
+    <h2 data-i="h2">Le garage en images.</h2>
+    <p class="sub" data-i="sub">Mécanique, carrosserie, peinture : un seul interlocuteur, toutes marques, à Narbonne.</p>
     <div class="gal">
-      <figure class="gi w" data-i="0" tabindex="0" role="button" aria-label="Agrandir : Révision et entretien"><img src="assets/img/galerie/moteur.jpg" alt="Révision et entretien" loading="lazy"><figcaption><small>Mécanique</small><b>Révision et entretien</b><span>Vidange, filtres, niveaux : l’atelier intervient selon les préconisations du carnet d’entretien.</span></figcaption></figure>
-      <figure class="gi t" data-i="1" tabindex="0" role="button" aria-label="Agrandir : Lustrage et polissage"><img src="assets/img/galerie/polissage.jpg" alt="Lustrage et polissage" loading="lazy"><figcaption><small>Carrosserie</small><b>Lustrage et polissage</b><span>Un rendu brillant et uniforme, avec des finitions professionnelles.</span></figcaption></figure>
-      <figure class="gi t" data-i="2" tabindex="0" role="button" aria-label="Agrandir : Un atelier équipé"><img src="assets/img/galerie/cles.jpg" alt="Un atelier équipé" loading="lazy"><figcaption><small>Atelier</small><b>Un atelier équipé</b><span>Équipé pour toutes les interventions mécaniques, de la vidange à la panne moteur difficile à identifier.</span></figcaption></figure>
-      <figure class="gi t" data-i="3" tabindex="0" role="button" aria-label="Agrandir : Peinture complète ou partielle"><img src="assets/img/galerie/cabine.jpg" alt="Peinture complète ou partielle" loading="lazy"><figcaption><small>Peinture</small><b>Peinture complète ou partielle</b><span>Raccords et retouches aux teintes constructeurs, de l’apprêt aux finitions.</span></figcaption></figure>
-      <figure class="gi w" data-i="4" tabindex="0" role="button" aria-label="Agrandir : Un accrochage ? On s’occupe de tout"><img src="assets/img/galerie/sinistre.jpg" alt="Un accrochage ? On s’occupe de tout" loading="lazy"><figcaption><small>Sinistre</small><b>Un accrochage ? On s’occupe de tout</b><span>Évaluation des dommages, devis gratuit, relation avec votre assureur et véhicule de courtoisie.</span></figcaption></figure>
-      <figure class="gi t" data-i="5" tabindex="0" role="button" aria-label="Agrandir : Moteur et diagnostic"><img src="assets/img/galerie/diagnostic.jpg" alt="Moteur et diagnostic" loading="lazy"><figcaption><small>Moteur</small><b>Moteur et diagnostic</b><span>Recherche de pannes, injecteurs, bougies, turbo : on identifie la panne avant d’intervenir.</span></figcaption></figure>
-      <figure class="gi f" data-i="6" tabindex="0" role="button" aria-label="Agrandir : Citadines, SUV, utilitaires"><img src="assets/img/galerie/atelier.jpg" alt="Citadines, SUV, utilitaires" loading="lazy"><figcaption><small>Toutes marques</small><b>Citadines, SUV, utilitaires</b><span>Un garage indépendant à Narbonne, pour tous les véhicules, diesel comme essence.</span></figcaption></figure>
+      <figure class="gi w" data-i="0" tabindex="0" role="button" aria-label="Agrandir : Révision et entretien"><img src="assets/img/galerie/moteur.jpg" alt="Révision et entretien" loading="lazy"><figcaption><small data-i="k1">Mécanique</small><b data-i="t1">Révision et entretien</b><span data-i="d1">Vidange, filtres, niveaux : l’atelier intervient selon les préconisations du carnet d’entretien.</span></figcaption></figure>
+      <figure class="gi t" data-i="1" tabindex="0" role="button" aria-label="Agrandir : Lustrage et polissage"><img src="assets/img/galerie/polissage.jpg" alt="Lustrage et polissage" loading="lazy"><figcaption><small data-i="k2">Carrosserie</small><b data-i="t2">Lustrage et polissage</b><span data-i="d2">Un rendu brillant et uniforme, avec des finitions professionnelles.</span></figcaption></figure>
+      <figure class="gi t" data-i="2" tabindex="0" role="button" aria-label="Agrandir : Un atelier équipé"><img src="assets/img/galerie/cles.jpg" alt="Un atelier équipé" loading="lazy"><figcaption><small data-i="k3">Atelier</small><b data-i="t3">Un atelier équipé</b><span data-i="d3">Équipé pour toutes les interventions mécaniques, de la vidange à la panne moteur difficile à identifier.</span></figcaption></figure>
+      <figure class="gi t" data-i="3" tabindex="0" role="button" aria-label="Agrandir : Peinture complète ou partielle"><img src="assets/img/galerie/cabine.jpg" alt="Peinture complète ou partielle" loading="lazy"><figcaption><small data-i="k4">Peinture</small><b data-i="t4">Peinture complète ou partielle</b><span data-i="d4">Raccords et retouches aux teintes constructeurs, de l’apprêt aux finitions.</span></figcaption></figure>
+      <figure class="gi w" data-i="4" tabindex="0" role="button" aria-label="Agrandir : Un accrochage ? On s’occupe de tout"><img src="assets/img/galerie/sinistre.jpg" alt="Un accrochage ? On s’occupe de tout" loading="lazy"><figcaption><small data-i="k5">Sinistre</small><b data-i="t5">Un accrochage ? On s’occupe de tout</b><span data-i="d5">Évaluation des dommages, devis gratuit, relation avec votre assureur et véhicule de courtoisie.</span></figcaption></figure>
+      <figure class="gi t" data-i="5" tabindex="0" role="button" aria-label="Agrandir : Moteur et diagnostic"><img src="assets/img/galerie/diagnostic.jpg" alt="Moteur et diagnostic" loading="lazy"><figcaption><small data-i="k6">Moteur</small><b data-i="t6">Moteur et diagnostic</b><span data-i="d6">Recherche de pannes, injecteurs, bougies, turbo : on identifie la panne avant d’intervenir.</span></figcaption></figure>
+      <figure class="gi f" data-i="6" tabindex="0" role="button" aria-label="Agrandir : Citadines, SUV, utilitaires"><img src="assets/img/galerie/atelier.jpg" alt="Citadines, SUV, utilitaires" loading="lazy"><figcaption><small data-i="k7">Toutes marques</small><b data-i="t7">Citadines, SUV, utilitaires</b><span data-i="d7">Un garage indépendant à Narbonne, pour tous les véhicules, diesel comme essence.</span></figcaption></figure>
+      <figure class="gi w" tabindex="0" role="button" aria-label="Agrandir : Achat et vente de véhicules" data-ia="aria-label:btn8"><img src="assets/img/galerie/achat-vente-vehicules.webp" alt="Véhicules stationnés devant un atelier" data-ia="alt:alt8" loading="lazy" decoding="async"><figcaption><small data-i="k8">Véhicules</small><b data-i="t8">Achat et vente de véhicules</b><span data-i="d8">Vous souhaitez vendre votre véhicule ou en acheter un ? Contactez le garage. Visuel d’illustration.</span></figcaption></figure>
+      <figure class="gi w" tabindex="0" role="button" aria-label="Agrandir : Contrôle technique" data-ia="aria-label:btn9"><img src="assets/img/galerie/controle-technique.webp" alt="Technicien vu de dos lors d’un contrôle de véhicule" data-ia="alt:alt9" loading="lazy" decoding="async"><figcaption><small data-i="k9">Contrôle</small><b data-i="t9">Contrôle technique</b><span data-i="d9">Contactez le garage pour organiser le contrôle technique de votre véhicule. Visuel d’illustration.</span></figcaption></figure>
     </div>
   </div>
 </section>
 
 <div class="lb" id="lb" hidden>
-  <button class="lb-p" id="lbp" aria-label="Précédent">‹</button>
-  <button class="lb-n" id="lbn" aria-label="Suivant">›</button>
   <figure><img id="lbi" alt=""><figcaption id="lbc"></figcaption></figure>
+  <div class="lb-nav">
+    <button type="button" class="lb-p" id="lbp" aria-label="Précédent">‹</button>
+    <button type="button" class="lb-n" id="lbn" aria-label="Suivant">›</button>
+  </div>
 </div>
 
 <footer>© G.T Auto Service · Visite immersive by NovaVisio</footer>
@@ -81,9 +85,29 @@ footer{padding:0 0 36px;text-align:center;color:var(--muted);font-size:.85rem}
   const show=n=>{k=(n+g.length)%g.length;const f=g[k];li.src=f.querySelector('img').src;li.alt=f.querySelector('img').alt;lc.textContent=f.querySelector('b').textContent+' — '+f.querySelector('span').textContent;lb.hidden=false};
   g.forEach((f,i)=>{f.addEventListener('click',()=>show(i));f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i)}})});
   document.getElementById('lbp').onclick=()=>show(k-1);document.getElementById('lbn').onclick=()=>show(k+1);
-  lb.addEventListener('click',e=>{if(!e.target.closest('.lb-p,.lb-n'))lb.hidden=true});
+  lb.addEventListener('click',e=>{if(e.target===lb||e.target===li)lb.hidden=true});
   document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
 }
+</script>
+<script id="nv-lang">
+(function(){
+ window.NVLang=function(D,onChange){
+  const q=new URLSearchParams(location.search),all=Object.keys(D);
+  const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>Object.hasOwn(D,x));
+  const list=allowed.length?allowed:all;
+  const nav=(navigator.language||'fr').toLowerCase().split('-')[0];
+  const requested=(q.get('lang')||'').toLowerCase().split('-')[0];
+  const k=list.includes(requested)?requested:list.includes(nav)?nav:list[0];
+  const d=D[k];document.documentElement.lang=k;
+  document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.textContent=v});
+  document.querySelectorAll('[data-ih]').forEach(e=>{const v=d[e.dataset.ih];if(v!==undefined)e.innerHTML=v});
+  document.querySelectorAll('[data-ia]').forEach(e=>e.dataset.ia.split(';').forEach(pair=>{const [a,key]=pair.split(':'),v=d[key];if(v!==undefined)e.setAttribute(a,v)}));
+  if(d._title)document.title=d._title;
+  if(onChange)onChange(k,d);
+ };
+})();
+
+NVLang({"fr":{"_title":"G.T Auto Service – Galerie","hdr":"Garage indépendant · Narbonne · Toutes marques","kick":"Galerie","h2":"Le garage en images.","sub":"Mécanique, carrosserie, peinture : un seul interlocuteur, toutes marques, à Narbonne.","k1":"Mécanique","t1":"Révision et entretien","d1":"Vidange, filtres, niveaux : l’atelier intervient selon les préconisations du carnet d’entretien.","k2":"Carrosserie","t2":"Lustrage et polissage","d2":"Un rendu brillant et uniforme, avec des finitions professionnelles.","k3":"Atelier","t3":"Un atelier équipé","d3":"Équipé pour toutes les interventions mécaniques, de la vidange à la panne moteur difficile à identifier.","k4":"Peinture","t4":"Peinture complète ou partielle","d4":"Raccords et retouches aux teintes constructeurs, de l’apprêt aux finitions.","k5":"Sinistre","t5":"Un accrochage ? On s’occupe de tout","d5":"Évaluation des dommages, devis gratuit, relation avec votre assureur et véhicule de courtoisie.","k6":"Moteur","t6":"Moteur et diagnostic","d6":"Recherche de pannes, injecteurs, bougies, turbo : on identifie la panne avant d’intervenir.","k7":"Toutes marques","t7":"Citadines, SUV, utilitaires","d7":"Un garage indépendant à Narbonne, pour tous les véhicules, diesel comme essence.","k8":"Véhicules","t8":"Achat et vente de véhicules","d8":"Vous souhaitez vendre votre véhicule ou en acheter un ? Contactez le garage. Visuel d’illustration.","btn8":"Agrandir : Achat et vente de véhicules","alt8":"Véhicules stationnés devant un atelier","k9":"Contrôle","t9":"Contrôle technique","d9":"Contactez le garage pour organiser le contrôle technique de votre véhicule. Visuel d’illustration.","btn9":"Agrandir : Contrôle technique","alt9":"Technicien vu de dos lors d’un contrôle de véhicule"},"en":{"_title":"G.T Auto Service – Gallery","hdr":"Independent garage · Narbonne · All makes","kick":"Gallery","h2":"The garage in pictures.","sub":"Mechanics, bodywork, paint: one point of contact, all makes, in Narbonne.","k1":"Mechanics","t1":"Service and maintenance","d1":"Oil change, filters, fluid levels: the workshop works to your service book recommendations.","k2":"Bodywork","t2":"Buffing and polishing","d2":"A glossy, even finish with professional touches.","k3":"Workshop","t3":"A fully equipped workshop","d3":"Equipped for every mechanical job, from an oil change to an engine fault that is hard to trace.","k4":"Paint","t4":"Full or partial paint job","d4":"Touch-ups and blending in manufacturer colours, from primer to finish.","k5":"Accident","t5":"A collision? We handle everything","d5":"Damage assessment, free quote, dealing with your insurer, and a courtesy car.","k6":"Engine","t6":"Engine and diagnostics","d6":"Fault finding, injectors, spark plugs, turbo: we identify the problem before we repair.","k7":"All makes","t7":"City cars, SUVs, vans","d7":"An independent garage in Narbonne for every vehicle, diesel or petrol.","k8":"Vehicles","t8":"Vehicle buying and selling","d8":"Looking to buy or sell a vehicle? Contact the garage. Illustrative image.","btn8":"Enlarge: Vehicle buying and selling","alt8":"Vehicles parked outside a workshop","k9":"Inspection","t9":"Vehicle roadworthiness test","d9":"Contact the garage to arrange a roadworthiness test for your vehicle. Illustrative image.","btn9":"Enlarge: Vehicle roadworthiness test","alt9":"Technician seen from behind inspecting a vehicle"},"es":{"_title":"G.T Auto Service – Galería","hdr":"Taller independiente · Narbona · Todas las marcas","kick":"Galería","h2":"El taller en imágenes.","sub":"Mecánica, carrocería, pintura: un solo interlocutor, todas las marcas, en Narbona.","k1":"Mecánica","t1":"Revisión y mantenimiento","d1":"Cambio de aceite, filtros, niveles: el taller interviene según las recomendaciones del libro de mantenimiento.","k2":"Carrocería","t2":"Abrillantado y pulido","d2":"Un acabado brillante y uniforme, con un trabajo profesional.","k3":"Taller","t3":"Un taller equipado","d3":"Equipado para toda intervención mecánica, desde el cambio de aceite hasta una avería de motor difícil de localizar.","k4":"Pintura","t4":"Pintura completa o parcial","d4":"Retoques y igualación en los colores del fabricante, de la imprimación al acabado.","k5":"Siniestro","t5":"¿Un golpe? Nos ocupamos de todo","d5":"Evaluación de daños, presupuesto gratuito, gestión con su aseguradora y vehículo de cortesía.","k6":"Motor","t6":"Motor y diagnóstico","d6":"Búsqueda de averías, inyectores, bujías, turbo: identificamos el fallo antes de intervenir.","k7":"Todas las marcas","t7":"Utilitarios, SUV, furgonetas","d7":"Un taller independiente en Narbona, para todos los vehículos, diésel o gasolina.","k8":"Vehículos","t8":"Compra y venta de vehículos","d8":"¿Quieres comprar o vender un vehículo? Contacta con el taller. Imagen ilustrativa.","btn8":"Ampliar: Compra y venta de vehículos","alt8":"Vehículos aparcados frente a un taller","k9":"Inspección","t9":"Inspección técnica de vehículos","d9":"Contacta con el taller para organizar la inspección técnica de tu vehículo. Imagen ilustrativa.","btn9":"Ampliar: Inspección técnica de vehículos","alt9":"Técnico de espaldas revisando un vehículo"},"de":{"_title":"G.T Auto Service – Galerie","hdr":"Unabhängige Werkstatt · Narbonne · Alle Marken","kick":"Galerie","h2":"Die Werkstatt in Bildern.","sub":"Mechanik, Karosserie, Lackierung: ein Ansprechpartner, alle Marken, in Narbonne.","k1":"Mechanik","t1":"Inspektion und Wartung","d1":"Ölwechsel, Filter, Flüssigkeitsstände: Die Werkstatt arbeitet nach den Vorgaben Ihres Serviceheftes.","k2":"Karosserie","t2":"Aufbereitung und Politur","d2":"Ein glänzendes, gleichmäßiges Ergebnis mit professionellem Finish.","k3":"Werkstatt","t3":"Eine gut ausgestattete Werkstatt","d3":"Ausgestattet für alle mechanischen Arbeiten, vom Ölwechsel bis zum schwer auffindbaren Motorschaden.","k4":"Lackierung","t4":"Komplett- oder Teillackierung","d4":"Ausbesserungen und Angleichung in den Herstellerfarben, von der Grundierung bis zum Finish.","k5":"Schaden","t5":"Ein Unfall? Wir kümmern uns um alles","d5":"Schadensbewertung, kostenloser Kostenvoranschlag, Abwicklung mit Ihrer Versicherung und Leihwagen.","k6":"Motor","t6":"Motor und Diagnose","d6":"Fehlersuche, Einspritzdüsen, Zündkerzen, Turbo: Wir finden den Fehler, bevor wir eingreifen.","k7":"Alle Marken","t7":"Kleinwagen, SUV, Transporter","d7":"Eine unabhängige Werkstatt in Narbonne für alle Fahrzeuge, Diesel wie Benzin.","k8":"Fahrzeuge","t8":"An- und Verkauf von Fahrzeugen","d8":"Sie möchten ein Fahrzeug kaufen oder verkaufen? Kontaktieren Sie die Werkstatt. Symbolbild.","btn8":"Vergrößern: An- und Verkauf von Fahrzeugen","alt8":"Fahrzeuge vor einer Werkstatt","k9":"Prüfung","t9":"Technische Fahrzeugprüfung","d9":"Kontaktieren Sie die Werkstatt, um die technische Prüfung Ihres Fahrzeugs zu organisieren. Symbolbild.","btn9":"Vergrößern: Technische Fahrzeugprüfung","alt9":"Techniker von hinten bei der Prüfung eines Fahrzeugs"}});
 </script>
 </body>
 </html>

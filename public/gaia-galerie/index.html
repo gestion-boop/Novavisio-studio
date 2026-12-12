@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gaïa – Galerie</title>
+<meta name="description" content="Galerie photo du bistrot gourmand Gaïa, cuisine au feu de bois à Narbonne.">
+<link rel="icon" href="assets/img/logo.png">
+<style>
+:root{--t:#d9955a;--td:#e8693a;--cream:#f4efe8;--ink:#f4efe8;--muted:#cdbfb1}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:radial-gradient(ellipse at 50% 0%,#4a2a20 0%,#2b2423 52%,#1b1514 100%) fixed;line-height:1.55;overflow-x:clip}
+img{max-width:100%;display:block}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+header.wrap{text-align:center;padding:44px 18px 28px}
+.logo{width:min(46vw,190px);height:auto;border-radius:50%;margin:0 auto 18px;box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 5px rgba(217,149,90,.25)}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:clamp(1.8rem,5vw,2.9rem);color:var(--cream);letter-spacing:.14em}
+.sub{color:var(--t);letter-spacing:.22em;text-transform:uppercase;font-size:.78rem;margin-top:6px;font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.tags span{padding:6px 14px;border-radius:99px;background:rgba(217,149,90,.14);color:var(--t);font-weight:600;font-size:.86rem}
+.info{margin-top:18px;color:var(--muted);font-size:.93rem}
+.info a{color:var(--t);font-weight:700;text-decoration:none}
+.gal{columns:4 230px;column-gap:14px;padding:14px 0 54px}
+.p{break-inside:avoid;margin:0 0 14px;border-radius:16px;overflow:hidden;cursor:zoom-in;background:#3a302e;box-shadow:0 10px 26px rgba(0,0,0,.4);position:relative}
+.p img{width:100%;height:auto;transition:transform .5s}
+.p:hover img{transform:scale(1.04)}
+.p:focus-visible{outline:3px solid var(--t);outline-offset:2px}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:0 18px 40px}
+/* visionneuse : fond = la photo floutée, flèches collées à la photo, aucune croix (on touche pour fermer) */
+.lb{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:36px 64px;background:#0c0908;overflow:hidden}
+.lb::before{content:"";position:absolute;inset:-60px;background:var(--im) center/cover;filter:blur(40px) saturate(1.3) brightness(.5)}
+.lb[hidden]{display:none}
+.lbw{position:relative;display:inline-flex;max-width:100%}
+.lb img{position:relative;display:block;max-height:88vh;max-width:min(92vw,1100px);border-radius:12px;object-fit:contain;box-shadow:0 20px 70px rgba(0,0,0,.7);cursor:default}
+.lb button{position:absolute;z-index:3;top:50%;translate:0 -50%;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,232,.25);background:rgba(12,9,8,.5);backdrop-filter:blur(6px);color:#fff;font-size:1.7rem;cursor:pointer;line-height:1}
+.lb button:hover{background:var(--t);color:#2b1a10}
+.lb-x{position:fixed!important;top:14px!important;left:50%;translate:-50% 0!important;width:44px;height:44px;font-size:1.5rem!important;z-index:5}
+.lb-p{left:-60px}.lb-n{right:-60px}
+@media(max-width:760px){.lb-p{left:8px}.lb-n{right:8px}}
+@media(max-width:600px){.lb{padding:20px 8px}}
+.nv-gal-tel{display:none}
+/* nv-lang-css */
+.nv-langbar{position:fixed;top:12px;right:12px;z-index:80;display:flex;gap:6px;padding:6px 8px;border-radius:99px;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.nv-langbar button{width:32px;height:22px;padding:0;border:2px solid transparent;border-radius:5px;overflow:hidden;cursor:pointer;background:none;opacity:.65;transition:opacity .15s,transform .15s}
+.nv-langbar button:hover{opacity:1;transform:scale(1.08)}
+.nv-langbar button[aria-pressed="true"]{border-color:#fff;opacity:1}
+.nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.nv-langbar svg{width:100%;height:100%;display:block}
+/* /nv-lang-css */
+</style>
+</head>
+<body>
+<header class="wrap">
+  <img class="logo" src="assets/img/logo.png" alt="Gaïa">
+  <h1>GAÏA</h1>
+  <p class="sub" data-i="sub">Bistrot gourmand · Narbonne</p>
+  <div class="tags"><span data-i="tag1">#feudebois</span><span data-i="tag2">#flambadou</span><span data-i="tag3">#terrasse</span></div>
+  <p class="info"><span data-i="addr">8 rue des Pyrénées, 11100 Narbonne · Mar–ven midi et soir · sam soir</span> · <a href="tel:+33963640797">09 63 64 07 97</a></p>
+</header>
+<main class="wrap"><div class="gal" id="gal">
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/01.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/02.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/03.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/04.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/05.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/06.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/07.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/08.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/09.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/10.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/11.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/12.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/13.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+    <figure class="p" tabindex="0" role="button" data-ia="aria-label:zoom"><img src="assets/img/14.jpg" alt="Gaïa" data-ia="alt:alt" loading="lazy"></figure>
+</div></main>
+<footer data-i="foot">Visite virtuelle réalisée par NovaVisio</footer>
+<div class="lb" id="lb" hidden>
+  <button class="lb-x" id="lbx" aria-label="✕">✕</button>
+  <div class="lbw">
+    <button class="lb-p" id="lbp" aria-label="‹">‹</button>
+    <img id="lbi" alt="">
+    <button class="lb-n" id="lbn" aria-label="›">›</button>
+  </div>
+</div>
+<script>
+{
+  const g=[...document.querySelectorAll('.p')],lb=document.getElementById('lb'),li=document.getElementById('lbi');let k=0,tx=0;
+  const show=n=>{k=(n+g.length)%g.length;const im=g[k].querySelector('img');li.src=im.currentSrc||im.src;li.alt=im.alt;lb.style.setProperty('--im','url('+im.currentSrc+')');lb.hidden=false};
+  g.forEach((f,i)=>{f.addEventListener('click',()=>show(i));f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i)}})});
+  document.getElementById('lbp').onclick=e=>{e.stopPropagation();show(k-1)};document.getElementById('lbn').onclick=e=>{e.stopPropagation();show(k+1)};
+  document.getElementById('lbx').onclick=e=>{e.stopPropagation();lb.hidden=true};
+  lb.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+  lb.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60){e.preventDefault();show(k+(d<0?1:-1))}});
+  document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
+}
+</script>
+<script id="nv-lang">
+(function(){
+ const FL={
+  fr:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>',
+  en:'<svg viewBox="0 0 60 30"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+  es:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
+  de:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#000"/><rect y=".667" width="3" height="1.333" fill="#dd0000"/><rect y="1.333" width="3" height=".667" fill="#ffce00"/></svg>',
+  nl:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#ae1c28"/><rect y=".667" width="3" height=".667" fill="#fff"/><rect y="1.333" width="3" height=".667" fill="#21468b"/></svg>',
+  it:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>'};
+ const NAMES={fr:'Français',en:'English',es:'Español',de:'Deutsch',nl:'Nederlands',it:'Italiano'};
+ window.NVLang=function(D,onChange){
+  const q=new URLSearchParams(location.search),all=Object.keys(D);
+  /* ?langs=fr,en limite les langues proposées ; ?lang=xx impose la langue de départ (sinon langue du navigateur) */
+  const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>D[x]);
+  const list=allowed.length?allowed:all,nav=(navigator.language||'fr').slice(0,2).toLowerCase();
+  let cur=list.includes(q.get('lang'))?q.get('lang'):list.includes(nav)?nav:list[0];
+  const bar=document.createElement('div');bar.className='nv-langbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Langue');
+  function apply(k){cur=k;document.documentElement.lang=k;const d=D[k];
+   document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.textContent=v});
+   document.querySelectorAll('[data-ih]').forEach(e=>{const v=d[e.dataset.ih];if(v!==undefined)e.innerHTML=v});
+   document.querySelectorAll('[data-ia]').forEach(e=>e.dataset.ia.split(';').forEach(pair=>{const [a,key]=pair.split(':'),v=d[key];if(v!==undefined)e.setAttribute(a,v)}));
+   if(d._title)document.title=d._title;
+   [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
+   if(onChange)onChange(k,d);}
+  const embedded=window.top!==window.self;/* dans la visite : pas de drapeaux (la langue vient de la visite) ; seule, la page n'en montre que si ?langs= en choisit au moins deux */
+  if(list.length>1&&!embedded&&allowed.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
+  document.body.appendChild(bar);apply(cur);
+ };
+})();
+
+NVLang({"fr": {"_title": "Gaïa – Galerie", "sub": "Bistrot gourmand · Narbonne", "tag1": "#feudebois", "tag2": "#flambadou", "tag3": "#terrasse", "addr": "8 rue des Pyrénées, 11100 Narbonne · Mar–ven midi et soir · sam soir", "foot": "Visite virtuelle réalisée par NovaVisio", "zoom": "Agrandir la photo", "alt": "Gaïa, photo"}, "en": {"_title": "Gaïa – Gallery", "sub": "Gourmet bistro · Narbonne", "tag1": "#woodfire", "tag2": "#flambadou", "tag3": "#terrace", "addr": "8 rue des Pyrénées, 11100 Narbonne · Tue–Fri lunch and dinner · Sat dinner", "foot": "Virtual tour by NovaVisio", "zoom": "Enlarge the photo", "alt": "Gaïa, photo"}, "es": {"_title": "Gaïa – Galería", "sub": "Bistró gourmet · Narbona", "tag1": "#fuegodeleña", "tag2": "#flambadou", "tag3": "#terraza", "addr": "8 rue des Pyrénées, 11100 Narbona · Mar–vie mediodía y noche · sáb noche", "foot": "Visita virtual realizada por NovaVisio", "zoom": "Ampliar la foto", "alt": "Gaïa, foto"}, "de": {"_title": "Gaïa – Galerie", "sub": "Gourmet-Bistro · Narbonne", "tag1": "#holzfeuer", "tag2": "#flambadou", "tag3": "#terrasse", "addr": "8 rue des Pyrénées, 11100 Narbonne · Di–Fr mittags und abends · Sa abends", "foot": "Virtueller Rundgang von NovaVisio", "zoom": "Foto vergrößern", "alt": "Gaïa, Foto"}, "nl": {"_title": "Gaïa – Galerij", "sub": "Gastronomisch bistro · Narbonne", "tag1": "#houtvuur", "tag2": "#flambadou", "tag3": "#terras", "addr": "8 rue des Pyrénées, 11100 Narbonne · Di–vr lunch en diner · za diner", "foot": "Virtuele rondleiding door NovaVisio", "zoom": "Foto vergroten", "alt": "Gaïa, foto"}, "it": {"_title": "Gaïa – Galleria", "sub": "Bistrot gourmet · Narbona", "tag1": "#fuocodilegna", "tag2": "#flambadou", "tag3": "#terrazza", "addr": "8 rue des Pyrénées, 11100 Narbona · Mar–ven pranzo e cena · sab cena", "foot": "Tour virtuale realizzato da NovaVisio", "zoom": "Ingrandisci la foto", "alt": "Gaïa, foto"}});
+</script>
+</body>
+</html>

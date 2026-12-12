@@ -1,4 +1,4 @@
-import {supabase,saveToCloud,writeLink,type CloudLink} from './cloud';
+import {supabase,saveToCloud,cloudLatestRevision,writeLink,type CloudLink} from './cloud';
 import type {StudioProject} from './storage';
 
 /**
@@ -28,7 +28,7 @@ export function studioUrl():string{
 
 const friendly=(message:string)=>
   /nvstudio_publish|nvstudio_unpublish|nvstudio_publications/i.test(message)?'La publication permanente n’est pas encore installée : exécute le fichier SQL « 20261110040000_nvstudio_publication » dans Supabase.':
-  /not_owner/.test(message)?'Seuls le propriétaire et le titulaire de la main peuvent publier. Demande la main au propriétaire depuis le bouton « La main ».':
+  /not_owner/.test(message)?'Tu n’as pas le droit de publier cette visite : demande au propriétaire ou à un administrateur de te donner le droit de publication (fenêtre « Lien privé »).':
   /not_authenticated/.test(message)?'Connecte-toi d’abord.':
   /unknown_revision/.test(message)?'Cette révision n’existe pas dans le cloud.':
   /invalid_duration/.test(message)?'Durée non autorisée (3, 5, 7 ou 10 jours).':
@@ -42,11 +42,20 @@ const friendly=(message:string)=>
  * dans l'historique, rien n'est écrasé ni supprimé.
  */
 async function saveRebased(project:StudioProject,link:CloudLink|null,onProgress:(msg:string)=>void):Promise<CloudLink>{
-  try{return await saveToCloud(project,link,onProgress);}
-  catch(err){
-    const m=err instanceof Error?/révision (\d+) alors que cette copie/.exec(err.message):null;
-    if(m&&link)return await saveToCloud(project,{...link,revision:Number(m[1])},onProgress);
-    throw err;
+  let current=link;
+  // Plusieurs enregistrements simultanés (publication + actualisation auto, double clic, autre appareil) peuvent viser le même
+  // numéro de révision : on relit le dernier numéro et on ajoute la suivante, sans rien écraser.
+  for(let attempt=0;;attempt++){
+    try{return await saveToCloud(project,current,onProgress);}
+    catch(err){
+      const msg=err instanceof Error?err.message:'';
+      const m=/révision (\d+) alors que cette copie/.exec(msg);
+      if(m&&current&&attempt<4){current={...current,revision:Number(m[1])};continue;}
+      if(current&&attempt<4&&/duplicate key|nvstudio_revisions_project_id_revision_key/i.test(msg)){
+        current={...current,revision:await cloudLatestRevision(current.projectId)};continue;
+      }
+      throw err;
+    }
   }
 }
 

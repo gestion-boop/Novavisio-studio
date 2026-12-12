@@ -1,6 +1,6 @@
 import type { BottomBarItem, BarStyle } from './storage';
 import type { ActivityCategory } from './novaStudioAI';
-import type { BrandColors } from './brandKit';
+import {readableOn,type BrandColors} from './brandKit';
 import type { IntroDesign, IntroStyleId, IntroAnimation } from './introDesign';
 import { introWelcomeColor } from './introDesign';
 
@@ -14,6 +14,66 @@ export type AutoButtonItem = {
   url?: string;
   text?: string;
 };
+
+export type MenuSector = 'restaurant' | 'hebergement';
+
+export function menuSectorForCategory(category:ActivityCategory):MenuSector|null {
+  if(category==='restaurant')return 'restaurant';
+  if(['hotel','camping','airbnb','gite'].includes(category))return 'hebergement';
+  return null;
+}
+
+const safeMenuUrl=(value?:string)=>{
+  try{const parsed=new URL(value?.trim()||'');return ['https:','http:'].includes(parsed.protocol)&&!parsed.username&&!parsed.password?parsed.href:'';}
+  catch{return '';}
+};
+
+export function sectorMenu(sector:MenuSector,data:{
+  menuUrl?:string; bookingUrl?:string; phone?:string; description?:string;
+  address?:string; email?:string; hours?:string;
+}):AutoButtonItem[]{
+  const cleanPhone=data.phone?.replace(/[\s().-]/g,'')||'';
+  const phone=/^\+?\d{6,15}$/.test(cleanPhone)?'tel:'+cleanPhone:'';
+  const info=[data.description?.trim(),data.address&&'Adresse : '+data.address,data.phone&&'Téléphone : '+data.phone,
+    data.email&&'E-mail : '+data.email,data.hours&&'Horaires : '+data.hours].filter(Boolean).join('\n\n').slice(0,3500);
+  return [
+    sector==='restaurant'
+      ? {key:'carte',title:'Carte',description:'Carte ou menu officiel du restaurant.',type:'information',iconKey:'carte',recommended:true,url:safeMenuUrl(data.menuUrl)}
+      : {key:'reservation',title:'Réservation',description:'Lien de réservation officiel de l’hébergement.',type:'lien',iconKey:'reservation',recommended:true,url:safeMenuUrl(data.bookingUrl)},
+    {key:'galerie',title:'Photos',description:'Photos de l’établissement.',type:'photos',iconKey:'galerie-photos',recommended:true},
+    {key:'panoramas',title:'Panoramas',description:'Liste des panoramas à explorer.',type:'gallery',iconKey:'plan',recommended:true},
+    {key:'telephone',title:'Appel',description:'Appel direct au numéro de l’établissement.',type:'lien',iconKey:'telephone',recommended:true,url:phone},
+    {key:'source-informations',title:'Info',description:'Présentation et coordonnées vérifiées.',type:'information',iconKey:'informations',recommended:true,text:info},
+  ];
+}
+
+export function fiveButtonMenu(sector:MenuSector|null, suggestions:AutoButtonItem[], data:Parameters<typeof sectorMenu>[1]&{website?:string}){
+  const restaurant=sectorMenu('restaurant',data);
+  const lodging=sectorMenu('hebergement',data);
+  const essential=[restaurant[0],lodging[0],...restaurant.slice(1)];
+  const catalog=new Map(suggestions.map(item=>[item.key,item]));
+  for(const item of essential){
+    const imported=catalog.get(item.key);
+    catalog.set(item.key,item.key==='source-informations'&&imported?.text?{...item,text:imported.text}:item);
+  }
+  catalog.set('siteweb',{key:'siteweb',title:'Site internet',description:'Ouvre le site internet de l’établissement.',type:'lien',iconKey:'site-internet',recommended:false,url:safeMenuUrl(data.website)});
+  catalog.set('plan',{key:'plan',title:'Plan interactif',description:'Affiche le plan ajouté dans l’éditeur.',type:'plan',iconKey:'plan',recommended:false});
+  catalog.set('email',{key:'email',title:'E-mail',description:'Ouvre la messagerie pour écrire à l’établissement.',type:'lien',iconKey:'email',recommended:false,url:/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email?.trim()??'')?'mailto:'+data.email!.trim():''});
+  const baseline=new Set(essential.map(item=>item.key));
+  const first=suggestions.find(item=>item.recommended&&!baseline.has(item.key)&&item.type==='information'&&item.key!=='horaires')?.key;
+  const ids=(sector==='restaurant'?restaurant:sector==='hebergement'?lodging:restaurant.slice(1)).map(item=>item.key);
+  if(!sector)ids.unshift(first??'siteweb');
+  return {options:[...catalog.values()],defaultKeys:ids};
+}
+
+/** La sélection d’un bouton déjà présent échange deux positions au lieu de créer un doublon. */
+export function replaceMenuButton(keys:string[],index:number,key:string):string[]{
+  if(index<0||index>=keys.length||keys[index]===key)return keys;
+  const next=keys.slice(), existing=keys.indexOf(key);
+  if(existing>=0)next[existing]=keys[index];
+  next[index]=key;
+  return next;
+}
 
 export type AutoBarLayout = 'discrete' | 'floating' | 'minimal' | 'full';
 
@@ -79,6 +139,8 @@ export function generateAutoMenuProposals(params: {
   website?: string;
   address?: string;
   services?: string[];
+  sourceDescription?: string;
+  hasSource?: boolean;
   openingHours?: string;
   hasPhotos?: boolean;
 }): AutoButtonItem[] {
@@ -91,6 +153,8 @@ export function generateAutoMenuProposals(params: {
     website,
     address,
     services,
+    sourceDescription,
+    hasSource,
     openingHours,
     hasPhotos
   } = params;
@@ -234,6 +298,26 @@ export function generateAutoMenuProposals(params: {
         recommended: true,
         text: services?.length ? `Nos services :\n• ${services.join('\n• ')}` : `Découvrez les services proposés par ${clientName}.`,
       });
+  }
+
+  const importedInfo = [
+    sourceDescription?.trim(),
+    address && `Adresse : ${address}`,
+    phone && `Téléphone : ${phone}`,
+    email && `E-mail : ${email}`,
+    openingHours && `Horaires : ${openingHours}`,
+    services?.length ? `Prestations : ${services.slice(0, 12).join(', ')}` : '',
+  ].filter(Boolean).join('\n\n');
+  if (hasSource && importedInfo) {
+    proposals.unshift({
+      key: 'source-informations',
+      title: 'Informations',
+      description: 'Présentation et coordonnées issues de la source, à vérifier avant publication',
+      type: 'information',
+      iconKey: 'informations',
+      recommended: true,
+      text: importedInfo.slice(0, 3500),
+    });
   }
 
   // 3. Galerie Photos (si photos disponibles ou très pertinent)
@@ -430,7 +514,7 @@ export function buildBarStyle(
     outline: colors.border,
     button: colors.btnRest,
     buttonOutline: colors.border,
-    icon: colors.text,
+    icon: readableOn(colors.btnRest),
     outlineWidth: layout.outlineWidth,
     buttonOutlineWidth: layout.buttonOutlineWidth,
     roundness: layout.roundness,

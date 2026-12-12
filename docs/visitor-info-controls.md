@@ -1,0 +1,4 @@
+# Son et langues dans une visite
+Dans le point **Informations** de la barre du bas, placer les drapeaux en haut, centrés, juste sous la croix. Utiliser des drapeaux plus grands, et placer le haut-parleur tout à droite sur la même ligne. Garder une seule croix en haut au centre.
+Le choix de langue est partagé par l'interface visiteur et le contenu du projet disposant de traductions. Passer `lang` et `langs` à la fiche intégrée ; c'est la fiche qui doit prendre en charge ces paramètres.
+Le bouton Paramètres séparé se règle par projet dans **Icônes > Icône paramètres**. Par défaut, le bouton séparé est masqué lorsqu'un point Infos intégré est disponible. S'il est affiché dans ce cas, il sert de raccourci vers le même panneau. Ne pas supprimer le seul accès au son et aux langues d'une visite sans point Infos par défaut.

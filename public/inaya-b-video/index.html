@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Inaya.B — Bienvenue</title>
+<style>
+:root{--terra:#a04c34;--terra2:#c2664a;--cream:#fcf3e8;--night:#241713;--gold:#f3d3b4;--ink:#4a2418;--top:0px;--brand-space:0px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink)}
+html.visite{--top:64px}
+body{background:var(--night);display:grid;place-items:center;padding:calc(var(--top) + var(--brand-space) + 8px) 12px 10px}
+/* Le Gaïa : un visuel flouté sous un voile sombre. Ici, on reprend l’image INAYA.B sans charger une deuxième vidéo. */
+body::before,body::after{content:"";position:fixed;pointer-events:none}
+body::before{inset:-52px;background:url(poster.jpg?v=3) center 44%/cover;filter:blur(34px) brightness(.53) saturate(.95)}
+body::after{inset:0;background:radial-gradient(ellipse at 50% 43%,rgba(59,34,25,.16) 10%,rgba(27,16,13,.83) 100%)}
+main{position:relative;z-index:1;display:grid;justify-items:center}
+.logo{position:fixed;z-index:3;left:clamp(12px,3vw,32px);top:calc(var(--top) + 12px);width:clamp(64px,12.5dvh,120px);aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 8px 26px rgba(0,0,0,.40),0 0 0 3px var(--gold);object-fit:cover}
+.frame{position:relative;height:min(calc(100dvh - var(--top) - var(--brand-space) - 18px),calc((100vw - 24px)*16/9));aspect-ratio:9/16;max-width:calc(100vw - 24px);border-radius:22px;overflow:hidden;background:#2b1710;box-shadow:0 18px 48px rgba(120,60,40,.38),0 0 0 4px var(--gold),0 0 0 6px var(--terra);cursor:pointer}
+video{display:block;width:100%;height:100%;object-fit:cover}
+@keyframes pulse{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.4),0 0 0 4px rgba(243,211,180,.85)}50%{box-shadow:0 8px 24px rgba(0,0,0,.4),0 0 0 12px rgba(243,211,180,.35)}}
+.tag{font-family:Georgia,"Times New Roman",serif;color:var(--terra);font-size:clamp(.8rem,1.9dvh,1rem);letter-spacing:.2em;text-transform:uppercase;font-weight:700;text-align:center}
+@media(max-width:580px){:root{--brand-space:68px}.logo{width:58px;left:14px;top:calc(var(--top) + 10px)}}
+</style>
+</head>
+<body>
+<script>if(window.self!==window.top||new URLSearchParams(location.search).has('visite'))document.documentElement.classList.add('visite')</script>
+<main>
+  <img class="logo" src="logo.png" alt="Inaya.B">
+  <div class="frame" id="frame">
+    <video id="v" src="inaya-b-5.mp4" poster="poster.jpg?v=3" playsinline preload="metadata" aria-label="Vidéo de présentation Inaya.B"></video>
+  </div>
+</main>
+<script>
+const L={fr:['Lancer la vidéo','Bijoux & accessoires féminins'],en:['Play the video',"Women's jewelry & accessories"],es:['Ver el vídeo','Joyas y accesorios femeninos'],de:['Video starten','Schmuck & Damenaccessoires'],nl:['Video starten','Sieraden & damesaccessoires']};
+const q=new URLSearchParams(location.search),nav=(navigator.language||'fr').slice(0,2).toLowerCase(),k=L[q.get('lang')]?q.get('lang'):(L[nav]?nav:'fr');
+document.documentElement.lang=k;
+const v=document.getElementById('v');
+let playing=false,lastSound=false;
+function sound(){const a=playing&&!v.paused&&!v.ended&&!v.muted&&v.volume>0;if(a===lastSound)return;lastSound=a;
+  if(window.parent!==window)window.parent.postMessage({nvSound:a},'*');} /* coupe la musique de la visite pendant la vidéo */
+v.addEventListener('playing',()=>{playing=true;sound()});
+for(const e of ['pause','ended','emptied','error'])v.addEventListener(e,()=>{playing=false;sound()});
+v.addEventListener('volumechange',sound);
+addEventListener('pagehide',()=>{playing=false;sound()});
+function go(){v.muted=false;if(v.ended)v.currentTime=0;v.play().catch(()=>{})}
+v.addEventListener('click',()=>{if(v.paused)go()});
+/* Lecture automatique : par défaut, comme la vidéo Au Bureau ; ?nvAutoplay=0 la désactive. Si le navigateur la bloque, un clic sur la vidéo la lance (aucun bouton Play). */
+if(q.get('nvAutoplay')!=='0')go();
+</script>
+</body>
+</html>

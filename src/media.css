@@ -221,7 +221,7 @@
 .nv-audio-layer{z-index:65}
 .nv-sound-choice-backdrop{
   position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;
-  background:rgba(5,17,25,.64);backdrop-filter:blur(7px);padding:18px;
+  background:rgba(5,17,25,.78);padding:18px;/* pas de flou : il recalculait le panorama WebGL à chaque image */
 }
 .nv-sound-choice-dialog{
   width:min(440px,100%);padding:28px 24px 24px;text-align:center;
@@ -360,6 +360,30 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 .nv-gallery-card strong{font-size:14.5px!important}
 @media(max-width:480px){.nv-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}}
 
+/* Le zoom immersif est rendu hors du conteneur de la visite : la palette est transmise au portail. */
+:root:not(#nv-x) .nv-immersive-zoom > .nv-immersive-zoom-close {
+  background:var(--nv-close-bg,var(--nv-button-bg,#fff))!important;
+  color:var(--nv-close-ink,var(--nv-icon-color,#222))!important;
+  border:var(--nv-button-border-width,1px) solid var(--nv-close-border,var(--nv-button-outline,#222))!important;
+}
+:root:not(#nv-x) .nv-immersive-zoom > .nv-immersive-zoom-close:hover {
+  background:var(--nv-close-hover,color-mix(in srgb,var(--nv-button-bg,#fff) 78%,white))!important;
+}
+:root:not(#nv-x) .nv-immersive-zoom > .nv-immersive-zoom-close:focus-visible {
+  outline:2px solid currentColor;outline-offset:3px;
+}
+:root:not(#nv-x) .nv-immersive-zoom.nv-custom-close > .nv-immersive-zoom-close {
+  background:transparent var(--nv-close-icon-image,none) center/contain no-repeat!important;
+  border:0!important;box-shadow:none!important;
+}
+.nv-immersive-zoom.nv-custom-close > .nv-immersive-zoom-close svg{opacity:0}
+:root:not(#nv-x) .nv-immersive-zoom.nv-custom-close > .nv-immersive-zoom-close:hover {
+  background-image:var(--nv-close-icon-hover-image,var(--nv-close-icon-image))!important;
+}
+:root:not(#nv-x) .nv-immersive-zoom.nv-custom-close > .nv-immersive-zoom-close:active {
+  background-image:var(--nv-close-icon-pressed-image,var(--nv-close-icon-hover-image,var(--nv-close-icon-image)))!important;
+}
+
 /* Croix collée au coin de l'image agrandie */
 .nv-zoom-wrap{position:relative;display:inline-flex;max-width:100%;max-height:100%;line-height:0}
 .nv-zoom-wrap img{display:block;max-width:92vw;max-height:86vh;object-fit:contain}
@@ -431,3 +455,32 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 
 /* Hauteur de la croix réglée photo par photo (--nv-close-dy, en px, négatif = plus haut) */
 :root:not(#nv-x) .nv-zoom-wrap.nv-zoom-wrap[style*="--nv-close-dy"]>:is(.lightbox-close,.tour-close-image){top:calc(4px + var(--nv-close-dy,0px))!important}
+
+/* V7.3 — Palette maître : contour opaque, sans filtre, limité à la barre. */
+.nv-master-bar .visitor-bar-button,.nv-master-bar .tour-bar-button,.nv-master-bar .nv-sp-btn{position:relative;isolation:isolate;filter:none!important;}
+.nv-master-bar .visitor-bar-button::after,.nv-master-bar .tour-bar-button::after,.nv-master-bar .nv-sp-btn::after{content:"";position:absolute;inset:0;border:1.5px solid var(--nv-button-outline);border-radius:50%;pointer-events:none;z-index:3;box-sizing:border-box;}
+.nv-master-bar .visitor-bar-button.has-custom-png,.nv-master-bar .tour-bar-button.has-custom-png{filter:none!important;}
+.nv-master-bar .nv-sp-btn{border-color:var(--nv-button-outline)!important;}
+
+/* V7.4: generated Glossy PNG owns its contour, no second ring. */
+.nv-master-bar .visitor-bar-button::after,.nv-master-bar .tour-bar-button::after,.nv-master-bar .nv-sp-btn::after{content:none!important}
+
+/* Un PNG de visite fournit déjà son fond et son contour dans ses trois états.
+   Neutraliser le survol bleu global sans perdre le focus clavier. */
+:root:not(#nv-x) :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png{
+  -webkit-tap-highlight-color:transparent;
+}
+:root:not(#nv-x) :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:is(:hover,:active){
+  background:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+  filter:none!important;
+  transform:none!important;
+}
+:is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:focus-visible{
+  outline:2px solid var(--nv-button-outline,#763925);
+  outline-offset:2px;
+}
+@media(forced-colors:active){
+  :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:focus-visible{outline-color:Highlight}
+}

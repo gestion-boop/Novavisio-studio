@@ -1,4 +1,12 @@
+import type {FlightZones} from './flightZone';
+import {isDirectionArrow,type DirectionArrow} from './directionArrow';
+import {isSafePdfData,type PointPdf} from './pdfMedia';
+import {validLinkPlayback,type LinkPlaybackOptions} from './linkPlayback';
+
+import type {TransitionStyle} from './transitionPrefs';
+
 export const VIDEO_MAX_BYTES = 250*1024*1024;
+export const VIDEO360_MAX_BYTES = VIDEO_MAX_BYTES;
 export type Corner = {x:number;y:number};
 export type FrameCorners = {tl:Corner;tr:Corner;br:Corner;bl:Corner};
 export type FrameSphericalCorners=[
@@ -10,7 +18,23 @@ export const defaultFrameCorners = ():FrameCorners => ({
 });
 export const IMAGE_FRAME_STYLES = ['none','white','black','wood','gold','rounded'] as const;
 export type ImageFrameStyle = typeof IMAGE_FRAME_STYLES[number];
-export type Hotspot = {
+export type InteractiveEffect={kind:'none'|'bounce'|'pulse'|'halo'|'shine'|'outline'|'dot';duration:number;intensity:number;color:string;fingerColor?:string;fingerMotion?:'depth'|'vertical'|'both'};
+export const DEFAULT_INTERACTIVE_EFFECT:InteractiveEffect={kind:'bounce',duration:4,intensity:20,color:'#e6c17c'};
+export function validInteractiveEffect(v:unknown):v is InteractiveEffect{
+  if(!v||typeof v!=='object')return false;
+  const e=v as InteractiveEffect;
+  return ['none','bounce','pulse','halo','shine','outline','dot'].includes(e.kind)&&Number.isFinite(e.duration)&&e.duration>=1&&e.duration<=10&&Number.isFinite(e.intensity)&&e.intensity>=0&&e.intensity<=100&&typeof e.color==='string'&&/^#[0-9a-f]{6}$/i.test(e.color)&&(e.fingerColor===undefined||(typeof e.fingerColor==='string'&&/^#[0-9a-f]{6}$/i.test(e.fingerColor)))&&(e.fingerMotion===undefined||['depth','vertical','both'].includes(e.fingerMotion));
+}
+export type ImmersiveZoomSettings={enabled:boolean;duration:number;size:number;shadow:boolean;darken:boolean;reverse:boolean};
+export const DEFAULT_IMMERSIVE_ZOOM:ImmersiveZoomSettings={enabled:false,duration:600,size:85,shadow:true,darken:false,reverse:true};
+export function validImmersiveZoom(v:unknown):v is ImmersiveZoomSettings{
+ if(!v||typeof v!=='object')return false;
+ const s=v as ImmersiveZoomSettings;
+ return typeof s.enabled==='boolean'&&Number.isFinite(s.duration)&&s.duration>=200&&s.duration<=1500&&Number.isFinite(s.size)&&s.size>=30&&s.size<=100&&typeof s.shadow==='boolean'&&typeof s.darken==='boolean'&&typeof s.reverse==='boolean';
+}
+export type Hotspot = LinkPlaybackOptions & {
+  interactiveEffect?:InteractiveEffect;
+  directionArrow?:DirectionArrow;
   id:string;
   type:'navigation'|'information'|'lien'|'image'|'video';
   title:string;text:string;target:string;yaw:number;pitch:number;
@@ -23,15 +47,18 @@ export type Hotspot = {
   titleTranslations?: Partial<Record<'en'|'es'|'de'|'nl'|'it',string>>;
   /** Style d'ouverture propre à ce point (sinon : réglage général des Paramètres). */
   openAnimation?: WindowAnimation;
-  iconId?:string;hoverIconId?:string;pressedIconId?:string;iconSize?:number;/** Flèche « Sphère » : boule 3D qui tourne et montre le panorama de destination (diamètre = iconSize). */sphere?:boolean;/** Contour de la sphère : couleur (#rrggbb) et intensité 0-100. */sphereRimColor?:string;sphereRimIntensity?:number;/** Photo hébergée ailleurs (https) : affichée en fenêtre. */imageUrl?:string;/** Vidéo à lire dans un lecteur intégré (ex. Google Drive). */videoEmbed?:string;url?:string;
+  iconId?:string;hoverIconId?:string;pressedIconId?:string;iconSize?:number;/** Flèche « Sphère » : boule 3D qui tourne et montre le panorama de destination (diamètre = iconSize). */sphere?:boolean;/** Contour de la sphère : couleur (#rrggbb) et intensité 0-100. */sphereRimColor?:string;sphereThemeColor?:'button'|'buttonOutline'|'icon';sphereFillColor?:string;sphereAccentColor?:string;sphereRimIntensity?:number;/** Zoom de la sphère : 0 à 100, de quoi elle grossit et vient vers le visiteur au survol (défaut 25). */sphereZoom?:number;sphereBounce?:number;sphereRipple?:number;/** Photo hébergée ailleurs (https) : affichée en fenêtre. */imageUrl?:string;/** Vidéo à lire dans un lecteur intégré (ex. Google Drive). */videoEmbed?:string;url?:string;
   mediaDisplay?:'popup'|'inline';
   fontFamily?:string;linkMode?:'embed'|'tab';
   imageDataUrl?:string;
+  /** Document volontairement affiché au clic sur ce point Photo (lecture Web). */
+  pdf?:PointPdf;
   imageBounce?:boolean;
+  immersiveZoom?:ImmersiveZoomSettings;
   /** Affichage du point : jour seulement (défaut), nuit seulement, ou les deux. */
   phase?:'day'|'night'|'both';
   imageFrameStyle?:ImageFrameStyle;
-  videoDataUrl?:string;videoUrl?:string;/** Volume de la vidéo en pourcentage (0 à 100, défaut 100). */videoVolume?:number;videoAutoplay?:boolean;videoLoop?:boolean;videoOpenFullscreen?:boolean;
+  videoDataUrl?:string;videoUrl?:string;/** Volume de la vidéo en pourcentage (0 à 100, défaut 100). */videoVolume?:number;videoAutoplay?:boolean;videoLoop?:boolean;videoOpenFullscreen?:boolean;videoFrameFit?:'cover'|'contain'|'stretch';
   /** Son de la télé prioritaire : la musique de fond s'efface (fondu) pendant la vidéo agrandie, puis revient. Actif par défaut. */
   videoMasterSound?:boolean;
   /** Auréole discrète autour d'un cadre cliquable (Aperçu et visite). Actif par défaut. */
@@ -51,12 +78,25 @@ export type Hotspot = {
   closeShiftY?:number;
   /** Flèche de retour : garde exactement la hauteur choisie (pas d'abaissement automatique près d'une flèche d'avancée). Posé dès que l'utilisateur la déplace. */
   pitchFixed?:boolean;
+  /** Flèche « retour » créée par le studio (son nom par défaut est « Aller vers… ») : plus petite et descendue près d'une flèche d'avancée. Les anciens retours sont reconnus par leur nom « Retour vers … ». */
+  isReturn?:boolean;
   fadeOnClick?:boolean;
+  /** Photo incrustée : le lien Internet (url / linkMode) s'ouvre au clic, sauf si désactivé ici. */
+  imageLinkOff?:boolean;
+  /** Photo incrustée avec « Doigt animé » : position du bout du doigt dans le cadre (x, y en %, 0 = haut gauche, 100 = bas droite ; peut dépasser). Absent = sous la photo, au centre. */
+  fingerAt?:{x:number;y:number};
   // Flèche de navigation : vue d'arrivée dans le panorama de destination, propre à CETTE flèche.
   arrivalYaw?:number;arrivalPitch?:number;arrivalZoom?:number;arrivalZoomModel?:'wide';
+  /**
+   * Point Information « galerie de panoramas » : si des panoramas (ou des espaces) sont choisis, le clic ouvre une galerie de
+   * raccourcis vers ces panoramas, au lieu du texte. Mêmes réglages que le bouton Panoramas de la barre du bas.
+   */
+  gallery?:GalleryItem[];gallerySpaceIds?:string[];galleryTitle?:string;galleryBackground?:string;galleryBackgroundImage?:string;
+  galleryFrameSkin?:'narbo-info'|'default';
+  galleryCardTheme?:{normal:string;hover:string;pressed:string;ink?:string};
 };
 /** Lien vers une photo ou une vidéo hébergée hors Supabase (Google Drive, kDrive…). */
-export type MediaLinkItem = {id:string;kind:'photo'|'video';name:string;url:string;provider:'local'|'gdrive'|'kdrive'|'web';/** Fichier importé depuis l'ordinateur (provider « local ») : données du média. */data?:string};
+export type MediaLinkItem = {id:string;kind:'photo'|'video'|'pdf';name:string;url:string;provider:'local'|'gdrive'|'kdrive'|'web';pointArchive?:true;/** Fichier importé depuis l'ordinateur (provider « local ») : données du média. */data?:string};
 export type CustomIcon = { id: string; name: string; dataUrl: string };
 export type MusicTrack = {
   id:string; name:string; dataUrl?:string; url?:string;
@@ -72,6 +112,7 @@ export type BarStyle = {
   dayNightColor?: string;
   outlineWidth: number;
   buttonOutlineWidth: number;
+  glossyOutlineWidth?:number;
   roundness: number;
   width?: number;
   height?: number;
@@ -95,7 +136,20 @@ export function updateBarStyle(style:BarStyle,update:Partial<BarStyle>):BarStyle
 export type GalleryItem = { sceneId: string; label: string };
 export const barUsesIconImage=(style:BarStyle,item:BottomBarItem)=>!style.useBarGlyphs||item.useCustomIcon===true;
 
-export type BottomBarItem = {
+export const BAR_BUTTON_COLORS = [
+  {key:'background', label:'Fond du bouton', field:'button', css:'--nv-button-bg'},
+  {key:'ink', label:'Fourchette et couteau', field:'icon', css:'--nv-icon-color'},
+  {key:'outline', label:'Contour du bouton', field:'buttonOutline', css:'--nv-button-outline'},
+] as const;
+export type BarButtonColors = Partial<Record<typeof BAR_BUTTON_COLORS[number]['key'],string>>;
+const isHexColor=(value:unknown):value is string=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+export const barButtonColorVars=(colors?:BarButtonColors):Record<string,string>=>Object.fromEntries(
+  BAR_BUTTON_COLORS.flatMap(({key,css})=>isHexColor(colors?.[key])?[[css,colors[key]]]:[])
+);
+export const isRestaurantMenuButton=(item:Pick<BottomBarItem,'type'|'builtinIcon'>)=>item.type==='information'&&item.builtinIcon==='utensils';
+
+export type BottomBarItem = LinkPlaybackOptions & {
+  buttonColors?: BarButtonColors;
   useCustomIcon?: boolean;
   id: string;
   /** Zoom de l'icône dans son bouton (100–250 %) : compense les marges transparentes de l'image. */
@@ -113,6 +167,9 @@ export type BottomBarItem = {
   galleryBackground?: string;
   /** Photo importée par l'utilisateur comme fond du panneau (image compressée) : prioritaire sur galleryBackground. */
   galleryBackgroundImage?: string;
+  /** Couleurs des cartes du panneau d'espaces : normal, survol, pressé (+ texte facultatif). */
+  galleryFrameSkin?:'narbo-info'|'default';
+  galleryCardTheme?: {normal:string;hover:string;pressed:string;ink?:string};
   gallerySpaceIds?:string[];linkMode?:'embed'|'tab';fontFamily?:string;
   target: string;
   text: string;
@@ -167,9 +224,13 @@ export const validateFrameCorners = (corners:unknown):corners is FrameCorners =>
   });
 };
 /** Reflet de soleil d'un panorama : position du soleil (degrés), intensité 0–1, longueur des rayons (px), orientation (degrés), nombre de rayons. */
-export type SunFlare = {yaw:number;pitch:number;intensity:number;length:number;orientation:number;rays:number};
+export type SunFlareEffect='rays'|'halo'|'bloom'|'lens'|'gold'|'spot';
+export type SunFlare = {yaw:number;pitch:number;intensity:number;length:number;orientation:number;rays:number;effect?:SunFlareEffect;color?:string};
 export type Scene = {
   id:string;name:string;
+  /** Réglage facultatif du fondu à l’arrivée sur ce panorama. */
+  transitionMs?:number;transitionStyle?:TransitionStyle;
+  kind?:'video360';video360DataUrl?:string;video360Url?:string;video360Autoplay?:boolean;video360Loop?:boolean;/** Son de la vidéo coupé pour laisser la musique en avant ; volume de la vidéo (0–100 %) quand le son est actif. */video360Muted?:boolean;video360Volume?:number;
   /** Superficie réelle de la pièce en m² ; ne pas déduire d'une photographie. */
   surfaceM2?:number;
   /** Rectangle avec le nom de la pièce, dans la visite immersive : true/false imposé pour ce panorama ; absent = réglage du dossier (espace), sinon affiché. */
@@ -177,9 +238,14 @@ export type Scene = {
   /** Idem dans le casque (VR). */
   showRoomNameVr?:boolean;
   sunFlare?:SunFlare;
+  /** Animation de deux papillons en vue 360° classique, désactivée par défaut. */
+  ambientButterflies?:boolean;
+  /** Optional distant birds, shown only on desktop in the daytime panorama. */
+  ambientBirds?:boolean;
+  flightZones?:FlightZones;
   /** Nom du panorama dans les autres langues de la visite (le français reste dans « name »). */
   nameTranslations?:Partial<Record<'en'|'es'|'de'|'nl',string>>;
-  dataUrl:string;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). */nightYaw?:number;nightPitch?:number;nightZoom?:number;hotspots:Hotspot[];
+  dataUrl:string;stagingViews?:import('./staging').StagingViews;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). */nightYaw?:number;nightPitch?:number;nightZoom?:number;hotspots:Hotspot[];
   arrivalYaw?:number;arrivalPitch?:number;arrivalZoom?:number;arrivalZoomModel?:'wide';
   /** Retouche de la photo du panorama (−100 à +100) : exposition, contraste, saturation, vibrance, température, points forts. Les incrustations (logos, photos, télés) ne sont pas touchées. */
   grade?:{exposure:number;contrast:number;saturation:number;vibrance:number;temperature:number;highlights:number};
@@ -192,8 +258,8 @@ export const isSafeVideoData = (s:unknown):s is string =>
   typeof s==='string' && /^data:video\/(?:mp4|webm);base64,[A-Za-z0-9+/=]+$/.test(s);
 export const isSafeAudioData = (s:unknown):s is string =>
   typeof s==='string' && /^data:audio\/(?:mpeg|mp3|ogg|wav|webm|mp4|x-wav);base64,[A-Za-z0-9+/=]+$/.test(s);
-export const isSafeMediaLinkItem=(m:MediaLinkItem):boolean=>!!m&&typeof m.id==='string'&&['photo','video'].includes(m.kind)&&typeof m.name==='string'&&m.name.length<=200&&['local','gdrive','kdrive','web'].includes(m.provider)&&
-  (m.provider==='local'?(m.kind==='photo'?isSafeFrameImage(m.data)&&m.data.length<=12_000_000:isSafeVideoData(m.data)&&m.data.length<=Math.ceil(VIDEO_MAX_BYTES/3)*4+64):isSafeMediaUrl(m.url));
+export const isSafeMediaLinkItem=(m:MediaLinkItem):boolean=>!!m&&typeof m.id==='string'&&['photo','video','pdf'].includes(m.kind)&&typeof m.name==='string'&&m.name.length<=200&&['local','gdrive','kdrive','web'].includes(m.provider)&&
+  (m.provider==='local'?(m.kind==='photo'?isSafeFrameImage(m.data)&&m.data.length<=12_000_000:m.kind==='pdf'?isSafePdfData(m.data):isSafeVideoData(m.data)&&m.data.length<=Math.ceil(VIDEO_MAX_BYTES/3)*4+64):isSafeMediaUrl(m.url));
 export const isSafeMediaUrl = (s:unknown):s is string =>
   typeof s==='string' && s.length<=2048 && /^https:\/\/[^\s]+$/i.test(s);
 export type ClientProfile = {novagenId:string;name:string;category:string;address:string;city:string;phone:string;email:string;website:string;facebook:string;instagram:string;otherLinks:string;description:string; bookingUrl?:string; openingHours?:string; services?:string; logoUrl?:string; photoUrls?:string[]; sourceNotes?:string[];preferredSkinId?:string;/** Agent immobilier : prénom, nom et téléphone direct (reporté sur le bouton Appeler) ; lien d'intro propre au client. */agentId?:string;agentFirstName?:string;agentLastName?:string;agentPhone?:string;/** Lien du bouton « i » (information) de la barre. */agentInfoUrl?:string;introUrl?:string;activityCategory?:string;stylePreference?:string;visitType?:'classic'|'premium'|'vr'|'hybrid';brandLibraryId?:string};
@@ -231,7 +297,17 @@ export type VrMenuConfig = {left:string[];right:string[];autoOpen?:boolean;/** C
 import type {BrandKit} from './brandKit';
 import {validateIntroDesign,type IntroDesign} from './introDesign';
 import type {InterestCategory,VerifiedInfo,Suggestion} from './interestPoints';
-export type StudioProject = { version: 1; /** Charte graphique NovaStudio AI (optionnelle, phase 1). */ brandKit?: BrandKit; /** Introduction native NovaStudio AI (phase 3) ; l'URL externe reste prioritaire. */ introDesign?: IntroDesign; /** Points d'information NovaStudio AI (phase 4) : catégorie, infos vérifiées, décisions. */ interestCategory?: InterestCategory; interestInfo?: VerifiedInfo; interestPoints?: Suggestion[]; /** Traductions relues et validées par l'utilisateur (module 8). */ translationsValidated?: boolean; /** Masque le rectangle avec le nom des pièces partout dans la visite immersive (prioritaire sur les réglages des dossiers et des panoramas). */ hideRoomNames?:boolean; /** Idem dans le casque. */ hideRoomNamesVr?:boolean; /** Durée du fondu entre deux panoramas, en ms (0 = instantané, défaut 200). */ transitionMs?:number; /** Couleur (#rrggbb) des croix de fermeture de toute la visite ; absent = couleur des boutons de la barre. */ closeButtonColor?:string; /** Affiche les raccourcis de la barre du bas (Photos, Informations, Galerie…) dans la fenêtre du plan (défaut : oui). */ planShortcuts?:boolean; /** Couleur (#rrggbb) du pictogramme des croix ; absent = blanc ou foncé selon le fond. */ closeButtonInk?:string; windowAnimation?: WindowAnimation; /** Hauteur du regard dans le casque, en mètres par rapport à la position par défaut (négatif = plus bas). */ vrEyeOffset?:number; /** Charte du bouton glossy (couleur, reflet, ombre), réutilisable via les thèmes. */ glossyStyle?:GlossyStyle; /** Boutons et actions de l'interface jaune du casque (défaut : interface actuelle). */ vrMenu?:VrMenuConfig; /** Réglage de soleil enregistré comme modèle pour les autres panoramas (cap, hauteur, intensité, longueur, orientation, rayons). */ sunFlareDefault?: SunFlare; /** Durée d'ouverture des fenêtres, en ms (200 à 2000, défaut 700). */ windowAnimationMs?: number; /** Autorise le mode immersif WebXR pour cette visite. Les anciens projets sans ce champ conservent la VR. */ vrEnabled?:boolean; floorPlan?:FloorPlan; floorPlans?:FloorPlan[]; comments?:ProjectComment[]; ignoredChecks?:string[]; defaultPhotoIcon?:DefaultNavigationIcon;defaultVideoIcon?:DefaultNavigationIcon; buttonSets?:ImportedButtonSet[]; preparationComplete?:boolean; defaultNavigationIcon?:DefaultNavigationIcon; defaultMusicTrackId?:string; iconPackId?:string; clientProfile?:ClientProfile; name: string; languages?:StudioLanguage[]; scenes: Scene[]; icons: CustomIcon[]; audioTracks: MusicTrack[]; bottomBar: BottomBarItem[]; barStyle: BarStyle; introUrl: string; introEnabled: boolean; introDuration: number; updatedAt: string; closeIconId?:string;closeIconHoverId?:string;closeIconPressedId?:string; soundOnIconId?:string; soundOnHoverIconId?:string; soundOnPressedIconId?:string; soundOffIconId?:string; soundOffHoverIconId?:string; soundOffPressedIconId?:string;settingsIconId?:string;settingsHoverIconId?:string;settingsPressedIconId?:string;mediaLibrary?:MediaLinkItem[];/** Barre du bas : rogne les marges transparentes des icônes pour qu'elles remplissent toutes leur bouton (défaut : oui). */barIconTrim?:boolean;settingsIconSize?:number;settingsIconZoom?:number;settingsColor?:string;settingsIconColor?:string; hiddenIconSets?: string[]; hiddenAvailableIcons?:string[]; favoriteNavigationIconSet?:string; spaces?: {id:string;name:string;sceneIds:string[];coverDataUrl?:string;/** Rectangle avec le nom des pièces de ce dossier dans la visite immersive : false = masqué (défaut : affiché). */showRoomName?:boolean;/** Idem dans le casque (VR). */showRoomNameVr?:boolean}[] };
+export type SoundChoiceStyle={sync:boolean;panelColor?:string;panelOutline?:string;buttonOutline?:string;iconOutline?:string;/** Fond des boutons « Avec / Sans le son ». */buttonColor?:string;/** Couleur du texte des boutons. */buttonInk?:string;/** Couleur du titre et du texte de la fenêtre. */panelInk?:string;panelWidth?:number;buttonWidth?:number;iconWidth?:number};
+export function validateSoundChoiceStyle(value:unknown):SoundChoiceStyle|undefined{
+  if(value===undefined)return undefined;
+  if(!value||typeof value!=='object')throw Error('Style du choix du son invalide');
+  const s=value as SoundChoiceStyle;
+  if(typeof s.sync!=='boolean')throw Error('Synchronisation du choix du son invalide');
+  for(const color of [s.panelColor,s.panelOutline,s.buttonOutline,s.iconOutline,s.buttonColor,s.buttonInk,s.panelInk])if(color!==undefined&&(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)))throw Error('Couleur du choix du son invalide');
+  for(const width of [s.panelWidth,s.buttonWidth,s.iconWidth])if(width!==undefined&&(!Number.isFinite(width)||width<0||width>8))throw Error('Épaisseur du choix du son invalide');
+  return {...s};
+}
+export type StudioProject = { /** Les visiteurs peuvent télécharger les photos et vidéos agrandies (désactivé par défaut). */allowMediaDownload?:boolean; soundChoiceStyle?:SoundChoiceStyle; version: 1; pointPdfLibraryIndexed?:true; iconPaletteSource?:'project'; /** Affiche, sous chaque sphère de navigation, le nom du panorama de destination (onglet Panoramas). */ sphereLabels?:boolean; /** Charte graphique NovaStudio AI (optionnelle, phase 1). */ brandKit?: BrandKit; /** Introduction native NovaStudio AI (phase 3) ; l'URL externe reste prioritaire. */ introDesign?: IntroDesign; /** Points d'information NovaStudio AI (phase 4) : catégorie, infos vérifiées, décisions. */ interestCategory?: InterestCategory; interestInfo?: VerifiedInfo; interestPoints?: Suggestion[]; /** Traductions relues et validées par l'utilisateur (module 8). */ translationsValidated?: boolean; /** Masque le rectangle avec le nom des pièces partout dans la visite immersive (prioritaire sur les réglages des dossiers et des panoramas). */ hideRoomNames?:boolean; /** Idem dans le casque. */ hideRoomNamesVr?:boolean; /** Supprime partout (éditeur, visite, export) le contour doré autour des photos et vidéos cliquables. */ hideFrameHalo?:boolean; /** Durée du fondu entre deux panoramas, en ms (0 = instantané, défaut 200). */ transitionMs?:number; transitionStyle?:TransitionStyle; /** Couleur (#rrggbb) des croix de fermeture de toute la visite ; absent = couleur des boutons de la barre. */ closeButtonColor?:string; /** Affiche les raccourcis de la barre du bas (Photos, Informations, Galerie…) dans la fenêtre du plan (défaut : oui). */ planShortcuts?:boolean; /** Couleur (#rrggbb) du pictogramme des croix ; absent = blanc ou foncé selon le fond. */ closeButtonInk?:string; windowAnimation?: WindowAnimation; /** Hauteur du regard dans le casque, en mètres par rapport à la position par défaut (négatif = plus bas). */ vrEyeOffset?:number; /** Charte du bouton glossy (couleur, reflet, ombre), réutilisable via les thèmes. */ glossyStyle?:GlossyStyle; /** Boutons et actions de l'interface jaune du casque (défaut : interface actuelle). */ vrMenu?:VrMenuConfig; /** Réglage de soleil enregistré comme modèle pour les autres panoramas (cap, hauteur, intensité, longueur, orientation, rayons). */ sunFlareDefault?: SunFlare; /** Durée d'ouverture des fenêtres, en ms (200 à 2000, défaut 700). */ windowAnimationMs?: number; /** Autorise le mode immersif WebXR pour cette visite. Les anciens projets sans ce champ conservent la VR. */ vrEnabled?:boolean; floorPlan?:FloorPlan; floorPlans?:FloorPlan[]; comments?:ProjectComment[]; ignoredChecks?:string[]; defaultPhotoIcon?:DefaultNavigationIcon;defaultVideoIcon?:DefaultNavigationIcon; buttonSets?:ImportedButtonSet[]; preparationComplete?:boolean; defaultNavigationIcon?:DefaultNavigationIcon; defaultMusicTrackId?:string; iconPackId?:string; clientProfile?:ClientProfile; name: string; languages?:StudioLanguage[]; scenes: Scene[]; icons: CustomIcon[]; audioTracks: MusicTrack[]; bottomBar: BottomBarItem[]; barStyle: BarStyle; introUrl: string; introEnabled: boolean; introDuration: number; updatedAt: string; closeIconId?:string;closeIconHoverId?:string;closeIconPressedId?:string; soundOnIconId?:string; soundOnHoverIconId?:string; soundOnPressedIconId?:string; soundOffIconId?:string; soundOffHoverIconId?:string; soundOffPressedIconId?:string;settingsIconId?:string;settingsHoverIconId?:string;settingsPressedIconId?:string;mediaLibrary?:MediaLinkItem[];/** Barre du bas : rogne les marges transparentes des icônes pour qu'elles remplissent toutes leur bouton (défaut : oui). */barIconTrim?:boolean;settingsButtonVisible?:boolean;settingsPosition?:'top-left';settingsBurger?:{enabled:boolean;background:string;ink:string;followBar?:boolean;menuControl?:string}; settingsPanelColor?:string; settingsIconSize?:number;settingsIconZoom?:number;settingsColor?:string;settingsIconColor?:string; hiddenIconSets?: string[]; hiddenAvailableIcons?:string[]; favoriteNavigationIconSet?:string; spaces?: {id:string;name:string;sceneIds:string[];coverDataUrl?:string;/** Rectangle avec le nom des pièces de ce dossier dans la visite immersive : false = masqué (défaut : affiché). */showRoomName?:boolean;/** Idem dans le casque (VR). */showRoomNameVr?:boolean;/** Liens des boutons de la barre propres à cet espace (id du bouton → URL) : modifier un lien dans un espace ne change pas les autres. */barUrls?:Record<string,string>}[] };
 
 const DB_NAME = 'novavisio-studio-v1';
 export function openLocalProjectDb(): Promise<IDBDatabase> {
@@ -296,7 +372,7 @@ export function readImage(file:File):Promise<string> {
 }
 export function validateProject(value:unknown):StudioProject {
   if (!value || typeof value !== 'object') throw new Error('Format de projet incorrect');
-  const p = value as Partial<StudioProject>;
+  const p = {...(value as Partial<StudioProject>)};
   if (p.version !== 1 || typeof p.name !== 'string' || !Array.isArray(p.scenes) || p.scenes.length > 500) throw new Error('Projet non reconnu');
   // Vérifier TOUS les plans, sans faire dépendre les autres étages de la
   // présence du plan historique. Un panorama peut figurer sur plusieurs plans.
@@ -347,6 +423,22 @@ export function validateProject(value:unknown):StudioProject {
       typeof track.loop!=='boolean') throw new Error('Piste musicale non valide');
     ids.add(track.id);
   }
+  // Réparation : une icône absente de la bibliothèque (supprimée, ou non enregistrée dans le Cloud) ne doit pas empêcher d'ouvrir la visite.
+  // Le bouton ou le point qui y faisait référence reprend alors son pictogramme intégré.
+  {
+    const known=new Set(icons.map(icon=>icon?.id));
+    const missing=(id:unknown)=>typeof id==='string'&&!known.has(id);
+    const dropMissing=<T extends {iconId?:string;hoverIconId?:string;pressedIconId?:string;useCustomIcon?:boolean}>(o:T):T=>{
+      if(!o||typeof o!=='object'||!(missing(o.iconId)||missing(o.hoverIconId)||missing(o.pressedIconId)))return o;
+      const c={...o};
+      if(missing(c.iconId)){delete c.iconId;c.useCustomIcon=false;}
+      if(missing(c.hoverIconId))delete c.hoverIconId;
+      if(missing(c.pressedIconId))delete c.pressedIconId;
+      return c;
+    };
+    if(Array.isArray(p.bottomBar))p.bottomBar=p.bottomBar.map(dropMissing);
+    p.scenes=p.scenes.map(scene=>scene&&Array.isArray(scene.hotspots)?{...scene,hotspots:scene.hotspots.map(dropMissing)}:scene);
+  }
   if(p.closeIconId!==undefined && (typeof p.closeIconId!=='string' || !icons.some(icon=>icon.id===p.closeIconId))) throw new Error('Icône de fermeture introuvable');
   for(const field of ['soundOnIconId','soundOnHoverIconId','soundOnPressedIconId','soundOffIconId','soundOffHoverIconId','soundOffPressedIconId','settingsIconId','settingsHoverIconId','settingsPressedIconId'] as const){
     if(p[field]!==undefined && (typeof p[field]!=='string'||!icons.some(icon=>icon.id===p[field]))) throw new Error('Icône de son introuvable');
@@ -368,9 +460,18 @@ export function validateProject(value:unknown):StudioProject {
     if(!Array.isArray(p.mediaLibrary)||p.mediaLibrary.length>300||!p.mediaLibrary.every(isSafeMediaLinkItem))
       throw new Error('Bibliothèque Photos et Vidéos invalide');
   }
+  if(p.settingsButtonVisible!==undefined&&typeof p.settingsButtonVisible!=='boolean')throw new Error('Visibilité du bouton Paramètres invalide');
+  if(p.settingsPosition!==undefined&&p.settingsPosition!=='top-left')throw new Error('Position du bouton Paramètres invalide');
+  if(p.settingsBurger!==undefined){
+    const burger=p.settingsBurger;
+    if(!burger||typeof burger!=='object'||typeof burger.enabled!=='boolean'||
+       (burger.followBar!==undefined&&typeof burger.followBar!=='boolean')||
+       (burger.menuControl!==undefined&&(typeof burger.menuControl!=='string'||!/^#[0-9a-f]{6}$/i.test(burger.menuControl)))||
+       [burger.background,burger.ink].some(c=>typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c)))throw new Error('Couleurs du menu burger invalides');
+  }
   if((p.settingsIconSize!==undefined&&(!Number.isFinite(p.settingsIconSize)||p.settingsIconSize<32||p.settingsIconSize>120))||
      (p.settingsIconZoom!==undefined&&(!Number.isFinite(p.settingsIconZoom)||p.settingsIconZoom<100||p.settingsIconZoom>300))||
-     [p.settingsColor,p.settingsIconColor].some(c=>c!==undefined&&!(typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c))))throw new Error('Réglages du bouton Paramètres invalides');
+     [p.settingsColor,p.settingsIconColor,p.settingsPanelColor].some(c=>c!==undefined&&!(typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c))))throw new Error('Réglages du bouton Paramètres invalides');
   if(p.clientProfile!==undefined){
     if(!p.clientProfile||typeof p.clientProfile!=='object')throw new Error('Fiche client invalide');
     const profile=p.clientProfile as ClientProfile;
@@ -417,14 +518,19 @@ export function validateProject(value:unknown):StudioProject {
       (item.gallery !== undefined && (!Array.isArray(item.gallery) || item.gallery.length > 200 ||
         !item.gallery.every(g => g && typeof g.sceneId === 'string' && typeof g.label === 'string' && g.label.length <= 100))) ||
       (item.gallerySpaceIds!==undefined&&(!Array.isArray(item.gallerySpaceIds)||item.gallerySpaceIds.length>80||item.gallerySpaceIds.some(id=>typeof id!=='string'))) ||
+      !validLinkPlayback(item) ||
       (item.linkMode!==undefined&&!['embed','tab'].includes(item.linkMode)) ||
       (item.fontFamily!==undefined&&(typeof item.fontFamily!=='string'||item.fontFamily.length>50)) ||
       (item.galleryTitle !== undefined && (typeof item.galleryTitle !== 'string' || item.galleryTitle.length > 100)) ||
       (item.galleryBackgroundImage !== undefined && (item.galleryBackgroundImage.length > 3_000_000 || !isSafeFrameImage(item.galleryBackgroundImage))) ||
+      (item.galleryCardTheme !== undefined && (typeof item.galleryCardTheme !== 'object' || item.galleryCardTheme === null ||
+        !(['normal','hover','pressed'] as const).every(k => /^#[0-9a-f]{6}$/i.test(String(item.galleryCardTheme![k]))) ||
+        (item.galleryCardTheme.ink !== undefined && !/^#[0-9a-f]{6}$/i.test(String(item.galleryCardTheme.ink))))) ||
       (item.galleryBackground !== undefined && (typeof item.galleryBackground !== 'string' || item.galleryBackground.length > 120)) ||
       typeof item.target !== 'string' || typeof item.text !== 'string' || typeof item.url !== 'string' ||
       item.url.length > 2048 || item.text.length > 8000 ||
       (item.translations!==undefined && (typeof item.translations!=='object' || item.translations===null || Object.entries(item.translations).some(([lang,txt])=>!['en','es','de','nl'].includes(lang)||typeof txt!=='string'||txt.length>8000))) ||
+      (item.buttonColors!==undefined&&(!item.buttonColors||typeof item.buttonColors!=='object'||Array.isArray(item.buttonColors)||!Object.entries(item.buttonColors).every(([key,value])=>BAR_BUTTON_COLORS.some(field=>field.key===key)&&isHexColor(value)))) ||
       (item.useCustomIcon!==undefined&&typeof item.useCustomIcon!=='boolean') ||
       (item.iconId !== undefined && (typeof item.iconId !== 'string' || !icons.some(icon => icon.id === item.iconId))) ||
       (item.hoverIconId !== undefined && (typeof item.hoverIconId !== 'string' || !icons.some(icon => icon.id === item.hoverIconId))) ||
@@ -436,9 +542,15 @@ export function validateProject(value:unknown):StudioProject {
   }
   for (const scene of p.scenes) {
     if (!scene || typeof scene.id !== 'string' || typeof scene.name !== 'string' || typeof scene.dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(scene.dataUrl) || !Array.isArray(scene.hotspots)) throw new Error('Scène non valide');
+    if(scene.kind!==undefined&&scene.kind!=='video360')throw Error('Type de scène invalide');
+    if(scene.kind==='video360'&&(!isSafeVideoData(scene.video360DataUrl)||scene.video360DataUrl.length>Math.ceil(VIDEO360_MAX_BYTES/3)*4+64))throw Error('Vidéo immersive invalide ou supérieure à 250 Mo');
+    if(scene.video360Url!==undefined||scene.video360DataUrl!==undefined&&scene.kind!=='video360'||scene.video360Autoplay!==undefined&&typeof scene.video360Autoplay!=='boolean'||scene.video360Loop!==undefined&&typeof scene.video360Loop!=='boolean'||scene.video360Muted!==undefined&&typeof scene.video360Muted!=='boolean'||scene.video360Volume!==undefined&&(!Number.isFinite(scene.video360Volume)||scene.video360Volume<0||scene.video360Volume>100))throw Error('Réglage vidéo immersive invalide');
     if (scene.hotspots.length > 1000) throw new Error('Trop de points dans cette scène');
     if(scene.surfaceM2!==undefined && (!Number.isFinite(scene.surfaceM2)||scene.surfaceM2<=0||scene.surfaceM2>100000))throw new Error('Superficie de la pièce invalide');
     if((scene.showRoomName!==undefined && typeof scene.showRoomName!=='boolean')||(scene.showRoomNameVr!==undefined && typeof scene.showRoomNameVr!=='boolean'))throw new Error('Réglage du nom de la pièce invalide');
+    if(scene.stagingViews!==undefined && (!scene.stagingViews || typeof scene.stagingViews!=='object' || Array.isArray(scene.stagingViews) ||
+      !Object.entries(scene.stagingViews).every(([style,url])=>['scandinavian','modern','industrial','japandi','mediterranean'].includes(style) &&
+        typeof url==='string' && url.length<=56_000_000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url)))) throw Error('Panorama d’ambiance invalide');
     if(scene.nightDataUrl!==undefined && (!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(scene.nightDataUrl) || scene.nightDataUrl.length>85_000_000)) throw new Error('Panorama de nuit invalide');
     if(scene.nightSourceSceneId!==undefined && (typeof scene.nightSourceSceneId!=='string'||scene.nightSourceSceneId===scene.id||!p.scenes.some(other=>other.id===scene.nightSourceSceneId))) throw new Error('Panorama de nuit sélectionné introuvable');
     if(scene.musicTrackId!==undefined && (typeof scene.musicTrackId!=='string'||!ids.has(scene.musicTrackId)))
@@ -465,21 +577,41 @@ export function validateProject(value:unknown):StudioProject {
         (h.arrivalPitch !== undefined && (!Number.isFinite(h.arrivalPitch) || Math.abs(h.arrivalPitch) > Math.PI/2 + 0.001)) ||
         (h.arrivalZoom !== undefined && (!Number.isFinite(h.arrivalZoom) || h.arrivalZoom < 0 || h.arrivalZoom > 100)) ||
         (h.arrivalZoomModel !== undefined && h.arrivalZoomModel !== 'wide') ||
+        (h.gallery !== undefined && (!Array.isArray(h.gallery) || h.gallery.length > 200 ||
+          !h.gallery.every(g => g && typeof g.sceneId === 'string' && typeof g.label === 'string' && g.label.length <= 100))) ||
+        (h.gallerySpaceIds !== undefined && (!Array.isArray(h.gallerySpaceIds) || h.gallerySpaceIds.length > 80 || h.gallerySpaceIds.some(id => typeof id !== 'string'))) ||
+        (h.galleryTitle !== undefined && (typeof h.galleryTitle !== 'string' || h.galleryTitle.length > 100)) ||
+        (h.galleryBackground !== undefined && (typeof h.galleryBackground !== 'string' || h.galleryBackground.length > 120)) ||
+        (h.galleryBackgroundImage !== undefined && (h.galleryBackgroundImage.length > 3_000_000 || !isSafeFrameImage(h.galleryBackgroundImage))) ||
+        (h.galleryCardTheme !== undefined && (typeof h.galleryCardTheme !== 'object' || h.galleryCardTheme === null ||
+          !(['normal','hover','pressed'] as const).every(k => /^#[0-9a-f]{6}$/i.test(String(h.galleryCardTheme![k]))) ||
+          (h.galleryCardTheme.ink !== undefined && !/^#[0-9a-f]{6}$/i.test(String(h.galleryCardTheme.ink))))) ||
         (h.iconSize !== undefined && (typeof h.iconSize !== 'number' || h.iconSize < 16 || h.iconSize > 120)) ||
         (h.sphere !== undefined && typeof h.sphere !== 'boolean') ||
+        ([h.sphereBounce,h.sphereRipple].some(v=>v!==undefined&&(typeof v!=='number'||!Number.isFinite(v)||v<0||v>100))) ||
+        (h.sphereZoom !== undefined && (typeof h.sphereZoom !== 'number' || !Number.isFinite(h.sphereZoom) || h.sphereZoom < 0 || h.sphereZoom > 100)) ||
         (h.imageUrl !== undefined && h.imageUrl !== '' && !isSafeMediaUrl(h.imageUrl)) ||
         (h.videoEmbed !== undefined && h.videoEmbed !== '' && !isSafeMediaUrl(h.videoEmbed)) ||
         (h.url !== undefined && (typeof h.url !== 'string' || h.url.length > 2048)) ||
         (h.imageDataUrl !== undefined && (h.imageDataUrl.length > 12_000_000 || !isSafeFrameImage(h.imageDataUrl))) ||
+        (h.pdf !== undefined && (h.type!=='image'||!h.pdf||typeof h.pdf!=='object'||
+          typeof h.pdf.name!=='string'||!h.pdf.name.trim()||h.pdf.name.length>120||!isSafePdfData(h.pdf.data))) ||
         (h.fontFamily!==undefined&&(typeof h.fontFamily!=='string'||h.fontFamily.length>50)) ||
         (h.phase!==undefined&&!['day','night','both'].includes(h.phase)) ||
+        !validLinkPlayback(h) ||
         (h.linkMode!==undefined&&!['embed','tab'].includes(h.linkMode)) ||
         (h.mediaDisplay !== undefined && !['popup','inline'].includes(h.mediaDisplay)) ||
+        (h.interactiveEffect !== undefined && !validInteractiveEffect(h.interactiveEffect)) ||
+        (h.directionArrow !== undefined && (!isDirectionArrow(h.directionArrow)||!(h.type==='information'||h.type==='navigation'))) ||
+        (h.immersiveZoom !== undefined && !validImmersiveZoom(h.immersiveZoom)) ||
         (h.imageBounce !== undefined && typeof h.imageBounce !== 'boolean') ||
+        (h.imageLinkOff !== undefined && typeof h.imageLinkOff !== 'boolean') ||
+        (h.fingerAt !== undefined && (typeof h.fingerAt !== 'object' || h.fingerAt === null || !Number.isFinite(h.fingerAt.x) || !Number.isFinite(h.fingerAt.y) || Math.abs(h.fingerAt.x) > 300 || Math.abs(h.fingerAt.y) > 300)) ||
         (h.imageFrameStyle !== undefined && !IMAGE_FRAME_STYLES.includes(h.imageFrameStyle)) ||
         (h.videoDataUrl !== undefined && (h.videoDataUrl.length > Math.ceil(VIDEO_MAX_BYTES/3)*4+64 || !isSafeVideoData(h.videoDataUrl))) ||
         (h.videoUrl !== undefined && h.videoUrl !== '' && !isSafeMediaUrl(h.videoUrl)) ||
         (h.videoVolume !== undefined && (typeof h.videoVolume !== 'number' || !Number.isFinite(h.videoVolume) || h.videoVolume < 0 || h.videoVolume > 100)) ||
+        (h.videoFrameFit !== undefined && !['cover','contain','stretch'].includes(h.videoFrameFit)) ||
         (h.videoAutoplay !== undefined && typeof h.videoAutoplay !== 'boolean') ||
         (h.videoLoop !== undefined && typeof h.videoLoop !== 'boolean') ||
         (h.videoOpenFullscreen !== undefined && typeof h.videoOpenFullscreen !== 'boolean') ||
@@ -495,6 +627,7 @@ export function validateProject(value:unknown):StudioProject {
         )) ||
         (h.fadeOnClick !== undefined && typeof h.fadeOnClick !== 'boolean') ||
         (h.pitchFixed !== undefined && typeof h.pitchFixed !== 'boolean') ||
+        (h.isReturn !== undefined && typeof h.isReturn !== 'boolean') ||
         (h.frameShape !== undefined && (!Array.isArray(h.frameShape)||h.frameShape.length<3||h.frameShape.length>40||
           !h.frameShape.every(pt=>Array.isArray(pt)&&pt.length===2&&Number.isFinite(pt[0])&&Number.isFinite(pt[1])&&Math.abs(pt[0])<100&&Math.abs(pt[1])<=Math.PI/2+0.001))) ||
         (h.closeShiftY !== undefined && (typeof h.closeShiftY !== 'number' || !Number.isFinite(h.closeShiftY) || h.closeShiftY < -120 || h.closeShiftY > 80)) ||
@@ -561,6 +694,7 @@ export function validateProject(value:unknown):StudioProject {
     if (!ok) throw new Error('Charte graphique invalide');
     return k;
   })();
+  const soundChoiceStyle=validateSoundChoiceStyle(p.soundChoiceStyle);
   const introDesign = p.introDesign === undefined ? undefined : validateIntroDesign(p.introDesign);
   // Initialise les anciennes intros à partir de leurs couleurs historiques.
   if(introDesign){
@@ -570,7 +704,7 @@ export function validateProject(value:unknown):StudioProject {
   const interestPoints = p.interestPoints === undefined ? undefined : (Array.isArray(p.interestPoints) && p.interestPoints.length <= 200 && p.interestPoints.every((x: any) => x && typeof x.id === 'string' && typeof x.key === 'string' && typeof x.title === 'string' && typeof x.icon === 'string' && ['proposed','confirmed','rejected'].includes(x.status) && x.title.length <= 120))
     ? p.interestPoints : (() => { throw new Error('Points d’information invalides'); })();
   const interestInfo = p.interestInfo === undefined ? undefined : (typeof p.interestInfo === 'object' && Object.values(p.interestInfo).every((v: any) => typeof v === 'string' || (Array.isArray(v) && v.every((x: any) => typeof x === 'string'))) ? p.interestInfo : (() => { throw new Error('Informations vérifiées invalides'); })());
-  return {...p,version:1,name:p.name,brandKit,introDesign,interestPoints,interestInfo,translationsValidated:p.translationsValidated===true?true:(p.translationsValidated===false?false:undefined),interestCategory:p.interestCategory,languages,scenes:p.scenes,icons,audioTracks,bottomBar,barStyle,closeIconId:p.closeIconId,introUrl,introEnabled,introDuration,spaces,hiddenIconSets,hiddenAvailableIcons,favoriteNavigationIconSet,updatedAt:typeof p.updatedAt==='string'?p.updatedAt:new Date().toISOString()};
+  return {...p,version:1,name:p.name,brandKit,introDesign,soundChoiceStyle,interestPoints,interestInfo,translationsValidated:p.translationsValidated===true?true:(p.translationsValidated===false?false:undefined),interestCategory:p.interestCategory,languages,scenes:p.scenes,icons,audioTracks,bottomBar,barStyle,closeIconId:p.closeIconId,introUrl,introEnabled,introDuration,spaces,hiddenIconSets,hiddenAvailableIcons,favoriteNavigationIconSet,updatedAt:typeof p.updatedAt==='string'?p.updatedAt:new Date().toISOString()};
 }
 
 /**
@@ -719,3 +853,6 @@ export function roomNameVisible(project:Pick<StudioProject,'spaces'|'hideRoomNam
 export const refusesEmbedding = (url: string): boolean => {
   try { return /(^|\.)(instagram|facebook|fb|linkedin|x|twitter|tiktok|pinterest)\.com$/i.test(new URL(url).hostname); } catch { return false; }
 };
+
+/** Default signal for embedded video screens is deliberately quiet; photos keep their historical gold outline. */
+export function frameSignalFor(h:Hotspot):'gold'|'soft'|'pulse'|'none'{return h.frameHalo===false?'none':h.frameSignalStyle??(h.type==='video'&&h.mediaDisplay!=='popup'&&h.frameHalo!==true?'none':'gold');}

@@ -145,16 +145,20 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
 @media(max-width:700px){.tour-overlay{padding:0}.tour-dialog{width:100%;height:100dvh;border-radius:0}}
 .nv-sphere-hit{display:block;width:100%;height:100%;border-radius:50%;cursor:pointer}
 
-.nv-visitor-settings{position:absolute;z-index:16;right:14px;bottom:22px;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:8px}
+.nv-visitor-settings{position:absolute;z-index:26;right:max(14px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));display:flex;flex-direction:column-reverse;align-items:flex-end;gap:8px}
+/* Écrans non mobiles : garder Paramètres en bas à droite et réserver son espace. */
+.tour-app:has(.tour-bottom-bar + .nv-visitor-settings) .tour-bottom-bar{
+  max-width:calc(100% - 2 * (max(14px,env(safe-area-inset-right)) + 58px));
+}
 .nv-visitor-settings-btn.has-custom-png{background:none;border:0;width:48px;height:48px;padding:0;backdrop-filter:none;border-radius:50%}
 .nv-visitor-settings-btn.has-custom-png .nv-icon-states{display:block;position:relative;width:48px!important;height:48px!important}
 .nv-visitor-settings-btn.has-custom-png .nv-icon-states img{width:100%;height:100%;object-fit:contain}
 .nv-visitor-settings-btn.has-custom-png:hover{background:none}
 .nv-visitor-settings-btn{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:rgba(11,24,38,.78);color:#fff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px)}
 .nv-visitor-settings-btn:hover{background:rgba(24,60,80,.92)}
-.nv-visitor-settings-panel{display:flex;flex-direction:column;gap:8px;min-width:190px;padding:12px;border-radius:14px;background:rgba(11,24,38,.92);border:1px solid rgba(154,204,217,.4);color:#eaf7fa;font:600 13px system-ui;box-shadow:0 12px 40px #0009}
-.nv-vs-row{display:flex;gap:6px;flex-wrap:wrap}
-.nv-vs-row button{flex:1;border:1px solid #35606f;border-radius:10px;background:#143543;color:#e6f6f8;padding:8px 10px;font:700 13px system-ui;cursor:pointer}
+.nv-visitor-settings-panel{display:flex;flex-direction:column;gap:8px;min-width:230px;padding:12px;border-radius:14px;background:rgba(11,24,38,.92);border:1px solid rgba(154,204,217,.4);color:#eaf7fa;font:600 13px system-ui;box-shadow:0 12px 40px #0009}
+.nv-vs-row{display:flex;gap:6px;flex-wrap:nowrap;align-items:stretch}.nv-vs-flags{flex-wrap:wrap}
+.nv-vs-row button{flex:1 1 0;min-width:0;min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;line-height:1.2;box-sizing:border-box;border:1px solid #35606f;border-radius:10px;background:#143543;color:#e6f6f8;padding:8px 10px;font:700 13px system-ui;cursor:pointer}
 .nv-vs-row button.is-on{background:#1f8aa8;border-color:#7ad6ee;color:#fff}
 .nv-vs-flags button{font-size:22px;padding:4px 8px;flex:0 0 auto}
 
@@ -216,3 +220,52 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
 .nv-return-marker{opacity:.82}
 .tour-marker.tour-marker-return{background:#33414a;border-style:dashed;border-color:#ffffffd9}
 .nv-return-marker .tour-marker-custom img,.nv-return-marker img{filter:saturate(.55) drop-shadow(1px 3px 4px #0008)}
+
+/* Libellé sous les sphères : nom du panorama de destination, centré sous la boule (option « Libellé sous les sphères » de l'onglet Panoramas). */
+.nv-sphere-label{position:absolute;left:50%;top:100%;transform:translate(-50%,8px);max-width:190px;padding:3px 10px;border-radius:999px;background:rgba(10,24,32,.72);color:#fff;font:600 12px/1.25 system-ui,sans-serif;letter-spacing:.2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.6);box-shadow:0 1px 6px rgba(0,0,0,.35);pointer-events:none;user-select:none}
+@media(max-width:700px){.nv-sphere-label{font-size:11px;max-width:140px;padding:2px 8px}}
+
+/* Match the editor's large website window in the public tour. */
+.tour-overlay:has(>.tour-dialog .nv-embedded-page){padding:8px}
+.tour-dialog:has(.nv-embedded-page){width:100%;height:100%;max-width:none;max-height:none;min-height:0}
+.tour-overlay:has(>.tour-dialog.is-full){padding:0}
+@media(max-width:700px){.tour-overlay:has(>.tour-dialog .nv-embedded-page){padding:0}.tour-dialog:has(.nv-embedded-page){border-radius:0}}
+
+/* Mobile et tablette tactile : réglages accessibles immédiatement, hors du dock. */
+@media(max-width:700px), (pointer:coarse) and (hover:none){
+  .tour-app:has(.tour-bottom-bar + .nv-visitor-settings) .tour-bottom-bar{max-width:calc(100% - 24px)}
+  /* L’enveloppe NovaTour positionne son plein écran à 24 px, sur 48 × 48. */
+  .tour-app.nv-tour-embedded{--nv-settings-mobile-top:24px}
+  .tour-app .nv-visitor-settings{
+    top:max(var(--nv-settings-mobile-top,10px),env(safe-area-inset-top));
+    left:max(10px,env(safe-area-inset-left));
+    right:auto;bottom:auto;z-index:31;
+    flex-direction:column;align-items:flex-start;
+  }
+  .tour-app .nv-visitor-settings .nv-visitor-settings-btn{
+    display:grid;place-items:center;width:44px;height:44px;padding:0;
+    border-radius:12px;border:1px solid rgba(255,255,255,.55);
+    background:var(--nv-set-bg,rgba(11,24,38,.88));color:var(--nv-set-fg,#fff);
+    box-shadow:0 3px 14px #0005;
+  }
+  .tour-app.nv-tour-embedded .nv-visitor-settings .nv-visitor-settings-btn{width:48px;height:48px}
+  .tour-app .nv-visitor-settings .nv-visitor-settings-btn.has-custom-png{
+    width:48px;height:48px;border:0;background:transparent;box-shadow:none;
+  }
+  .tour-app .nv-visitor-settings-btn:not(.has-custom-png,.nv-editable-burger)>*{display:none!important}
+  .tour-app .nv-visitor-settings-btn:not(.has-custom-png,.nv-editable-burger)::before{
+    content:"";width:20px;height:2px;border-radius:2px;background:currentColor;
+    box-shadow:0 -6px currentColor,0 6px currentColor;
+  }
+  .tour-app .nv-visitor-settings-panel{
+    min-width:0;width:min(280px,calc(100vw - 32px));
+    max-height:calc(100dvh - max(var(--nv-settings-mobile-top,10px),env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)) - 64px);
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+  .tour-app:has(.nv-visitor-settings) .nv-tour-room-heading{
+    top:calc(max(var(--nv-settings-mobile-top,10px),env(safe-area-inset-top)) + 4px);
+    left:calc(max(10px,env(safe-area-inset-left)) + 52px);
+    right:calc(max(10px,env(safe-area-inset-right)) + 52px);
+    transform:none;width:auto;max-width:none;justify-content:center;
+  }
+}

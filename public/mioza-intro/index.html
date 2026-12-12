@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preload" as="image" href="logo.png">
+<title>Mioza – Visite immersive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap"></noscript>
+<style>
+:root{--ivoire:#f4efe8;--ivoire2:#e6dfd6;--cuivre:#e3866a;--nt1:#1c3864;--nt2:#0e4f5c;--ntb:#46c0da}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--nt1);font-family:Jost,sans-serif;color:var(--ivoire);-webkit-user-select:none;user-select:none}
+
+/* photo du restaurant */
+#bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#1a1412;filter:brightness(.62) saturate(1.1);transform:scale(1.08);animation:kb 6s .3s ease-out forwards}
+#veil{position:fixed;inset:0;background:radial-gradient(circle at 50% 46%,rgba(15,11,10,.25) 0,rgba(15,11,10,.45) 45%,rgba(15,11,10,.85) 100%)}
+@keyframes kb{to{transform:scale(1)}}
+
+/* iris NovaTour */
+#iris{position:fixed;inset:0;width:100%;height:100%;z-index:5}
+
+/* contenu */
+.stage{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;perspective:900px;padding:24px;text-align:center}
+.lw{position:relative;width:clamp(150px,22vmin,300px);height:clamp(150px,22vmin,300px);border-radius:50%;opacity:0;
+ transform:translateZ(-2600px) rotateY(-540deg);filter:blur(14px);animation:far 1.2s 1.55s cubic-bezier(.16,.9,.3,1) forwards}
+.lw img{width:100%;height:100%;border-radius:50%;display:block;box-shadow:0 20px 50px rgba(0,0,0,.7)}
+.lw::after{content:"";position:absolute;inset:0;border-radius:50%;
+ background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%) -200% 0/250% 100% no-repeat;animation:shine .7s 2.6s ease-in-out forwards}
+.ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--cuivre);opacity:0}
+.r1{animation:ring 1.2s 2.45s ease-out forwards}.r2{animation:ring 1.2s 2.65s ease-out forwards}
+h1{margin-top:clamp(22px,3.5vmin,40px);font-family:'Cormorant Garamond',serif;font-weight:500;font-style:italic;font-size:clamp(30px,5.2vmin,64px);letter-spacing:.03em;text-shadow:0 3px 16px rgba(0,0,0,.8)}
+h1 span{display:inline-block;opacity:0;transform:translateY(14px);filter:blur(6px);animation:let .45s forwards}
+.line{width:0;height:1px;background:var(--cuivre);margin:clamp(12px,1.8vmin,20px) auto;animation:line .7s 3.3s forwards}
+.sub{font-size:clamp(11px,1.5vmin,17px);letter-spacing:.38em;text-transform:uppercase;color:var(--ivoire2);opacity:0;animation:up .6s 3.45s forwards}
+.enter{margin-top:clamp(30px,5vmin,56px);position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:12px;padding:clamp(13px,1.8vmin,18px) clamp(28px,3.8vmin,44px);border-radius:60px;
+ font-family:'Cormorant Garamond',serif;font-style:italic;font-weight:600;font-size:clamp(19px,2.5vmin,27px);letter-spacing:.04em;color:#4a403f;
+ background:radial-gradient(ellipse at 50% 20%,#fbf8f4 0%,#ede8e2 55%,#d4cfc9 100%);border:2.5px solid #383131;
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -3px 6px rgba(74,64,63,.18),0 8px 26px rgba(0,0,0,.55);
+ opacity:0;animation:up .6s 3.8s forwards,pulse 2.2s 4.4s infinite;cursor:pointer;transition:background .25s,color .25s}
+.enter::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.85) 50%,transparent 65%) -200% 0/250% 100% no-repeat;animation:shine2 3s 4.4s ease-in-out infinite}
+.enter:hover{background:radial-gradient(ellipse at 50% 20%,#6a5e5c,#483e3d 60%,#2e2726);color:#f3efe9}
+.enter svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* signature standard de toutes les intros : « Visite immersive by NovaVisio » */
+.sig{position:fixed;z-index:3;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:16px;opacity:0;animation:up .8s 3.6s forwards}
+.sig .v{font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:var(--ivoire2);font-size:clamp(12px,1.9vmin,20px)}
+.sig .n i{font-style:italic;font-weight:400;font-family:Georgia,serif;margin-right:.25em}.sig .n{font-weight:700;font-size:clamp(22px,3.4vmin,36px);background-image:linear-gradient(100deg,#5a8fd0 0%,#46c0da 38%,#d6f3f9 50%,#46c0da 62%,#2B899D 100%);background-size:320% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine3 1s ease 4s forwards}
+@media (orientation:portrait){.sig{flex-direction:column;gap:2vmin}.sig .v{font-size:3vmin}.sig .n{font-size:6.4vmin}}
+
+@keyframes far{55%{opacity:1;filter:blur(2px)}80%{transform:translateZ(60px) rotateY(10deg);filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes shine{to{background-position:200% 0}}
+@keyframes shine2{0%,60%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes shine3{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(2.3)}}
+@keyframes let{to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes line{to{width:clamp(140px,22vmin,260px)}}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pulse{50%{transform:scale(1.04);box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -3px 6px rgba(74,64,63,.18),0 8px 36px rgba(237,232,226,.35)}}
+</style>
+</head>
+<body>
+<video id="bg" muted playsinline autoplay loop preload="auto" webkit-playsinline></video><div id="veil"></div>
+
+<div class="stage">
+ <div class="lw"><div class="ring r1"></div><div class="ring r2"></div><img src="logo.png" alt="Mioza"></div>
+ <h1 id="t">Bienvenue au Mioza</h1>
+ <div class="line"></div>
+ <div class="sub">Produits frais italiens</div>
+</div>
+
+<div class="sig"><span class="v" id="v">Visite immersive</span><span class="n"><i>by</i> NovaVisio</span></div>
+
+<canvas id="iris"></canvas>
+
+<script>
+/* vidéo de fond : PC (paysage) ou mobile (portrait) */
+const v=document.getElementById('bg');let cur='';
+function pick(){const src=innerWidth>=innerHeight?'assets/video/intro_pc.mp4':'assets/video/intro_mobile.mp4';if(src!==cur){cur=src;v.src=src;v.play().catch(()=>{})}}
+pick();addEventListener('resize',pick);
+/* titre lettre par lettre */
+const t=document.getElementById('t');t.innerHTML=[...t.textContent].map((c,i)=>`<span style="animation-delay:${2.75+i*.03}s">${c===' '?'&nbsp;':c}</span>`).join('');
+
+/* iris NovaTour : 8 lames, bleu #1c3864 → #0e4f5c, bord #46c0da, ~1,4 s */
+const cv=document.getElementById('iris'),g=cv.getContext('2d');let W,H,D,dpr;
+function rs(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);D=Math.hypot(W,H)/2}
+rs();addEventListener('resize',rs);
+const N=8,T0=250,DUR=1400;let st=null;
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+function frame(ts){if(st===null)st=ts;const k=Math.min(1,Math.max(0,(ts-st-T0)/DUR)),e=ease(k);
+ const cx=W/2,cy=H/2,r=e*D*1.25,rot=e*Math.PI/2.2;
+ g.clearRect(0,0,W,H);
+ if(k<1){
+  const grd=g.createLinearGradient(0,0,W,H);grd.addColorStop(0,'#1c3864');grd.addColorStop(1,'#0e4f5c');
+  const pts=[...Array(N)].map((_,i)=>{const a=rot+i*2*Math.PI/N;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]});
+  /* fond bleu avec trou octogonal */
+  g.beginPath();g.rect(0,0,W,H);g.moveTo(...pts[0]);for(let i=N-1;i>=0;i--)g.lineTo(...pts[i]);g.closePath();g.fillStyle=grd;g.fill('evenodd');
+  /* lames : prolongement de chaque côté de l'octogone */
+  g.strokeStyle='rgba(70,192,218,.85)';g.lineWidth=1.6;g.shadowColor='#46c0da';g.shadowBlur=8;
+  for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;
+   g.beginPath();g.moveTo(...p);g.lineTo(p[0]+dx/l*D*3,p[1]+dy/l*D*3);g.stroke()}
+  g.beginPath();g.moveTo(...pts[0]);for(let i=1;i<N;i++)g.lineTo(...pts[i]);g.closePath();g.lineWidth=2.4;g.stroke();g.shadowBlur=0;
+  requestAnimationFrame(frame)}
+ else cv.style.display='none'}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

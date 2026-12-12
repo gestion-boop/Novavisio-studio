@@ -14,7 +14,10 @@ const emit=()=>listeners.forEach(l=>l());
 export const getPrefs=()=>state;
 export function setSound(sound:SoundChoice){if(state.sound===sound)return;state={...state,sound};emit();}
 export function setLang(lang:StudioLanguage){
-  state={...state,lang};try{localStorage.setItem(KEY,lang);}catch{/* stockage indisponible */}emit();
+  state={...state,lang};try{
+    // An editor simulation must not change the stored preference of real visits.
+    if(!(window.parent!==window&&new URLSearchParams(location.search).get('studio_preview')==='1'))localStorage.setItem(KEY,lang);
+  }catch{/* stockage indisponible */}emit();
 }
 export function useVisitorPrefs():Prefs{
   return useSyncExternalStore(cb=>{listeners.add(cb);return ()=>{listeners.delete(cb);};},getPrefs,getPrefs);

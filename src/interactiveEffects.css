@@ -1,0 +1,48 @@
+.nv-interactive-fx{position:relative;display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;isolation:isolate;--nv-fx-duration:4s;--nv-fx-delay:0s;--nv-fx-color:#e6c17c;--nv-fx-strength:.2;--nv-fx-rise:3px;--nv-fx-scale:1.06;--nv-fx-glow:5px}
+.nv-fx-bounce{animation:nvFxBounce var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-pulse{animation:nvFxPulse var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-halo::after,.nv-fx-outline::after,.nv-fx-shine::after,.nv-fx-dot::after{content:"";position:absolute;pointer-events:none;z-index:2;box-sizing:border-box}
+.nv-fx-halo::after{inset:0;border-radius:inherit;box-shadow:0 0 var(--nv-fx-glow) var(--nv-fx-color);animation:nvFxOpacity var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-outline::after{inset:-2px;border:2px solid var(--nv-fx-color);border-radius:inherit;animation:nvFxOpacity var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-shine::after{inset:0;background:linear-gradient(115deg,transparent 30%,var(--nv-fx-color) 50%,transparent 70%);background-size:250% 100%;border-radius:inherit;animation:nvFxShine var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+.nv-fx-dot::after{width:10px;height:10px;right:-3px;top:-3px;border-radius:50%;background:var(--nv-fx-color);animation:nvFxOpacity var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
+@keyframes nvFxBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(calc(-1 * var(--nv-fx-rise)))}}
+@keyframes nvFxPulse{0%,100%{transform:scale(1)}50%{transform:scale(var(--nv-fx-scale))}}
+@keyframes nvFxOpacity{0%,100%{opacity:calc(var(--nv-fx-strength) * .25)}50%{opacity:var(--nv-fx-strength)}}
+@keyframes nvFxShine{0%,15%{background-position:100% 0;opacity:0}40%{opacity:var(--nv-fx-strength)}80%,100%{background-position:0 0;opacity:0}}
+.nv-fx-frame{pointer-events:none!important;animation:nvFxFrameOpacity var(--nv-fx-duration,4s) ease-in-out var(--nv-fx-delay,0s) infinite}
+@keyframes nvFxFrameOpacity{0%,100%{opacity:.25}50%{opacity:1}}
+.nv-fx-demo{min-height:90px;display:grid;place-items:center;background:#102a35;border-radius:10px;padding:12px}.nv-fx-demo>.nv-interactive-fx{width:55px;height:55px}.nv-fx-demo-content{display:grid;place-items:center;width:100%;height:100%;background:#254554;color:#fff;border-radius:8px;font-weight:700}
+.nv-fx-settings{display:grid;gap:10px}
+@media(prefers-reduced-motion:reduce){.nv-interactive-fx,.nv-interactive-fx::after,.nv-fx-frame{animation:none!important}.nv-interactive-fx::after{opacity:var(--nv-fx-strength)}}
+
+.nv-fx-frame-bounce{animation-name:nvFxFrameBounce}.nv-fx-frame-pulse{animation-name:nvFxFramePulse}.nv-fx-frame-halo{filter:drop-shadow(0 0 4px var(--nv-fx-color,#e6c17c))}.nv-fx-frame-shine{stroke-dasharray:12 8;animation-name:nvFxFrameShine}.nv-fx-frame-dot{stroke-dasharray:1 12;stroke-linecap:round}.nv-fx-frame-outline{animation-name:nvFxFrameOpacity}@keyframes nvFxFrameBounce{0%,100%{opacity:.25}40%{opacity:1}65%{opacity:.5}}@keyframes nvFxFramePulse{0%,100%{opacity:.35}50%{opacity:1}}@keyframes nvFxFrameShine{0%{stroke-dashoffset:40;opacity:.2}50%{opacity:1}100%{stroke-dashoffset:0;opacity:.2}}
+
+.nv-poster-finger-marker,.nv-poster-finger-marker *{pointer-events:none!important}.nv-poster-finger{display:block;width:100%;height:100%;animation:nvFxBounce var(--nv-fx-duration,4s) ease-in-out var(--nv-fx-delay,0s) infinite}.nv-poster-finger img{width:100%;height:100%;object-fit:contain}@media(prefers-reduced-motion:reduce){.nv-poster-finger{animation:none!important}}
+
+.nv-poster-finger svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 3px var(--nv-fx-color)) drop-shadow(0 0 5px var(--nv-fx-color))}
+.nv-poster-finger.nv-finger-depth{animation-name:nvFingerDepth}
+.nv-poster-finger.nv-finger-both{animation-name:nvFingerBoth}
+@keyframes nvFingerDepth{0%,100%{transform:scale(1)}50%{transform:scale(var(--nv-finger-depth,1.12))}}
+@keyframes nvFingerBoth{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(calc(-1 * var(--nv-fx-rise))) scale(var(--nv-finger-depth,1.12))}}
+.nv-finger-demo>.nv-poster-finger{width:38px;height:40px}
+.nv-fx-settings input[type=color]{height:36px;min-height:36px;width:100%;padding:3px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.nv-poster-finger.nv-finger-depth,.nv-poster-finger.nv-finger-both{animation:none!important}}
+
+/* Compact, non-obstructive image pointer on touch screens. */
+@media(max-width:600px),(pointer:coarse){.nv-poster-finger-marker .nv-poster-finger{width:58%;height:58%;margin-inline:auto}.nv-poster-finger-marker .nv-poster-finger svg{filter:drop-shadow(0 0 2px var(--nv-fx-color))}}
+
+.nv-direction-arrow,.nv-direction-orient,.nv-direction-drive{display:block;width:100%;height:100%;overflow:visible}
+.nv-direction-orient{transform:rotate(var(--nv-arrow-angle,0deg))}
+.nv-direction-drive>svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 3px #08121cbc)}
+.nv-direction-passive,.nv-direction-passive *{pointer-events:none!important;cursor:default!important}
+.nv-direction-demo>.nv-direction-arrow{width:var(--nv-arrow-demo-size,58px);height:var(--nv-arrow-demo-size,58px)}
+@media(prefers-reduced-motion:no-preference){
+ .nv-direction-drive.has-bounce{animation:nvArrowBounce var(--nv-arrow-duration,2.5s) ease-in-out infinite}
+}
+@keyframes nvArrowBounce{
+ 0%,32%,100%{transform:translateX(0)}
+ 52%{transform:translateX(var(--nv-arrow-travel,8px))}
+ 70%{transform:translateX(calc(var(--nv-arrow-travel,8px) * .28))}
+ 83%{transform:translateX(calc(var(--nv-arrow-travel,8px) * .44))}
+}

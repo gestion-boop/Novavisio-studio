@@ -74,7 +74,13 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
 }){
   const {src,failed}=useSource(sceneUrl);
   const canvas=useRef<HTMLCanvasElement>(null);
-  const corners=useMemo(()=>frameWorldCorners(hotspot),[hotspot]);
+  const savedCorners=useMemo(()=>frameWorldCorners(hotspot),[hotspot]);
+  const [draftCorners,setDraftCorners]=useState<FrameSphericalCorners|null>(null);
+  const [draftShape,setDraftShape]=useState<[number,number][]|null>(null);
+  const corners=draftCorners??savedCorners;
+  const gesture=useRef(false);
+  const dirtyCorners=useRef<FrameSphericalCorners|null>(null);
+  const dirtyShape=useRef<[number,number][]|null>(null);
   const [zoom,setZoom]=useState(1);
   const [active,setActive]=useState<FrameKey>('tl');
   const [guided,setGuided]=useState(false);
@@ -87,7 +93,7 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
   const [mode,setMode]=useState<'corners'|'shape'>('corners');
   const [sel,setSel]=useState(0);
   const [hoverEdge,setHoverEdge]=useState<number|null>(null);
-  const frozen=useRef<{yaw:number;pitch:number}|null>(null);
+  const frozen=useRef<{yaw:number;pitch:number;fov:number}|null>(null);
   const grad=useRef<{m:Float32Array;k:number}|null>(null);
   const rootRef=useRef<HTMLDivElement>(null);
   const [wide,setWide]=useState(false);
@@ -120,15 +126,16 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
     return zoom>1?{yaw:nearYaw(activePt.yaw,geo.cy),pitch:activePt.pitch}:{yaw:geo.cy,pitch:geo.cp};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[zoom,active,geo,dragging,activePt.yaw,activePt.pitch]);
-  const fov=clamp(geo.fit/(zoom>1?zoom*0.9:1),0.02,1.4);
-  const b=useMemo(()=>basis(view.yaw,view.pitch,fov),[view,fov]);
+  const fov=frozen.current?.fov??clamp(geo.fit/(zoom>1?zoom*0.9:1),0.02,1.4);
+  const b=useMemo(()=>basis(view.yaw,view.pitch,fov),[view.yaw,view.pitch,fov]);
   const viewRef=useRef(b);viewRef.current=b;
 
   // Rendu du fond : vrai panorama échantillonné (bilinéaire) à travers la même projection que la vue 3D.
   useEffect(()=>{
     const c=canvas.current;if(!c||!src)return;
-    // Pendant un glissement de coin : moitié de définition (4× moins de calcul) pour ne pas figer l'application.
-    const sc=dragging?(full?.9:.6):(full?3:1.6),cw=Math.round(W*sc),ch=Math.round(H*sc);
+    // The projected background stays frozen during a gesture; only SVG handles move.
+    if(gesture.current)return;
+    const sc=full?3:1.6,cw=Math.round(W*sc),ch=Math.round(H*sc);
     c.width=cw;c.height=ch;
     const ctx=c.getContext('2d')!;const out=ctx.createImageData(cw,ch);const o=out.data;
     const {w,h,data}=src;const g=new Float32Array(cw*ch);
@@ -146,7 +153,6 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
     }
     ctx.putImageData(out,0,0);
     // Gradient (Sobel simplifié) pour le magnétisme sur les bords : recalculé seulement au repos.
-    if(dragging)return;
     const mag=new Float32Array(cw*ch),kk=sc;
     for(let y=1;y<ch-1;y++)for(let x=1;x<cw-1;x++){
       const gx=g[y*cw+x+1]-g[y*cw+x-1]+0.5*(g[(y-1)*cw+x+1]-g[(y-1)*cw+x-1]+g[(y+1)*cw+x+1]-g[(y+1)*cw+x-1]);
@@ -154,7 +160,7 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
       mag[y*cw+x]=Math.hypot(gx,gy)*kk;
     }
     grad.current={m:mag,k:kk};
-  },[src,b,dragging,full]);
+  },[src,b,full,dragging]);
 
   const setCorner=useCallback((key:FrameKey,px:number,py:number,useSnap:boolean)=>{
     let x=clamp(px,0,W),y=clamp(py,0,H);
@@ -175,17 +181,18 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
     const p=unproject(viewRef.current,x,y);
     const next=cornersRef.current.map(c=>({...c})) as FrameSphericalCorners;
     next[FRAME_KEYS.indexOf(key)]={yaw:p.yaw,pitch:p.pitch};
-    onCorners(next);
+    cornersRef.current=next;
+    if(gesture.current){dirtyCorners.current=next;setDraftCorners(next);}else onCorners(next);
   },[onCorners]);
 
   const local=(e:{clientX:number;clientY:number;currentTarget:Element})=>{
     const r=(e.currentTarget as SVGSVGElement).getBoundingClientRect();
     return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height] as const;
   };
-  const shapeNow=useMemo<[number,number][]>(()=>hotspot.frameShape&&hotspot.frameShape.length>=3?hotspot.frameShape:corners.map(c=>[c.yaw,c.pitch] as [number,number]),[hotspot.frameShape,corners]);
+  const shapeNow=useMemo<[number,number][]>(()=>draftShape??(hotspot.frameShape&&hotspot.frameShape.length>=3?hotspot.frameShape:corners.map(c=>[c.yaw,c.pitch] as [number,number])),[draftShape,hotspot.frameShape,corners]);
   const shapeRef=useRef(shapeNow);shapeRef.current=shapeNow;
   const spts=useMemo(()=>shapeNow.map(([y,p])=>project(b,y,p)),[b,shapeNow]);
-  const emitShape=(next:[number,number][])=>onShape?.(next.length>=3?next:undefined);
+  const emitShape=(next:[number,number][])=>{shapeRef.current=next;if(gesture.current){dirtyShape.current=next;setDraftShape(next);}else onShape?.(next.length>=3?next:undefined);};
   const placeVertex=(i:number,px:number,py:number,useSnap:boolean)=>{
     let x=clamp(px,0,W),y=clamp(py,0,H);
     const gr=grad.current,m=gr?.m,k=gr?.k??1,gw=Math.round(W*k),gh=Math.round(H*k);
@@ -229,6 +236,7 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
 
   function down(e:RPointerEvent<SVGSVGElement>){
     const [x,y]=local(e);
+    if(e.button!==0||gesture.current)return;
     if(mode==='shape'){
       let near=-1,dist=12/Math.max(ratio,0.5);
       spts.forEach((p,i)=>{if(!p)return;const d=Math.hypot(p[0]-x,p[1]-y);if(d<dist){dist=d;near=i;}});
@@ -240,11 +248,11 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
         const next=shapeRef.current.map(q=>[q[0],q[1]] as [number,number]);
         next.splice(edge.i+1,0,[p.yaw,p.pitch]);
         if(next.length>40)return;
-        shapeRef.current=next;near=edge.i+1;emitShape(next);
+        gesture.current=true;shapeRef.current=next;near=edge.i+1;emitShape(next);
       }
       setSel(near);
       e.currentTarget.setPointerCapture(e.pointerId);
-      frozen.current={yaw:view.yaw,pitch:view.pitch};
+      gesture.current=true;frozen.current={yaw:view.yaw,pitch:view.pitch,fov};
       setDragging(true);onAdjusting?.(true);
       return;
     }
@@ -253,7 +261,7 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
     const key=near??active;
     if(near){setActive(near);if(guided)setGuided(false);}
     e.currentTarget.setPointerCapture(e.pointerId);
-    frozen.current={yaw:view.yaw,pitch:view.pitch};
+    gesture.current=true;frozen.current={yaw:view.yaw,pitch:view.pitch,fov};
     setDragging(true);onAdjusting?.(true);
     // Clic dans la zone : le coin actif vient se poser exactement là.
     if(!near)setCorner(key,x,y,snap);
@@ -275,7 +283,14 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
     }
     setCorner(active,x,y,snap);
   }
-  function up(){frozen.current=null;setDragging(false);setSnapped(false);onAdjusting?.(false);}
+  function up(){
+    if(!gesture.current)return;
+    gesture.current=false;
+    const c=dirtyCorners.current,shape=dirtyShape.current;
+    dirtyCorners.current=null;dirtyShape.current=null;
+    if(c)onCorners(c);if(shape)onShape?.(shape);
+    frozen.current=null;setDraftCorners(null);setDraftShape(null);setDragging(false);setSnapped(false);onAdjusting?.(false);
+  }
   // Micro-ajustements : 1 px de loupe (ou 0,1 px) dans la direction demandée.
   function nudge(dx:number,dy:number){
     if(mode==='shape'){

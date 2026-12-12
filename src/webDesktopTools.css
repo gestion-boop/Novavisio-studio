@@ -1,0 +1,263 @@
+/* Private desktop pilot only: the existing studio actions, laid out as compact cards. */
+dialog.nv-pilot-tools{
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;
+  padding:0;border:0;color:#eaf5fa;color-scheme:dark;overflow:auto;overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 86% 0%,#1b3141,#0a1420 65%);
+}
+dialog.nv-pilot-tools:not([open]){display:none}
+dialog.nv-pilot-tools::backdrop{background:#0a1420}
+.nv-pilot-tools .nv-tools-curtain-inner{max-width:1450px;padding:clamp(16px,3vw,44px);margin:auto}
+.nv-pilot-tools-header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 22px;flex-wrap:wrap;margin-bottom:19px}
+.nv-pilot-tools-header small{display:flex;align-items:center;gap:7px;letter-spacing:.13em;color:#93e5db;font-size:11px;font-weight:800;text-transform:uppercase}
+.nv-pilot-tools-header h2{margin:5px 0 2px;color:#f2fbff;font-size:clamp(24px,3vw,40px);line-height:1.13}
+.nv-pilot-tools-header p{margin:0;color:#aec4d0;font-size:14px}
+.nv-pilot-tools-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.nv-pilot-tools-actions>button,.view-area .nv-pilot-tools-shortcut{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:6px 12px;
+  color:#e7faff;background:#132a3a;border:1px solid #3c6171;border-radius:9px;font:700 13px system-ui;cursor:pointer
+}
+.nv-pilot-tools-actions>button:hover,.view-area .nv-pilot-tools-shortcut:hover{background:#1e4454}
+.nv-pilot-tools-actions>button.nv-pilot-see{background:#91e4d7;color:#09262c;border-color:#a6f1e4}
+.nv-pilot-tools-actions>button.nv-pilot-see:not(:disabled):hover{background:#b3f0e5}
+.nv-pilot-tools-actions>button:disabled,.nv-pilot-tools .nv-app-tile:disabled{opacity:.5;cursor:not-allowed}
+.nv-pilot-tools-actions>button:focus-visible,.nv-pilot-tools .nv-app-tile:focus-visible,.view-area .nv-pilot-tools-shortcut:focus-visible{outline:2px solid #9af4ed;outline-offset:2px}
+.nv-pilot-tools .nv-tools-families{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;align-items:start}
+.nv-pilot-tools .nv-tools-family{box-sizing:border-box;min-width:0;margin:0;padding:13px;border:1px solid #2a4354;border-radius:13px;background:#102131}
+.nv-pilot-tools .nv-tools-family h3{margin:0 0 9px;padding:0 0 7px;font:800 13px/1.22 system-ui;color:#d4edf7;letter-spacing:.03em;text-transform:none;border-bottom:1px solid #2a4354}
+.nv-pilot-tools .nv-tiles,.nv-pilot-tools .nv-tools-family .nv-tiles{display:grid;grid-template-columns:1fr;gap:4px;padding:0;margin:0}
+.nv-pilot-tools .nv-tools-order>.nv-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.nv-pilot-tools .nv-tile-wrap{min-width:0;height:auto}
+.nv-pilot-tools .nv-app-tile{width:100%;height:34px;min-height:34px;max-height:none;aspect-ratio:auto;justify-content:flex-start;align-items:center;flex-direction:row;gap:9px;padding:3px 8px;box-shadow:none;border:1px solid #253d4d;background:#142b3a;border-radius:7px;transform:none}
+.nv-pilot-tools .nv-app-tile:not(:disabled):hover{background:#1d3d4d;border-color:#558798;transform:none}
+.nv-pilot-tools .nv-app-tile-icon{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;min-width:24px;background:color-mix(in srgb,var(--tile-tone,#8ddccc) 20%,#11232c);color:color-mix(in srgb,var(--tile-tone,#8ddccc) 62%,white);border-radius:5px;box-shadow:none}
+.nv-pilot-tools .nv-app-tile-icon svg{width:16px;height:16px}
+.nv-pilot-tools .nv-app-tile-label{display:block;color:#e7f6fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 12.5px/1.22 system-ui;text-align:left}
+.nv-pilot-tools .nv-app-tile-badge{position:static;margin-left:auto}
+.nv-pilot-tools .nv-tile-hand{background:transparent}
+.nv-pilot-tools-footer{display:flex;justify-content:space-between;gap:8px;margin-top:12px;color:#acc3d1;font:600 12px system-ui}
+.nv-pilot-tools-footer>span{display:flex;align-items:center;gap:6px}
+.nv-studio-pro .view-area.nv-pilot-focus-view{position:fixed!important;inset:0!important;z-index:10100!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;border:none!important;border-radius:0!important;background:#0a1420}
+.view-area .nv-pilot-preview-head{position:absolute;inset:0 0 auto;z-index:18;pointer-events:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:linear-gradient(#0a1725e8,transparent);color:#eaf8fd}
+.nv-pilot-preview-head>span{display:inline-flex;align-items:center;gap:7px;min-width:0;font:700 13px system-ui;text-shadow:0 1px 5px #000}
+.nv-pilot-preview-head .nv-pilot-tools-shortcut{pointer-events:auto}
+@media(min-width:751px) and (max-height:680px){
+  .nv-pilot-tools .nv-tools-curtain-inner{padding:14px 22px}
+  .nv-pilot-tools-header{margin-bottom:10px}
+  .nv-pilot-tools .nv-tools-family{padding:8px}
+  .nv-pilot-tools .nv-app-tile{height:30px;min-height:30px}
+}
+@media(max-width:750px){
+  .nv-pilot-tools .nv-tools-families,.nv-pilot-tools .nv-tools-order>.nv-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.nv-pilot-focus-view .nv-fs-topbar[hidden]{display:none!important}
+.nv-pilot-preview-actions{display:flex;gap:7px;flex-shrink:0}
+.nv-pilot-tools-brand{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.nv-pilot-tools-brand>img{width:48px;height:48px;display:block;flex:none;border-radius:50%;object-fit:contain;filter:drop-shadow(0 2px 6px #0005)}
+
+/* Use the full desktop viewport while keeping short windows scrollable. */
+@media(min-width:751px){
+  dialog.nv-pilot-tools .nv-tools-curtain-inner{display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-width:none;min-height:100%;padding:clamp(12px,1.55vw,32px);margin:0;gap:0}
+  dialog.nv-pilot-tools .nv-tools-families{flex:1;align-items:stretch}
+  dialog.nv-pilot-tools .nv-tools-family{display:flex;flex-direction:column}
+  dialog.nv-pilot-tools .nv-tools-family .nv-tiles{align-content:stretch;grid-auto-rows:minmax(min-content,1fr);flex:1}
+  dialog.nv-pilot-tools .nv-tools-family .nv-app-tile{min-height:34px;height:100%}
+}
+@media(min-width:1100px) and (min-height:760px){
+  dialog.nv-pilot-tools .nv-tools-families{gap:16px}
+  dialog.nv-pilot-tools .nv-tools-family{padding:16px}
+  dialog.nv-pilot-tools .nv-tools-family h3{font-size:clamp(14px,1vw,18px)}
+  dialog.nv-pilot-tools .nv-tools-family .nv-app-tile{padding:6px 12px;min-height:43px}
+  dialog.nv-pilot-tools .nv-app-tile-label{font-size:clamp(13px,1vw,17px)}
+  dialog.nv-pilot-tools .nv-app-tile-icon{width:30px;height:30px;min-width:30px}
+  dialog.nv-pilot-tools .nv-app-tile-icon svg{width:19px;height:19px}
+}
+
+.nv-studio-pro .right.panel.nv-pilot-point .nv-right-tabs[aria-label="Outils de création"]{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:4px}
+.nv-studio-pro .right.panel.nv-pilot-point .nv-right-tabs .nv-tool-tab{min-width:0;width:100%;margin:0;min-height:44px;padding:4px 1px;display:flex;flex-direction:column;justify-content:center;gap:3px;white-space:nowrap;font-size:10px}
+.nv-studio-pro .right.panel.nv-pilot-point .nv-tool-tab .nv-tool-tab-icon{width:23px;height:23px;min-width:0}
+.nv-studio-pro .right.panel.nv-pilot-point .nv-tool-tab-icon svg{width:15px;height:15px}
+.nv-point-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:4px;border-bottom:1px solid #2a4354;margin:8px 0 12px}
+.nv-point-tabs button{min-width:0;min-height:36px;border:0;border-bottom:2px solid transparent;background:transparent;color:#b9d1da;font:700 12px system-ui;cursor:pointer}
+.nv-point-tabs button:hover{color:#f3fbff;background:#183743}
+.nv-point-tabs button[aria-pressed="true"]{color:#ffd166;border-bottom-color:#ffd166}
+.nv-point-tabs button:focus-visible{outline:2px solid #91e4d7;outline-offset:-2px}
+.nv-point-pane:not([hidden]){display:contents}
+.nv-point-pane[hidden]{display:none!important}
+.nv-point-kicker{display:block;color:#93e5db;letter-spacing:.11em;text-transform:uppercase;font:800 10px system-ui}
+.nv-pilot-point .nv-qe-head{min-width:0}
+.nv-pilot-point .nv-qe-head .nv-qe-switch{min-width:0;text-overflow:ellipsis;line-height:normal;padding-block:4px}
+.nv-pilot-point .nv-point-footer{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
+/* The pilot drawer overlays the editor's right edge without resizing the panorama. */
+.nv-bell-menu.nv-pilot-bell{
+  position:fixed;inset:var(--nv-bell-top,64px) 0 0 auto;z-index:100005;
+  box-sizing:border-box;width:min(410px,calc(100vw - 28px));height:auto;max-height:none;min-height:0;
+  padding:0;gap:0;overflow:hidden;border-radius:16px 0 0 0;border-right:none;border-bottom:none;
+  background:linear-gradient(155deg,#173344,#0c1c2a 52%);box-shadow:-14px 0 42px #050f1b70;
+  visibility:hidden;pointer-events:none;transform:translateX(calc(100% + 44px));
+  transition:transform .28s cubic-bezier(.25,.72,.28,1),visibility 0s linear .28s;
+}
+.nv-bell-menu.nv-pilot-bell.is-open{visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}
+.nv-pilot-bell-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px 17px 12px}
+.nv-pilot-bell-head h2{margin:0;color:#e9f8ff;font:750 19px/1.2 system-ui}
+.nv-pilot-bell-head small{display:block;color:#a8c8d8;margin-top:3px;opacity:1}
+.nv-pilot-bell .nv-pilot-bell-head>.nv-pilot-bell-x{width:37px;min-width:37px;height:37px;min-height:37px;display:grid;place-items:center;padding:0;border:1px solid #426576;background:#1a3b4e;border-radius:9px;color:#eaf8ff;cursor:pointer}
+.nv-pilot-bell .nv-pilot-bell-x:hover{background:#28546a}
+.nv-pilot-bell .nv-bell-tabs{flex:none;padding:0 12px 10px;margin:0;border-bottom:1px solid #32515e}
+.nv-pilot-bell .nv-pilot-bell-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 12px 16px}
+.nv-pilot-bell .nv-pilot-bell-content>button{width:100%;margin-bottom:5px;height:auto;min-height:43px;align-items:flex-start;padding:10px 12px;text-align:left}
+.nv-pilot-bell .nv-pilot-bell-content>button>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nv-pilot-bell button:focus-visible{outline:2px solid #9af4ed;outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.nv-bell-menu.nv-pilot-bell{transition:none}}
+.nv-legacy-bell-content{display:contents}
+.nv-bell-menu .nv-legacy-bell-content>button{align-items:flex-start!important;padding:10px 12px!important;height:auto}
+.nv-bell-menu .nv-legacy-bell-content>button>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nv-pilot-update{position:fixed;z-index:100050;top:76px;right:16px;width:min(385px,calc(100vw - 32px));box-sizing:border-box;padding:16px;border:1px solid #42697a;border-radius:15px;background:linear-gradient(145deg,#193747,#102631);color:#eafafd;box-shadow:0 12px 38px #03131b8a;font:13px/1.45 system-ui;animation:nv-pilot-release-in .24s ease-out}
+.nv-pilot-update header{display:flex;align-items:flex-start;gap:10px}
+.nv-pilot-update header>span{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;color:#a6f6e8;background:#235450}
+.nv-pilot-update h2{margin:0;color:#f1fffd;font:750 17px/1.2 system-ui}
+.nv-pilot-update p{margin:5px 0 0;color:#b9d4df}
+.nv-pilot-update .nv-pilot-release-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:13px}
+.nv-pilot-update button{padding:7px 11px;min-height:36px;font:700 13px system-ui;border-radius:8px;border:1px solid #468192;background:#1a3b4a;color:#ecfeff;cursor:pointer}
+.nv-pilot-update button:hover{filter:brightness(1.15)}
+.nv-pilot-update button:focus-visible{outline:2px solid #a6f6e8;outline-offset:2px}
+.nv-pilot-update button.is-primary{background:#9beadd;border-color:#9beadd;color:#0b2830}
+.nv-pilot-update button:disabled{opacity:.55;cursor:wait}
+@keyframes nv-pilot-release-in{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.nv-pilot-update{animation:none}}
+/* Private desktop editor dock: keep the original layout, enlarge the action glyphs. */
+@media(min-width:821px){
+  .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only{
+    position:relative;
+  }
+  .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only::after{
+    content:"";position:absolute;inset:5px 12px;
+    box-shadow:inset 0 0 0 1px #416e88;border-radius:12px;
+    pointer-events:none;
+  }
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon{
+    width:34px!important;height:34px!important;flex:0 0 auto;border-radius:9px
+  }
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon>svg{
+    width:27px!important;height:27px!important
+  }
+}
+@container studio-dock (max-width:680px){
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-label{
+    min-width:0;overflow:hidden;text-overflow:ellipsis
+  }
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon{
+    width:31px!important;height:31px!important
+  }
+  .nv-studio-pro .nv-dock.nv-dock-creation-only .nv-dock-row .nv-dock-icon>svg{
+    width:19px!important;height:19px!important
+  }
+}
+
+/* The full-width test button must not compress the animation selector. */
+.nv-pilot-point .nv-point-window-animation{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;
+  min-width:0;margin:0 0 12px;
+}
+.nv-pilot-point .nv-point-window-animation>label{display:grid;min-width:0;gap:5px}
+.nv-pilot-point .nv-point-window-animation select{
+  width:100%;min-width:0;min-height:36px;margin:0;box-sizing:border-box;text-overflow:ellipsis;
+}
+.nv-pilot-point .nv-point-window-animation>.nv-test-anim{
+  display:inline-flex;align-items:center;gap:6px;
+  width:auto;min-width:0;min-height:36px;margin:0;box-sizing:border-box;white-space:nowrap;
+}
+
+/* Fixed editor chrome, independent of the current visitor skin. */
+.nv-studio-pro{
+  --nv-studio-close-bg:#315a97;
+  --nv-studio-close-hover:#3869ad;
+  --nv-studio-close-active:#234676;
+  --nv-studio-close-border:#679bdb;
+  --nv-studio-close-ink:#fff;
+  --nv-studio-close-focus:#c5e1ff;
+}
+.nv-web-tools .nv-pilot-tools-header{position:relative}
+.nv-web-tools .nv-pilot-tools-brand>div{min-width:0;overflow-wrap:anywhere}
+@media(min-width:751px){
+  .nv-web-tools .nv-pilot-tools-brand,.nv-web-tools .nv-pilot-tools-actions{max-width:calc(50% - 30px)}
+  .nv-web-tools .nv-pilot-tools-actions{justify-content:flex-end}
+}
+@media(max-width:750px){
+  .nv-web-tools .nv-pilot-tools-header{padding-block-start:52px}
+}
+.nv-web-tools .nv-pilot-tools-close{
+  position:absolute;top:0;left:50%;translate:-50% 0;display:grid;place-items:center;
+  width:42px;height:42px;padding:0;
+}
+.nv-studio-pro :is(.nv-web-tools .nv-pilot-tools-close,
+                  #nv-panorama-inspector .nv-inspector-top>button[aria-label="Fermer les réglages"],
+                  #nv-fullscreen-tools .nv-fullscreen-tools-head>button[aria-label="Fermer les réglages"]){
+  background:var(--nv-studio-close-bg);border:1px solid var(--nv-studio-close-border);
+  color:var(--nv-studio-close-ink);border-radius:50%;cursor:pointer;transition:background-color .16s ease;
+}
+.nv-studio-pro :is(.nv-web-tools .nv-pilot-tools-close,
+                  #nv-panorama-inspector .nv-inspector-top>button[aria-label="Fermer les réglages"],
+                  #nv-fullscreen-tools .nv-fullscreen-tools-head>button[aria-label="Fermer les réglages"]):hover{
+  background:var(--nv-studio-close-hover)!important;
+  border-color:var(--nv-studio-close-border)!important;
+}
+.nv-studio-pro :is(.nv-web-tools .nv-pilot-tools-close,
+                  #nv-panorama-inspector .nv-inspector-top>button[aria-label="Fermer les réglages"],
+                  #nv-fullscreen-tools .nv-fullscreen-tools-head>button[aria-label="Fermer les réglages"]):active{
+  background:var(--nv-studio-close-active)!important;
+}
+.nv-studio-pro :is(.nv-web-tools .nv-pilot-tools-close,
+                  #nv-panorama-inspector .nv-inspector-top>button[aria-label="Fermer les réglages"],
+                  #nv-fullscreen-tools .nv-fullscreen-tools-head>button[aria-label="Fermer les réglages"]):focus-visible{
+  outline:2px solid var(--nv-studio-close-focus);outline-offset:3px;
+}
+
+/* Root-level editor dialogs (Cloud, share, help, export), not the live-tour
+   dialogs inside the workspace. Do not recolor the visitor preview. */
+:root:not(#nv-x) .nv-studio-pro>.overlay:not(.info-in-view)>.modal>.close{
+  background:var(--nv-studio-close-bg)!important;
+  border:1px solid var(--nv-studio-close-border)!important;
+  color:var(--nv-studio-close-ink)!important;
+  border-radius:50%!important;
+}
+:root:not(#nv-x) .nv-studio-pro>.overlay:not(.info-in-view)>.modal>.close:hover{
+  background:var(--nv-studio-close-hover)!important;
+  border-color:var(--nv-studio-close-border)!important;
+}
+:root:not(#nv-x) .nv-studio-pro>.overlay:not(.info-in-view)>.modal>.close:active{
+  background:var(--nv-studio-close-active)!important;
+}
+.nv-studio-pro>.overlay:not(.info-in-view)>.modal>.close:focus-visible{
+  outline:2px solid var(--nv-studio-close-focus);outline-offset:3px;
+}
+@media(prefers-reduced-motion:reduce){
+  .nv-studio-pro :is(.nv-web-tools .nv-pilot-tools-close,
+                    #nv-panorama-inspector .nv-inspector-top>button[aria-label="Fermer les réglages"],
+                    #nv-fullscreen-tools .nv-fullscreen-tools-head>button[aria-label="Fermer les réglages"]){transition:none}
+}
+/* Only the editor's desktop preview: keep the visitor viewport and commands
+   at full size without changing public visits or phone/tablet simulators. */
+.nv-studio-pro.nv-desktop-preview{
+  height:100dvh;min-height:0;overflow:hidden;
+}
+.nv-studio-pro.nv-desktop-preview > :is(.topbar,.nv-app-footer,.nv-space-drawer,.nv-space-selbar,
+                                     .nv-banner,.nv-pilot-update,.nv-workflow-status,.nv-welcome,.nv-live-invite){
+  display:none!important;
+}
+.nv-studio-pro.nv-desktop-preview>.workspace{
+  display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);
+  padding:0;transition:none;min-height:0;
+}
+.nv-studio-pro.nv-desktop-preview>.workspace>:is(.left.panel,#nv-panorama-inspector){
+  display:none!important;
+}
+.nv-studio-pro.nv-desktop-preview>.workspace>.editor{grid-column:1;grid-row:1;min-width:0}
+.nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools{
+  position:absolute;z-index:28;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 10px;
+  border:1px solid #638898;border-radius:9px;background:#102633ef;color:#ecf9fc;
+  box-shadow:0 3px 12px #0005;font:700 12px system-ui;cursor:pointer;
+}
+.nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:hover{background:#235465;border-color:#94d0dc}
+.nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:active{background:#163946}
+.nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:focus-visible{outline:2px solid #a8e8fd;outline-offset:3px}

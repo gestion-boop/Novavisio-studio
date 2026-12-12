@@ -8,7 +8,7 @@ Ces règles s'appliquent à toutes les sessions et à toutes les visites virtuel
 - Mini-plan fixe : pendant la navigation (PC, tablette, téléphone), en haut à droite (sous le bouton plein écran), fond gris anthracite transparent à 30 %. Le logo carte à droite masque ou affiche le plan. Au survol (souris), le plan grandit depuis le coin haut droit ; le coin bas droit du carré l'ouvre en plein écran ; le choix d'un numéro change de panorama et le plan revient à sa taille normale. La pièce courante a son halo qui scintille. Composant `PlanMiniMap` (`src/FloorPlan.tsx`), styles dans `src/floorPlan.css`.
 
 ## Fenêtres et panneaux (toutes les visites, éditeur compris)
-- La croix de fermeture est TOUJOURS en haut, au milieu de la fenêtre, jamais en haut à droite. Elle vaut pour chaque fenêtre ou panneau qui s'ouvre (visiteur, éditeur, casque VR).
+- La croix de fermeture est TOUJOURS en haut, au milieu de la fenêtre, jamais en haut à droite. Elle vaut pour chaque fenêtre ou panneau qui s'ouvre (visiteur, éditeur, casque VR). Exception validée par Syl le 2026-12-12 : le panneau « Mes projets Cloud » de l'éditeur a sa croix en haut à droite.
 - La croix et le bouton Paramètres prennent automatiquement les couleurs des boutons de la barre du bas (fond, contour, pictogramme). Règles centralisées dans `src/windowAnim.css` (visiteur et éditeur) et `closeIconTexture` dans `src/vr.ts` (casque).
 - Panneau « Réglages » : le bouton « Réglages » de la barre du bas de l'éditeur ouvre le panneau du panorama à droite ; pas de bouton Réglages en haut à droite hors plein écran.
 
@@ -21,7 +21,11 @@ Ces règles s'appliquent à toutes les sessions et à toutes les visites virtuel
 - Une arrivée sur un panorama ferme l'interface jaune.
 - Sélection à la télécommande : cadre VERT (couleur par défaut) autour de ce que vise le rayon ou le joystick, avant d'appuyer sur la gâchette (panoramas, galeries photo, icônes, plans). Les numéros du plan visés s'avancent en relief. Constante `SELECT_COLOR` dans `src/vr.ts`.
 
+## Journal des changements (« Nouveautés »)
+- Fichier `src/changelog.ts` (liste, plus récent en premier, une entrée par jour). À CHAQUE changement visible par l'utilisateur (nouveauté, correction, réglage), ajouter une ligne en français simple dans l'entrée du jour (la créer si absente), dans le même commit que le changement. Pas de jargon technique.
+- Affiché par `ChangelogDialog` (`src/ChangelogDialog.tsx`, styles `src/changelog.css`) : au clic sur le bouton « Nouvelle version » (barre du haut, menu cloche, bandeau « Nouvelle version disponible »), avec le bouton « Actualiser maintenant » ; consultable à tout moment en cliquant sur « Build … » dans le pied de page de l'éditeur.
+
 ## Git et déploiement
-- Pousser chaque changement sur `main` et sur la branche de travail `claude/gallant-davinci-3j0crn`.
+- Pousser chaque changement UNIQUEMENT sur `main` (décision du 29/11 : plus de branche de travail `claude/...`, jusqu'à nouvel ordre de l'utilisateur).
 - Après chaque push sur `main`, l'action GitHub `.github/workflows/build.yml` lance les tests, le build puis déploie la production sur Vercel (`scripts/deploy-vercel.mjs`, projet `prj_DoDglHb9ubtymhaxvSMNr8pHOTSa`), en 2 à 4 minutes. NE PAS lancer de déploiement manuel en plus : il double le déploiement et consomme le quota de 100 par jour. Vérifier avec `list_deployments` que le déploiement du commit apparaît puis passe à READY ; ne déployer à la main que si l'action a échoué ou n'apparaît pas.
 - Avant de pousser : `npx tsc --noEmit -p .` et `npx vitest run` (tous les tests doivent passer).

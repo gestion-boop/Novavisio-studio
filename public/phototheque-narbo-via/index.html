@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Narbo Via · Photothèque</title>
+<style>
+:root{--terra:#c98b78;--terra-d:#8f5646;--ink:#fbf3ee;--bg1:#4a2a22;--bg2:#1c100c}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;color:var(--ink);overflow:hidden;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent;
+ background:radial-gradient(1200px 700px at 50% 40%,var(--bg1) 0%,#2b1812 45%,var(--bg2) 100%)}
+header{display:flex;align-items:center;gap:14px;padding:max(12px,env(safe-area-inset-top)) clamp(14px,3vw,34px) 6px;z-index:5}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+.brand b{font-weight:300;font-size:clamp(18px,2.4vw,26px);letter-spacing:.16em}
+.brand span{font-size:clamp(11px,1.3vw,13px);color:#e7c9bd;letter-spacing:.1em;text-transform:uppercase}
+.tools{margin-left:auto;display:flex;gap:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+.ib{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:18px;transition:.2s}
+.ib:hover{background:var(--terra);border-color:var(--terra)}
+.ib:disabled{opacity:.3;cursor:default;background:rgba(255,255,255,.08)}
+main{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:0 clamp(8px,2vw,24px)}
+#stage{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+#book{position:relative;opacity:0;transition:opacity .8s,transform .7s cubic-bezier(.2,.7,.2,1);filter:drop-shadow(0 24px 40px rgba(0,0,0,.55))}
+#book.ready{opacity:1}
+.page{background:#fff;overflow:hidden}
+.page img{width:100%;height:100%;display:block;object-fit:cover;-webkit-user-drag:none;user-select:none}
+.nav{position:absolute;top:50%;transform:translateY(-50%);z-index:6}
+.nav.l{left:clamp(4px,1.5vw,18px)}.nav.r{right:clamp(4px,1.5vw,18px)}
+footer{display:flex;align-items:center;justify-content:center;gap:16px;padding:8px 14px max(14px,env(safe-area-inset-bottom));font-size:.85rem;letter-spacing:.14em;text-transform:uppercase;color:#e7c9bd}
+#bar{width:min(260px,40vw);height:3px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--terra);transition:width .4s}
+#hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:9px 18px;border-radius:99px;background:rgba(0,0,0,.55);font-size:.85rem;opacity:0;transition:opacity .6s;pointer-events:none;z-index:7;white-space:nowrap}
+#hint.show{opacity:1}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:.8rem;letter-spacing:.3em;text-transform:uppercase;color:#e7c9bd;transition:opacity .6s;pointer-events:none}
+#load.done{opacity:0}
+</style>
+</head>
+<body>
+<header><div class="brand"><b>NARBO — VIA</b><span>Photothèque</span></div>
+<div class="tools"><button class="ib" id="fs" type="button" title="Plein écran" aria-label="Plein écran">⛶</button></div></header>
+<main><div id="stage"><div id="book"></div></div>
+<button class="ib nav l" id="prev" type="button" aria-label="Page précédente">‹</button>
+<button class="ib nav r" id="next" type="button" aria-label="Page suivante">›</button>
+<div id="load">Chargement…</div><div id="hint">Glissez ou cliquez les coins pour tourner les pages</div></main>
+<footer><span id="lab">Couverture</span><div id="bar"><i id="fill"></i></div></footer>
+<script src="page-flip.browser.js"></script>
+<script>
+(function(){
+var TOTAL=6,pages=[];for(var i=1;i<=TOTAL;i++)pages.push('pages/p0'+i+'.webp');
+var $=function(i){return document.getElementById(i)},main=document.querySelector('main'),book=$('book'),flip=null,s=null,shown=false;
+var RATIO=595.276/841.89;
+function size(){var cs=getComputedStyle(main),w=main.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-4,h=main.clientHeight;
+ var portrait=(w<720&&h>w*.8)||(h>w*1.05&&w<900);
+ var pageH=Math.max(40,Math.min(h-12,(portrait?w-8:w/2)/RATIO));pageH=Math.floor(pageH);return{w:Math.floor(pageH*RATIO),h:pageH,portrait:portrait}}
+function build(start){
+ var fresh=document.createElement('div');fresh.id='book';if(shown)fresh.classList.add('ready');
+ book.parentNode.replaceChild(fresh,book);book=fresh;
+ if(flip){try{flip.destroy()}catch(e){}}
+ s=size();book.style.width=Math.round(s.portrait?s.w:s.w*2)+'px';book.style.height=Math.round(s.h)+'px';
+ pages.forEach(function(src,i){var d=document.createElement('div');d.className='page';d.dataset.density=(i===0||i===TOTAL-1)?'hard':'soft';
+  var im=new Image();im.alt='Page '+(i+1);im.draggable=false;im.src=src;d.appendChild(im);book.appendChild(d)});
+ flip=new St.PageFlip(book,{width:Math.round(s.w),height:Math.round(s.h),size:'fixed',showCover:true,flippingTime:850,usePortrait:true,startPage:0,maxShadowOpacity:.7,drawShadow:true,mobileScrollSupport:false,useMouseEvents:true,swipeDistance:18,clickEventForward:true,showPageCorners:true,autoSize:false});
+ flip.loadFromHTML(book.querySelectorAll('.page'));
+ flip.on('flip',ui);flip.on('changeOrientation',ui);flip.on('init',ui);
+ if(!shown){var n=0;[].forEach.call(book.querySelectorAll('img'),function(im){function d(){if(++n>=TOTAL)reveal()}if(im.complete)d();else{im.addEventListener('load',d);im.addEventListener('error',d)}})}
+ if(start>0)flip.turnToPage(start);
+ center(start||0,true);ui();
+}
+function reveal(){if(shown)return;shown=true;book.classList.add('ready');$('load').classList.add('done');
+ setTimeout(function(){$('hint').classList.add('show');setTimeout(function(){$('hint').classList.remove('show')},4800)},700)}
+setTimeout(reveal,6000);
+function center(i,instant){var dx=0;if(s&&!s.portrait){if(i===0)dx=-s.w/2;else if(i>=TOTAL-1)dx=s.w/2}
+ book.style.transition=instant?'none':'transform .7s cubic-bezier(.2,.7,.2,1)';book.style.transform=dx?'translateX('+dx+'px)':''}
+function ui(){var i=flip.getCurrentPageIndex(),por=flip.getOrientation&&flip.getOrientation()==='portrait',lab;
+ if(i===0)lab='Couverture';else if(i>=TOTAL-1)lab='Dernière page';
+ else if(por)lab='Page '+(i+1)+' / '+TOTAL;
+ else{var l=i%2===1?i:i-1;lab='Pages '+(l+1)+'–'+(l+2)+' / '+TOTAL}
+ $('lab').textContent=lab;$('fill').style.width=Math.round((i+1)/TOTAL*100)+'%';
+ $('prev').disabled=i===0;$('next').disabled=i>=TOTAL-1;center(i)}
+$('prev').onclick=function(){flip.flipPrev()};$('next').onclick=function(){flip.flipNext()};
+document.addEventListener('keydown',function(e){if(!flip)return;if(e.key==='ArrowRight')flip.flipNext();else if(e.key==='ArrowLeft')flip.flipPrev()});
+$('fs').onclick=function(){var d=document,el=d.documentElement;try{d.fullscreenElement?d.exitFullscreen():el.requestFullscreen()}catch(e){}};
+var rt;addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){if(!flip)return;var n=size();
+ if(n.portrait!==s.portrait||Math.abs(n.h-s.h)>8)build(flip.getCurrentPageIndex())},250)});
+build(0);
+})();
+</script>
+</body>
+</html>

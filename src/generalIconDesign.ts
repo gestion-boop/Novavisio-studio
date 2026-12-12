@@ -5,7 +5,7 @@ import {GENERAL_ICONS} from './generalIconCatalog';
 
 export type GeneralIconDesign={
   motif:string;shape:'round'|'rounded'|'square';finish:'matte'|'glossy'|'clear';
-  background:string;outline:string;foreground:string;
+  background:string;outline:string;foreground:string;outlineWidth?:number;
 };
 export const DEFAULT_GENERAL_ICON:GeneralIconDesign={
   motif:'Accueil',shape:'round',finish:'glossy',background:'#224a95',outline:'#accedc',foreground:'#ffffff',
@@ -24,7 +24,11 @@ export function readGeneralIconDesign(raw:unknown):GeneralIconDesign|null{
 export async function renderGeneralIcon(design:GeneralIconDesign):Promise<IconSetImages>{
   const Glyph=GENERAL_ICONS.find(icon=>icon.label===design.motif)?.Glyph;
   if(!Glyph)throw Error('Pictogramme introuvable.');
-  const png=await glyphPng(Glyph as unknown as ComponentType<Record<string,unknown>>,design.foreground);
+  return renderIconGlyph(Glyph as unknown as ComponentType<Record<string,unknown>>,design);
+}
+
+export async function renderIconGlyph(Glyph:ComponentType<Record<string,unknown>>,design:GeneralIconDesign):Promise<IconSetImages>{
+  const png=await glyphPng(Glyph,design.foreground);
   const image=new Image();
   image.src=png;
   await image.decode();
@@ -61,7 +65,7 @@ export async function renderGeneralIcon(design:GeneralIconDesign):Promise<IconSe
         ctx.fillRect(25,25+offset,462,462);
       }
       ctx.restore();
-      ctx.lineWidth=12;ctx.strokeStyle=design.outline;ctx.stroke();
+      const width=Math.max(0,Math.min(4,design.outlineWidth??1.125));if(width>0){ctx.lineWidth=width*512/48;ctx.strokeStyle=design.outline;ctx.stroke();}
     }
     const size=hovered?480:pressed?426:454;
     const center=(512-size)/2;

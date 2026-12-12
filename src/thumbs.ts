@@ -24,11 +24,21 @@ async function makeThumb(dataUrl:string):Promise<string>{
 }
 const signature=(s:Scene)=>s.id+':'+s.dataUrl.length;
 
-export function useSceneThumbs(scenes:Scene[]):Record<string,string>{
+/** `paused` : on ne calcule rien pendant l'aperçu/la visite (la liste n'est pas visible et le fil principal doit rester libre). */
+export function useSceneThumbs(scenes:Scene[],paused=false):Record<string,string>{
   const [thumbs,setThumbs]=useState<Record<string,string>>({});
   const done=useRef(new Map<string,string>()); // id -> signature déjà calculée
   useEffect(()=>{
     let cancelled=false;
+    let pending:Record<string,string>={};
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const flush=()=>{
+      timer=undefined;
+      if(cancelled||!Object.keys(pending).length)return;
+      const batch=pending;pending={};
+      setThumbs(t=>({...t,...batch}));
+    };
+    if(paused)return;
     const todo=scenes.filter(s=>done.current.get(s.id)!==signature(s));
     if(!todo.length)return;
     void (async()=>{
@@ -38,14 +48,16 @@ export function useSceneThumbs(scenes:Scene[]):Record<string,string>{
           const url=await makeThumb(scene.dataUrl);
           if(cancelled)return;
           done.current.set(scene.id,signature(scene));
-          setThumbs(t=>({...t,[scene.id]:url}));
+          pending[scene.id]=url;
+          if(!timer)timer=setTimeout(flush,400); // un seul rendu pour plusieurs miniatures
         }catch{
           done.current.set(scene.id,signature(scene)); // image illisible : on n'insiste pas
         }
         await new Promise(r=>setTimeout(r,25)); // laisse respirer l'interface entre deux miniatures
       }
+      flush();
     })();
-    return ()=>{cancelled=true;};
-  },[scenes]);
+    return ()=>{if(timer)clearTimeout(timer);flush();cancelled=true;};
+  },[scenes,paused]);
   return thumbs;
 }

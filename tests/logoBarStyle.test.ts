@@ -1,3 +1,4 @@
+import {contrastRatio} from '../src/brandKit';
 import {describe,expect,it} from 'vitest';
 import {proposalsFrom} from '../src/skinPalette';
 
@@ -10,6 +11,6 @@ describe('couleurs de la barre d’après le logo',()=>{
   });
   it('un logo clair donne un pictogramme foncé',()=>{
     const [first]=proposalsFrom('#f2d16b','#345c95');
-    expect(first.style.icon).toBe('#1b1b1f');
+    expect(contrastRatio(first.style.icon,first.style.button)).toBeGreaterThanOrEqual(4.5);
   });
 });

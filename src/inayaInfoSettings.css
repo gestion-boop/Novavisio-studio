@@ -1,0 +1,79 @@
+:is(.tour-dialog,.embed-shell):has(>.nv-inaya-info-controls){position:relative}
+.nv-inaya-info-controls{position:absolute;z-index:25;inset-block-start:5px;inset-inline-end:4px;display:flex;align-items:center;justify-content:flex-end;max-inline-size:calc(50% - 28px);color:#f7ecd9}
+.nv-inaya-info-flags{display:flex;align-items:center;min-inline-size:0;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.nv-inaya-info-flags::-webkit-scrollbar{display:none}
+.nv-inaya-info-controls :is(.nv-inaya-info-sound,.nv-inaya-info-flag-button){display:grid;place-items:center;flex:0 0 44px;min-inline-size:44px;min-block-size:44px;padding:0;border:0;border-radius:10px;background:transparent;color:inherit;box-shadow:none;cursor:pointer;scroll-snap-align:start}
+.nv-inaya-control-glyph{display:grid;place-items:center;inline-size:26px;block-size:24px;border:1px solid transparent;border-radius:6px;transition:background .16s,border-color .16s;background:#44271f}
+.nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#e7cf9f;background:#6c3e2f}
+.nv-inaya-info-controls button:hover .nv-inaya-control-glyph{background:#734b3b}
+.nv-inaya-info-sound[aria-pressed=false] svg{color:#e9bcac}
+.nv-inaya-info-controls button:focus-visible{outline:2px solid #fff3da;outline-offset:-3px}
+.nv-inaya-flag{inline-size:20px;block-size:13px;border-radius:2px}
+.nv-inaya-flag-emoji{font-size:15px;line-height:1}
+@media(prefers-reduced-motion:reduce){.nv-inaya-control-glyph{transition:none}}
+
+/* Six languages remain visible without covering the centred close button. */
+.nv-bureau-info-controls{gap:0;max-inline-size:none;color:#f8f1e9}
+.nv-bureau-info-controls .nv-inaya-control-glyph{background:#270001}
+.nv-bureau-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#f0e3b0;background:#602519}
+.nv-bureau-info-controls button:hover .nv-inaya-control-glyph{background:#602519}
+@media(max-width:730px){
+  :root:not(#nv-x) :is(.tour-dialog:has(>.nv-bureau-info-controls)>header,.embed-shell:has(>.nv-bureau-info-controls)>.embed-header){min-height:96px;align-items:flex-start;padding-top:5px}
+  .nv-bureau-info-controls{inset-block-start:48px;inset-inline-start:4px;justify-content:center;max-inline-size:none}
+  .nv-bureau-info-controls .nv-inaya-info-flags{flex:0 1 auto}
+}
+@media(max-width:730px){
+  .nv-bureau-info-controls .nv-inaya-info-sound{position:absolute;inset-block-end:calc(100% + 1px);inset-inline-end:0}
+}
+
+/* Mioza : mêmes six langues visibles qu'Au Bureau, aux couleurs brique du restaurant. */
+.nv-mioza-info-controls{color:#fbf3ec}
+.nv-mioza-info-controls .nv-inaya-control-glyph{background:#5e2519}
+.nv-mioza-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#f3d6c4;background:#9c3a28}
+.nv-mioza-info-controls button:hover .nv-inaya-control-glyph{background:#b2452f}
+
+/* Gaïa : mêmes réglages que Au Bureau et Mioza, aux couleurs bordeaux du restaurant. */
+.nv-gaia-info-controls{color:#f8f1e9}
+.nv-gaia-info-controls .nv-inaya-control-glyph{background:#3b0a0d}
+.nv-gaia-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph{border-color:#f0d9a8;background:#7a1f26}
+.nv-gaia-info-controls button:hover .nv-inaya-control-glyph{background:#6a1a21}
+
+/* GT Auto: mêmes couleurs que les boutons de sa visite. */
+.nv-gt-info-controls{color:#f9fbfa}
+.nv-gt-info-controls .nv-inaya-control-glyph{background:#171c1a}
+.nv-gt-info-controls .nv-inaya-info-flag-button[aria-pressed=true] .nv-inaya-control-glyph,
+.nv-gt-info-controls button:hover .nv-inaya-control-glyph{background:#45141e;border-color:#de0e32}
+
+/* Figurotta: dedicated centred row, below the only close button. */
+:root:not(#nv-x) :is(.tour-dialog:has(>.nv-figurotta-info-controls)>header,.embed-shell:has(>.nv-figurotta-info-controls)>.embed-header){min-height:96px;align-items:flex-start;padding-top:5px}
+.nv-figurotta-info-controls{inset-block-start:48px;inset-inline:8px;max-inline-size:none;justify-content:center;color:#fff}
+.nv-figurotta-info-controls::after{content:'';flex:0 0 44px}
+.nv-figurotta-info-controls .nv-inaya-control-glyph{background:#18386e}
+.nv-figurotta-info-controls .nv-inaya-flag-button[aria-pressed=true] .nv-inaya-control-glyph,
+.nv-figurotta-info-controls button:hover .nv-inaya-control-glyph{background:#224a95;border-color:#98c05b}
+@media(max-width:420px){
+  .nv-figurotta-info-controls::after,
+  .nv-figurotta-info-controls :is(.nv-inaya-info-sound,.nv-inaya-info-flag-button){flex-basis:36px;min-inline-size:36px}
+}
+
+/* One uncluttered row, under the centred close control, for every bottom-bar Info panel. */
+:is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls{
+  position:relative;inset:auto;z-index:auto;display:grid;grid-template-columns:minmax(40px,1fr) minmax(0,max-content) minmax(40px,1fr);justify-content:normal;max-inline-size:none;
+  flex:0 0 auto;min-block-size:48px;color:#f8f1e9;background:#162b37;
+}
+:is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls::after{display:none}
+:is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls .nv-inaya-info-sound{position:static;grid-column:3;grid-row:1;justify-self:end;margin-inline-end:4px}
+.nv-centered-info-controls .nv-inaya-info-flags{grid-column:2;grid-row:1;}
+.nv-centered-info-controls .nv-inaya-control-glyph{inline-size:37px;block-size:30px}
+.nv-centered-info-controls .nv-inaya-flag{inline-size:31px;block-size:21px}
+.nv-centered-info-controls .nv-inaya-flag-emoji{font-size:21px}
+.nv-centered-info-controls:not(.nv-bureau-info-controls,.nv-figurotta-info-controls) .nv-inaya-control-glyph{background:#254251}
+.nv-centered-info-controls:not(.nv-bureau-info-controls,.nv-figurotta-info-controls) :is(button:hover,button[aria-pressed=true]) .nv-inaya-control-glyph{background:#375b6b}
+:root:not(#nv-x) :is(.tour-dialog:has(>.nv-centered-info-controls)>header,.embed-shell:has(>.nv-centered-info-controls)>.embed-header){
+  min-height:54px;align-items:center;padding-top:8px;
+}
+
+@media(max-width:420px){
+  .nv-centered-info-controls :is(.nv-inaya-info-sound,.nv-inaya-info-flag-button){flex-basis:39px;min-inline-size:39px}
+  :is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls .nv-inaya-info-sound{margin-inline-end:1px}
+}

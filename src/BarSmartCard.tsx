@@ -31,21 +31,22 @@ export function BarSmartCard({item,onPatch,onChooseGallery,library=[],onOpenLibr
       const set=(ids:Set<string>)=>onPatch({type:'photos',photos:library.filter(m=>ids.has(m.id))});
       return <>
         <PhotoGalleryPicker library={library} selected={item.photos??[]} onChange={photos=>onPatch({type:'photos',photos})}/>
-        <p>Ce bouton ouvre une <b>galerie de photos</b> : choisis ci-dessous celles à afficher (elles viennent de ta bibliothèque Photos &amp; Vidéos).</p>
+        {item.url.trim()&&<p className="hint-inline">Ce bouton utilise actuellement une galerie externe. Pour afficher les médias sélectionnés ici, efface le lien dans le champ ci-dessus.</p>}
+        <p>Ce bouton ouvre une <b>galerie</b> : choisis les photos, vidéos et PDF à afficher. Seuls les PDF cochés seront visibles dans la visite.</p>
         {library.length===0
-          ?<><small>Ta bibliothèque est vide : importe d’abord tes photos depuis ton ordinateur.</small>
-            {onOpenLibrary&&<button type="button" className="nv-smart-go" onClick={onOpenLibrary}>📚 Ouvrir la bibliothèque Photos &amp; Vidéos</button>}</>
+          ?<><small>Ta bibliothèque est vide : importe d’abord tes photos, vidéos ou PDF.</small>
+            {onOpenLibrary&&<button type="button" className="nv-smart-go" onClick={onOpenLibrary}>📚 Ouvrir la bibliothèque multimédia</button>}</>
           :<>
             <div className="nv-smart-photos-head">
               <button type="button" className="nv-smart-go" onClick={()=>set(all?new Set():new Set(library.map(m=>m.id)))}>{all?'Tout désélectionner':'☑ Tout sélectionner ('+library.length+')'}</button>
-              <small>{chosen.size} sélectionnée{chosen.size>1?'s':''}</small>
+              <small>{chosen.size} média{chosen.size>1?'s':''}</small>
             </div>
             <ul className="nv-smart-photos">{library.map(m=>{const r=resolveLink(m);const on=chosen.has(m.id);
               return <li key={m.id}><label className={on?'is-on':''}>
                 <input type="checkbox" checked={on} onChange={()=>{const next=new Set(chosen);if(on)next.delete(m.id);else next.add(m.id);set(next);}}/>
-                {m.kind==='photo'&&r.thumb?<img src={r.thumb} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>▶</span>}
+                {m.kind==='photo'&&r.thumb?<img src={r.thumb} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>{m.kind==='pdf'?'PDF':'▶'}</span>}
                 <em>{m.name}</em></label></li>;})}</ul>
-            {onOpenLibrary&&<button type="button" className="tool" onClick={onOpenLibrary}>＋ Ajouter d’autres photos à la bibliothèque</button>}
+            {onOpenLibrary&&<button type="button" className="tool" onClick={onOpenLibrary}>＋ Ajouter des photos, vidéos ou PDF</button>}
           </>}
         {item.type!=='photos'&&chosen.size>0&&<button type="button" className="nv-smart-go" onClick={()=>onPatch({type:'photos'})}>▣ Activer la galerie de photos</button>}
       </>;})()}

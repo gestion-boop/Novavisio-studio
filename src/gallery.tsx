@@ -1,10 +1,17 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
+import {ui,visitLabel} from './i18n';
 import {overlayClose} from './overlayClose';
 import {X} from 'lucide-react';
 import {renderViewThumb,type ViewSource} from './viewThumbs';
-import type {BottomBarItem,Scene,StudioProject} from './storage';
+import type {BottomBarItem,Hotspot,Scene,StudioProject} from './storage';
 
 /** Entrées d'une galerie de panoramas : seulement les panoramas qui existent encore, dans l'ordre choisi. */
+const inkOn=(hex:string)=>{const[r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return (0.299*r+0.587*g+0.114*b)/255>0.55?'#1b1208':'#ffffff';};
+/** Variables CSS des cartes d'un panneau d'espaces (normal / survol / pressé), lues par windowAnim.css. */
+export function galleryThemeVars(t?:BottomBarItem['galleryCardTheme']):Record<string,string>{
+  if(!t)return {};
+  return {'--nv-gc-bg':t.normal,'--nv-gc-border':t.pressed,'--nv-gc-ink':t.ink||inkOn(t.normal),'--nv-gc-hover':t.hover,'--nv-gc-hover-ink':t.ink||inkOn(t.hover),'--nv-gc-pressed':t.pressed,'--nv-gc-pressed-ink':inkOn(t.pressed)};
+}
 export function galleryEntries(item:BottomBarItem,scenes:Scene[],spaces:StudioProject['spaces']=[]):{sceneId:string;label:string;custom:string;sceneName:string;spaceId?:string;coverDataUrl?:string}[]{
   const out:{sceneId:string;label:string;custom:string;sceneName:string;spaceId?:string;coverDataUrl?:string}[]=[];
   const seen=new Set<string>();
@@ -16,6 +23,33 @@ export function galleryEntries(item:BottomBarItem,scenes:Scene[],spaces:StudioPr
   }
   for(const space of spaces??[]){if(!item.gallerySpaceIds?.includes(space.id))continue;const scene=scenes.find(s=>space.sceneIds.includes(s.id));if(scene)out.push({sceneId:scene.id,label:space.name,custom:'',sceneName:scene.name,spaceId:space.id,coverDataUrl:space.coverDataUrl} as typeof out[number]);}
   return out;
+}
+
+/** Même rendu localisé dans l’aperçu et la visite publique. */
+/** Maquette validée pour le panneau Espaces d’Au Bureau, sans changer les thèmes des autres visites. */
+export function hasAuBureauGallerySkin(projectName:string,item:BottomBarItem):boolean{
+  return projectName.trim().toLocaleLowerCase('fr')==='au bureau narbonne' &&
+    (item.galleryTitle||item.title).trim().toLocaleLowerCase('fr')==='espaces';
+}
+/** Editorial frame for the Narbo Via “Appeler” gallery only. */
+export function hasNarboInfoGallerySkin(projectName:string,item:BottomBarItem):boolean{
+  if(item.galleryFrameSkin)return item.galleryFrameSkin==='narbo-info';
+  const project=projectName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const title=(item.galleryTitle||item.title).trim().toLowerCase();
+  return /(?:^|[^a-z])narbo[\s._-]*via(?:$|[^a-z])/.test(project)&&title==='appeler';
+}
+export function preserveNarboGallerySkin(projectName:string,item:BottomBarItem,update:Partial<BottomBarItem>):Partial<BottomBarItem>{
+  if('galleryFrameSkin' in update||!('title' in update||'galleryTitle' in update)||item.type!=='gallery'||!hasNarboInfoGallerySkin(projectName,item))return update;
+  return {...update,galleryFrameSkin:'narbo-info'};
+}
+export function localizedGalleryTitle(item:BottomBarItem,lang:string):string{
+  const override=item.galleryTitle?.trim();
+  return override||visitLabel(item.title,item.titleTranslations,lang)||ui('panoramas',lang);
+}
+export function localizedGalleryEntries(item:BottomBarItem,scenes:Scene[],spaces:StudioProject['spaces'],lang:string){
+  const sceneById=new Map(scenes.map(scene=>[scene.id,scene]));
+  return galleryEntries(item,scenes,spaces).map(e=>({...e,label:visitLabel(e.label,
+    !e.spaceId&&e.label===e.sceneName?sceneById.get(e.sceneId)?.nameTranslations:undefined,lang)}));
 }
 
 /** Image de fond d'un panneau : panorama (« scene:id ») ou couverture d'un espace (« space:id »). */
@@ -35,8 +69,9 @@ export function galleryBackgroundSrc(item:BottomBarItem,scenes:Scene[],spaces:St
 }
 export type GalleryCard={sceneId:string;label:string;thumb?:string;spaceId?:string};
 /** Galerie de raccourcis vers les panoramas : un clic sur une vignette emmène directement au panorama. */
-export function PanoramaGallery({title,entries,currentId,background,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{title:string;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
+export function PanoramaGallery({title,lang='fr',warmSkin=false,narboInfoSkin=false,entries,currentId,background,cardTheme,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{cardTheme?:BottomBarItem['galleryCardTheme'];title:string;lang?:string;warmSkin?:boolean;narboInfoSkin?:boolean;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
   const [views,setViews]=useState<Record<string,string>>({});
+  const completed=useRef(new Map<string,string>());
   const viewRef=useRef(viewSource),entriesRef=useRef(entries);viewRef.current=viewSource;entriesRef.current=entries;
   const entriesKey=entries.map(e=>e.sceneId).join(',');
   const grid=useRef<HTMLDivElement>(null);
@@ -46,19 +81,19 @@ export function PanoramaGallery({title,entries,currentId,background,onPick,onClo
       onVisibleScenes(entriesRef.current.slice(0,6).map(entry=>entry.sceneId));
       return;
     }
+    const visible=new Set<Element>();
     const observer=new IntersectionObserver(changes=>{
-      const ids:string[]=[];
       for(const change of changes){
-        if(!change.isIntersecting)continue;
         const id=(change.target as HTMLElement).dataset.previewScene;
-        if(id)ids.push(id);
-        observer.unobserve(change.target);
+        if(!id)continue;
+        if(change.isIntersecting)visible.add(change.target);else visible.delete(change.target);
       }
-      if(ids.length)onVisibleScenes(ids);
+      onVisibleScenes([...new Set([...visible].map(el=>(el as HTMLElement).dataset.previewScene).filter((id):id is string=>!!id))]);
     });
     grid.current.querySelectorAll('[data-preview-scene]').forEach(card=>observer.observe(card));
-    return ()=>observer.disconnect();
+    return ()=>{observer.disconnect();onVisibleScenes([]);};
   },[entriesKey,onVisibleScenes]);
+  const sourceKey=entries.map(e=>{const src=viewSource?.(e.sceneId);return src?.dataUrl?e.sceneId+':'+src.dataUrl.length+':'+src.dataUrl.slice(-48)+':'+src.yaw+':'+src.pitch:'';}).join('|');
   useEffect(()=>{
     if(!viewRef.current)return;
     let dead=false;
@@ -67,12 +102,14 @@ export function PanoramaGallery({title,entries,currentId,background,onPick,onClo
         if(dead)return;
         if(e.spaceId)continue;
         const src=viewRef.current?.(e.sceneId);if(!src||!src.dataUrl)continue;
-        try{const url=await renderViewThumb(src);if(dead)return;setViews(v=>v[e.sceneId]?v:{...v,[e.sceneId]:url});}catch{/* on garde la vignette d'origine */}
+        const key=src.dataUrl.length+':'+src.dataUrl.slice(-48)+':'+src.yaw+':'+src.pitch;
+        if(completed.current.get(e.sceneId)===key)continue;
+        try{const url=await renderViewThumb(src);if(dead)return;completed.current.set(e.sceneId,key);setViews(v=>({...v,[e.sceneId]:url}));}catch{/* on garde la vignette d'origine */}
         await new Promise(r=>setTimeout(r,20));
       }
     })();
     return ()=>{dead=true;};
-  },[entriesKey]);
+  },[entriesKey,sourceKey]);
   const [look,setLook]=useState<GalleryCard|null>(null);
   useEffect(()=>{
     const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'){if(look)setLook(null);else onClose();}};
@@ -80,22 +117,32 @@ export function PanoramaGallery({title,entries,currentId,background,onPick,onClo
     return ()=>document.removeEventListener('keydown',onKey);
   },[onClose,look]);
   return <div className="nv-gallery-overlay" {...overlayClose(onClose)} role="presentation">
-    <section className={'nv-gallery'+(background?' has-bg':'')} role="dialog" aria-label={title} onClick={e=>e.stopPropagation()}
-      style={background?{backgroundImage:'linear-gradient(rgba(4,14,20,.58),rgba(4,14,20,.84)),url("'+background.replace(/"/g,'%22')+'")',backgroundSize:'cover',backgroundPosition:'center'}:undefined}>
-      <header><h2>{title}</h2><button type="button" className="nv-gallery-close" onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();onClose();}} aria-label="Fermer la galerie"><X size={20}/></button></header>
+    <section className={'nv-gallery'+(background?' has-bg':'')+(warmSkin&&!background?' nv-gallery-warm':'')+(narboInfoSkin&&!background?' nv-gallery-narbo-info':'')} role="dialog" aria-label={title} onClick={e=>e.stopPropagation()}
+      style={{...galleryThemeVars(cardTheme),...(background?{backgroundImage:'linear-gradient(rgba(4,14,20,.58),rgba(4,14,20,.84)),url("'+background.replace(/"/g,'%22')+'")',backgroundSize:'cover',backgroundPosition:'center'}:{})} as CSSProperties}>
+      <header><h2>{title}</h2>{warmSkin&&!background&&<p className="nv-gallery-subtitle">{ui('gallerySubtitle',lang)}</p>}<button type="button" className="nv-gallery-close" onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();onClose();}} aria-label={ui('close',lang)}><X size={20}/></button></header>
       {entries.length?<div className="nv-gallery-grid" ref={grid}>{entries.map(e=><div className="nv-gallery-cell" data-preview-scene={onVisibleScenes?e.sceneId:undefined} key={e.spaceId??e.sceneId}>
         <button type="button" className={'nv-gallery-card'+(e.sceneId===currentId?' is-current':'')} onClick={()=>onPick(e.sceneId,e.spaceId)}>
           <span className="nv-gallery-thumb">{(views[e.sceneId]||e.thumb)?<img src={views[e.sceneId]||e.thumb} alt="" loading="lazy" decoding="async" draggable={false}/>:<span className="nv-gallery-ph"/>}</span>
           <strong>{e.label}</strong>
         </button>
-        {renderPreview&&!e.spaceId&&<button type="button" className="nv-gallery-360" title="Voir ce panorama en 360° pour le reconnaître" aria-label={'Voir '+e.label+' en 360°'} onClick={ev=>{ev.stopPropagation();setLook(e);}}>360°</button>}
+        {renderPreview&&!e.spaceId&&<button type="button" className="nv-gallery-360" title={ui('view360',lang,{name:e.label})} aria-label={ui('view360',lang,{name:e.label})} onClick={ev=>{ev.stopPropagation();setLook(e);}}>360°</button>}
       </div>)}</div>
-      :<p className="nv-gallery-empty">Aucun espace ni panorama dans ce panneau.</p>}
-      {look&&renderPreview&&<div className="nv-gallery-look" role="dialog" aria-label={'Aperçu 360° de '+look.label}>
-        <header><strong>{look.label}</strong><button type="button" onClick={()=>setLook(null)} aria-label="Fermer l’aperçu 360°"><X size={18}/></button></header>
+      :<p className="nv-gallery-empty">{ui('galleryEmpty',lang)}</p>}
+      {look&&renderPreview&&<div className="nv-gallery-look" role="dialog" aria-label={ui('galleryLook',lang,{name:look.label})}>
+        <header><strong>{look.label}</strong><button type="button" onClick={()=>setLook(null)} aria-label={ui('close',lang)}><X size={18}/></button></header>
         <div className="nv-gallery-look-view">{renderPreview(look.sceneId)}</div>
-        <footer><span>Glisse pour tourner à 360°</span><button type="button" onClick={()=>{const l=look;setLook(null);onPick(l.sceneId,l.spaceId);}}>Aller dans ce panorama</button></footer>
+        <footer><span>{ui('galleryDrag',lang)}</span><button type="button" onClick={()=>{const l=look;setLook(null);onPick(l.sceneId,l.spaceId);}}>{ui('galleryGo',lang)}</button></footer>
       </div>}
     </section>
   </div>;
+}
+
+/** Un point Information qui porte une galerie de panoramas (ou d'espaces) ouvre cette galerie au clic. */
+export const hasPointGallery=(h:Pick<Hotspot,'type'|'gallery'|'gallerySpaceIds'>):boolean=>
+  h.type==='information'&&((h.gallery?.length??0)>0||(h.gallerySpaceIds?.length??0)>0);
+/** Le point vu comme un « bouton Panoramas » : permet de réutiliser tel quel l'éditeur et l'affichage de la galerie de la barre du bas. */
+export function pointGalleryItem(h:Hotspot):BottomBarItem{
+  return {id:h.id,title:h.title,titleTranslations:h.titleTranslations as BottomBarItem['titleTranslations'],type:'gallery',target:'',text:'',url:'',
+    gallery:h.gallery,gallerySpaceIds:h.gallerySpaceIds,galleryTitle:h.galleryTitle,galleryBackground:h.galleryBackground,
+    galleryBackgroundImage:h.galleryBackgroundImage,galleryCardTheme:h.galleryCardTheme,galleryFrameSkin:h.galleryFrameSkin};
 }

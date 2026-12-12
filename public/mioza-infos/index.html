@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mioza – Street food italienne · Narbonne</title>
+<meta name="description" content="Mioza, street food italienne faite maison à Narbonne : panzerotti, focaccia et Foccad'wichs, rue Droite.">
+<link rel="icon" href="logo.png">
+<style>
+:root{--cream:#fbf3ec;--cream2:#f3e4da;--brick:#9c3a28;--brick2:#c24a35;--ink:#4a2a20;--muted:#7a5a4e;--line:rgba(156,58,40,.16)}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,"Segoe UI",Poppins,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--cream);line-height:1.6;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+/* héros : la photo de la façade, nette, avec son propre fond flou */
+.hero{position:relative;isolation:isolate;color:#fff;text-align:center;padding:84px 20px 70px;overflow:hidden;background:#2a1612}
+.hero::before{content:"";position:absolute;inset:-40px;z-index:-2;background:var(--im) center/cover;filter:blur(30px) saturate(1.3) brightness(.55);transform:scale(1.15)}
+.hero .ph{width:min(86vw,520px);margin:0 auto 26px;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.hero .ph img{width:100%;height:auto;max-height:52vh;object-fit:cover}
+html.visite .hero{padding-top:104px}
+.logo{width:92px;height:92px;border-radius:50%;margin:0 auto 12px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
+.hero h1{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;font-size:clamp(2.6rem,8vw,4.4rem);line-height:1;letter-spacing:.02em}
+.tag{margin-top:8px;font-size:.8rem;letter-spacing:.3em;text-transform:uppercase;color:#f0b8a8;font-weight:600}
+.badge{display:inline-block;margin-top:16px;padding:6px 16px;border-radius:99px;background:rgba(255,255,255,.14);font-size:.86rem;backdrop-filter:blur(6px)}
+.hero p.d{max-width:600px;margin:18px auto 0;color:#f6e9e2;font-size:1.04rem}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 24px;border-radius:99px;font-weight:600;text-decoration:none;font-size:.97rem}
+.btn.a{background:linear-gradient(90deg,var(--brick2),var(--brick));color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.btn.b{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)}
+nav{position:sticky;top:0;z-index:30;display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:10px;background:rgba(251,243,236,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav a{padding:8px 16px;border-radius:99px;text-decoration:none;font-weight:500;font-size:.92rem;color:var(--muted)}
+nav a:hover{background:var(--brick);color:#fff}
+section{padding:54px 0 6px}
+h2{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(1.8rem,4.6vw,2.6rem);color:var(--brick);line-height:1.15}
+.lead{margin-top:10px;max-width:640px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:26px}
+.card{position:relative;isolation:isolate;border-radius:20px;overflow:hidden;background:#2a1612;color:#fff;box-shadow:0 14px 34px rgba(74,42,32,.28)}
+.card::before,.p::before,.lb::before{content:"";position:absolute;inset:-30px;z-index:-1;background:var(--im) center/cover;filter:blur(26px) saturate(1.3) brightness(.62);transform:scale(1.15)}
+.card .pic{aspect-ratio:1/1}
+.card .pic img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 22px rgba(0,0,0,.5))}
+.card .tx{padding:14px 18px 20px;background:linear-gradient(transparent,rgba(20,10,8,.75))}
+.card b{display:block;font-family:Georgia,serif;font-style:italic;font-size:1.35rem}
+.card p{font-size:.92rem;color:#f2e2da;margin-top:4px}
+.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:22px}
+.form{padding:20px 22px;border-radius:18px;background:#fffaf6;border:1px solid var(--line);box-shadow:0 8px 22px rgba(74,42,32,.08)}
+.form b{display:block;font-family:Georgia,serif;font-style:italic;font-size:1.3rem;color:var(--brick)}
+.form span{display:block;margin-top:6px;color:var(--muted)}
+.note{margin-top:16px;color:var(--muted);font-size:.92rem}
+.gal{columns:4 230px;column-gap:14px;margin-top:24px}
+.p{break-inside:avoid;margin:0 0 14px;position:relative;isolation:isolate;border-radius:16px;overflow:hidden;cursor:zoom-in;background:#2a1612;box-shadow:0 10px 26px rgba(74,42,32,.3)}
+.p img{width:100%;height:auto;transition:transform .5s}
+.p:hover img{transform:scale(1.04)}
+.p:focus-visible{outline:3px solid var(--brick2);outline-offset:2px}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:24px}
+.box{padding:20px 22px;border-radius:18px;background:#fffaf6;border:1px solid var(--line)}
+.box b{display:block;color:var(--brick);font-size:1.05rem;margin-bottom:4px}
+.box a{color:var(--brick);font-weight:600;text-decoration:none}
+.hours{width:100%;border-collapse:collapse;margin-top:6px}
+.hours td{padding:6px 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.hours td:last-child{text-align:right;color:var(--muted)}
+.hours tr.today td{color:var(--brick);font-weight:700}
+.soc{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.soc a{padding:8px 16px;border-radius:99px;background:var(--brick);color:#fff;font-weight:600;font-size:.9rem;text-decoration:none}
+.rev{display:flex;align-items:center;gap:12px;margin-top:16px;padding:16px 20px;border-radius:18px;background:#fffaf6;border:1px solid var(--line);text-decoration:none}
+.rev b{color:var(--brick)}.rev span{color:var(--muted);font-size:.92rem;display:block}.rev i{margin-left:auto;color:#e0a82e;font-style:normal;letter-spacing:2px}
+footer{text-align:center;color:var(--muted);font-size:.88rem;padding:44px 18px calc(36px + env(safe-area-inset-bottom))}
+footer b{color:var(--brick)}
+/* visionneuse : fond = la photo floutée, flèches collées à la photo, croix en haut au milieu ; on n'en sort que par la croix */
+.lb{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:36px 64px;background:#0c0908;overflow:hidden}
+.lb::before{inset:-60px;filter:blur(40px) saturate(1.3) brightness(.5)}
+.lb[hidden]{display:none}
+.lbw{position:relative;display:inline-flex;max-width:100%}
+.lb img{position:relative;display:block;max-height:88vh;max-width:min(92vw,1100px);border-radius:12px;object-fit:contain;box-shadow:0 20px 70px rgba(0,0,0,.7)}
+.lb button{position:absolute;z-index:3;top:50%;translate:0 -50%;width:48px;height:48px;border-radius:50%;border:1px solid rgba(244,239,232,.25);background:rgba(12,9,8,.5);backdrop-filter:blur(6px);color:#fff;font-size:1.7rem;cursor:pointer;line-height:1}
+.lb button:hover{background:var(--brick2)}
+.lb .lbx{position:fixed;top:14px;left:50%;translate:-50% 0;width:44px;height:44px;font-size:1.4rem;z-index:5}
+.lb-p{left:-60px}.lb-n{right:-60px}
+@media(max-width:760px){.lb-p{left:8px}.lb-n{right:8px}}
+@media(max-width:600px){.lb{padding:20px 8px}.hero{padding-top:56px}}
+/* nv-lang-css */
+.nv-langbar{position:fixed;top:12px;right:12px;z-index:80;display:flex;gap:6px;padding:6px 8px;border-radius:99px;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.nv-langbar button{width:32px;height:22px;padding:0;border:2px solid transparent;border-radius:5px;overflow:hidden;cursor:pointer;background:none;opacity:.65;transition:opacity .15s,transform .15s}
+.nv-langbar button:hover{opacity:1;transform:scale(1.08)}
+.nv-langbar button[aria-pressed="true"]{border-color:#fff;opacity:1}
+.nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.nv-langbar svg{width:100%;height:100%;display:block}
+/* /nv-lang-css */
+</style>
+</head>
+<body>
+<header class="hero" style="--im:url(assets/img/01.jpg)">
+  <img class="logo" src="logo.png" alt="Mioza">
+  <h1>Mioza</h1>
+  <p class="tag" data-i="tag">x</p>
+  <span class="badge" data-i="badge">x</span>
+  <div class="ph" style="margin-top:22px"><img src="assets/img/01.jpg" alt="Mioza, rue Droite à Narbonne"></div>
+  <p class="d" data-i="hp">x</p>
+  <div class="btns"><a class="btn a" href="tel:+33640053371"><span data-i="c1">x</span> · 06 40 05 33 71</a><a class="btn b" href="https://www.google.com/maps/search/?api=1&amp;query=Mioza,+32+Rue+Droite,+11100+Narbonne" target="_blank" rel="noopener"><span data-i="c2">x</span></a></div>
+</header>
+<nav><a href="#s1" data-i="n1">x</a><a href="#s3" data-i="n3">x</a><a href="#s4" data-i="n4">x</a></nav>
+<main class="wrap">
+ <section id="s1"><h2 data-i="st">x</h2><p class="lead" data-i="si">x</p>
+  <div class="cards">
+   <article class="card" style="--im:url(assets/img/04.jpg)"><div class="pic"><img src="assets/img/04.jpg" alt="" loading="lazy"></div><div class="tx"><b data-i="a1">x</b><p data-i="a1d">x</p></div></article>
+   <article class="card" style="--im:url(assets/img/05.jpg)"><div class="pic"><img src="assets/img/05.jpg" alt="" loading="lazy"></div><div class="tx"><b data-i="a2">x</b><p data-i="a2d">x</p></div></article>
+   <article class="card" style="--im:url(assets/img/07.jpg)"><div class="pic"><img src="assets/img/07.jpg" alt="" loading="lazy"></div><div class="tx"><b data-i="a3">x</b><p data-i="a3d">x</p></div></article>
+   <article class="card" style="--im:url(assets/img/06.jpg)"><div class="pic"><img src="assets/img/06.jpg" alt="" loading="lazy"></div><div class="tx"><b data-i="a4">x</b><p data-i="a4d">x</p></div></article>
+  </div>
+ </section>
+ <section id="s3"><h2 data-i="gt">x</h2>
+  <div class="gal" id="gal">
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/01.jpg)" data-ia="aria-label:zoom"><img src="assets/img/01.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/02.jpg)" data-ia="aria-label:zoom"><img src="assets/img/02.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/03.jpg)" data-ia="aria-label:zoom"><img src="assets/img/03.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/04.jpg)" data-ia="aria-label:zoom"><img src="assets/img/04.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/05.jpg)" data-ia="aria-label:zoom"><img src="assets/img/05.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/06.jpg)" data-ia="aria-label:zoom"><img src="assets/img/06.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/07.jpg)" data-ia="aria-label:zoom"><img src="assets/img/07.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/08.jpg)" data-ia="aria-label:zoom"><img src="assets/img/08.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/09.jpg)" data-ia="aria-label:zoom"><img src="assets/img/09.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/10.jpg)" data-ia="aria-label:zoom"><img src="assets/img/10.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/11.jpg)" data-ia="aria-label:zoom"><img src="assets/img/11.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/12.jpg)" data-ia="aria-label:zoom"><img src="assets/img/12.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/13.jpg)" data-ia="aria-label:zoom"><img src="assets/img/13.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+   <figure class="p" tabindex="0" role="button" style="--im:url(assets/img/14.jpg)" data-ia="aria-label:zoom"><img src="assets/img/14.jpg" alt="Mioza" data-ia="alt:galalt" loading="lazy"></figure>
+  </div>
+ </section>
+ <section id="s4"><h2 data-i="it">x</h2>
+  <div class="info">
+   <div class="box"><b data-i="ad">x</b><span data-i="ad2">x</span><div class="soc"><a href="https://www.google.com/maps/search/?api=1&amp;query=Mioza,+32+Rue+Droite,+11100+Narbonne" target="_blank" rel="noopener" data-i="c2">x</a></div></div>
+   <div class="box"><b>06 40 05 33 71</b><span data-i="ph2">x</span><div class="soc"><a href="tel:+33640053371" data-i="c1">x</a></div></div>
+   <div class="box"><b data-i="ht">x</b><table class="hours" id="hours">
+<tr data-d="1"><td data-i="d1">x</td><td>11h30–15h · 18h30–21h</td></tr>
+<tr data-d="2"><td data-i="d2">x</td><td>11h30–15h</td></tr>
+<tr data-d="3"><td data-i="d3">x</td><td>11h30–15h · 18h30–21h</td></tr>
+<tr data-d="4"><td data-i="d4">x</td><td>11h30–15h · 18h30–21h</td></tr>
+<tr data-d="5"><td data-i="d5">x</td><td>11h30–15h · 18h30–21h</td></tr>
+<tr data-d="6"><td data-i="d6">x</td><td>11h30–15h · 18h30–21h</td></tr>
+<tr data-d="0"><td data-i="d0">x</td><td><span data-i="closed">x</span></td></tr>
+   </table></div>
+   <div class="box"><b data-i="sv">x</b><span data-i="sv2">x</span><div class="soc"><a href="https://www.instagram.com/miozanarbonne/" target="_blank" rel="noopener">Instagram</a><a href="https://www.facebook.com/search/top?q=Mioza%20Narbonne" target="_blank" rel="noopener">Facebook</a></div></div>
+  </div>
+  <a class="rev" href="https://www.google.com/search?q=Mioza+Narbonne+avis" target="_blank" rel="noopener"><div><b data-i="rv">x</b><span data-i="rv2">x</span></div><i>★★★★★</i></a>
+ </section>
+</main>
+<footer><span data-i="foot">x</span></footer>
+<div class="lb" id="lb" hidden>
+  <button class="lbx" id="lbx" data-ia="aria-label:close">✕</button>
+  <div class="lbw">
+    <button class="lb-p" id="lbp" data-ia="aria-label:prev">‹</button>
+    <img id="lbi" alt="">
+    <button class="lb-n" id="lbn" data-ia="aria-label:next">›</button>
+  </div>
+</div>
+<script>
+if(new URLSearchParams(location.search).has('visite'))document.documentElement.classList.add('visite');
+{
+  const g=[...document.querySelectorAll('.p')],lb=document.getElementById('lb'),li=document.getElementById('lbi');let k=0,tx=0;
+  const show=n=>{k=(n+g.length)%g.length;const im=g[k].querySelector('img');li.src=im.currentSrc||im.src;li.alt=im.alt;lb.style.setProperty('--im','url('+(im.currentSrc||im.src)+')');lb.hidden=false};
+  g.forEach((f,i)=>{f.addEventListener('click',()=>show(i));f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i)}})});
+  document.getElementById('lbp').onclick=e=>{e.stopPropagation();show(k-1)};document.getElementById('lbn').onclick=e=>{e.stopPropagation();show(k+1)};
+  document.getElementById('lbx').onclick=e=>{e.stopPropagation();lb.hidden=true};
+  lb.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+  lb.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60){e.preventDefault();show(k+(d<0?1:-1))}});
+  document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
+}
+{const t=document.querySelector('#hours tr[data-d="'+new Date().getDay()+'"]');if(t)t.classList.add('today')}
+</script>
+<script id="nv-lang">
+(function(){
+ const FL={
+  fr:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>',
+  en:'<svg viewBox="0 0 60 30"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+  es:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
+  de:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#000"/><rect y=".667" width="3" height="1.333" fill="#dd0000"/><rect y="1.333" width="3" height=".667" fill="#ffce00"/></svg>',
+  nl:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#ae1c28"/><rect y=".667" width="3" height=".667" fill="#fff"/><rect y="1.333" width="3" height=".667" fill="#21468b"/></svg>',
+  it:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>'};
+ const NAMES={fr:'Français',en:'English',es:'Español',de:'Deutsch',nl:'Nederlands',it:'Italiano'};
+ window.NVLang=function(D,onChange){
+  const q=new URLSearchParams(location.search),all=Object.keys(D);
+  /* ?langs=fr,en limite les langues proposées ; ?lang=xx impose la langue de départ (sinon langue du navigateur) */
+  const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>D[x]);
+  const list=allowed.length?allowed:all,nav=(navigator.language||'fr').slice(0,2).toLowerCase();
+  let cur=list.includes(q.get('lang'))?q.get('lang'):list.includes(nav)?nav:list[0];
+  const bar=document.createElement('div');bar.className='nv-langbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Langue');
+  function apply(k){cur=k;document.documentElement.lang=k;const d=D[k];
+   document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.textContent=v});
+   document.querySelectorAll('[data-ih]').forEach(e=>{const v=d[e.dataset.ih];if(v!==undefined)e.innerHTML=v});
+   document.querySelectorAll('[data-ia]').forEach(e=>e.dataset.ia.split(';').forEach(pair=>{const [a,key]=pair.split(':'),v=d[key];if(v!==undefined)e.setAttribute(a,v)}));
+   if(d._title)document.title=d._title;
+   [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
+   if(onChange)onChange(k,d);}
+  const embedded=window.top!==window.self;/* dans la visite : pas de drapeaux (la langue vient de la visite) ; seule, la page n'en montre que si ?langs= en choisit au moins deux */
+  if(list.length>1&&!embedded&&allowed.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
+  document.body.appendChild(bar);apply(cur);
+ };
+})();
+
+NVLang({"fr": {"_title": "Mioza – Street food italienne · Narbonne", "n1": "Spécialités", "n2": "Formules", "n3": "Galerie", "n4": "Infos & accès", "tag": "Street food italienne · Narbonne", "badge": "Fait maison · produits frais italiens", "hp": "Panzerotti dorés, focaccias généreuses et Foccad'wichs garnis à la commande. À savourer en terrasse, en salle ou à emporter, rue Droite.", "c1": "Commander", "c2": "Itinéraire", "st": "Nos spécialités", "si": "Une cuisine de rue italienne, simple et généreuse, préparée sur place comme dans les ruelles de Bari.", "a1": "Panzerotti", "a1d": "Chaussons dorés et croustillants, garnis à l'italienne : la star de la maison.", "a2": "Foccad'wich", "a2d": "Focaccia croustillante garnie à la commande : Tartufo, Pistachio, poulet, betterave & balsamique…", "a3": "Burrata & jambon cru", "a3d": "Une assiette fraîche et gourmande, pour un déjeuner léger.", "a4": "Tiramisù maison", "a4d": "Un dessert fait maison pour finir en beauté.", "ft": "Nos formules", "fd": "Sur place, en terrasse, à emporter ou en livraison.", "m1": "Menu Classique", "m1d": "2 panzerotti ou 1 Foca Milano (ou végé) + 1 canette", "m2": "Menu Buongustaio", "m2d": "2 panzerotti ou 1 Foca Milano (ou végé) + 1 canette + 1 dessert", "fn": "La carte évolue selon les saisons : demandez les garnitures du jour au comptoir.", "gt": "Mioza en images", "galt": "Mioza, photo", "zoom": "Agrandir la photo", "close": "Fermer", "prev": "Précédente", "next": "Suivante", "it": "Infos & accès", "ad": "32 rue Droite", "ad2": "11100 Narbonne · centre historique, à deux pas de la cathédrale", "ph2": "Commande à emporter par téléphone", "ht": "Horaires", "closed": "Fermé", "d1": "Lundi", "d2": "Mardi", "d3": "Mercredi", "d4": "Jeudi", "d5": "Vendredi", "d6": "Samedi", "d0": "Dimanche", "sv": "Services", "sv2": "Sur place · terrasse · à emporter · livraison · options végé", "rv": "Tu t'es régalé ?", "rv2": "Laisse-nous un avis sur Google", "foot": "Visite virtuelle réalisée par NovaVisio"}, "en": {"_title": "Mioza – Italian street food · Narbonne", "n1": "Specialties", "n2": "Menus", "n3": "Gallery", "n4": "Info & access", "tag": "Italian street food · Narbonne", "badge": "Homemade · fresh Italian ingredients", "hp": "Golden panzerotti, generous focaccias and Foccad'wich sandwiches filled to order. Enjoy them on the terrace, inside or to take away, rue Droite.", "c1": "Order", "c2": "Directions", "st": "Our specialties", "si": "Simple, generous Italian street food, prepared on site just like in the alleys of Bari.", "a1": "Panzerotti", "a1d": "Golden, crispy turnovers with Italian fillings: the star of the house.", "a2": "Foccad'wich", "a2d": "Crispy focaccia filled to order: Tartufo, Pistachio, chicken, beetroot & balsamic…", "a3": "Burrata & cured ham", "a3d": "A fresh, gourmet plate for a light lunch.", "a4": "Homemade tiramisu", "a4d": "A homemade dessert to finish in style.", "ft": "Our menus", "fd": "Eat in, on the terrace, take away or delivery.", "m1": "Classic Menu", "m1d": "2 panzerotti or 1 Foca Milano (or veggie) + 1 can", "m2": "Buongustaio Menu", "m2d": "2 panzerotti or 1 Foca Milano (or veggie) + 1 can + 1 dessert", "fn": "The menu changes with the seasons: ask for today's fillings at the counter.", "gt": "Mioza in pictures", "galt": "Mioza, photo", "zoom": "Enlarge the photo", "close": "Close", "prev": "Previous", "next": "Next", "it": "Info & access", "ad": "32 rue Droite", "ad2": "11100 Narbonne · historic centre, a short walk from the cathedral", "ph2": "Take-away orders by phone", "ht": "Opening hours", "closed": "Closed", "d1": "Monday", "d2": "Tuesday", "d3": "Wednesday", "d4": "Thursday", "d5": "Friday", "d6": "Saturday", "d0": "Sunday", "sv": "Services", "sv2": "Dine in · terrace · take away · delivery · veggie options", "rv": "Did you enjoy it?", "rv2": "Leave us a review on Google", "foot": "Virtual tour by NovaVisio"}, "es": {"_title": "Mioza – Street food italiana · Narbona", "n1": "Especialidades", "n2": "Menús", "n3": "Galería", "n4": "Info y acceso", "tag": "Street food italiana · Narbona", "badge": "Casero · productos frescos italianos", "hp": "Panzerotti dorados, focaccias generosas y Foccad'wichs preparados al momento. Para disfrutar en la terraza, en el local o para llevar, rue Droite.", "c1": "Pedir", "c2": "Cómo llegar", "st": "Nuestras especialidades", "si": "Una cocina de calle italiana, sencilla y generosa, preparada aquí como en las callejuelas de Bari.", "a1": "Panzerotti", "a1d": "Empanadillas doradas y crujientes, rellenas a la italiana: la estrella de la casa.", "a2": "Foccad'wich", "a2d": "Focaccia crujiente rellena al momento: Tartufo, Pistachio, pollo, remolacha y balsámico…", "a3": "Burrata y jamón curado", "a3d": "Un plato fresco y goloso para una comida ligera.", "a4": "Tiramisú casero", "a4d": "Un postre casero para terminar por todo lo alto.", "ft": "Nuestros menús", "fd": "En el local, en la terraza, para llevar o a domicilio.", "m1": "Menú Clásico", "m1d": "2 panzerotti o 1 Foca Milano (o vegetariana) + 1 lata", "m2": "Menú Buongustaio", "m2d": "2 panzerotti o 1 Foca Milano (o vegetariana) + 1 lata + 1 postre", "fn": "La carta cambia con las estaciones: pida los rellenos del día en el mostrador.", "gt": "Mioza en imágenes", "galt": "Mioza, foto", "zoom": "Ampliar la foto", "close": "Cerrar", "prev": "Anterior", "next": "Siguiente", "it": "Info y acceso", "ad": "32 rue Droite", "ad2": "11100 Narbona · centro histórico, a un paso de la catedral", "ph2": "Pedidos para llevar por teléfono", "ht": "Horario", "closed": "Cerrado", "d1": "Lunes", "d2": "Martes", "d3": "Miércoles", "d4": "Jueves", "d5": "Viernes", "d6": "Sábado", "d0": "Domingo", "sv": "Servicios", "sv2": "En el local · terraza · para llevar · a domicilio · opciones vegetarianas", "rv": "¿Te ha gustado?", "rv2": "Déjanos una reseña en Google", "foot": "Visita virtual realizada por NovaVisio"}, "de": {"_title": "Mioza – Italienisches Streetfood · Narbonne", "n1": "Spezialitäten", "n2": "Menüs", "n3": "Galerie", "n4": "Infos & Anfahrt", "tag": "Italienisches Streetfood · Narbonne", "badge": "Hausgemacht · frische italienische Produkte", "hp": "Goldene Panzerotti, großzügige Focaccias und frisch belegte Foccad'wichs. Genießen Sie sie auf der Terrasse, im Lokal oder zum Mitnehmen, rue Droite.", "c1": "Bestellen", "c2": "Route", "st": "Unsere Spezialitäten", "si": "Einfaches, großzügiges italienisches Streetfood, vor Ort zubereitet wie in den Gassen von Bari.", "a1": "Panzerotti", "a1d": "Goldene, knusprige Teigtaschen mit italienischer Füllung: der Star des Hauses.", "a2": "Foccad'wich", "a2d": "Knusprige Focaccia, frisch belegt: Tartufo, Pistachio, Hähnchen, Rote Bete & Balsamico …", "a3": "Burrata & Rohschinken", "a3d": "Ein frischer, genussvoller Teller für ein leichtes Mittagessen.", "a4": "Hausgemachtes Tiramisu", "a4d": "Ein hausgemachtes Dessert zum krönenden Abschluss.", "ft": "Unsere Menüs", "fd": "Im Lokal, auf der Terrasse, zum Mitnehmen oder geliefert.", "m1": "Menü Classique", "m1d": "2 Panzerotti oder 1 Foca Milano (auch vegetarisch) + 1 Dose", "m2": "Menü Buongustaio", "m2d": "2 Panzerotti oder 1 Foca Milano (auch vegetarisch) + 1 Dose + 1 Dessert", "fn": "Die Karte wechselt mit den Jahreszeiten: Fragen Sie an der Theke nach den Füllungen des Tages.", "gt": "Mioza in Bildern", "galt": "Mioza, Foto", "zoom": "Foto vergrößern", "close": "Schließen", "prev": "Zurück", "next": "Weiter", "it": "Infos & Anfahrt", "ad": "32 rue Droite", "ad2": "11100 Narbonne · historisches Zentrum, nur wenige Schritte von der Kathedrale", "ph2": "Bestellung zum Mitnehmen per Telefon", "ht": "Öffnungszeiten", "closed": "Geschlossen", "d1": "Montag", "d2": "Dienstag", "d3": "Mittwoch", "d4": "Donnerstag", "d5": "Freitag", "d6": "Samstag", "d0": "Sonntag", "sv": "Services", "sv2": "Im Lokal · Terrasse · zum Mitnehmen · Lieferung · vegetarische Optionen", "rv": "Hat es geschmeckt?", "rv2": "Hinterlassen Sie uns eine Google-Bewertung", "foot": "Virtueller Rundgang von NovaVisio"}, "nl": {"_title": "Mioza – Italiaanse streetfood · Narbonne", "n1": "Specialiteiten", "n2": "Menu’s", "n3": "Galerij", "n4": "Info & route", "tag": "Italiaanse streetfood · Narbonne", "badge": "Huisgemaakt · verse Italiaanse producten", "hp": "Goudbruine panzerotti, rijkelijke focaccia’s en Foccad'wichs die op bestelling worden belegd. Geniet op het terras, binnen of om mee te nemen, rue Droite.", "c1": "Bestellen", "c2": "Route", "st": "Onze specialiteiten", "si": "Eenvoudige, rijkelijke Italiaanse streetfood, ter plaatse bereid zoals in de steegjes van Bari.", "a1": "Panzerotti", "a1d": "Goudbruine, knapperige gevulde broodjes op z’n Italiaans: de ster van het huis.", "a2": "Foccad'wich", "a2d": "Knapperige focaccia op bestelling belegd: Tartufo, Pistachio, kip, rode biet & balsamico…", "a3": "Burrata & rauwe ham", "a3d": "Een vers, smaakvol bord voor een lichte lunch.", "a4": "Huisgemaakte tiramisu", "a4d": "Een huisgemaakt dessert om mee af te sluiten.", "ft": "Onze menu’s", "fd": "Ter plaatse, op het terras, om mee te nemen of thuisbezorgd.", "m1": "Menu Classique", "m1d": "2 panzerotti of 1 Foca Milano (of veggie) + 1 blikje", "m2": "Menu Buongustaio", "m2d": "2 panzerotti of 1 Foca Milano (of veggie) + 1 blikje + 1 dessert", "fn": "De kaart wisselt met de seizoenen: vraag aan de toonbank naar de beleg van de dag.", "gt": "Mioza in beeld", "galt": "Mioza, foto", "zoom": "Foto vergroten", "close": "Sluiten", "prev": "Vorige", "next": "Volgende", "it": "Info & route", "ad": "32 rue Droite", "ad2": "11100 Narbonne · historisch centrum, op een steenworp van de kathedraal", "ph2": "Afhaalbestelling per telefoon", "ht": "Openingstijden", "closed": "Gesloten", "d1": "Maandag", "d2": "Dinsdag", "d3": "Woensdag", "d4": "Donderdag", "d5": "Vrijdag", "d6": "Zaterdag", "d0": "Zondag", "sv": "Diensten", "sv2": "Ter plaatse · terras · afhalen · bezorging · veggie-opties", "rv": "Gesmaakt het?", "rv2": "Laat een recensie achter op Google", "foot": "Virtuele rondleiding door NovaVisio"}, "it": {"_title": "Mioza – Street food italiano · Narbona", "n1": "Specialità", "n2": "Menu", "n3": "Galleria", "n4": "Info e come arrivare", "tag": "Street food italiano · Narbona", "badge": "Fatto in casa · prodotti freschi italiani", "hp": "Panzerotti dorati, focacce generose e Foccad'wich farciti al momento. Da gustare in terrazza, in sala o da asporto, rue Droite.", "c1": "Ordina", "c2": "Indicazioni", "st": "Le nostre specialità", "si": "Una cucina di strada italiana, semplice e generosa, preparata sul posto come nei vicoli di Bari.", "a1": "Panzerotti", "a1d": "Fagottini dorati e croccanti, ripieni all’italiana: la star della casa.", "a2": "Foccad'wich", "a2d": "Focaccia croccante farcita al momento: Tartufo, Pistachio, pollo, barbabietola e balsamico…", "a3": "Burrata e prosciutto crudo", "a3d": "Un piatto fresco e goloso per un pranzo leggero.", "a4": "Tiramisù fatto in casa", "a4d": "Un dolce fatto in casa per finire in bellezza.", "ft": "I nostri menu", "fd": "Sul posto, in terrazza, da asporto o a domicilio.", "m1": "Menu Classico", "m1d": "2 panzerotti o 1 Foca Milano (o veg) + 1 lattina", "m2": "Menu Buongustaio", "m2d": "2 panzerotti o 1 Foca Milano (o veg) + 1 lattina + 1 dolce", "fn": "Il menu cambia con le stagioni: chiedi le farciture del giorno al bancone.", "gt": "Mioza in immagini", "galt": "Mioza, foto", "zoom": "Ingrandisci la foto", "close": "Chiudi", "prev": "Precedente", "next": "Successiva", "it": "Info e come arrivare", "ad": "32 rue Droite", "ad2": "11100 Narbona · centro storico, a due passi dalla cattedrale", "ph2": "Ordini da asporto per telefono", "ht": "Orari", "closed": "Chiuso", "d1": "Lunedì", "d2": "Martedì", "d3": "Mercoledì", "d4": "Giovedì", "d5": "Venerdì", "d6": "Sabato", "d0": "Domenica", "sv": "Servizi", "sv2": "Sul posto · terrazza · da asporto · consegna · opzioni veg", "rv": "Ti è piaciuto?", "rv2": "Lasciaci una recensione su Google", "foot": "Tour virtuale realizzato da NovaVisio"}});
+</script>
+</body>
+</html>

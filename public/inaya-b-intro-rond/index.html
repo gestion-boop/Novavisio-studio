@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Inaya.B</title>
+<style>
+:root{--or:#a04c34;--creme:#f1dfcb;--bg:#f6e8d6}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#f6e8d6;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.bg{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 42%,#fcf3e8 0%,#f3e2cf 55%,#e6cbb0 100%)}
+.c{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6vw;perspective:1000px}
+.badge{width:min(70vmin,540px);aspect-ratio:1;border-radius:50%;overflow:hidden;background:#9f4b31;box-shadow:0 0 0 .9vmin #fcf3e8,0 0 0 1.3vmin #d9b08c,0 3vmin 7vmin rgba(120,60,40,.35);display:flex;align-items:center;justify-content:center;opacity:0;transform:translateZ(-700px) rotateY(-70deg);filter:blur(8px);animation:far 1.3s 1.3s cubic-bezier(.16,.9,.3,1) forwards;position:relative}
+.badge img{display:block;width:100%;height:auto}
+h1{margin-top:3vmin;font-size:clamp(26px,5.2vmin,54px);color:#f6e8d6;font-family:Georgia,"Times New Roman",serif;font-weight:700;opacity:0;animation:up .8s cubic-bezier(.2,.8,.2,1) 2.1s forwards}
+.sub{margin-top:1.2vmin;font-size:clamp(11px,1.8vmin,17px);letter-spacing:.3em;text-transform:uppercase;color:var(--gold2);font-weight:700;opacity:0;animation:up .8s 2.35s forwards}
+.line{width:clamp(60px,9vmin,110px);height:3px;border-radius:3px;background:var(--gold);margin:2.6vmin 0 3vmin;opacity:0;animation:up .8s 2.55s forwards}
+.sig{margin-top:3vmin;display:flex;align-items:center;gap:16px;opacity:0;animation:up .8s 3s forwards}
+.sig .v{font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:var(--or);font-size:clamp(12px,1.9vmin,20px)}
+.sig .n i{font-style:italic;font-weight:400;font-family:Georgia,serif;margin-right:.25em}.sig .n{font-weight:700;font-size:clamp(22px,3.4vmin,36px);background-image:linear-gradient(100deg,#345C95 0%,#2B899D 38%,#A8DBE5 50%,#2B899D 62%,#125C68 100%);background-size:320% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine2 1s ease 3.4s forwards}
+@keyframes far{60%{opacity:1;filter:blur(1px)}82%{transform:translateZ(30px) rotateY(6deg);filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes shine2{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (orientation:portrait){.badge{width:80vw}h1{font-size:7.6vmin}.sub{font-size:3vmin;letter-spacing:.2em}.sig{flex-direction:column;gap:2vmin}.sig .v{font-size:3vmin}.sig .n{font-size:6.4vmin}}
+#iris{position:fixed;inset:0;width:100%;height:100%;z-index:50;pointer-events:none}
+body.fin{animation:fin .8s forwards}@keyframes fin{to{opacity:0}}
+</style></head><body>
+<div class="bg"></div>
+<div class="c">
+ <div class="badge"><img src="assets/img/logo.webp" alt="Inaya.B – Bijoux &amp; accessoires féminins"></div>
+ <div class="sig"><span class="v" id="v">Visite immersive</span><span class="n"><i>by</i> NovaVisio</span></div>
+</div>
+<canvas id="iris"></canvas>
+<script>
+/* Langue du visiteur (?lang= ou langue du navigateur) */
+(function(){const L={
+ fr:["Visite immersive"],
+ en:["Immersive tour"],
+ es:["Visita inmersiva"],
+ de:["Immersive Tour"],
+ nl:["Immersieve tour"]};
+ const q=new URLSearchParams(location.search).get('lang'),nav=(navigator.language||'fr').slice(0,2).toLowerCase(),k=L[q]?q:(L[nav]?nav:'fr');
+ document.documentElement.lang=k;document.getElementById('v').textContent=L[k][0];})();
+/* iris terracotta : 8 lames, #7a3622 → #c8694a, bord #f1dfcb, ~1,4 s */
+const cv=document.getElementById('iris'),g=cv.getContext('2d');let W,H,D,dpr;
+function rs(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);D=Math.hypot(W,H)/2}
+rs();addEventListener('resize',rs);
+const N=8,T0=250,DUR=1400;let st=null;
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+function frame(ts){if(st===null)st=ts;const k=Math.min(1,Math.max(0,(ts-st-T0)/DUR)),e=ease(k);
+ const cx=W/2,cy=H/2,r=e*D*1.25,rot=e*Math.PI/2.2;
+ g.clearRect(0,0,W,H);
+ if(k<1){
+  const grd=g.createLinearGradient(0,0,W,H);grd.addColorStop(0,'#7a3622');grd.addColorStop(1,'#c8694a');
+  const pts=[...Array(N)].map((_,i)=>{const a=rot+i*2*Math.PI/N;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]});
+  /* fond bleu avec trou octogonal */
+  g.beginPath();g.rect(0,0,W,H);g.moveTo(...pts[0]);for(let i=N-1;i>=0;i--)g.lineTo(...pts[i]);g.closePath();g.fillStyle=grd;g.fill('evenodd');
+  /* lames : prolongement de chaque côté de l'octogone */
+  g.strokeStyle='rgba(241,223,203,.9)';g.lineWidth=1.6;g.shadowColor='#f1dfcb';g.shadowBlur=8;
+  for(let i=0;i<N;i++){const p=pts[i],q=pts[(i+1)%N],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;
+   g.beginPath();g.moveTo(...p);g.lineTo(p[0]+dx/l*D*3,p[1]+dy/l*D*3);g.stroke()}
+  g.beginPath();g.moveTo(...pts[0]);for(let i=1;i<N;i++)g.lineTo(...pts[i]);g.closePath();g.lineWidth=2.4;g.stroke();g.shadowBlur=0;
+  requestAnimationFrame(frame)}
+ else cv.style.display='none'}
+requestAnimationFrame(frame);
+/* durée totale 5 s, sans bouton : fondu à 4,2 s */
+setTimeout(()=>{document.body.classList.add('fin');setTimeout(()=>{document.documentElement.style.background='transparent';document.body.innerHTML=''},850)},4800);
+</script></body></html>

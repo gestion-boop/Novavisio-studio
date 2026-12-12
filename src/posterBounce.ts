@@ -14,7 +14,7 @@ const PAUSE_MS=4200;         // puis un rebond toutes les ~5 secondes
 const STAGGER_MS=110;        // plusieurs affiches : léger décalage entre elles
 const AMPLITUDE=0.05;
 
-const isPoster=(h:Hotspot)=>h.type==='image'&&h.mediaDisplay!=='popup'&&!!h.imageDataUrl&&h.imageBounce!==false;
+const isPoster=(h:Hotspot)=>h.type==='image'&&h.mediaDisplay!=='popup'&&!!h.imageDataUrl&&h.imageBounce!==false&&!h.immersiveZoom?.enabled&&!h.interactiveEffect&&!h.frameMasks?.length&&!h.frameShape?.length;
 const wrap=(a:number)=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
 const curve=(t:number)=>1+AMPLITUDE*Math.sin(t*Math.PI*2*1.5)*Math.exp(-3.5*t);
 
@@ -44,14 +44,17 @@ export function startPosterBounce(viewer:Viewer,getScene:()=>Scene|null,enabled:
     const posters=enabled()&&!document.hidden&&scene?scene.hotspots.filter(isPoster):[];
     if(!posters.length){timer=window.setTimeout(run,1500);return;}
     const start=performance.now();
+    const finished=new Set<string>();
     const frame=(now:number)=>{
       if(disposed)return;
-      const keep=enabled();
+      const keep=enabled()&&!document.hidden&&getScene()?.id===scene?.id;
       let running=false;
+      if(getScene()?.id!==scene?.id){timer=window.setTimeout(run,PAUSE_MS);return;}
       posters.forEach((h,i)=>{
+        if(finished.has(h.id))return;
         const t=(now-start-i*STAGGER_MS)/DURATION_MS;
         if(t<0){running=true;return;}
-        if(!keep||t>=1){setScale(h,1);return;}   // fin (ou arrêt demandé) : retour exact à la taille normale
+        if(!keep||t>=1){setScale(h,1);finished.add(h.id);return;}   // fin (ou arrêt demandé) : retour exact à la taille normale
         setScale(h,curve(t));running=true;
       });
       viewer.needsUpdate();

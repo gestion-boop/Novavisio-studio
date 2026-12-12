@@ -46,22 +46,77 @@
 :root:not([data-close-color]):not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):not(.nv-custom-close *):hover{
   background-color:var(--nv-button-bg,#4f202c)!important;border-color:var(--nv-button-outline,#d2b5af)!important;filter:brightness(1.22)}
 
+/* Le survol / clic bleu NovaVisio (règle globale de style.css) ne doit JAMAIS colorer une croix de fermeture :
+   PNG choisi → on garde le PNG (états survol / enfoncé) ; sinon → couleurs des boutons de la barre. */
+:root:not(#nv-x) .nv-custom-close :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):is(:hover,:active,:focus-visible){
+  background-color:transparent!important;background-image:var(--nv-close-icon-hover-image,var(--nv-close-icon-image))!important;
+  border:0!important;box-shadow:none!important;color:transparent!important}
+:root:not(#nv-x) .nv-custom-close :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):active{
+  background-image:var(--nv-close-icon-pressed-image,var(--nv-close-icon-hover-image,var(--nv-close-icon-image)))!important}
+:root:not([data-close-color]):not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):not(.nv-custom-close *):is(:hover,:active){
+  background-image:none!important;background-color:var(--nv-button-bg,#4f202c)!important;border-color:var(--nv-button-outline,#d2b5af)!important;
+  color:var(--nv-icon-color,#fff)!important;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+
 /* Une croix de fermeture ne bouge JAMAIS au clic ni au survol (la règle globale « bouton enfoncé » la décalait de quelques pixels : elle descendait et scintillait). */
 :root:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):is(:hover,:active,:focus-visible){transform:none!important}
 :root:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):active{scale:.94}
 :root:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):hover{scale:1.06}
 
-/* Panneau « Son / Langue / Plein écran » de la visite : couleurs RÉELLES de la barre du bas (pack d'images compris).
-   Fond = fond de la barre · boutons = disque des boutons + pictogramme · bouton actif = couleurs inversées · titres lisibles (--nv-panel-ink). */
-.nv-visitor-settings-panel:not(#nv-x){background:color-mix(in srgb,var(--nv-bar-bg,#0b1826) 95%,transparent);border-color:var(--nv-bar-outline,#9accd9);color:var(--nv-panel-ink,#eaf7fa)}
-.nv-visitor-settings-panel:not(#nv-x) strong{color:var(--nv-panel-ink,#eaf7fa)}
-.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-vs-fullscreen,.nv-open-floor-plan){
-  background:var(--nv-button-bg,#143543);background-color:var(--nv-button-bg,#143543);
-  border:1px solid color-mix(in srgb,var(--nv-icon-color,#35606f) 45%,transparent);color:var(--nv-icon-color,#e6f6f8);transition:background .2s,transform .2s,border-color .2s,filter .2s}
-.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button.is-on){
-  background:var(--nv-icon-color,#1f8aa8)!important;background-color:var(--nv-icon-color,#1f8aa8)!important;border-color:var(--nv-button-bg,#7ad6ee)!important;color:var(--nv-button-bg,#fff)}
-.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button:not(.is-on):hover,.nv-vs-fullscreen:hover,.nv-open-floor-plan:hover){filter:brightness(1.25)}
-.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-vs-fullscreen):hover{transform:translateY(-2px)}
+/* Paramètres visiteur : contraste stable sur tous les panoramas et toutes les chartes. */
+.nv-visitor-settings-panel:not(#nv-x){
+  --nv-settings-surface:#380608;--nv-settings-control:#f4d69a;--nv-settings-line:#b98455;
+  --nv-settings-ink:#fff5e0;--nv-settings-accent:#f4d69a;
+  box-sizing:border-box;width:min(380px,calc(100vw - 32px));min-width:0;
+  max-height:calc(100dvh - 105px);overflow-y:auto;padding:16px;border-radius:20px;
+  background:var(--nv-settings-custom-surface,var(--nv-settings-surface));border:1px solid var(--nv-settings-custom-line,var(--nv-settings-line));color:var(--nv-settings-custom-ink,var(--nv-settings-ink));
+  box-shadow:0 12px 30px #0007;gap:10px;overscroll-behavior:contain
+}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-heading{
+  margin:0;padding:0 0 9px;border-bottom:1px solid var(--nv-settings-custom-line,#7f463c);color:var(--nv-settings-custom-ink,var(--nv-settings-ink));
+  font:750 19px/1.2 system-ui,sans-serif;overflow-wrap:normal
+}
+.nv-visitor-settings-panel:not(#nv-x) strong{color:var(--nv-settings-custom-ink,var(--nv-settings-accent));font-weight:750}
+.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan){
+  min-height:46px;padding:8px 9px;border:1px solid transparent;border-radius:11px;
+  background:var(--nv-settings-custom-control,var(--nv-settings-control));color:var(--nv-settings-custom-control-ink,var(--nv-settings-surface));opacity:1;
+  box-shadow:none;font:700 14px/1.2 system-ui,sans-serif;transition:background .15s,border-color .15s;
+  overflow-wrap:normal
+}
+.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan):hover{
+  background:var(--nv-settings-custom-control,#ffe9bb);color:var(--nv-settings-custom-control-ink,var(--nv-settings-surface));transform:none
+}
+.nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan):focus-visible{
+  outline:2px solid var(--nv-settings-custom-control-ink,var(--nv-settings-surface));outline-offset:-4px
+}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-row button.is-on{
+  border-color:var(--nv-settings-custom-control-ink,#fff5e0);box-shadow:0 0 0 1px var(--nv-settings-custom-control-ink,#fff5e0);color:var(--nv-settings-custom-control-ink,var(--nv-settings-surface));opacity:1
+}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-row button.is-on::after{
+  content:"✓";position:static;flex:none;margin-inline-start:4px;
+  display:grid;place-items:center;width:16px;height:16px;border-radius:50%;
+  color:var(--nv-settings-custom-control,var(--nv-settings-accent));background:var(--nv-settings-custom-control-ink,var(--nv-settings-surface));font-size:10px;font-weight:800
+}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-languages{display:grid;gap:8px;margin:0}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px
+}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid button{
+  position:relative;display:grid;justify-items:center;gap:4px;min-width:0;min-height:54px;
+  padding:6px 4px;white-space:nowrap;overflow-wrap:normal
+}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid button.is-on::after{
+  position:absolute;inset-block-start:5px;inset-inline-end:5px;margin:0
+}
+.nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-flag{font-size:20px;line-height:1.04}
+@media(max-width:700px), (pointer:coarse) and (hover:none){
+  .nv-visitor-settings-panel:not(#nv-x),.tour-app .nv-visitor-settings-panel:not(#nv-x){
+    width:min(380px,calc(100vw - 28px));padding:12px
+  }
+  .nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan){transition:none}
+}
 
 /* Fenêtre « Espaces » / galeries : fond plus soigné, aux couleurs du projet */
 .nv-gallery-overlay:not(#nv-x){
@@ -78,11 +133,11 @@
   border-color:color-mix(in srgb,var(--nv-bar-outline,#4bebde) 55%,transparent);
   box-shadow:0 30px 90px #000b,0 0 0 1px #ffffff12 inset,0 0 60px color-mix(in srgb,var(--nv-bar-outline,#4bebde) 16%,transparent)}
 .nv-gallery:not(#nv-x) h2{letter-spacing:.04em}
-.nv-gallery-card:not(#nv-x){background-color:var(--nv-close-bg,#d3a43e)!important;border-color:var(--nv-close-border,#8a6418)!important;color:var(--nv-close-ink,#1b1208);backdrop-filter:none;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,translate .15s}
+.nv-gallery-card:not(#nv-x){background-color:var(--nv-close-bg,var(--nv-button-bg,#d3a43e))!important;border-color:var(--nv-close-border,var(--nv-button-outline,#8a6418))!important;color:var(--nv-close-ink,var(--nv-icon-color,#1b1208));backdrop-filter:none;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,translate .15s}
 .nv-gallery-card:not(#nv-x):hover{background-image:none!important;background-color:var(--nv-icon-color,#f2c14e)!important;border-color:color-mix(in srgb,var(--nv-icon-color,#f2c14e) 70%,#000)!important;color:var(--nv-button-bg,#111)!important;box-shadow:0 10px 26px color-mix(in srgb,var(--nv-icon-color,#f2c14e) 35%,#0008);translate:0 -3px}
 .nv-gallery-card:not(#nv-x):hover strong{color:var(--nv-button-bg,#111)!important}
 .nv-gallery-card:not(#nv-x):active{background-color:#4a2c15!important;border-color:#2e1a0b!important;transform:none!important;translate:0 0;scale:.97;box-shadow:inset 0 3px 10px #0008!important}
-.nv-gallery-card.is-current:not(#nv-x):not(:hover):not(:active){box-shadow:0 0 0 2px var(--nv-close-border,#8a6418)}
+.nv-gallery-card.is-current:not(#nv-x):not(:hover):not(:active){box-shadow:0 0 0 2px var(--nv-close-border,var(--nv-button-outline,#8a6418))}
 
 /* Croix de tous les panneaux ouverts depuis la barre du bas : en haut, au centre */
 .nv-gallery:not(#nv-x) .nv-gallery-close,
@@ -104,7 +159,7 @@
 
 /* La barre de fermeture reste au-dessus du contenu intégré. */
 :root:not(#nv-x) :is(.tour-dialog:has(iframe)>header,.embed-shell>.embed-header){
-  position:relative!important;display:flex;justify-content:flex-end;align-items:center;
+  position:relative!important;display:flex;justify-content:center;align-items:center;
   flex:0 0 auto;min-height:48px;box-sizing:border-box;padding:4px 10px;
 }
 .tour-dialog:not(#nv-x):has(iframe)>header h2,.embed-shell:not(#nv-x) .embed-title,.embed-shell:not(#nv-x) .embed-actions a{display:none!important}
@@ -200,19 +255,9 @@
 
 /* Croix un peu plus haut (le titre ne la touche plus) : toutes les fenêtres, même hauteur. */
 :root:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-pg-exit,.info-in-view .modal>.close,.modal>.close,.nv-gallery>header>button:last-child,.nv-photo-gallery>header>button:last-child,.tour-dialog>header>button:last-child,.nv-plan-dialog>header>button:last-child,.nv-preparation-dialog>header>button:last-child){top:4px!important}
-/* La galerie réserve une colonne à droite pour que la croix ne recouvre pas le titre. */
-:root:not(#nv-x) .nv-gallery>header{
-  display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px;
-  align-self:stretch;width:100%;box-sizing:border-box;column-gap:8px;padding:0;min-height:44px;
-}
-:root:not(#nv-x) .nv-gallery>header>h2{
-  grid-column:2;text-align:center;overflow-wrap:anywhere;
-}
-:root:not(#nv-x) .nv-gallery>header>.nv-gallery-close{
-  grid-column:3;justify-self:end;position:static!important;
-  left:auto!important;right:auto!important;translate:none!important;
-  min-width:44px;min-height:44px;
-}
+/* Galerie : croix en haut, au milieu (règle des fenêtres) ; le titre reste centré sous elle. */
+:root:not(#nv-x) .nv-gallery>header{display:block;position:relative;width:100%;box-sizing:border-box;padding:0!important;padding-top:74px!important;min-height:44px}
+:root:not(#nv-x) .nv-gallery>header>h2{text-align:center;overflow-wrap:anywhere}
 :root:not(#nv-x) :is(.nv-photo-gallery,.nv-pg-lux)>header{padding-top:max(58px,var(--nv-close-pad,0px))}
 
 /* Fenêtres d'éditeur (Lien public, Cloud, Réglages…) : la croix reste visible en haut, au centre, même quand le contenu défile.
@@ -225,3 +270,71 @@
 :root:not(#nv-x) .overlay>.modal>.close svg{width:20px;height:20px;stroke-width:3}
 :root:not(#nv-x) .overlay>.modal>.close:hover{background:color-mix(in srgb,var(--nv-button-bg,#311820) 78%,#fff)!important;border-color:var(--nv-icon-color,#fff)!important}
 :root:not(#nv-x) .overlay>.modal>.close:active{background:color-mix(in srgb,var(--nv-button-bg,#311820) 70%,#000)!important;scale:.94}
+
+/* Thème des cartes du panneau d'espaces (réglé par bouton : normal / survol / pressé). */
+.nv-gallery[style*="--nv-gc-bg"] .nv-gallery-card:not(#nv-x){background-color:var(--nv-gc-bg)!important;border-color:var(--nv-gc-border)!important;color:var(--nv-gc-ink)!important}
+.nv-gallery[style*="--nv-gc-bg"] .nv-gallery-card:not(#nv-x) strong{color:var(--nv-gc-ink)!important}
+.nv-gallery[style*="--nv-gc-bg"] .nv-gallery-card:not(#nv-x):hover{background-color:var(--nv-gc-hover)!important;border-color:var(--nv-gc-pressed)!important;color:var(--nv-gc-hover-ink)!important;box-shadow:0 10px 26px color-mix(in srgb,var(--nv-gc-hover) 40%,#0008)}
+.nv-gallery[style*="--nv-gc-bg"] .nv-gallery-card:not(#nv-x):hover strong{color:var(--nv-gc-hover-ink)!important}
+.nv-gallery[style*="--nv-gc-bg"] .nv-gallery-card:not(#nv-x):active{background-color:var(--nv-gc-pressed)!important;border-color:color-mix(in srgb,var(--nv-gc-pressed) 60%,#000)!important}
+.nv-gallery[style*="--nv-gc-bg"] .nv-gallery-card:not(#nv-x):active strong{color:var(--nv-gc-pressed-ink)!important}
+.nv-gallery[style*="--nv-gc-bg"] .nv-gallery-card.is-current:not(#nv-x):not(:hover):not(:active){box-shadow:0 0 0 2px var(--nv-gc-pressed)}
+.nv-gc-presets{display:flex;flex-wrap:wrap;gap:6px}
+.nv-gc-preset{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;font-size:12px}
+.nv-gc-preset i{width:14px;height:14px;border-radius:4px;border:1px solid #0006;display:inline-block}
+.nv-gc-colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.nv-gc-colors label{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.nv-gc-colors input[type=color]{width:100%;height:34px;padding:2px}
+
+/* Croix de la galerie : sans réglage « Croix de fermeture », mêmes couleurs que les boutons de la barre du bas (fond, contour, pictogramme). */
+:root:not([data-close-color]):not(#nv-x) .nv-gallery .nv-gallery-close:not(.nv-custom-close *){
+  background-color:var(--nv-button-bg,#4f202c)!important;border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#d2b5af)!important;color:var(--nv-icon-color,#fff)!important}
+
+/* Maquette ivoire et laiton, galerie Espaces Au Bureau uniquement. */
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm{
+  position:relative;
+  background:radial-gradient(ellipse at 50% 4%,#fff5df 4%,transparent 72%),linear-gradient(145deg,#f8edda,#e9c997);
+  color:#380608;border:2px solid #b98a46;
+  box-shadow:0 24px 80px #17070199,0 0 0 2px #f7e5b7 inset,0 0 0 4px #b98a4675 inset;
+}
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm>header{
+  padding:0 44px 12px!important;min-height:44px
+}
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm>header>h2{
+  color:#380608;letter-spacing:normal;text-shadow:none;
+  font:700 clamp(25px,4vw,47px)/1.08 Georgia,serif
+}
+.nv-gallery.nv-gallery-warm .nv-gallery-subtitle{
+  margin:6px 0 0;text-align:center;color:#5d3523;
+  font:italic clamp(14px,1.8vw,19px)/1.35 Georgia,serif
+}
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm>header>.nv-gallery-close{
+  position:absolute!important;top:0!important;left:auto!important;right:0!important;
+  inset-inline-start:auto!important;inset-inline-end:0!important;transform:none!important;translate:none!important
+}
+:root:not(#nv-x) .nv-gallery.nv-gallery-warm .nv-gallery-card{
+  border-color:#c49a58!important;box-shadow:0 4px 10px #3806083d
+}
+@media(max-width:540px){
+  :root:not(#nv-x) .nv-gallery.nv-gallery-warm>header{padding:0 38px 6px!important}
+}
+
+/* Narbo Via Point Info: ivory paper, stone border and a hint of terracotta. */
+.nv-gallery.nv-gallery-narbo-info:not(#nv-x){
+  color:#221c18;
+  background:radial-gradient(ellipse at 86% 0%,#efe1d0 0%,transparent 54%),linear-gradient(155deg,#fffaf0,#f5eddf);
+  border-color:#cdb59a;
+  box-shadow:0 24px 75px #20130c64,inset 0 0 0 1px #fffaf0;
+  scrollbar-color:#a67343 #eee1d0;
+}
+.nv-gallery.nv-gallery-narbo-info:not(#nv-x) h2{
+  color:#51291f;text-shadow:none;font-family:Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:-.02em;
+}
+.nv-gallery.nv-gallery-narbo-info:not(#nv-x) .nv-gallery-empty{color:#655952}
+/* Frame around the embedded Narbo Via Le projet page; not other iframe panels. */
+:is(.embed-shell,.tour-dialog):has(iframe:is([src^="https://novavisio-studio.vercel.app/narbovia-projet-galerie/"],[src^="/narbovia-projet-galerie/"])):not(#nv-x){
+  background:#fffaf0;border-color:#cdb59a;color:#221c18;
+}
+:is(.embed-shell,.tour-dialog):has(iframe:is([src^="https://novavisio-studio.vercel.app/narbovia-projet-galerie/"],[src^="/narbovia-projet-galerie/"])):not(#nv-x)>:is(.embed-header,header){
+  background:#fffaf0;color:#221c18;border-color:#e4d7c3;
+}

@@ -29,6 +29,7 @@ import {
   type DetectedInfo,
   analyzeWebsite,
   analyzeLogoColors,
+  analyzeSourceImage,
   buildInitialBrandKit,
   inferCategory
 } from './novaStudioAI';
@@ -39,6 +40,7 @@ import {
   checkContrast,
   contrastRatio,
   readableOn,
+  logoBrandColors,
   isHex,
   type BrandColors,
   type BrandKit,
@@ -64,6 +66,8 @@ import {
   type CustomIcon,
   type ImportedButtonSet,
   type BottomBarItem,
+  isSafeMediaUrl,
+  newProject,
   readImage
 } from './storage';
 import {
@@ -79,6 +83,7 @@ import {
 import {
   generateAutoIntroPreset,
   generateAutoMenuProposals,
+  fiveButtonMenu, replaceMenuButton, menuSectorForCategory, type MenuSector,
   buildBarStyle,
   AUTO_BAR_LAYOUTS,
   type AutoBarLayout,
@@ -87,16 +92,7 @@ import {
 import { NativeIntro } from './nativeIntro';
 
 export type NovaStudioAIProps = {
-  project: StudioProject;
-  defaultMode?: 'new' | 'update';
-  /** Nouveau client : les champs démarrent vides au lieu de reprendre la visite en cours. */
-  freshClient?: boolean;
-  onApply: (
-    updated: Partial<StudioProject>,
-    clientProfile: ClientProfile,
-    brandKit: BrandKit,
-    mode: 'new' | 'update'
-  ) => void;
+  onApply: (visit: StudioProject) => Promise<void>;
   onClose: () => void;
 };
 
@@ -114,37 +110,55 @@ async function iconStatesFor(spec: {label: string; nodes: ReadonlyArray<readonly
   return {normal, hover, pressed};
 }
 
-export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient = false, onApply, onClose}: NovaStudioAIProps) {
-  const seed: Partial<StudioProject> = freshClient ? {} : project;
+const NOVATOUR_IRIS_PROMPT = [
+  'Reprends notre intro iris NovaTour habituelle pour cette visite immersive. Reprends le modèle existant « Iris NovaTour » : l’ouverture bleue en diaphragme d’appareil photo. N’utilise pas d’intro générique ni de nouvelle animation.',
+  'Garde le mouvement et le rythme de notre iris. L’ouverture doit révéler le premier panorama de la visite. Reprends le vrai logo, le nom exact et les couleurs de l’établissement. N’invente ni texte ni visuel.',
+  'Ne modifie que l’intro : conserve les panoramas, les points interactifs, les menus, les langues, le son et les liens existants. Vérifie le rendu sur ordinateur et mobile avant publication.',
+].join('\n\n');
+
+function httpsIntroUrl(value: string) {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
+  const [project] = useState(() => ({...newProject(), name: '', introEnabled: true}) as StudioProject);
   const [activeTab, setActiveTab] = useState<'info' | 'brand' | 'icons' | 'intro' | 'menu'>('info');
-  const [creationMode, setCreationMode] = useState<'new' | 'update'>(defaultMode);
+  const [creating, setCreating] = useState(false);
 
   // ==========================================
   // Champs Module 1 — Création et analyse
   // ==========================================
-  const [clientName, setClientName] = useState(seed.clientProfile?.name || seed.name || '');
-  const [projectName, setProjectName] = useState(seed.name || '');
+  const [clientName, setClientName] = useState(project.clientProfile?.name || project.name || '');
+  const [projectName, setProjectName] = useState(project.name || '');
   const [activityCategory, setActivityCategory] = useState<ActivityCategory>(
-    (seed.clientProfile?.activityCategory as ActivityCategory) || 'autre'
+    (project.clientProfile?.activityCategory as ActivityCategory) || 'autre'
   );
-  const [website, setWebsite] = useState(seed.clientProfile?.website || '');
-  const [address, setAddress] = useState(seed.clientProfile?.address || '');
-  const [city, setCity] = useState(seed.clientProfile?.city || '');
-  const [phone, setPhone] = useState(seed.clientProfile?.phone || '');
-  const [email, setEmail] = useState(seed.clientProfile?.email || '');
-  const [bookingUrl, setBookingUrl] = useState(seed.clientProfile?.bookingUrl || '');
-  const [facebook, setFacebook] = useState(seed.clientProfile?.facebook || '');
-  const [instagram, setInstagram] = useState(seed.clientProfile?.instagram || '');
+  const [website, setWebsite] = useState(project.clientProfile?.website || '');
+  const [address, setAddress] = useState(project.clientProfile?.address || '');
+  const [city, setCity] = useState(project.clientProfile?.city || '');
+  const [phone, setPhone] = useState(project.clientProfile?.phone || '');
+  const [email, setEmail] = useState(project.clientProfile?.email || '');
+  const [bookingUrl, setBookingUrl] = useState(project.clientProfile?.bookingUrl || '');
+  const [facebook, setFacebook] = useState(project.clientProfile?.facebook || '');
+  const [instagram, setInstagram] = useState(project.clientProfile?.instagram || '');
   const [visitType, setVisitType] = useState<VisitType>(
-    (seed.clientProfile?.visitType as VisitType) || (seed.vrEnabled ? 'hybrid' : 'premium')
+    (project.clientProfile?.visitType as VisitType) || (project.vrEnabled ? 'hybrid' : 'premium')
   );
   const [selectedLanguages, setSelectedLanguages] = useState<StudioLanguage[]>(
     project.languages && project.languages.length ? project.languages : ['fr', 'en']
   );
-  const [logoUrl, setLogoUrl] = useState<string>(seed.clientProfile?.logoUrl || '');
+  const [logoUrl, setLogoUrl] = useState<string>(project.clientProfile?.logoUrl || '');
   const [logoColors, setLogoColors] = useState<{primary: string; accent: string} | null>(null);
 
   // Données détectées
+  const [htmlInputKey, setHtmlInputKey] = useState(0);
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [htmlFile, setHtmlFile] = useState<File | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [detected, setDetected] = useState<DetectedInfo | null>(null);
   const [analysisError, setAnalysisError] = useState('');
@@ -162,12 +176,20 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
     project.brandKit?.colors || generateBrand('#2f8fb5', 'moderne')
   );
 
+  const [manualColorKeys, setManualColorKeys] = useState<Set<keyof BrandColors>>(new Set());
+  const withManualColors = (next: BrandColors, current: BrandColors): BrandColors =>
+    ({...next, ...Object.fromEntries([...manualColorKeys].map(key => [key, current[key]]))});
+
   // ==========================================
   // Module 3 — Icônes et Boutons (Phase 2)
   // ==========================================
   const [iconShape, setIconShape] = useState<IconShape>('circle');
   const [iconFinish, setIconFinish] = useState<'plat' | 'glossy'>('plat');
-  const [glossyColors, setGlossyColors] = useState<GlossyColors>({background: '#224A95', pictogram: '#ffffff', outline: '#15336B'});
+  const [glossyOverrides, setGlossyColors] = useState<Partial<GlossyColors>>({});
+  const glossyColors:GlossyColors={background:colors.btnRest,pictogram:readableOn(colors.btnRest),outline:colors.accent,...glossyOverrides};
+  const iconColors=iconFinish==='glossy' ? {
+    ...colors,...logoBrandColors({primary:glossyColors.background,accent:glossyColors.outline}),border:glossyColors.outline,
+  } : colors;
   const [iconResolution, setIconResolution] = useState<256 | 512 | 1024>(512);
   const [previewState, setPreviewState] = useState<IconState>('normal');
   const [hoveredCardKey, setHoveredCardKey] = useState<string | null>(null);
@@ -199,7 +221,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
     project.introDesign?.styleId || initialIntroPreset.styleId
   );
   const [introAnimation, setIntroAnimation] = useState<IntroAnimation>(
-    project.introDesign?.animation || initialIntroPreset.animation
+    project.introDesign?.animation ?? 'iris'
   );
   const [introTitle, setIntroTitle] = useState<string>(
     project.introDesign?.title || clientName || project.name || ''
@@ -217,6 +239,12 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
     project.introDesign?.logoShape || 'original'
   );
   const [previewIntroActive, setPreviewIntroActive] = useState(false);
+  const [introVercelLink, setIntroVercelLink] = useState('');
+  const [useExternalIntro, setUseExternalIntro] = useState(false);
+  const [introLinkError, setIntroLinkError] = useState('');
+  const [promptCopyStatus, setPromptCopyStatus] = useState('');
+  const externalIntroUrl = httpsIntroUrl(introVercelLink);
+  const irisPrompt = NOVATOUR_IRIS_PROMPT + '\n\nLien Vercel : ' + (externalIntroUrl || '[coller le lien ici]');
 
   // ==========================================
   // Module 7 — Interface & Menus automatiques (Phase 3)
@@ -224,42 +252,34 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
   const [barLayout, setBarLayout] = useState<AutoBarLayout>('discrete');
   const [menuCustomTitles, setMenuCustomTitles] = useState<Record<string, string>>({});
 
-  const menuProposals: AutoButtonItem[] = useMemo(() => {
-    return generateAutoMenuProposals({
-      category: activityCategory,
-      clientName: clientName || project.name || 'Établissement',
-      bookingUrl: bookingUrl || undefined,
-      phone: phone || undefined,
-      email: email || undefined,
-      website: website || undefined,
-      address: address ? `${address}${city ? ', ' + city : ''}` : undefined,
-      services: detected?.services,
-      openingHours: detected?.openingHours,
-      hasPhotos: (detected?.photoUrls?.length ?? 0) > 0 || (project.scenes?.length ?? 0) > 0,
+  const [pickedMenuSector,setPickedMenuSector]=useState<MenuSector|'custom'|null>(null);
+  const [menuUrl,setMenuUrl]=useState('');
+  const sector=pickedMenuSector??menuSectorForCategory(activityCategory);
+  const menuModel = useMemo(() => {
+    const location=[address,city].filter(Boolean).join(', ');
+    const suggestions=generateAutoMenuProposals({
+      category:activityCategory,clientName:clientName||project.name||'Établissement',bookingUrl,
+      phone,email,website,address:location,sourceDescription:detected?.description,
+      hasSource:!!detected,services:detected?.services,openingHours:detected?.openingHours,
+      hasPhotos:(detected?.photoUrls?.length??0)>0||(project.scenes?.length??0)>0,
     });
-  }, [activityCategory, clientName, project.name, bookingUrl, phone, email, website, address, city, detected, project.scenes]);
-
-  const [selectedMenuKeys, setSelectedMenuKeys] = useState<Set<string>>(() => {
-    const initial = generateAutoMenuProposals({
-      category: (project.clientProfile?.activityCategory as ActivityCategory) || 'autre',
-      clientName: project.clientProfile?.name || project.name || '',
-      bookingUrl: project.clientProfile?.bookingUrl,
-      phone: project.clientProfile?.phone,
-      email: project.clientProfile?.email,
-      website: project.clientProfile?.website,
-      address: project.clientProfile?.address,
+    return fiveButtonMenu(sector==='custom'?null:sector,suggestions,{
+      menuUrl,bookingUrl,phone,email,website,address:location,
+      description:detected?.description,hours:detected?.openingHours,
     });
-    return new Set(initial.filter((p) => p.recommended).map((p) => p.key));
-  });
-
-  const toggleMenuProposal = (key: string) => {
-    setSelectedMenuKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  }, [sector,menuUrl,activityCategory,clientName,project.name,bookingUrl,phone,email,website,address,city,detected,project.scenes]);
+  const [customMenuSlots,setCustomMenuSlots]=useState<string[]|null>(null);
+  const menuChoices=new Map(menuModel.options.map(proposal=>[proposal.key,proposal]));
+  const validCustomKeys=(customMenuSlots??[]).filter(key=>menuChoices.has(key));
+  const menuSlotKeys=customMenuSlots
+    ? [...new Set([...validCustomKeys,...menuModel.defaultKeys])].slice(0,5)
+    : menuModel.defaultKeys;
+  const selectedProposals=menuSlotKeys.map(key=>menuChoices.get(key)!);
+  const chooseMenuButton=(index:number,key:string)=>{
+    if(menuChoices.has(key))setCustomMenuSlots(replaceMenuButton(menuSlotKeys,index,key));
   };
+  const proposalTitle=(proposal:AutoButtonItem)=>menuCustomTitles[proposal.key]?.trim()||proposal.title;
+  const catalogIconKey=(key:string)=>key==='galerie'?'galerie-photos':key==='siteweb'?'site-internet':key;
 
   // Ratios et alertes WCAG
   const contrastIssues = useMemo(() => checkContrast(colors), [colors]);
@@ -268,55 +288,60 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
   // Liste de toutes les icônes (les 36 standard + personnalisées)
   const allIconSpecs = useMemo(() => [...BRAND_ICON_SET, ...customIcons], [customIcons]);
 
-  // Lancer l'analyse automatique du site web
-  const runWebsiteAnalysis = async () => {
-    if (!website.trim()) {
-      setAnalysisError('Renseigne d’abord l’adresse du site internet.');
-      return;
-    }
+  const runSourceAnalysis = async () => {
     setAnalyzing(true);
     setAnalysisError('');
+    setDetected(null);
     try {
-      const data = await analyzeWebsite(website.trim());
+      if (htmlFile && htmlFile.size > 1.5 * 1024 * 1024) {
+        throw new Error('Choisis un fichier HTML de 1,5 Mo maximum.');
+      }
+      const url = sourceUrl.trim();
+      const html = await htmlFile?.text();
+      const data = await analyzeWebsite(url, AbortSignal.timeout(65000), html);
+      const selectedLogo = logoUrl || data.logoUrls.find(isSafeMediaUrl) || '';
+      const detectedLogoColors = logoColors || (isSafeMediaUrl(selectedLogo)
+        ? await analyzeSourceImage(selectedLogo).catch(() => null)
+        : null);
+      const palettePhoto = !detectedLogoColors && !data.colors.length && data.photoUrls.find(isSafeMediaUrl);
+      const palette = detectedLogoColors || (palettePhoto
+        ? await analyzeSourceImage(palettePhoto).catch(() => null)
+        : null);
       setDetected(data);
-
-      if (data.address && !address) setAddress(data.address);
-      if (data.city && !city) setCity(data.city);
-      if (data.phone && !phone) setPhone(data.phone);
-      if (data.email && !email) setEmail(data.email);
-      if (data.bookingUrl && !bookingUrl) setBookingUrl(data.bookingUrl);
+      const detectedName = data.name;
+      if (detectedName) setClientName(current => current.trim() ? current : detectedName);
+      if (!address && data.address) setAddress(data.address);
+      if (!city && data.city) setCity(data.city);
+      if (!phone && data.phone) setPhone(data.phone);
+      if (!email && data.email) setEmail(data.email);
+      if (!bookingUrl && data.bookingUrl) setBookingUrl(data.bookingUrl);
+      if (data.website) {
+        const hostname = new URL(data.website).hostname;
+        if (/(^|\.)(facebook\.com|fb\.com)$/.test(hostname)) setFacebook(data.website);
+        else if (/(^|\.)instagram\.com$/.test(hostname)) setInstagram(data.website);
+        else setWebsite(data.website);
+      }
       if (data.facebook && !facebook) setFacebook(data.facebook);
       if (data.instagram && !instagram) setInstagram(data.instagram);
-
-      if (data.logoUrls.length > 0 && !logoUrl) {
-        setLogoUrl(data.logoUrls[0]);
+      if (selectedLogo) {
+        setLogoUrl(selectedLogo);
+        setLogoColors(detectedLogoColors);
       }
 
-      const suggestedCategory = inferCategory(clientName || '', data.notes?.join(' '), data.services);
-      if (suggestedCategory !== 'autre' && activityCategory === 'autre') {
-        setActivityCategory(suggestedCategory);
-      }
+      const name = clientName.trim() || data.name || 'Visite 360°';
+      const category = activityCategory === 'autre' ? inferCategory(name, data.description, data.services) : activityCategory;
+      setActivityCategory(category);
+      if (!introTitle.trim()) setIntroTitle(name);
+      const initial = buildInitialBrandKit(category, data, palette, styleId);
+      const branded = detectedLogoColors && logoBrandColors(detectedLogoColors, data.colors);
+      const next = branded || initial.kit.colors;
+      setSeedColor(branded ? branded.primary : initial.seed);
+      setColors(current => withManualColors(next, current));
 
-      const initial = buildInitialBrandKit(
-        activityCategory !== 'autre' ? activityCategory : suggestedCategory,
-        data,
-        logoColors,
-        styleId
-      );
-      setSeedColor(initial.seed);
-      setColors(initial.kit.colors);
-
-      // Met à jour les propositions d'introduction avec les données fraîches
-      const freshIntro = generateAutoIntroPreset({
-        category: activityCategory !== 'autre' ? activityCategory : suggestedCategory,
-        clientName: clientName || project.name || 'Visite 360°',
-        colors: initial.kit.colors,
-        logoUrl: data.logoUrls[0] || logoUrl,
-      });
-      setIntroSubtitle(freshIntro.subtitle);
-      setIntroButtonLabel(freshIntro.buttonLabel);
-      setIntroStyleId(freshIntro.styleId);
-      setIntroAnimation(freshIntro.animation);
+      const intro = generateAutoIntroPreset({category, clientName: name, colors: withManualColors(next, colors), logoUrl: selectedLogo});
+      setIntroSubtitle(intro.subtitle);
+      setIntroButtonLabel(intro.buttonLabel);
+      setIntroStyleId(intro.styleId);
     } catch (err) {
       setAnalysisError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -331,10 +356,13 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
     try {
       const dataUrl = await readImage(file);
       setLogoUrl(dataUrl);
+      setLogoColors(null);
+      setAnalysisError('');
       const extracted = await analyzeLogoColors(dataUrl);
       setLogoColors(extracted);
       setSeedColor(extracted.primary);
-      setColors(generateBrand(extracted.primary, styleId));
+      const branded = logoBrandColors(extracted, detected?.colors);
+      if (branded) setColors(current => withManualColors(branded, current));
     } catch (err) {
       setAnalysisError('Échec de la lecture du logo : ' + String(err));
     }
@@ -343,11 +371,17 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
   // Recalculer les couleurs en changeant de style prédéfini
   const handleStyleChange = (newStyle: StyleId) => {
     setStyleId(newStyle);
-    setColors(generateBrand(seedColor, newStyle));
+    const branded = logoColors && logoBrandColors(logoColors, detected?.colors);
+    const styled = generateBrand(seedColor, newStyle);
+    const next = branded ? {...styled, primary: branded.primary, secondary: branded.secondary,
+      accent: branded.accent, glow: branded.glow, btnRest: branded.btnRest,
+      btnHover: branded.btnHover, btnPressed: branded.btnPressed} : styled;
+    setColors(current => withManualColors(next, current));
   };
 
   // Modification manuelle d'une couleur dans la palette
   const handleColorUpdate = (key: keyof BrandColors, val: string) => {
+    setManualColorKeys(prev => new Set([...prev, key]));
     setColors((prev) => ({...prev, [key]: val}));
   };
 
@@ -378,7 +412,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
       let totalFiles = 0;
       for (const spec of allIconSpecs) {
         for (const state of ICON_STATES) {
-          const svgCode = iconSvg(spec, colors, iconShape, state);
+          const svgCode = iconSvg(spec, iconColors, iconShape, state);
           const baseName = `${spec.key}_${state}`;
 
           svgFolder?.file(`${baseName}.svg`, svgCode);
@@ -523,6 +557,24 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
       return;
     }
 
+    if (introEnabled && useExternalIntro && !externalIntroUrl) {
+      setActiveTab('intro');
+      setIntroLinkError('Colle le lien HTTPS de l’introduction Vercel, ou choisis l’introduction NovaStudio.');
+      return;
+    }
+
+    setCreating(true);
+    try {
+      await createVisit();
+    } catch (err) {
+      setActiveTab('info');
+      setAnalysisError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const createVisit = async () => {
     const brandKit: BrandKit = {
       styleId,
       colors,
@@ -542,7 +594,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
       facebook: facebook.trim(),
       instagram: instagram.trim(),
       otherLinks: '',
-      description: project.clientProfile?.description || '',
+      description: detected?.description || '',
       bookingUrl: bookingUrl.trim() || undefined,
       openingHours: detected?.openingHours || project.clientProfile?.openingHours || undefined,
       services: detected?.services?.length ? detected.services.join(', ') : project.clientProfile?.services || undefined,
@@ -560,7 +612,11 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
     const iconIdMap: Record<string, {normal: string; hover: string; pressed: string}> = {};
 
     // Si le pack d'icônes est activé ou pour alimenter les boutons automatiques
+    const catalogKeys=new Set(allIconSpecs.map(spec=>spec.key));
+    const keyFor=(key:string)=>catalogKeys.has(catalogIconKey(key))?catalogIconKey(key):'informations';
+    const selectedIcons = new Set(selectedProposals.map(p=>keyFor(p.iconKey)));
     for (const spec of allIconSpecs) {
+      if(!appliedPack&&!selectedIcons.has(spec.key))continue;
       const {normal: normalData, hover: hoverData, pressed: pressedData} = await iconStatesFor(spec, colors, iconShape, iconFinish, glossyColors);
 
       const normalId = crypto.randomUUID();
@@ -573,13 +629,13 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
         pressed: pressedId,
       };
 
-      if (appliedPack) {
-        iconsToAdd.push(
+      iconsToAdd.push(
           {id: normalId, name: `${spec.label} · Normal`, dataUrl: normalData},
           {id: hoverId, name: `${spec.label} · Survol`, dataUrl: hoverData},
           {id: pressedId, name: `${spec.label} · Pressé`, dataUrl: pressedData}
         );
 
+      if (appliedPack) {
         buttonSetsToAdd.push({
           id: crypto.randomUUID(),
           name: spec.label,
@@ -591,21 +647,31 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
       }
     }
 
+    const mediaLibrary = (['photo', 'video'] as const).flatMap(kind =>
+      (kind === 'photo' ? detected?.photoUrls : detected?.videoUrls)?.filter(isSafeMediaUrl).map((url, index) => ({
+        id: crypto.randomUUID(),
+        kind,
+        name: kind === 'photo' ? 'Photo ' + (index + 1) : 'Vidéo ' + (index + 1),
+        url,
+        provider: 'web' as const,
+      })) ?? [],
+    );
+
     // Construction de la barre du bas avec les boutons automatiques sélectionnés
-    const selectedProposals = menuProposals.filter((p) => selectedMenuKeys.has(p.key));
     const newBottomBar: BottomBarItem[] = selectedProposals.map((proposal) => {
-      const iconIds = iconIdMap[proposal.iconKey];
+      const iconIds = iconIdMap[keyFor(proposal.iconKey)];
       return {
         id: crypto.randomUUID(),
-        title: menuCustomTitles[proposal.key] || proposal.title,
+        title: proposalTitle(proposal),
         type: proposal.type,
+        ...(proposal.type==='photos'?{photos:mediaLibrary.filter(media=>media.kind==='photo')} : {}),
         url: proposal.url || '',
         text: proposal.text || '',
         target: '',
         iconId: iconIds?.normal,
         hoverIconId: iconIds?.hover,
         pressedIconId: iconIds?.pressed,
-        builtinIcon: proposal.iconKey,
+        builtinIcon: proposal.key==='carte'?'utensils':proposal.iconKey,
         useCustomIcon: !!iconIds,
         iconSize: 48,
       };
@@ -629,14 +695,18 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
     // Configuration du style de la barre (Module 7)
     const appliedBarStyle = buildBarStyle(colors, barLayout, project.barStyle);
 
-    const projectUpdate: Partial<StudioProject> = {
+    const visit: StudioProject = {
+      ...project,
+      mediaLibrary,
+      preparationComplete: true,
       name: projectName.trim() || clientName.trim(),
       clientProfile,
       brandKit,
       introDesign: appliedIntro,
+      introUrl: introEnabled && useExternalIntro ? externalIntroUrl : '',
       introEnabled: appliedIntro.enabled,
       introDuration,
-      bottomBar: newBottomBar.length > 0 ? newBottomBar : project.bottomBar,
+      bottomBar: newBottomBar,
       barStyle: appliedBarStyle,
       languages: selectedLanguages,
       vrEnabled: visitType === 'vr' || visitType === 'hybrid' || /immosphera/i.test((clientName + ' ' + projectName).normalize('NFD').replace(/[\u0300-\u036f]/g, '')),
@@ -644,12 +714,14 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
       buttonSets: buttonSetsToAdd,
     };
 
-    onApply(projectUpdate, clientProfile, brandKit, creationMode);
+    await onApply(visit);
     onClose();
   };
 
+  const close = () => { if (!creating) onClose(); };
+
   return (
-    <div className="nv-ai-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="nv-ai-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="nv-ai-modal" role="dialog" aria-modal="true" aria-label="NovaStudio AI">
         {/* Entête */}
         <header className="nv-ai-header">
@@ -660,7 +732,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
             </div>
             <h2>Création intelligente de visite immersive 360°</h2>
           </div>
-          <button className="nv-ai-close-btn" onClick={onClose} title="Fermer" aria-label="Fermer">
+          <button className="nv-ai-close-btn" onClick={close} title="Fermer" aria-label="Fermer">
             <X size={18} />
           </button>
         </header>
@@ -714,34 +786,6 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
           {/* ONGLET 1 : Client & Analyse */}
           {activeTab === 'info' && (
             <div>
-              {/* Sélecteur de mode de création */}
-              <div className="nv-ai-mode-selector">
-                <div className="nv-ai-mode-cards">
-                  <button
-                    type="button"
-                    className={`nv-ai-mode-card ${creationMode === 'new' ? 'is-active' : ''}`}
-                    onClick={() => setCreationMode('new')}
-                  >
-                    <div className="nv-ai-mode-card-title">
-                      <Sparkles size={16} />
-                      <strong>Créer une nouvelle visite</strong>
-                    </div>
-                    <p>Initialise un nouveau projet vierge dédié à ce client, sans écraser votre visite en cours.</p>
-                  </button>
-                  <button
-                    type="button"
-                    className={`nv-ai-mode-card ${creationMode === 'update' ? 'is-active' : ''}`}
-                    onClick={() => setCreationMode('update')}
-                  >
-                    <div className="nv-ai-mode-card-title">
-                      <Layers size={16} />
-                      <strong>Appliquer à la visite en cours</strong>
-                    </div>
-                    <p>Conserve vos panoramas actuels (« {project.name || 'Visite en cours'} ») et met à jour l’identité visuelle.</p>
-                  </button>
-                </div>
-              </div>
-
               <div className="nv-ai-grid">
               <div className="nv-ai-field">
                 <label>
@@ -752,11 +796,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                   className="nv-ai-input"
                   placeholder="Ex. Le Mas des Oliviers, Hôtel Spa Grand Large..."
                   value={clientName}
-                  onChange={(e) => {
-                    setClientName(e.target.value);
-                    if (!projectName) setProjectName(e.target.value);
-                    if (!introTitle) setIntroTitle(e.target.value);
-                  }}
+                  onChange={(e) => setClientName(e.target.value)}
                   autoFocus
                 />
               </div>
@@ -783,8 +823,10 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                     const cfg = ACTIVITY_CATEGORIES.find((c) => c.id === cat);
                     if (cfg) {
                       setStyleId(cfg.defaultStyle);
-                      setSeedColor(cfg.defaultSeed);
-                      setColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle));
+                      if (!logoColors && !detected) {
+                        setSeedColor(cfg.defaultSeed);
+                        setColors(current => withManualColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle), current));
+                      }
                     }
                   }}
                 >
@@ -812,36 +854,42 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
               </div>
 
               <div className="nv-ai-field is-full">
-                <label>
-                  Site internet public du client (pour analyse et aspiration automatique)
-                </label>
-                <div className="nv-ai-input-with-action">
-                  <input
-                    type="url"
-                    className="nv-ai-input"
-                    placeholder="https://www.mon-etablissement.com"
-                    value={website}
-                    onChange={(e) => setWebsite(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="nv-ai-btn-action"
-                    disabled={analyzing || !website.trim()}
-                    onClick={runWebsiteAnalysis}
-                  >
-                    {analyzing ? (
-                      <>
-                        <span className="nv-ai-spinner" />
-                        <span>Analyse en cours…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles size={16} />
-                        <span>Analyser le site internet</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                <label htmlFor="nv-ai-source-url">Lien public du client</label>
+                <input
+                  id="nv-ai-source-url"
+                  type="url"
+                  className="nv-ai-input"
+                  placeholder="Site web, Facebook, Instagram…"
+                  value={sourceUrl}
+                  disabled={analyzing}
+                  onChange={(e) => setSourceUrl(e.target.value)}
+                />
+                <label htmlFor="nv-ai-source-html">Fichier HTML</label>
+                <input
+                  key={htmlInputKey}
+                  id="nv-ai-source-html"
+                  type="file"
+                  accept=".html,.htm,text/html"
+                  disabled={analyzing}
+                  className="nv-ai-input"
+                  onChange={(e) => setHtmlFile(e.target.files?.[0] ?? null)}
+                />
+                {htmlFile && <>
+                  <small>Indique l’adresse d’origine de la page si le fichier contient des liens relatifs.</small>
+                  <button type="button" className="nv-ai-btn-ghost" disabled={analyzing} onClick={() => {
+                    setHtmlFile(null);
+                    setHtmlInputKey(key => key + 1);
+                  }}>Retirer le fichier HTML</button>
+                </>}
+                <button
+                  type="button"
+                  className="nv-ai-btn-primary"
+                  disabled={analyzing || (!sourceUrl.trim() && !htmlFile)}
+                  onClick={runSourceAnalysis}
+                >
+                  <Sparkles size={16} />
+                  {analyzing ? 'Analyse en cours…' : 'Analyser la source'}
+                </button>
               </div>
 
               {analysisError && (
@@ -855,7 +903,12 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                 <div className="nv-ai-alert nv-ai-alert-success is-full">
                   <CheckCircle2 size={16} />
                   <div>
-                    <strong>Analyse réussie du site web :</strong>
+                    <strong>Médias détectés</strong>
+                    <ul>
+                      <li>{detected.photoUrls.length} photo(s)</li>
+                      <li>{detected.logoUrls.length} logo(s)</li>
+                      <li>{detected.videoUrls?.length ?? 0} vidéo(s)</li>
+                    </ul>
                     <div style={{fontSize: '0.82rem', marginTop: '0.25rem'}}>
                       {(detected.services?.length ?? 0) > 0 && (
                         <span>Prestations identifiées : {(detected.services ?? []).slice(0, 4).join(', ')}. </span>
@@ -1162,6 +1215,9 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
           {/* ONGLET 3 : Boutons & Icônes IA (3 états) */}
           {activeTab === 'icons' && (
             <div>
+              <p className="nv-ai-extracted-chip">{logoColors ? 'Palette des boutons issue du logo client' : 'Palette des boutons : importe le logo dans Client & Analyse pour reprendre ses couleurs.'}
+                {logoColors && <>{' · '}<span className="nv-ai-swatch" style={{background:logoColors.primary}} /> {logoColors.primary} <span className="nv-ai-swatch" style={{background:logoColors.accent}} /> {logoColors.accent}</>}
+              </p>
               <div className="nv-ai-icons-toolbar">
                 <div className="nv-ai-toolbar-group">
                   <label>Forme :</label>
@@ -1201,9 +1257,9 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
 
                 {iconFinish === 'glossy' && (
                   <div className="nv-ai-pill-selector" aria-label="Couleurs du brillant">
-                    <label>Fond <input type="color" value={glossyColors.background} onChange={e => setGlossyColors({...glossyColors, background: e.target.value})}/></label>
-                    <label>Pictogramme <input type="color" value={glossyColors.pictogram} onChange={e => setGlossyColors({...glossyColors, pictogram: e.target.value})}/></label>
-                    <label>Contour <input type="color" value={glossyColors.outline} onChange={e => setGlossyColors({...glossyColors, outline: e.target.value})}/></label>
+                    <label>Fond <input type="color" value={glossyColors.background} onChange={e => setGlossyColors({...glossyOverrides, background: e.target.value})}/></label>
+                    <label>Pictogramme <input type="color" value={glossyColors.pictogram} onChange={e => setGlossyColors({...glossyOverrides, pictogram: e.target.value})}/></label>
+                    <label>Contour <input type="color" value={glossyColors.outline} onChange={e => setGlossyColors({...glossyOverrides, outline: e.target.value})}/></label>
                   </div>
                 )}
 
@@ -1280,7 +1336,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                     effectiveState = 'hover';
                   }
 
-                  const svgCode = iconSvg(spec, colors, iconShape, effectiveState);
+                  const svgCode = iconSvg(spec, iconColors, iconShape, effectiveState);
                   const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
 
                   return (
@@ -1368,7 +1424,57 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
 
               {introEnabled && (
                 <>
-                  <div className="nv-ai-intro-grid">
+                  <div className="nv-ai-intro-card">
+                    <h4><Sparkles size={16}/> Intro iris NovaTour</h4>
+                    <div className="nv-ai-anim-pills" role="group" aria-label="Source de l’introduction">
+                      <button type="button" className={`nv-ai-anim-pill ${!useExternalIntro ? 'is-active' : ''}`}
+                        aria-pressed={!useExternalIntro} onClick={() => {setUseExternalIntro(false); setIntroAnimation('iris'); setIntroLinkError('');}}>
+                        Utiliser l’iris NovaTour
+                      </button>
+                      <button type="button" className={`nv-ai-anim-pill ${useExternalIntro ? 'is-active' : ''}`}
+                        aria-pressed={useExternalIntro} onClick={() => setUseExternalIntro(true)}>
+                        Utiliser l’intro Vercel
+                      </button>
+                    </div>
+                    <div className="nv-ai-field">
+                      <label htmlFor="nv-ai-iris-vercel">Lien Vercel de l’intro (facultatif avec l’iris natif)</label>
+                      <input id="nv-ai-iris-vercel" className="nv-ai-input" type="url" placeholder="https://intro-….vercel.app/"
+                        value={introVercelLink} aria-invalid={!!introLinkError}
+                        onChange={event => {setIntroVercelLink(event.target.value); setIntroLinkError(''); setPromptCopyStatus('');}}/>
+                      {introLinkError && <p role="alert">{introLinkError}</p>}
+                      <small>{useExternalIntro
+                        ? 'Colle le lien public de la page d’introduction seule, pas le lien de la visite complète. L’intro Vercel remplace l’iris natif.'
+                        : 'L’iris natif reste actif. Le lien sert uniquement dans le prompt, sauf si tu choisis l’intro Vercel.'}</small>
+                      {useExternalIntro && externalIntroUrl && <a href={externalIntroUrl} target="_blank" rel="noopener noreferrer">Ouvrir l’introduction Vercel</a>}
+                    </div>
+                    <details>
+                      <summary>Prompt iris NovaTour à réutiliser</summary>
+                      <div className="nv-ai-field" style={{marginTop: '0.75rem'}}>
+                        <label htmlFor="nv-ai-iris-prompt">Prompt à copier dans le chat</label>
+                        <textarea id="nv-ai-iris-prompt" className="nv-ai-input" readOnly rows={8} value={irisPrompt}
+                          onFocus={event => event.currentTarget.select()}/>
+                        <div>
+                          <button type="button" className="nv-ai-btn-action" onClick={async () => {
+                            try {await navigator.clipboard.writeText(irisPrompt); setPromptCopyStatus('Prompt copié.');}
+                            catch {
+                              const field = document.getElementById('nv-ai-iris-prompt');
+                              if (field instanceof HTMLTextAreaElement) {field.focus(); field.select();}
+                              setPromptCopyStatus('Prompt sélectionné. Copie-le avec ton clavier.');
+                            }
+                          }}>Copier le prompt</button>
+                        </div>
+                        {promptCopyStatus && <span role="status">{promptCopyStatus}</span>}
+                      </div>
+                    </details>
+                    {useExternalIntro && <div className="nv-ai-duration-row">
+                      <label htmlFor="nv-ai-vercel-duration">Durée avant le premier panorama</label>
+                      <input id="nv-ai-vercel-duration" type="range" min={2} max={60} value={introDuration}
+                        className="nv-ai-duration-slider" onChange={event => setIntroDuration(Number(event.target.value))}/>
+                      <span className="nv-ai-duration-val">{introDuration} s</span>
+                    </div>}
+                  </div>
+
+                  {!useExternalIntro && <div className="nv-ai-intro-grid">
                     {/* Bloc Styles & Animations */}
                     <div className="nv-ai-intro-card">
                       <h4>
@@ -1398,6 +1504,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                             key={anim.id}
                             type="button"
                             className={`nv-ai-anim-pill ${introAnimation === anim.id ? 'is-active' : ''}`}
+                            aria-pressed={introAnimation === anim.id}
                             onClick={() => setIntroAnimation(anim.id)}
                           >
                             {anim.label}
@@ -1429,7 +1536,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                         <input
                           type="range"
                           min={2}
-                          max={15}
+                          max={60}
                           value={introDuration}
                           className="nv-ai-duration-slider"
                           onChange={(e) => setIntroDuration(Number(e.target.value))}
@@ -1531,7 +1638,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </div>}
                 </>
               )}
             </div>
@@ -1559,6 +1666,17 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                 </div>
               </div>
 
+              <div className="nv-ai-field">
+                <label htmlFor="nv-ai-menu-sector">Secteur de la visite</label>
+                <select id="nv-ai-menu-sector" className="nv-ai-select" value={sector||'custom'}
+                  onChange={event=>{setPickedMenuSector(event.target.value as MenuSector|'custom');setCustomMenuSlots(null);setMenuCustomTitles({});}}>
+                  <option value="custom">Autre secteur · menu personnalisé</option>
+                  <option value="restaurant">Se restaurer</option>
+                  <option value="hebergement">Hébergement</option>
+                </select>
+                <p>Cinq boutons sont prêts à l’emploi. Change un bouton pour le remplacer, ou choisis un bouton déjà présent pour échanger leurs places.</p>
+              </div>
+
               {/* Aperçu en direct de la barre de navigation */}
               <div>
                 <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '0.5rem'}}>
@@ -1566,7 +1684,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                 </label>
                 <div className="nv-ai-live-bar-preview">
                   <div
-                    className="nv-ai-simulated-bar"
+                    className="nv-ai-simulated-bar nv-ai-five-preview"
                     style={{
                       backgroundColor: colors.background,
                       borderColor: colors.border,
@@ -1576,9 +1694,9 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                       color: colors.text,
                     }}
                   >
-                    {menuProposals.filter((p) => selectedMenuKeys.has(p.key)).map((proposal) => {
-                      const spec = allIconSpecs.find((s) => s.key === proposal.iconKey) || allIconSpecs[0];
-                      const svgCode = iconSvg(spec, colors, iconShape, 'normal');
+                    {selectedProposals.map((proposal) => {
+                      const spec = allIconSpecs.find(s=>s.key===catalogIconKey(proposal.iconKey)) || allIconSpecs.find(s=>s.key==='informations')!;
+                      const svgCode = iconSvg(spec, iconColors, iconShape, 'normal');
                       const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
 
                       return (
@@ -1591,7 +1709,7 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                             />
                           </div>
                           <span style={{color: colors.text}}>
-                            {menuCustomTitles[proposal.key] || proposal.title}
+                            {proposalTitle(proposal)}
                           </span>
                         </div>
                       );
@@ -1600,77 +1718,46 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                 </div>
               </div>
 
-              {/* Liste des boutons intelligents proposés */}
               <div>
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem'}}>
-                  <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1'}}>
-                    Boutons intelligents recommandés par l’IA (cochez et personnalisez) :
-                  </label>
-                  <div className="nv-ai-proposals-actions">
-                    <button
-                      type="button"
-                      className="nv-ai-pill-btn"
-                      onClick={() => setSelectedMenuKeys(new Set(menuProposals.map((p) => p.key)))}
-                    >
-                      Tout cocher
-                    </button>
-                    <button
-                      type="button"
-                      className="nv-ai-pill-btn"
-                      onClick={() => setSelectedMenuKeys(new Set(menuProposals.filter((p) => p.recommended).map((p) => p.key)))}
-                    >
-                      Recommandés uniquement
-                    </button>
-                  </div>
+                <div className="nv-ai-five-heading">
+                  <strong>Vos cinq boutons</strong>
+                  <button type="button" className="nv-ai-pill-btn" onClick={()=>{setCustomMenuSlots(null);setMenuCustomTitles({});}}>
+                    Réinitialiser les cinq boutons
+                  </button>
                 </div>
-
                 <div className="nv-ai-proposals-list">
-                  {menuProposals.map((prop) => {
-                    const isSelected = selectedMenuKeys.has(prop.key);
-                    const spec = allIconSpecs.find((s) => s.key === prop.iconKey) || allIconSpecs[0];
-                    const svgCode = iconSvg(spec, colors, iconShape, isSelected ? 'hover' : 'normal');
-                    const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgCode)}`;
-
-                    return (
-                      <div
-                        key={prop.key}
-                        className={`nv-ai-proposal-row ${isSelected ? 'is-selected' : ''}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleMenuProposal(prop.key)}
-                          style={{accentColor: '#38bdf8', width: 18, height: 18, cursor: 'pointer', flexShrink: 0}}
-                        />
-                        <div className="nv-ai-proposal-icon">
-                          <img
-                            src={svgUri}
-                            alt={prop.title}
-                            style={{width: 40, height: 40, maxWidth: 40, maxHeight: 40, objectFit: 'contain', display: 'block'}}
-                          />
+                  {selectedProposals.map((prop,index)=>{
+                    const spec=allIconSpecs.find(s=>s.key===catalogIconKey(prop.iconKey))||allIconSpecs.find(s=>s.key==='informations')!;
+                    const svgUri='data:image/svg+xml;utf8,'+encodeURIComponent(iconSvg(spec,iconColors,iconShape,'normal'));
+                    const fields={
+                      carte:{label:'Lien de la carte',type:'url',value:menuUrl,set:setMenuUrl},
+                      reservation:{label:'Lien de réservation',type:'url',value:bookingUrl,set:setBookingUrl},
+                      telephone:{label:'Numéro pour le bouton Appel',type:'tel',value:phone,set:setPhone},
+                      siteweb:{label:'Adresse du site internet',type:'url',value:website,set:setWebsite},
+                      email:{label:'Adresse e-mail',type:'email',value:email,set:setEmail},
+                    };
+                    const field=fields[prop.key as keyof typeof fields];
+                    return <div key={index} className="nv-ai-proposal-row is-selected nv-ai-five-row">
+                      <div className="nv-ai-proposal-icon"><img src={svgUri} alt=""/></div>
+                      <div className="nv-ai-proposal-info">
+                        <div className="nv-ai-five-fields">
+                          <label>Choix du bouton {index+1}
+                            <select className="nv-ai-select" value={prop.key} onChange={e=>chooseMenuButton(index,e.target.value)}>
+                              {menuModel.options.map(option=><option key={option.key} value={option.key}>{option.title}</option>)}
+                            </select>
+                          </label>
+                          <label>Libellé du bouton {index+1}
+                            <input type="text" className="nv-ai-proposal-input" maxLength={120}
+                              value={menuCustomTitles[prop.key]??prop.title}
+                              onChange={e=>setMenuCustomTitles(prev=>({...prev,[prop.key]:e.target.value}))}/>
+                          </label>
+                          {field&&<label>{field.label}
+                            <input className="nv-ai-input" type={field.type} value={field.value} onChange={e=>field.set(e.target.value)}/>
+                          </label>}
                         </div>
-                        <div className="nv-ai-proposal-info">
-                          <div className="nv-ai-proposal-info-top">
-                            <input
-                              type="text"
-                              className="nv-ai-proposal-input"
-                              value={menuCustomTitles[prop.key] ?? prop.title}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setMenuCustomTitles((prev) => ({...prev, [prop.key]: val}));
-                              }}
-                            />
-                            {prop.recommended && (
-                              <span className="nv-ai-proposal-badge is-rec">Recommandé</span>
-                            )}
-                            <span className="nv-ai-proposal-badge">
-                              {prop.type === 'lien' ? 'Lien externe' : prop.type === 'photos' ? 'Galerie' : prop.type === 'plan' ? 'Plan interactif' : 'Information'}
-                            </span>
-                          </div>
-                          <span className="nv-ai-proposal-desc">{prop.description}</span>
-                        </div>
+                        <small className="nv-ai-proposal-desc">{prop.description}{field&&!prop.url?' À renseigner ici ou dans l’éditeur.':''}</small>
                       </div>
-                    );
+                    </div>;
                   })}
                 </div>
               </div>
@@ -1684,17 +1771,18 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
             <span>NovaStudio AI · Assistant global</span>
             {hasContrastError && <span style={{color: '#f43f5e'}}> · ⚠️ Contrastes WCAG à surveiller</span>}
             {appliedPack && <span style={{color: '#34d399'}}> · ✓ Packs 3 états prêts</span>}
-            {selectedMenuKeys.size > 0 && <span style={{color: '#38bdf8'}}> · {selectedMenuKeys.size} boutons actifs</span>}
+            {activeTab==='menu' && <span style={{color:'#38bdf8'}}> · {selectedProposals.length} boutons actifs</span>}
           </div>
           <div className="nv-ai-footer-right">
             {activeTab === 'info' && (
               <>
-                <button type="button" className="nv-ai-btn-ghost" onClick={onClose}>
+                <button type="button" className="nv-ai-btn-ghost" onClick={close}>
                   Annuler
                 </button>
                 <button
                   type="button"
                   className="nv-ai-btn-primary"
+                  disabled={analyzing}
                   onClick={() => {
                     if (!clientName.trim()) {
                       setAnalysisError('Renseigne le nom commercial du client avant de continuer.');
@@ -1771,9 +1859,10 @@ export function NovaStudioAIAssistant({project, defaultMode = 'new', freshClient
                   type="button"
                   className="nv-ai-btn-primary"
                   onClick={handleApply}
+                  disabled={creating || analyzing}
                 >
                   <Sparkles size={16} />
-                  <span>{creationMode === 'new' ? '✨ Créer la nouvelle visite (IA)' : 'Valider & Appliquer au projet'}</span>
+                  <span>{creating ? 'Création en cours…' : 'Créer la nouvelle visite'}</span>
                 </button>
               </>
             )}

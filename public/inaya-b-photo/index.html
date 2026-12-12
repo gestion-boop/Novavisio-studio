@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Inaya.B — Bijoux</title>
+<style>
+:root{--terra:#a04c34;--cream:#fcf3e8;--sand:#f3e2cf;--gold:#f3d3b4;--top:0px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+html.visite{--top:64px}
+body{background:radial-gradient(ellipse at 50% 38%,var(--cream) 0%,var(--sand) 55%,#e6cbb0 100%);display:grid;place-items:center;padding:calc(var(--top) + 8px) 12px 10px}
+body:before{content:"";position:fixed;inset:0;background:url(photo.jpg) center/cover;filter:blur(40px) saturate(1.2);opacity:.16;pointer-events:none}
+.logo{position:fixed;z-index:3;left:clamp(12px,3vw,32px);top:calc(var(--top) + 12px);width:clamp(52px,10dvh,96px);aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 6px 18px rgba(120,60,40,.28),0 0 0 3px var(--gold);object-fit:cover}
+.frame{position:relative;height:min(calc(100dvh - var(--top) - 18px),calc((100vw - 24px)*16/9));aspect-ratio:9/16;max-width:calc(100vw - 24px);border-radius:22px;overflow:hidden;background:#2b1710;box-shadow:0 18px 48px rgba(120,60,40,.38),0 0 0 4px var(--gold),0 0 0 6px var(--terra)}
+.frame img{display:block;width:100%;height:100%;object-fit:cover}
+@media(max-width:520px){.logo{width:46px;left:14px;top:calc(var(--top) + 14px)}}
+</style>
+</head>
+<body>
+<script>if(window.self!==window.top||new URLSearchParams(location.search).has('visite'))document.documentElement.classList.add('visite')</script>
+<img class="logo" src="logo.png" alt="Inaya.B">
+<div class="frame"><img src="photo.jpg" alt="Boucles d’oreilles et bijoux de la boutique Inaya.B"></div>
+</body>
+</html>

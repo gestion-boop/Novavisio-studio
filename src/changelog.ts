@@ -1,0 +1,86 @@
+/**
+ * Journal des changements de NovaStudio, affiché dans la fenêtre « Nouveautés »
+ * (clic sur « Nouvelle version » ou sur « Build … » en bas de l'éditeur).
+ * Règle : chaque changement visible par l'utilisateur ajoute une ligne ici
+ * (voir CLAUDE.md). Le plus récent en premier ; une entrée par jour.
+ */
+export type ChangelogEntry = {date:string;items:string[]};
+
+export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-12',items:[
+    'Mes projets Cloud : panneau plus clair — recherche en premier, réglages sensibles repliés dans « Réglages Cloud », projets en cartes avec vignette, bouton Ouvrir toujours au même endroit et autres actions rangées dans un menu « … ».',
+  ]},
+  {date:'2026-12-11',items:[
+    'Photothèque Narbo Via : les deux pages s’affichent côte à côte sur les grands écrans (elle n’affichait qu’une page).',
+    'Nouvelle photothèque Narbo Via à feuilleter comme un livre (6 pages, couverture, double pages, flèches, plein écran, adapté au téléphone).',
+    'Nouvelle page « L’architecture » Narbo Via (Foster + Partners, mur lapidaire, hall) pour la visite, aux couleurs de la page infos.',
+    'Nouvelle intro Immosphera pour Isabelle Gensonnie (badge doré, même animation que les autres agents).',
+    'Nouvelle intro Immosphera pour Karine Brebion (badge doré, même animation que Christophe et Laetitia).',
+    'Vidéo Inaya.B : le bouton Play est supprimé ; la vidéo se lance seule et, si le navigateur bloque le son, un clic sur la vidéo la lance (un clic ne l’interrompt jamais).',
+    'Nouvelle page vidéo d’accueil Inaya.B : fond crème et terracotta de la charte, logo rond, un clic lance la vidéo avec le son (comme Au Bureau).',
+    'Vidéo d’accueil Inaya.B recadrée : la personne est plus haute dans l’image, on voit moins le plafond et ses lumières.',
+    'Vidéo Inaya.B : personnage centré, et la lecture automatique du studio lance maintenant la vidéo (la page se lance seule, le bouton ne sert que si le navigateur la bloque).',
+    'Vidéo Inaya.B : logo à gauche, vidéo plus haute et entièrement visible dans la fenêtre, et 1,5 seconde en moins à la fin.',
+    'Nouvelle page photo Inaya.B : l’armoire à boucles d’oreilles sur le fond crème et terracotta de la charte, logo en haut à gauche.',
+    'Vidéo Inaya.B : on ne coupe plus qu’une seconde à la fin (au lieu d’une seconde et demie), même cadrage.',
+  ]},
+  {date:'2026-12-10',items:[
+    'Enregistrer dans un espace n’actualise plus que le lien public de cet espace : les autres espaces et le projet complet ne sont plus renvoyés à chaque enregistrement.',
+    'Barre du bas : le lien d’un bouton (Galerie, Informations…) est maintenant propre à chaque espace. Le modifier dans un espace ne change plus les autres espaces.',
+    'Galerie photo du logement Sérénité (camping Figurotta) refaite dans le style Kota : bandeau bleu, titre, flèches sous l’image.',
+    'Nouvelle galerie photo du logement Sérénité du camping Figurotta : 6 photos, zoom plein écran et quatre langues.',
+  ]},
+  {date:'2026-12-09',items:[
+    'Vidéo d’accueil du camping Figurotta : les vidéos allemand, espagnol et anglais sont remises sous le bon drapeau.',
+    'Nouvelle page vidéo d’accueil du camping Figurotta : quatre drapeaux (français, allemand, espagnol, anglais), un clic lance la vidéo de la langue choisie.',
+  ]},
+  {date:'2026-12-08',items:[
+    'Visite Gaïa : le son et les langues sont maintenant en haut à droite de la fenêtre Informations ; le bouton Paramètres du bas disparaît.',
+    'Galerie Mioza : fond du lecteur photo flouté aux couleurs de la photo affichée, et croix blanche retirée dans la visite (on touche le fond pour revenir).',
+    'Galerie Mioza : fond beige rosé aux couleurs du logo.',
+    'Visite Mioza : le son et les langues sont maintenant en haut à droite de la fenêtre Informations ; le bouton Paramètres du bas disparaît.',
+    'Nouvelle galerie Mioza : 14 photos, aperçu en vignettes et lecteur plein écran.',
+    'Visite Inaya.B : haut-parleur et drapeaux en haut à droite d’Info, sans bouton Paramètres séparé.',
+    'Assistant NovaStudio AI sur téléphone : la barre des étapes défile maintenant sur elle-même, sans décaler tout le panneau.',
+    'Nouvelle icône « localisation » (pin) en 3 états : normal, survol et pressé, aux couleurs de la barre.',
+  ]},
+  {date:'2026-12-07',items:[
+    'Nouvelle galerie Maison Tiphaine : plateaux de fromages et charcuteries, mise en page haut de gamme.',
+    'Point information Inaya.B : pastille verte « Ouvert maintenant » (ou « Fermé actuellement ») dans la carte Horaires.',
+    'Point information Inaya.B plus design : bandeau sombre avec photo en arche, pastille ouvert/fermé, bande de photos et carte encadrée.',
+    'Nouveau point information Inaya.B : adresse, horaires, téléphone, Instagram, Facebook, Google Maps, Waze, Plans et carte.',
+    'Nouvelle galerie Inaya.B : mise en page haut de gamme, photos en grand avec compteur et défilement au doigt.',
+    'Sphères de navigation : le sélecteur de couleur libre du contour est de nouveau une pastille visible, à côté des couleurs rapides.',
+    'Barre du bas : le bouton « Uniformiser » donne maintenant exactement la même taille visuelle à tous les boutons (plus de zoom en double).',
+    'Nouvelle intro Inaya.B : iris terracotta aux couleurs du logo et logo rond.',
+    'Nouvelle intro Domitia Radio : iris orange aux couleurs du logo et logo rond.',
+    'NovaStudio AI : cinq boutons proposés dès l’étape Interface & Menus, avec choix, libellé et ordre personnalisables.',
+    'Intro Maison Tiphaine : iris bleu identique à celui de Gaïa, avec un logo rond qui arrive en pivotant légèrement (sans tour complet).',
+    'Dans la barre de navigation, le bouton Carte peut afficher une fourchette et un couteau avec ses propres couleurs de fond, de contour et de pictogramme.',
+  ]},
+  {date:'2026-12-03',items:[
+    'Choix du panorama de destination : les noms longs sont raccourcis au milieu (« … ») pour toujours voir le numéro de fin.',
+    'Lien public : la galerie du bouton Photos n’est plus vide quand les photos viennent de la bibliothèque Photos & Vidéos.',
+    'Nom d’une flèche de navigation : nouveau bouton à droite du champ, avec l’option « Appliquer à tous les points de navigation » du projet.',
+    'Flèche retour : elle garde le nom par défaut « Aller vers… » à sa création.',
+    'Aperçu d’un panorama : la superficie saisie est maintenant bien enregistrée avec le nom.',
+    'Aperçu : la liste des miniatures ne ralentit plus l’éditeur avec de gros panoramas.',
+    'Fenêtre de choix du son : couleurs réglables dans la tuile Musique ; « Interface complète » s’ouvre aussi depuis l’Aperçu.',
+    'Panoramas : « Dupliquer » crée une copie indépendante, hors de tout espace.',
+    'Sphère de navigation : elle passe au-dessus des cadres photo et vidéo au lieu de disparaître dessous.',
+    'Cloud : nouveaux essais automatiques des envois de médias après une coupure réseau, avec un message clair.',
+    'Flèche : le bouton Tester montre le panorama d’arrivée.',
+    'Journal des changements : cette fenêtre, ouverte depuis « Nouvelle version » ou le numéro de build.'
+  ]},
+  {date:'2026-12-02',items:[
+    'Mode « Cloud seulement » : option pour ne plus garder de copie de secours dans le navigateur pour les projets Cloud.',
+    'Brouillon local : le message indique la vraie cause d’un échec (stockage plein, projet trop lourd, navigation privée…).',
+    'Points : taille d’icône jusqu’à 120 px dans l’éditeur et dans la visite.',
+    'Point Information « galerie de panoramas » : ouvre une galerie de panoramas et d’espaces qui mènent directement aux lieux.'
+  ]}
+];
+
+export function formatChangelogDate(date:string){
+  const d=new Date(date+'T12:00:00');
+  return Number.isNaN(d.getTime())?date:d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+}

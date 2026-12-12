@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gaïa - L'ambiance</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ivoire:#f4efe8;--ivoire2:#e6dfd6;--charbon:#2b2423;--brun:#4a403f;--bord:#383131;--cuivre:#d9955a;--top:0px;--right:0px}
+.visite{--top:64px;--right:64px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--charbon);font-family:Jost,sans-serif;color:var(--ivoire)}
+
+/* fond : la vidéo floutée */
+#fond{position:fixed;inset:-6%;width:112%;height:112%;object-fit:cover;filter:blur(28px) brightness(.45) saturate(1.2)}
+.voile{position:fixed;inset:0;background:radial-gradient(circle at 50% 50%,rgba(43,36,35,.1),rgba(25,20,19,.75) 80%)}
+
+.scene{position:fixed;inset:0;padding:calc(var(--top) + 24px) calc(var(--right) + 24px) 24px 24px;display:flex;align-items:center;justify-content:center;gap:clamp(30px,5vw,90px)}
+
+/* cadre de la vidéo */
+.cadre{position:relative;height:min(100%,86vh);aspect-ratio:9/16;border-radius:26px;padding:8px;flex:none;
+ background:radial-gradient(ellipse at 50% 15%,#fbf8f4,#ede8e2 55%,#d4cfc9);border:2.5px solid var(--bord);
+ box-shadow:inset 0 2px 0 #fff,0 30px 80px rgba(0,0,0,.65);opacity:0;transform:translateY(30px) scale(.96);animation:in .9s 2.5s cubic-bezier(.2,.9,.3,1) forwards}
+.cadre video{width:100%;height:100%;object-fit:cover;border-radius:19px;display:block;background:#000}
+
+/* boutons glossy sur la vidéo */
+.ctl{position:absolute;bottom:22px;left:0;right:0;display:flex;justify-content:center;gap:12px}
+.b{width:52px;height:52px;border-radius:50%;border:2.5px solid var(--bord);cursor:pointer;display:grid;place-items:center;color:var(--brun);
+ background:radial-gradient(ellipse at 50% 22%,#fbf8f4,#ede8e2 55%,#cfc7bf);box-shadow:inset 0 2px 0 #fff,0 6px 18px rgba(0,0,0,.5);transition:.2s}
+.b:hover{background:radial-gradient(ellipse at 50% 22%,#6a5e5c,#483e3d 60%,#2e2726);color:#f3efe9}
+.b svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.son{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;
+ font-family:'Cormorant Garamond',serif;font-style:italic;font-size:20px;text-shadow:0 2px 10px #000;animation:pulse 2s infinite}
+.son .b{width:76px;height:76px}.son .b svg{width:32px;height:32px}
+.son.off{display:none}
+.barre{position:absolute;left:22px;right:22px;bottom:10px;height:3px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.barre i{display:block;height:100%;width:0;background:var(--cuivre)}
+
+/* texte à côté (PC) */
+.txt{max-width:440px;opacity:0;animation:up .9s 2.8s forwards}
+.txt img{width:120px;height:120px;border-radius:50%;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.txt small{display:block;margin-top:26px;font-size:13px;letter-spacing:.35em;text-transform:uppercase;color:var(--cuivre)}
+.txt h1{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:clamp(40px,3.6vw,64px);line-height:1.05;margin-top:8px}
+.txt p{margin-top:16px;font-weight:300;font-size:clamp(16px,1.2vw,20px);line-height:1.7;color:var(--ivoire2)}
+.txt .l{width:120px;height:1px;background:var(--cuivre);margin-top:22px}
+
+/* mobile / portrait */
+@media (orientation:portrait),(max-width:760px){
+ .txt{display:none}
+ .scene{padding:calc(var(--top) + 10px) 12px 12px}
+ .cadre{height:auto;width:min(100%,calc((100vh - var(--top) - 22px)*9/16));max-height:100%}
+ .visite .scene{padding-right:12px}
+}
+@keyframes in{to{opacity:1;transform:none}}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pulse{50%{transform:translate(-50%,-50%) scale(1.06)}}
+
+/* ---------- intro cuisine ---------- */
+#intro{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;
+ background:radial-gradient(circle at 50% 62%,#3b1a0e 0%,#120c0a 60%,#080605 100%);animation:introOut .7s 2.3s forwards;pointer-events:none}
+#intro::before{content:"";position:absolute;left:50%;bottom:-30%;width:120vmax;height:80vmax;transform:translateX(-50%);
+ background:radial-gradient(ellipse at 50% 100%,rgba(255,140,50,.55),rgba(232,90,30,.18) 40%,transparent 70%);animation:braise 2.4s ease-out both}
+#intro .ilogo{position:relative;width:clamp(90px,12vmin,150px);height:clamp(90px,12vmin,150px);border-radius:50%;opacity:0;animation:pop .7s .15s cubic-bezier(.2,1.4,.4,1) forwards;box-shadow:0 0 50px rgba(255,140,50,.45)}
+#intro small{position:relative;margin-top:22px;font-size:clamp(11px,1.4vmin,16px);letter-spacing:.45em;text-transform:uppercase;color:#f0b27a;opacity:0;animation:up .6s .5s forwards}
+#intro h2{position:relative;margin-top:8px;font-family:'Cormorant Garamond',serif;font-weight:600;font-size:clamp(46px,9vmin,120px);line-height:1;letter-spacing:.03em;
+ color:#ffd9a0;text-shadow:0 0 18px rgba(255,120,40,.7),0 0 40px rgba(232,69,42,.45)}
+#intro h2 span{display:inline-block;background:linear-gradient(0deg,#e8452a 0%,#f39a3c 40%,#ffe3a0 75%,#fff6e0 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;opacity:0;transform:translateY(30px) scale(.8);filter:blur(8px);animation:feu .55s forwards}
+#intro .il{position:relative;width:0;height:2px;margin-top:18px;background:linear-gradient(90deg,transparent,#f39a3c,transparent);animation:line2 .8s 1.3s forwards}
+@keyframes braise{0%{opacity:0;transform:translateX(-50%) scaleY(.3)}60%{opacity:1}100%{opacity:.85;transform:translateX(-50%) scaleY(1)}}
+@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+@keyframes feu{60%{opacity:1;filter:blur(0);transform:translateY(-6px) scale(1.06)}100%{opacity:1;filter:blur(0);transform:none}}
+@keyframes line2{to{width:clamp(160px,30vmin,360px)}}
+@keyframes introOut{to{opacity:0;visibility:hidden}}
+/* nv-lang-css */
+.nv-langbar{position:fixed;top:12px;right:12px;z-index:80;display:flex;gap:6px;padding:6px 8px;border-radius:99px;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.nv-langbar button{width:32px;height:22px;padding:0;border:2px solid transparent;border-radius:5px;overflow:hidden;cursor:pointer;background:none;opacity:.65;transition:opacity .15s,transform .15s}
+.nv-langbar button:hover{opacity:1;transform:scale(1.08)}
+.nv-langbar button[aria-pressed="true"]{border-color:#fff;opacity:1}
+.nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.nv-langbar svg{width:100%;height:100%;display:block}
+/* /nv-lang-css */
+</style>
+</head>
+<body>
+<div id="intro"><img class="ilogo" src="logo.png" alt="Gaïa"><small data-i="k">Notre ambiance</small><h2 id="it">L'ambiance Gaïa</h2><div class="il"></div></div>
+<video id="fond" src="assets/fond.mp4" muted autoplay loop playsinline></video>
+<div class="voile"></div>
+
+<div class="scene">
+ <div class="cadre">
+  <video id="v" src="assets/ambiance.mp4" poster="assets/poster.jpg" autoplay loop playsinline webkit-playsinline preload="auto"></video>
+  <div class="barre"><i id="pg"></i></div>
+ </div>
+ <div class="txt">
+  <img src="logo.png" alt="Gaïa">
+  <small data-i="k">Notre ambiance</small>
+  <h1 data-i="t">L'ambiance Gaïa</h1>
+  <div class="l"></div>
+  <p data-i="p">Le feu de bois, les carreaux de ciment, la salle chaleureuse et des assiettes à partager : plongez dans l'ambiance Gaïa.</p>
+ </div>
+</div>
+
+<script>
+const it=document.getElementById('it');const splitIt=t=>{it.innerHTML=[...t].map((c,i)=>`<span style="animation-delay:${.55+i*.06}s">${c===' '?'&nbsp;':c}</span>`).join('')};splitIt(it.textContent);
+setTimeout(()=>document.getElementById('intro').remove(),3100);
+if(new URLSearchParams(location.search).has('visite'))document.documentElement.classList.add('visite');
+const v=document.getElementById('v'),f=document.getElementById('fond');
+v.addEventListener('timeupdate',()=>{document.getElementById('pg').style.width=(v.currentTime/v.duration*100||0)+'%';
+ if(Math.abs(f.currentTime-v.currentTime)>.6)f.currentTime=v.currentTime});
+v.addEventListener('play',()=>f.play().catch(()=>{}));v.addEventListener('pause',()=>f.pause());
+/* Le son est toujours activé. Si le navigateur refuse de lancer un son sans geste (visite ouverte directement), la vidéo démarre en muet
+   puis le son revient au tout premier toucher, clic, touche ou défilement, sans aucune icône ni bouton. */
+v.muted=false;
+function unmute(){v.muted=false;v.volume=1;v.play().catch(()=>{})}
+v.play().catch(()=>{
+ v.muted=true;v.play().catch(()=>{});
+ const first=()=>{['pointerdown','touchstart','keydown','wheel'].forEach(t=>removeEventListener(t,first,true));unmute()};
+ ['pointerdown','touchstart','keydown','wheel'].forEach(t=>addEventListener(t,first,true,{passive:true}));
+});
+
+/* signale à la visite quand cette page joue un son (la musique de la visite se met alors en pause) */
+(function(){const rep=()=>{try{parent.postMessage({nvSound:!v.muted&&!v.paused},'*')}catch(e){}};['play','pause','volumechange','playing'].forEach(t=>v.addEventListener(t,rep));})();
+</script>
+<script id="nv-lang">
+(function(){
+ const FL={
+  fr:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>',
+  en:'<svg viewBox="0 0 60 30"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+  es:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
+  de:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#000"/><rect y=".667" width="3" height="1.333" fill="#dd0000"/><rect y="1.333" width="3" height=".667" fill="#ffce00"/></svg>',
+  nl:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#ae1c28"/><rect y=".667" width="3" height=".667" fill="#fff"/><rect y="1.333" width="3" height=".667" fill="#21468b"/></svg>',
+  it:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>'};
+ const NAMES={fr:'Français',en:'English',es:'Español',de:'Deutsch',nl:'Nederlands',it:'Italiano'};
+ window.NVLang=function(D,onChange){
+  const q=new URLSearchParams(location.search),all=Object.keys(D);
+  /* ?langs=fr,en limite les langues proposées ; ?lang=xx impose la langue de départ (sinon langue du navigateur) */
+  const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>D[x]);
+  const list=allowed.length?allowed:all,nav=(navigator.language||'fr').slice(0,2).toLowerCase();
+  let cur=list.includes(q.get('lang'))?q.get('lang'):list.includes(nav)?nav:list[0];
+  const bar=document.createElement('div');bar.className='nv-langbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Langue');
+  function apply(k){cur=k;document.documentElement.lang=k;const d=D[k];
+   document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.textContent=v});
+   document.querySelectorAll('[data-ih]').forEach(e=>{const v=d[e.dataset.ih];if(v!==undefined)e.innerHTML=v});
+   document.querySelectorAll('[data-ia]').forEach(e=>e.dataset.ia.split(';').forEach(pair=>{const [a,key]=pair.split(':'),v=d[key];if(v!==undefined)e.setAttribute(a,v)}));
+   if(d._title)document.title=d._title;
+   [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
+   if(onChange)onChange(k,d);}
+  const embedded=window.top!==window.self;/* dans la visite : pas de drapeaux (la langue vient de la visite) ; seule, la page n'en montre que si ?langs= en choisit au moins deux */
+  if(list.length>1&&!embedded&&allowed.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
+  document.body.appendChild(bar);apply(cur);
+ };
+})();
+
+NVLang({"fr": {"k": "Notre ambiance", "t": "L'ambiance Gaïa", "p": "Le feu de bois, les carreaux de ciment, la salle chaleureuse et des assiettes à partager : plongez dans l'ambiance Gaïa.", "_title": "Gaïa - L'ambiance"}, "en": {"k": "Our atmosphere", "t": "The Gaïa atmosphere", "p": "The wood fire, the cement tiles, the warm dining room and plates to share: dive into the Gaïa atmosphere.", "_title": "Gaïa - The atmosphere"}, "es": {"k": "Nuestro ambiente", "t": "El ambiente de Gaïa", "p": "El fuego de leña, las baldosas hidráulicas, la sala acogedora y platos para compartir: sumérjase en el ambiente de Gaïa.", "_title": "Gaïa - El ambiente"}, "de": {"k": "Unsere Atmosphäre", "t": "Die Gaïa-Atmosphäre", "p": "Das Holzfeuer, die Zementfliesen, der warme Gastraum und Teller zum Teilen: tauchen Sie ein in die Atmosphäre von Gaïa.", "_title": "Gaïa - Die Atmosphäre"}, "nl": {"k": "Onze sfeer", "t": "De sfeer van Gaïa", "p": "Het houtvuur, de cementtegels, de warme eetzaal en borden om te delen: dompel u onder in de sfeer van Gaïa.", "_title": "Gaïa - De sfeer"}, "it": {"k": "La nostra atmosfera", "t": "L'atmosfera di Gaïa", "p": "Il fuoco di legna, le piastrelle in cemento, la sala accogliente e piatti da condividere: immergetevi nell'atmosfera di Gaïa.", "_title": "Gaïa - L'atmosfera"}},function(k,d){splitIt(d.t)});
+</script>
+</body>
+</html>

@@ -143,54 +143,63 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
   const [manual,setManual]=useState<number|null>(null);
   // Survol (souris) : le plan grandit, depuis le coin haut droit ; il y revient dès que l'on sort ou que l'on choisit un numéro.
   const [zoom,setZoom]=useState(1);
+  const [offset,setOffset]=useState({x:0,y:0});
   const body=useRef<HTMLDivElement>(null);
   const root=useRef<HTMLElement>(null);
   const canHover=typeof window!=='undefined'&&!!window.matchMedia?.('(hover:hover) and (pointer:fine)').matches;
   useEffect(()=>{setManual(null);setZoom(1);},[currentId]);
   // Tablette / téléphone : un appui hors du plan le replie.
   useEffect(()=>{
-    if(zoom<=1||canHover)return;
+    if(zoom<=1)return;
     const outside=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setZoom(1);};
-    document.addEventListener('pointerdown',outside,true);
-    return ()=>document.removeEventListener('pointerdown',outside,true);
+    const key=(event:KeyboardEvent)=>{if(event.key==='Escape')setZoom(1);};
+    const resize=()=>setZoom(1);
+    document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',key);window.addEventListener('resize',resize);
+    return ()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',key);window.removeEventListener('resize',resize);};
   },[zoom,canHover]);
   if(!usable.length)return null;
-  // Dépliage calibré sur l'écran : le plan part du coin haut droit et ne dépasse jamais le cadre de la visite (haut, bas, gauche).
+  // Keep the preview below its own button and reserve the lower navigation zone.
   const unfold=()=>{
-    if(!body.current)return;
-    setZoom(z=>{
-      if(z>1)return z;
-      const rect=body.current!.getBoundingClientRect();
-      if(!rect.width||!rect.height)return z;
-      const frame=(root.current?.offsetParent as HTMLElement|null)?.getBoundingClientRect();
-      const left=frame?frame.left:0,bottom=frame?Math.min(frame.bottom,window.innerHeight):window.innerHeight;
-      const margin=14;
-      const k=Math.min((rect.right-left-margin)/rect.width,(bottom-rect.top-margin)/rect.height);
-      return Math.max(1,Math.min(k,7));
-    });
+    if(!body.current||hidden)return;
+    const rect=body.current.getBoundingClientRect();
+    const frame=(root.current?.offsetParent as HTMLElement|null)?.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const width=frame?.width??window.innerWidth;
+    const left=frame?.left??0;
+    const bottom=Math.min(frame?.bottom??window.innerHeight,window.innerHeight);
+    const mobile=width<=700;
+    const top=Math.max(frame?.top??0,0);
+    const height=bottom-top;
+    // The expanded reading surface is centered, using the full available height.
+    // The map button remains in its original top-right position.
+    const availableWidth=Math.max(1,width-(mobile?24:80));
+    const availableHeight=Math.max(1,height-(mobile?100:64));
+    const scale=Math.max(1,Math.min(availableWidth/rect.width,availableHeight/rect.height));
+    setOffset({x:left+width/2-(rect.right-rect.width*scale/2),y:top+height/2-(rect.top+rect.height*scale/2)});
+    setZoom(scale);
   };
-  const enter=()=>{if(canHover)unfold();};
-  const leave=()=>{if(canHover)setZoom(1);};
+  const enter=()=>{if(canHover&&zoom===1)unfold();};
+  const leave=()=>{};
   const auto=usable.findIndex(plan=>plan.points.some(point=>point.sceneId===currentId));
   const firstWithPoints=usable.findIndex(plan=>visiblePoints(plan,scenes).length>0);
   const index=Math.max(0,Math.min(manual??(auto>=0?auto:Math.max(0,firstWithPoints)),usable.length-1));
   const plan=usable[index];
-  const toggle=()=>setHidden(value=>{const next=!value;try{localStorage.setItem('nv-minimap-hidden',next?'1':'0');}catch{/* stockage indisponible */}return next;});
-  return <aside ref={root} className={'nv-minimap'+(hidden?' is-hidden':'')+(zoom>1?' is-zoomed':'')} aria-label="Plan de la visite" onMouseEnter={enter} onMouseLeave={leave}
-    style={{'--mm-pt':String(Math.min(1,1.9/zoom).toFixed(3)),'--mm-corner':String(Math.min(1,1.25/zoom).toFixed(3)),'--mm-lvl':String(Math.min(1,1/zoom).toFixed(3))} as CSSProperties}>
+  const toggle=()=>{if(zoom>1){setZoom(1);return;}setZoom(1);setHidden(value=>{const next=!value;try{localStorage.setItem('nv-minimap-hidden',next?'1':'0');}catch{/* stockage indisponible */}return next;});};
+  return <>{!hidden&&zoom>1&&<div className="nv-minimap-backdrop" aria-hidden="true"/>}<aside ref={root} className={'nv-minimap'+(hidden?' is-hidden':'')+(zoom>1?' is-zoomed':'')} aria-label="Plan de la visite" onMouseEnter={enter} onMouseLeave={leave}
+    style={{'--mm-pt':String(Math.min(1,1.9/zoom).toFixed(3)),'--mm-corner':String(Math.min(1,1.7/zoom).toFixed(3)),'--mm-lvl':String(Math.min(1,1/zoom).toFixed(3))} as CSSProperties}>
     <button type="button" className="nv-minimap-eye" aria-pressed={!hidden} onClick={toggle}
       aria-label={hidden?'Afficher le plan':'Masquer le plan'} title={hidden?'Afficher le plan':'Masquer le plan'}>
       <Map size={20}/>
     </button>
-    {!hidden&&<div className="nv-minimap-body" ref={body} style={zoom>1?{transform:'scale('+zoom.toFixed(3)+')'}:undefined}
-      onClickCapture={!canHover&&zoom===1?e=>{e.preventDefault();e.stopPropagation();unfold();}:undefined}>
+    {!hidden&&<div className="nv-minimap-body" ref={body} style={zoom>1?{transform:'translate('+offset.x+'px,'+offset.y+'px) scale('+zoom.toFixed(3)+')'}:undefined}
+      onClickCapture={!canHover&&zoom===1?e=>{if((e.target as Element).closest('button'))return;e.preventDefault();e.stopPropagation();unfold();}:undefined}>
       {usable.length>1&&<div className="nv-minimap-head"><div className="nv-minimap-levels" role="group" aria-label="Étages">
         {usable.map((item,i)=><button type="button" key={item.id??i} aria-pressed={i===index} title={item.name||'Plan '+(i+1)} onClick={()=>setManual(i)}>{i+1}</button>)}
       </div></div>}
       <div className="nv-plan-view"><PlanImage key={plan.id??index} plan={plan} scenes={scenes} currentId={currentId} onPick={id=>{setZoom(1);onPick(id);}} lang={lang}/></div>
       {onExpand&&<button type="button" className="nv-minimap-corner" onClick={()=>{setZoom(1);onExpand();}} aria-label="Plan en plein écran" title="Plan en plein écran"><Maximize2 size={16}/></button>}
     </div>}
-  </aside>;
+  </aside></>;
 }
 
 export function FloorPlanDialog({plans,scenes,currentId,onPick,onClose,thumbs,lang='fr',shortcuts,onShortcut}:{
@@ -431,7 +440,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
       </aside>
     </div>}
   </div>;
-  return <div className="nv-plan-editor">
+  return <div className="nv-plan-editor nv-plan-premium">
     <p>Ajoute autant de plans que nécessaire : RDC, étage, extérieur, dépendance. Chaque plan possède ses propres points panoramiques.</p>
     <input ref={fileInput} hidden type="file" accept="image/png,image/jpeg,image/webp"
       disabled={busy} onChange={async event=>{
@@ -456,7 +465,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
         finally{importing.current=false;setBusy(false);}
       }}/>
     <div className="nv-plans-editor-actions">
-      <button type="button" disabled={busy} onClick={()=>selectFile('append')}>
+      <button type="button" className="primary" disabled={busy} onClick={()=>selectFile('append')}>
         {busy?'Importation…':'+ Ajouter des plans (PNG, JPG, WebP)'}
       </button>
       {plan&&<button type="button" disabled={busy} onClick={()=>selectFile('replace')}>Remplacer l’image du plan sélectionné</button>}
@@ -490,9 +499,9 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
       <div className="nv-plans-editor-actions">
         <button type="button" onClick={()=>reorder(-1)} disabled={index===0}>↑ Monter le plan</button>
         <button type="button" onClick={()=>reorder(1)} disabled={index===plans.length-1}>↓ Descendre le plan</button>
-        <button type="button" onClick={removePlan}>Supprimer ce plan</button>
+        <button type="button" className="nv-plan-delete" onClick={removePlan}>Supprimer ce plan</button>
       </div>
-      <button type="button" onClick={()=>setExpanded(true)}><Maximize2 size={16}/> Ouvrir le plan et positionner les panoramas</button>
+      <button type="button" className="primary nv-plan-open-workspace" onClick={()=>setExpanded(true)}><Maximize2 size={16}/> Ouvrir le plan et positionner les panoramas</button>
       {expanded?<PlanModal wide title={'Plan et panoramas · '+(plan.name||'Plan '+(index+1))}
         onEscape={previewId?()=>setPreviewId(null):undefined} onClose={()=>{setExpanded(false);setPreviewId(null);}}>
         <div className="nv-plan-expanded-editor">{controls}</div>
@@ -500,7 +509,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
       <div className="nv-plan-editor-actions">
         {!hasPlanButton&&<button type="button" onClick={onAddButton}>＋ Ajouter le bouton Plan à la visite</button>}
         {hasPlanButton&&<small>✓ Le bouton Plan est configuré dans la barre de la visite.</small>}
-        <button type="button" onClick={onPreview}>Tester la galerie de plans dans la visite</button>
+        <button type="button" onClick={onPreview}><Eye size={16}/> Tester la galerie de plans dans la visite</button>
       </div>
     </>}
   </div>;

@@ -233,7 +233,7 @@ export function VrMenuEditor({project, setProject, onClose}: {project: StudioPro
     if (panel.kind !== 'bar') return null;
     const item = panel.item;
     if (item.type === 'photos') {
-      const photos = (item.photos ?? []).map((m) => ({m, r: resolveLink(m)}));
+      const photos = (item.photos ?? []).filter(m=>m.kind!=='pdf').map((m) => ({m, r: resolveLink(m)}));
       if (photoIdx !== null && photos.length) {
         const cur = ((photoIdx % photos.length) + photos.length) % photos.length;
         const entry = photos[cur];

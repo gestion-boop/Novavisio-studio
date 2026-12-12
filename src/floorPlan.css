@@ -386,3 +386,46 @@
 .nv-minimap-eye{order:1!important;position:relative}
 .nv-minimap-body{order:2!important}
 .nv-minimap.is-hidden .nv-minimap-eye::after{content:"";position:absolute;left:50%;top:50%;width:64%;height:3px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%) rotate(-45deg);box-shadow:0 0 0 2px var(--nv-button-bg,#241d1f);pointer-events:none}
+
+/* Mini-plan agrandi : les numéros gardent leur taille grâce à la propriété `scale`. Combinée à transform:translate(-50%,-50%),
+   elle décalait les numéros vers le bas et la droite dès que le plan est agrandi (la translation était multipliée par l'échelle).
+   Le centrage passe donc par la propriété `translate` (appliquée AVANT l'échelle) : le centre du numéro reste exactement
+   sur l'emplacement choisi dans l'éditeur de plan, quelle que soit la taille du plan. */
+.nv-minimap .nv-plan-image>button.nv-plan-point,
+.nv-minimap .nv-plan-image>button.nv-plan-point:hover,
+.nv-minimap .nv-plan-image>button.nv-plan-point:active,
+.nv-minimap .nv-plan-image>button.nv-plan-point.is-current{translate:-50% -50%;transform:none!important}
+.nv-minimap .nv-plan-image>button.nv-plan-point:hover{scale:calc(var(--mm-pt,1) * 1.08)}
+.nv-minimap .nv-plan-image>button.nv-plan-point:active{scale:calc(var(--mm-pt,1) * .96)}
+
+/* Compact minimap: keep the panorama, settings and bottom navigation unobstructed. */
+.nv-minimap{top:14px;right:14px;gap:8px!important;max-width:calc(100% - 28px)}
+.nv-minimap-body{width:clamp(110px,13vw,200px)!important;transform-origin:top right;box-shadow:0 6px 18px #0005;border-radius:10px!important;animation:nv-minimap-reveal .24s ease-out}
+.nv-minimap.is-zoomed .nv-minimap-body{box-shadow:0 8px 26px #0006}
+.nv-minimap-body{width:min(clamp(110px,13vw,200px),24vh)!important}
+@keyframes nv-minimap-reveal{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+@media(max-width:700px){.nv-minimap{top:12px;right:10px}.nv-minimap-body{width:min(32vw,145px)!important}}
+@media(max-height:420px){.nv-minimap-body{width:min(18vw,110px)!important}}
+@media(prefers-reduced-motion:reduce){.nv-minimap-body{animation:none;transition:none}}
+
+/* Expanded plan: fully opaque neutral gray, no panorama bleeding through the map. */
+.nv-minimap.is-zoomed .nv-minimap-body{background:#62666b!important;border-color:#909398!important;backdrop-filter:none;box-shadow:0 12px 32px #0007}
+.nv-minimap.is-zoomed .nv-plan-view,.nv-minimap.is-zoomed .nv-plan-image{background:#fff!important}
+.nv-minimap.is-zoomed .nv-plan-image>img{opacity:1}
+.nv-minimap.is-zoomed .nv-minimap-corner{opacity:1}
+
+/* Light gray reading surface behind the expanded map, scoped to the panorama. */
+.nv-minimap-backdrop{position:absolute;inset:0;z-index:23;background:#eeeeef;pointer-events:none;animation:nv-map-backdrop-in .22s ease-out}
+@keyframes nv-map-backdrop-in{from{opacity:0}to{opacity:1}}
+.nv-minimap.is-zoomed .nv-minimap-body{background:#e5e6e8!important;border-color:#cdd0d3!important;box-shadow:0 10px 28px #0002}
+.nv-minimap.is-zoomed .nv-plan-view,.nv-minimap.is-zoomed .nv-plan-image{background:white!important}
+.nv-plan-overlay:has(>.nv-plan-dialog-immersive){background:#eeeeef!important;backdrop-filter:none}
+.nv-plan-dialog.nv-plan-dialog-immersive{width:calc(100% - 8px);height:calc(100% - 8px);max-width:none;max-height:none;background:#eeeeef!important;border-color:#d4d5d8!important}
+.nv-plan-dialog-immersive .nv-plan-immersive-stage,.nv-plan-dialog-immersive .nv-plan-view{background:#eeeeef!important}
+.nv-plan-dialog-immersive .nv-plan-image{background:white}
+@media(prefers-reduced-motion:reduce){.nv-minimap-backdrop{animation:none}}
+
+/* Centered expanded map: darker neutral background, full-height reading area. */
+.nv-minimap-backdrop{background:rgba(71,75,80,.95)}
+.nv-minimap.is-zoomed .nv-minimap-body{background:#d6d9dc!important;border-color:#c3c7cc!important;box-shadow:0 10px 24px #0003}
+.nv-plan-overlay:has(>.nv-plan-dialog-immersive),.nv-plan-dialog.nv-plan-dialog-immersive,.nv-plan-dialog-immersive .nv-plan-immersive-stage,.nv-plan-dialog-immersive .nv-plan-view{background:#aeb3b9!important}
