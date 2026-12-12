@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {validateProject} from '../src/storage';
 import {
-  agentKeyMatches, agentRoute, buildDraftProject, createAgentHandlers,
+  agentKeyMatches, agentRoute, buildDraftProject, createAgentHandlers, inferCategory,
   normalizeClientSite, validateDraftInput, validatePrepareInput,
 } from '../api/_agent.js';
 
@@ -257,5 +257,27 @@ describe('brouillon simple sans site', () => {
       name: 'Atelier du Canal', category: 'Commerce', city: 'Arles',
     });
     expect(res.body.missing).toContain('logo');
+  });
+});
+
+describe('catégorie et nom Grill Lounge', () => {
+  it('reconnaît Restaurant : steakhouse, grillades, réservation de table', () => {
+    expect(inferCategory('Grill Lounge', 'Steakhouse & Grillades à Narbonne', [])).toBe('restaurant');
+    expect(inferCategory('Chez Nous', 'Réservation de table, burgers et couscous', [])).toBe('restaurant');
+  });
+
+  it('ne stocke jamais l’URL comme nom de client ni de projet', () => {
+    const url = 'https://grilllounge.fr/fr/?utm_source=google-ads&gclid=CjwK';
+    const built = buildDraftProject({
+      input: {site: url, languages: ['fr']},
+      detected: {name: url, website: url, description: 'Steakhouse et grillades'},
+      uuid: () => 'id-test',
+      now: new Date('2026-12-12T10:00:00Z'),
+    });
+    expect(built.clientName).toBe('Grill Lounge');
+    expect(built.project.name).toBe('Grill Lounge');
+    expect(built.project.introDesign.title).toBe('Grill Lounge');
+    expect(built.category).toBe('restaurant');
+    expect(JSON.stringify(built.project.clientProfile)).not.toContain('gclid');
   });
 });

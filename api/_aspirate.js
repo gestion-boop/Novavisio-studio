@@ -29,16 +29,69 @@ const norm = (s) => clean(s, 300).normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const tokens = (s) => new Set(norm(s).split(' ').filter((t) => t.length > 2 && !['les', 'des', 'the', 'and', 'pour', 'avec'].includes(t)));
 const overlap = (a, b) => { const tb = tokens(b); return [...tokens(a)].filter((t) => tb.has(t)).length; };
 const titleLead = (s) => clean(String(s || '').split(/\s*(?:·|\||–|—)\s*|\s+-\s+/)[0], 160);
-const GENERIC_SEGMENTS = new Set(['', 'index', 'index.html', 'home', 'accueil', 'contact', 'contacts', 'horaires', 'galerie', 'gallery', 'photos', 'menu', 'carte', 'tarifs', 'services', 'a-propos', 'apropos', 'about', 'presentation', 'equipe', 'reservation', 'reservations', 'acces']);
+const GENERIC_SEGMENTS = new Set(['', 'index', 'index.html', 'home', 'accueil', 'contact', 'contacts', 'horaires', 'galerie', 'gallery', 'photos', 'menu', 'carte', 'tarifs', 'services', 'a-propos', 'apropos', 'about', 'presentation', 'equipe', 'reservation', 'reservations', 'acces', 'fr', 'en', 'es', 'de', 'nl', 'it', 'pt', 'fr-fr', 'en-gb', 'en-us']);
 function pageIdentity(pageUrl) {
   try {
     const u = new URL(pageUrl);
     const segments = u.pathname.split('/').filter(Boolean).map((s) => decodeURIComponent(s).toLowerCase());
-    const slug = segments.at(-1) || '';
-    return {slug, isSubpage: segments.length > 0 && !GENERIC_SEGMENTS.has(slug)};
+    // Un préfixe de langue (/fr/, /en/…) est la page d'accueil traduite, pas un établissement.
+    const meaningful = segments.filter((seg) => !/^(?:fr|en|es|de|nl|it|pt)(?:-[a-z]{2})?$/.test(seg));
+    const slug = meaningful.at(-1) || '';
+    return {slug, isSubpage: meaningful.length > 0 && !GENERIC_SEGMENTS.has(slug)};
   } catch { return {slug: '', isSubpage: false}; }
 }
 const slugName = (slug) => clean(slug.replace(/\.[a-z]+$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), 160);
+
+/** Un nom candidat qui ressemble à une URL ou un domaine n'est jamais un nom d'établissement. */
+export function isUrlLikeName(value) {
+  const v = String(value || '').trim();
+  if (!v) return false;
+  if (/^https?:\/\//i.test(v) || /^www\./i.test(v)) return true;
+  if (/[?#]/.test(v) && /\./.test(v)) return true;
+  if (!/\s/.test(v) && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(v)
+    && /\.(?:fr|com|net|org|eu|be|ch|lu|es|it|de|nl|co|io|site|online|restaurant|hotel)$/i.test(v)) return true;
+  return false;
+}
+const DOMAIN_WORDS = ['grill', 'lounge', 'restaurant', 'hotel', 'cafe', 'bar', 'brasserie', 'bistrot',
+  'pizza', 'sushi', 'burger', 'maison', 'chateau', 'domaine', 'camping', 'spa', 'salon', 'studio',
+  'agence', 'immo', 'tour', 'visite', 'chez', 'le', 'la', 'les', 'du', 'des', 'au', 'aux', 'et'];
+/** grilllounge.fr -> « Grill Lounge ». */
+export function domainDisplayName(hostname) {
+  const base = String(hostname || '').toLowerCase().replace(/^www\./, '').split('.')[0].replace(/[^a-z0-9-]/g, '');
+  if (!base) return '';
+  const words = [];
+  for (const part of base.split('-').filter(Boolean)) {
+    let rest = part;
+    while (rest.length > 3) {
+      const word = DOMAIN_WORDS.find((w) => rest.startsWith(w) && rest.length > w.length);
+      if (!word) break;
+      words.push(word); rest = rest.slice(word.length);
+    }
+    if (rest) words.push(rest);
+  }
+  return clean(words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '), 80);
+}
+/** Nom propre : candidat rejeté s'il ressemble à une URL, repli titre/domaine segmenté. */
+export function sanitizeClientName(candidate, siteUrl) {
+  const raw = clean(candidate || '', 200);
+  if (raw && !isUrlLikeName(raw)) {
+    const parts = raw.split(/\s*(?:·|\|)\s*|\s+[-–—]\s+/);
+    const tail = parts.slice(1).join(' ');
+    const lead = clean(parts[0], 160);
+    if (lead && tail && /(steakhouse|grillades?|restaurant|bistrot|brasserie|hôtel|hotel|camping|spa|à\s+[A-ZÀ-Þ])/i.test(tail)
+      && !isUrlLikeName(lead)) return lead;
+    return raw;
+  }
+  for (const source of [isUrlLikeName(raw) ? raw : '', String(siteUrl || '')]) {
+    if (!source) continue;
+    try {
+      const url = new URL(/^https?:\/\//i.test(source) ? source : 'https://' + source);
+      const segmented = domainDisplayName(url.hostname);
+      if (segmented) return segmented;
+    } catch { /* source illisible */ }
+  }
+  return '';
+}
 
 export function absolute(raw, base) {
   if (!String(raw ?? '').trim()) return '';
@@ -50,7 +103,7 @@ export function absolute(raw, base) {
   } catch { return ''; }
 }
 
-const TRACKING_PARAMS = /^(?:utm_\w+|gad_source|gclid|dclid|gbraid|wbraid|fbclid|msclkid|yclid|_ga|_gl|mc_cid|mc_eid)$/i;
+const TRACKING_PARAMS = /^(?:utm_\w+|gad_source|gad_campaignid|gclid|dclid|gbraid|wbraid|fbclid|msclkid|yclid|_ga|_gl|mc_cid|mc_eid)$/i;
 /** Retire les paramètres de suivi publicitaire d'une URL stockée (site, réservation, logo). */
 export function cleanTrackingParams(raw) {
   try {
@@ -224,7 +277,7 @@ export function parsePage(html, pageUrl) {
     pageUrl = absolute(meta('og:url') || (canonical ? attr(canonical, 'href') : ''), undefined);
   }
   found.description = clean(meta('og:description') || meta('description'), 1200);
-  found.siteName = clean(meta('og:site_name'), 160);
+  found.siteName = isUrlLikeName(meta('og:site_name')) ? '' : sanitizeClientName(meta('og:site_name'), '');
   const ogTitle = clean(meta('og:title'), 200);
   const h1 = clean((/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(text) || [])[1]?.replace(/<[^>]+>/g, ' ') || '', 160);
   const identity = pageIdentity(pageUrl);
@@ -256,7 +309,7 @@ export function parsePage(html, pageUrl) {
     if (/\bVideoObject\b/i.test(type)) addVideo(item.contentUrl || item.embedUrl);
     if (!/(Business|Organization|Restaurant|Hotel|Store|Service|Place|Camp|Lodging|Salon|Spa|Clinic|Dentist|Physician|Gym|Cafe|Bar)/i.test(type)) continue;
     const entity = {
-      name: clean(item.name || '', 160), type,
+      name: sanitizeClientName(item.name || '', ''), type,
       url: clean(item.url || item['@id'] || '', 500),
       phones: asArray(item.telephone).filter(Boolean).map((t) => clean(t, 40)),
       emails: asArray(item.email).filter(Boolean).map((e) => clean(String(e).replace(/^mailto:/i, ''), 120)),
@@ -417,6 +470,8 @@ export function parsePage(html, pageUrl) {
   } else {
     found.name = found.siteName || chosen?.name || ogLead || lead || h1;
   }
+  found.name = sanitizeClientName(found.name, pageUrl);
+  if (isUrlLikeName(found.title)) found.title = found.name;
   if (chosen && (!identity.isSubpage || chosenMatchesPage)) {
     const phoneKey = (p) => p.replace(/\D/g, '');
     found.phones = [...chosen.phones, ...found.phones.filter((p) => !chosen.phones.some((c) => phoneKey(c) === phoneKey(p)))];
@@ -510,7 +565,7 @@ export async function crawlSite(startUrl, fetchPage, {maxPages = 6, maxPhotos = 
   const socials = {};
   for (const r of results) for (const [k, v] of Object.entries(r.socials)) socials[k] ||= v;
   const fiche = {
-    nom: first.name || first.title.split(/[|–—-]/)[0].trim(),
+    nom: sanitizeClientName(first.name || first.title, startUrl),
     adresse: results.map((r) => r.address).find(Boolean) || '',
     ville: results.map((r) => r.city).find(Boolean) || '',
     tel: phones[0] || '',
@@ -524,8 +579,8 @@ export async function crawlSite(startUrl, fetchPage, {maxPages = 6, maxPhotos = 
     services: uniqueBy(results.flatMap((r) => r.services), (s) => s.toLowerCase()).slice(0, 30),
     autres: Object.fromEntries(Object.entries(socials).filter(([k]) => !['facebook', 'instagram'].includes(k))),
   };
-  const photos = rank(results.flatMap((r) => r.images), imageKey, maxPhotos);
-  const logos = rank(results.flatMap((r) => r.logos).filter((l) => isPlausibleLogoUrl(l.url)), imageKey, 8);
+  const photos = rank(results.flatMap((r) => r.images).map((im) => ({...im, url: cleanTrackingParams(im.url)})), imageKey, maxPhotos);
+  const logos = rank(results.flatMap((r) => r.logos).filter((l) => isPlausibleLogoUrl(l.url)).map((l) => ({...l, url: cleanTrackingParams(l.url)})), imageKey, 8);
   // Avertissements d'identité en tête : l'assistant affiche la première note dans le récapitulatif.
   if (first.logoWarning) notes.unshift(first.logoWarning);
   if (first.socialWarning) notes.splice(first.logoWarning ? 1 : 0, 0, first.socialWarning);
@@ -533,6 +588,6 @@ export async function crawlSite(startUrl, fetchPage, {maxPages = 6, maxPhotos = 
   if (!hours.length) notes.push('Aucun horaire trouvé sur le site.');
   if (!fiche.facebook && !fiche.instagram) notes.push('Aucun lien Facebook ou Instagram trouvé sur le site.');
   if (!photos.length) notes.push('Aucune photo exploitable trouvée sur le site.');
-  const videos = [...new Set(results.flatMap((r) => r.videos))].slice(0, 30);
+  const videos = [...new Set(results.flatMap((r) => r.videos).map(cleanTrackingParams))].slice(0, 30);
   return {ok: true, fiche, photos, logos, videos, notes, pages, emails, phones};
 }

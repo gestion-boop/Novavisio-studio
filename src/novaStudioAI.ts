@@ -1,6 +1,7 @@
 import {askAspirate, fetchAspiratedImage} from './aspirate';
 import {type BrandKit, type StyleId, generateBrand, isHex} from './brandKit';
 import {paletteFromLogo} from './svgIcons';
+import {cleanClientName, cleanTrackingUrl} from './creationFlow';
 
 export type ActivityCategory =
   | 'restaurant'
@@ -100,9 +101,9 @@ export async function analyzeWebsite(url: string, signal?: AbortSignal, html?: s
     : undefined;
 
   return {
-    name: fiche.nom || undefined,
+    name: cleanClientName(fiche.nom, fiche.site || url) || undefined,
     description: fiche.description || undefined,
-    website: fiche.site || url,
+    website: cleanTrackingUrl(fiche.site || url),
     colors,
     colorsReliable: Boolean(brand?.reliable),
     themeColor: brand?.themeColor || undefined,
@@ -114,9 +115,9 @@ export async function analyzeWebsite(url: string, signal?: AbortSignal, html?: s
     city: fiche.ville || undefined,
     phone: fiche.tel || undefined,
     email: fiche.email || undefined,
-    bookingUrl: fiche.booking || undefined,
-    facebook: fiche.facebook || undefined,
-    instagram: fiche.instagram || undefined,
+    bookingUrl: fiche.booking ? cleanTrackingUrl(fiche.booking) : undefined,
+    facebook: fiche.facebook ? cleanTrackingUrl(fiche.facebook) : undefined,
+    instagram: fiche.instagram ? cleanTrackingUrl(fiche.instagram) : undefined,
     openingHours,
     services: fiche.services || [],
     notes: [
@@ -145,18 +146,19 @@ export async function analyzeSourceImage(url: string): Promise<{primary: string;
 }
 
 /** Devine la catégorie d'activité d'après le texte descriptif ou les données trouvées */
-export function inferCategory(name: string, description?: string, services?: string[]): ActivityCategory {
-  const text = `${name} ${description || ''} ${(services || []).join(' ')}`.toLowerCase();
-  if (/restaurant|bistrot|brasserie|carte|menu|table|dégustation|chef|cuisine/i.test(text)) return 'restaurant';
-  if (/hôtel|hotel|chambre|suite|relais|auberge/i.test(text)) return 'hotel';
-  if (/camping|mobil-home|tente|caravane|bungalow|emplacement/i.test(text)) return 'camping';
-  if (/immo|agence|appartement|villa|maison|terrain|vente|location|mandat/i.test(text)) return 'immobilier';
-  if (/airbnb|location saisonnière|court séjour/i.test(text)) return 'airbnb';
-  if (/gîte|gite|meublé de tourisme|chambre d'hôtes/i.test(text)) return 'gite';
-  if (/spa|massage|institut|beauté|bien-être|sauna|hammam|soin/i.test(text)) return 'spa';
-  if (/musée|galerie|exposition|monument|château|patrimoine/i.test(text)) return 'musee';
-  if (/tourisme|office|visite|activité|excursion|loisir/i.test(text)) return 'tourisme';
-  if (/boutique|magasin|commerce|produit|vente/i.test(text)) return 'commerce';
+export function inferCategory(name: string, description?: string, services?: string[], extra?: string): ActivityCategory {
+  const text = `${name} ${description || ''} ${(services || []).join(' ')} ${extra || ''}`
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/restaurant|steakhouse|grillades?|grill\b|bistrot|brasserie|pizzeria|burger|couscous|sushi|traiteur|rotisserie|carte des|notre carte|menu du|menus?\b|table|degustation|chef|cuisine|reservation de table|reserver une table/.test(text)) return 'restaurant';
+  if (/hotel|chambre|suite|relais|auberge/.test(text)) return 'hotel';
+  if (/camping|mobil-home|tente|caravane|bungalow|emplacement/.test(text)) return 'camping';
+  if (/immo|agence immobiliere|appartement|villa|terrain|mandat/.test(text)) return 'immobilier';
+  if (/airbnb|location saisonniere|court sejour/.test(text)) return 'airbnb';
+  if (/gite|meuble de tourisme|chambre d'hotes/.test(text)) return 'gite';
+  if (/spa|massage|institut|beaute|bien-etre|sauna|hammam|soin/.test(text)) return 'spa';
+  if (/musee|galerie|exposition|monument|chateau|patrimoine/.test(text)) return 'musee';
+  if (/tourisme|office de tourisme|excursion|loisir/.test(text)) return 'tourisme';
+  if (/boutique|magasin|commerce|produit/.test(text)) return 'commerce';
   return 'autre';
 }
 

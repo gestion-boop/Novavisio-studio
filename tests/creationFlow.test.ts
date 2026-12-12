@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {
   BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_MUSIC_VOLUME, CREATION_SKINS, CREATION_STEPS,
   INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
-  chooseBarAction, chooseBarIconSet, chooseBarPictogram, creationFileLabel, creationSkin,
+  chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin, looksLikeUrlOrDomain, segmentDomainName,
   defaultBarButtons, defaultSkinActionKeys, searchPictograms,
 } from '../src/creationFlow';
 
@@ -89,5 +89,33 @@ describe('imports du flux', () => {
   it('nom lisible depuis le fichier', () => {
     expect(creationFileLabel('salon_principal-360.jpg')).toBe('salon principal 360');
     expect(creationFileLabel('plan-rdc.png')).toBe('plan rdc');
+  });
+});
+
+describe('nom du client : jamais une URL (cas Grill Lounge)', () => {
+  const grillUrl = 'https://grilllounge.fr/fr/?utm_source=google-ads&gad_source=1&gad_campaignid=23904592723&gbraid=0AAAA&gclid=CjwK';
+
+  it('rejette l’URL complète avec paramètres de suivi comme nom', () => {
+    expect(looksLikeUrlOrDomain(grillUrl)).toBe(true);
+    expect(cleanClientName(grillUrl, grillUrl)).toBe('Grill Lounge');
+  });
+
+  it('rejette un domaine nu et segmente le domaine composé', () => {
+    expect(looksLikeUrlOrDomain('grilllounge.fr')).toBe(true);
+    expect(segmentDomainName('grilllounge.fr')).toBe('Grill Lounge');
+    expect(cleanClientName('', 'https://www.grilllounge.fr/fr/')).toBe('Grill Lounge');
+    expect(cleanClientName(null, null)).toBe('');
+  });
+
+  it('garde la tête d’un titre de page et un vrai nom intact', () => {
+    expect(cleanClientName('Grill Lounge - Steakhouse & Grillades à Narbonne')).toBe('Grill Lounge');
+    expect(cleanClientName('La Cave à Manger')).toBe('La Cave à Manger');
+    expect(looksLikeUrlOrDomain('La Cave à Manger')).toBe(false);
+  });
+
+  it('retire les paramètres de suivi des URL stockées', () => {
+    expect(cleanTrackingUrl(grillUrl)).toBe('https://grilllounge.fr/fr/');
+    expect(cleanTrackingUrl('https://bookings.zenchef.com/results?rid=356111&pid=1001&utm_medium=x'))
+      .toBe('https://bookings.zenchef.com/results?rid=356111&pid=1001');
   });
 });

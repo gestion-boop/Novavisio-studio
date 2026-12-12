@@ -159,3 +159,24 @@ it('utilise l’adresse d’origine pour résoudre les médias relatifs sans exp
   expect(result.photos).toContain('https://atelier.example.com/photos/equipe.jpg');
   expect(result.videos).toContain('https://atelier.example.com/films/atelier.webm');
 });
+
+it('Grill Lounge : /fr/ est la page d’accueil, nom propre, aucun paramètre de suivi stocké',async()=>{
+  const grillHtml = `
+    <title>Grill Lounge - Steakhouse & Grillades à Narbonne</title>
+    <meta property="og:site_name" content="https://grilllounge.fr/fr/?utm_source=google-ads&gclid=abc">
+    <meta name="description" content="Steakhouse et grillades à Narbonne, réservation de table en ligne.">
+    <h1>Grill Lounge</h1>
+    <a href="https://grilllounge.fr/fr/reservation?utm_campaign=x">Réserver une table</a>
+  `;
+  const start='https://grilllounge.fr/fr/?utm_source=google-ads&gad_source=1&gad_campaignid=23904592723&gclid=CjwK';
+  const result=await crawlSite(start,async(target:string)=>({html:grillHtml,finalUrl:target}),{followLinks:false});
+  expect(result.fiche.nom).toBe('Grill Lounge');
+  expect(result.fiche.site).toBe('https://grilllounge.fr/fr/');
+  expect(JSON.stringify(result.fiche)).not.toContain('gclid');
+  expect(JSON.stringify(result.fiche)).not.toContain('utm_');
+});
+
+it('nom absent partout : repli sur le domaine segmenté, jamais l’URL',async()=>{
+  const result=await crawlSite('https://grilllounge.fr/?gclid=abc',async(target:string)=>({html:'<html><body>Bienvenue</body></html>',finalUrl:target}),{followLinks:false});
+  expect(result.fiche.nom).toBe('Grill Lounge');
+});

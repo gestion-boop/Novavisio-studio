@@ -38,6 +38,85 @@ export function creationFileLabel(fileName: string): string {
 }
 
 // ---------------------------------------------------------------------------
+// Nom du client : jamais une URL. Un nom candidat qui ressemble à un lien ou
+// à un domaine est rejeté ; repli sur le titre nettoyé ou le domaine segmenté
+// (grilllounge.fr -> « Grill Lounge »). Les paramètres de suivi publicitaire
+// sont retirés des URL affichées et stockées.
+// ---------------------------------------------------------------------------
+const TRACKING_PARAM = /^(?:utm_\w+|gad_source|gad_campaignid|gclid|dclid|gbraid|wbraid|fbclid|msclkid|yclid|_ga|_gl|mc_cid|mc_eid)$/i;
+
+/** Retire les paramètres de suivi (utm, gclid, gad…) d'une URL affichée/stockée. */
+export function cleanTrackingUrl(raw: string): string {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value);
+    for (const key of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(key)) url.searchParams.delete(key);
+    url.hash = '';
+    return url.href;
+  } catch { return value; }
+}
+
+/** Vrai si la chaîne ressemble à une URL ou à un domaine nu, pas à un nom. */
+export function looksLikeUrlOrDomain(value: string): boolean {
+  const v = String(value || '').trim();
+  if (!v) return false;
+  if (/^https?:\/\//i.test(v) || /^www\./i.test(v)) return true;
+  if (/[?#]/.test(v) && /\./.test(v)) return true;
+  // Domaine nu : un seul « mot » avec un point et une extension connue.
+  if (!/\s/.test(v) && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(v)
+    && /\.(?:fr|com|net|org|eu|be|ch|lu|es|it|de|nl|co|io|site|online|restaurant|hotel)$/i.test(v)) return true;
+  return false;
+}
+
+const DOMAIN_WORDS = ['grill', 'lounge', 'restaurant', 'hotel', 'cafe', 'bar', 'brasserie', 'bistrot',
+  'pizza', 'sushi', 'burger', 'maison', 'chateau', 'domaine', 'camping', 'spa', 'salon', 'studio',
+  'agence', 'immo', 'tour', 'visite', 'chez', 'le', 'la', 'les', 'du', 'des', 'au', 'aux', 'et'];
+
+/** Segmente un nom de domaine composé : grilllounge -> Grill Lounge. */
+export function segmentDomainName(hostname: string): string {
+  const base = String(hostname || '').toLowerCase().replace(/^www\./, '').split('.')[0].replace(/[^a-z0-9-]/g, '');
+  if (!base) return '';
+  const parts = base.split('-').filter(Boolean);
+  const words: string[] = [];
+  for (const part of parts) {
+    let rest = part;
+    while (rest.length > 3) {
+      const word = DOMAIN_WORDS.find(w => rest.startsWith(w) && rest.length > w.length);
+      if (!word) break;
+      words.push(word); rest = rest.slice(word.length);
+    }
+    if (rest) words.push(rest);
+  }
+  return words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').slice(0, 80);
+}
+
+/** Nom propre depuis un candidat et/ou l'URL du site ; '' si rien d'utilisable. */
+export function cleanClientName(candidate?: string | null, siteUrl?: string | null): string {
+  const raw = String(candidate || '').replace(/\s+/g, ' ').trim();
+  if (raw && !looksLikeUrlOrDomain(raw)) {
+    // Titre de page « Grill Lounge - Steakhouse & Grillades à Narbonne » : garder la tête,
+    // sans tronquer un vrai nom composé (« Maison Saint Crescent - 2* Guide Michelin »).
+    const parts = raw.split(/\s*(?:·|\|)\s*|\s+[-–—]\s+/);
+    const tail = parts.slice(1).join(' ');
+    const lead = parts[0].trim();
+    const name = lead && tail && /(steakhouse|grillades?|restaurant|bistrot|brasserie|hôtel|hotel|camping|spa|à\s+[A-ZÀ-Þ])/i.test(tail)
+      && !looksLikeUrlOrDomain(lead) ? lead : raw;
+    if (name && !looksLikeUrlOrDomain(name)) return name.slice(0, 120);
+  }
+  const fromCandidate = looksLikeUrlOrDomain(raw) ? raw : '';
+  for (const source of [fromCandidate, String(siteUrl || '')]) {
+    if (!source) continue;
+    try {
+      const url = new URL(/^https?:\/\//i.test(source) ? source : 'https://' + source);
+      const segmented = segmentDomainName(url.hostname);
+      if (segmented) return segmented;
+    } catch { /* source illisible */ }
+  }
+  return '';
+}
+
+// ---------------------------------------------------------------------------
 // Introduction iris : 3 versions verrouillées, iris NovaTour constant.
 // ---------------------------------------------------------------------------
 export type IntroVersion = 1 | 2 | 3;
