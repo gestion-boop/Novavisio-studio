@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Éditeur : dans la colonne de navigation du panneau, les libellés longs sur deux lignes (comme « Agence immobilière ») sont maintenant calés à gauche comme les autres.',
     'Correctif : le logo détecté sur le site du client ne bloque plus l’application d’un skin ni la reprise du brouillon (« Logo d’introduction invalide »).',
     'API agent : ton assistant peut maintenant préparer un brouillon de visite depuis le lien du client — fiche client, logo, couleurs, intro et menus rangés au bon endroit, sans rien publier.',
     'Skin Restaurant : dans « Mes skins », le thème Restaurant règle la barre du bas sur Carte, Photos, Espaces au centre, Réserver (ou Appeler sans lien de réservation) et Informations (les contenus déjà saisis sont conservés) ; les couleurs par défaut restent modifiables dans la charte.',
