@@ -136,3 +136,14 @@ describe('Lien public/privé : tokens exacts du panneau Cloud', () => {
     expect(css).toMatch(/\.nv-share-cloud>p\.warning-inline\{background:#102946/);
   });
 });
+
+describe('design Cloud partout, y compris la création', () => {
+  it('assistant et fenêtres éditeur aux tokens Cloud exacts', () => {
+    const ai = read('src/novaStudioAI.css');
+    const css = read('src/cloudCards.css');
+    expect(ai).toContain('.nv-ai-modal{background:#0b1d32!important');
+    expect(ai).toContain('.nv-ai-header{background:#0e223a!important');
+    expect(ai).toContain('background:#102946!important');
+    expect(css).toContain('.overlay:not(.info-in-view)>.modal:not(.nv-share-cloud)');
+  });
+});

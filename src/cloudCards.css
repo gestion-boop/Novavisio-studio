@@ -239,3 +239,17 @@
 
 :root:not(#nv-x) .overlay>.modal.cloud-panel.nv-share-cloud>.close{
   position:absolute!important;margin:0!important;translate:none!important;z-index:40}
+
+/* Design unique : toutes les fenêtres éditeur reprennent les tokens Cloud.
+   Exceptions : aperçu visiteur, skins, intro iris, panorama. */
+.overlay:not(.info-in-view)>.modal:not(.nv-share-cloud):not(.nv-cloud-cards){
+  background:#0b1d32;color:#edf6ff;border:1px solid #37526d;border-radius:22px;box-shadow:0 24px 80px #020e20bf}
+.overlay:not(.info-in-view)>.modal:not(.nv-share-cloud):not(.nv-cloud-cards) h2{color:#edf6ff}
+.overlay:not(.info-in-view)>.modal:not(.nv-share-cloud):not(.nv-cloud-cards) :is(input[type=text],input[type=email],input[type=url],input[type=search],select,textarea){
+  background:#091b31;border:1px solid #3c5976;color:#edf6ff;border-radius:13px}
+.overlay:not(.info-in-view)>.modal:not(.nv-share-cloud):not(.nv-cloud-cards) button.primary{
+  background:#3ee6c4;color:#06241f;border:0;border-radius:13px;font-weight:800}
+.overlay:not(.info-in-view)>.modal:not(.nv-share-cloud):not(.nv-cloud-cards) button.quiet{
+  background:#192f4a;color:#ecf5ff;border:1px solid #38536e;border-radius:13px}
+.overlay:not(.info-in-view)>.modal .toggle-row{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;text-align:left}
+.overlay:not(.info-in-view)>.modal input[type=checkbox],.overlay:not(.info-in-view)>.modal input[type=radio]{accent-color:#3ee6c4}
