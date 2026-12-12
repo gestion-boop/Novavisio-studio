@@ -97,7 +97,7 @@ import { renderGeneralIcon } from './generalIconDesign';
 import {
   BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_FILE_ACCEPT, CREATION_MUSIC_VOLUME, CREATION_SKINS,
   CREATION_STEPS, INTRO_SIGNATURE, INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
-  buttonAction, chooseBarAction, chooseBarIconSet, chooseBarPictogram, creationFileLabel, creationSkin,
+  buttonAction, chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin,
   defaultBarButtons, searchPictograms,
   type CreationBarButton, type CreationSkinId, type CreationStep, type IntroVersion, type SkinColors,
 } from './creationFlow';
@@ -174,21 +174,22 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [openSection, setOpenSection] = useState<'brand' | 'icons' | 'intro' | 'menu' | null>(null);
   const [creating, setCreating] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState('');
 
   // ==========================================
   // Champs Module 1 — Création et analyse
   // ==========================================
-  const [clientName, setClientName] = useState(initialDraft?.clientName || project.clientProfile?.name || project.name || '');
-  const [projectName, setProjectName] = useState(initialDraft?.projectName || project.name || '');
+  const [clientName, setClientName] = useState(cleanClientName(initialDraft?.clientName || project.clientProfile?.name || project.name, initialDraft?.sourceUrl || initialDraft?.website));
+  const [projectName, setProjectName] = useState(cleanClientName(initialDraft?.projectName, initialDraft?.sourceUrl || initialDraft?.website));
   const [activityCategory, setActivityCategory] = useState<ActivityCategory>(
     initialDraft?.activityCategory || (project.clientProfile?.activityCategory as ActivityCategory) || 'autre'
   );
-  const [website, setWebsite] = useState(initialDraft?.website || project.clientProfile?.website || '');
+  const [website, setWebsite] = useState(cleanTrackingUrl(initialDraft?.website || project.clientProfile?.website || ''));
   const [address, setAddress] = useState(initialDraft?.address || project.clientProfile?.address || '');
   const [city, setCity] = useState(initialDraft?.city || project.clientProfile?.city || '');
   const [phone, setPhone] = useState(initialDraft?.phone || project.clientProfile?.phone || '');
   const [email, setEmail] = useState(initialDraft?.email || project.clientProfile?.email || '');
-  const [bookingUrl, setBookingUrl] = useState(initialDraft?.bookingUrl || project.clientProfile?.bookingUrl || '');
+  const [bookingUrl, setBookingUrl] = useState(cleanTrackingUrl(initialDraft?.bookingUrl || project.clientProfile?.bookingUrl || ''));
   const [facebook, setFacebook] = useState(initialDraft?.facebook || project.clientProfile?.facebook || '');
   const [instagram, setInstagram] = useState(initialDraft?.instagram || project.clientProfile?.instagram || '');
   const [visitType, setVisitType] = useState<VisitType>(
@@ -208,7 +209,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
 
   // Données détectées
   const [htmlInputKey, setHtmlInputKey] = useState(0);
-  const [sourceUrl, setSourceUrl] = useState(initialDraft?.sourceUrl || '');
+  const [sourceUrl, setSourceUrl] = useState(cleanTrackingUrl(initialDraft?.sourceUrl || ''));
   const [htmlFile, setHtmlFile] = useState<File | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [detected, setDetected] = useState<DetectedInfo | null>(null);
@@ -275,7 +276,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     project.introDesign?.animation ?? 'iris'
   );
   const [introTitle, setIntroTitle] = useState<string>(
-    initialDraft?.introTitle || project.introDesign?.title || clientName || project.name || ''
+    cleanClientName(initialDraft?.introTitle || project.introDesign?.title, initialDraft?.sourceUrl) || clientName
   );
   const [introSubtitle, setIntroSubtitle] = useState<string>(
     initialDraft?.introSubtitle || project.introDesign?.subtitle || initialIntroPreset.subtitle
@@ -466,18 +467,22 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
         ? await analyzeSourceImage(palettePhoto).catch(() => null)
         : null);
       setDetected(data);
-      const detectedName = data.name;
-      if (detectedName) setClientName(current => current.trim() ? current : detectedName);
+      const detectedName = cleanClientName(data.name, data.website || url);
+      if (detectedName) {
+        setClientName(current => cleanClientName(current, url) || detectedName);
+        setProjectName(current => cleanClientName(current, url) || detectedName);
+        setIntroTitle(current => cleanClientName(current, url) || detectedName);
+      }
       if (!address && data.address) setAddress(data.address);
       if (!city && data.city) setCity(data.city);
       if (!phone && data.phone) setPhone(data.phone);
       if (!email && data.email) setEmail(data.email);
-      if (!bookingUrl && data.bookingUrl) setBookingUrl(data.bookingUrl);
+      if (!bookingUrl && data.bookingUrl) setBookingUrl(cleanTrackingUrl(data.bookingUrl));
       if (data.website) {
         const hostname = new URL(data.website).hostname;
         if (/(^|\.)(facebook\.com|fb\.com)$/.test(hostname)) setFacebook(data.website);
         else if (/(^|\.)instagram\.com$/.test(hostname)) setInstagram(data.website);
-        else setWebsite(data.website);
+        else setWebsite(cleanTrackingUrl(data.website));
       }
       if (data.facebook && !facebook) setFacebook(data.facebook);
       if (data.instagram && !instagram) setInstagram(data.instagram);
@@ -486,10 +491,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
         setLogoColors(detectedLogoColors);
       }
 
-      const name = clientName.trim() || data.name || 'Visite 360°';
-      const category = activityCategory === 'autre' ? inferCategory(name, data.description, data.services) : activityCategory;
+      const name = cleanClientName(clientName, url) || detectedName || 'Visite 360°';
+      const category = activityCategory === 'autre'
+        ? inferCategory(name, data.description, data.services, `${data.bookingUrl || ''} ${url}`)
+        : activityCategory;
       setActivityCategory(category);
-      if (!introTitle.trim()) setIntroTitle(name);
+      if (!cleanClientName(introTitle, url)) setIntroTitle(name);
       const initial = buildInitialBrandKit(category, data, palette, styleId);
       const branded = detectedLogoColors && logoBrandColors(detectedLogoColors, data.colors);
       const next = branded || initial.kit.colors;
@@ -560,7 +567,11 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       introBackground: introBackground.startsWith('http') || introBackground.length < 200000 ? introBackground : '',
       introPrompt, introCreated, barButtons, selectedPhotoUrls, photoNames,
     };
-    try { localStorage.setItem(EXPRESS_DRAFT_KEY, JSON.stringify(draft)); } catch { /* quota ou stockage indisponible */ }
+    try {
+      localStorage.setItem(EXPRESS_DRAFT_KEY, JSON.stringify(draft));
+      const now = new Date().toLocaleTimeString('fr-FR', {hour12: false});
+      setDraftSavedAt(current => current === now ? current : now);
+    } catch { /* quota ou stockage indisponible */ }
   }, [sourceUrl, clientName, projectName, activityCategory, visitType, selectedLanguages,
     website, address, city, phone, email, bookingUrl, facebook, instagram, logoUrl,
     styleId, seedColor, colors, introTitle, introSubtitle, introButtonLabel, barLayout, iconShape, iconFinish,
@@ -601,9 +612,9 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     if (raw && !website && !facebook && !instagram) {
       try {
         const host = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw).hostname;
-        if (/(^|\.)(facebook\.com|fb\.com)$/.test(host)) setFacebook(raw);
-        else if (/(^|\.)instagram\.com$/.test(host)) setInstagram(raw);
-        else setWebsite(raw);
+        if (/(^|\.)(facebook\.com|fb\.com)$/.test(host)) setFacebook(cleanTrackingUrl(raw));
+        else if (/(^|\.)instagram\.com$/.test(host)) setInstagram(cleanTrackingUrl(raw));
+        else setWebsite(cleanTrackingUrl(raw));
       } catch { /* lien illisible : l'analyse signalera l'erreur */ }
     }
     setFlowStep(2);
@@ -1051,7 +1062,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       enabled: introEnabled,
       styleId: introStyleId,
       animation: introCreated ? 'iris' : introAnimation,
-      title: (introTitle.trim() || clientName.trim() || project.name).slice(0, 80),
+      title: (cleanClientName(introTitle, website) || cleanClientName(clientName, website) || 'Établissement').slice(0, 80),
       subtitle: introSubtitle.trim().slice(0, 160),
       buttonLabel: (introButtonLabel.trim() || 'Découvrir').slice(0, 30),
       backgroundColor: introVersion === 3 ? '#f3ead9' : colors.background,
@@ -1090,7 +1101,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       defaultMusicTrackId: audioTracks[0]?.id,
       mediaLibrary,
       preparationComplete: true,
-      name: projectName.trim() || clientName.trim(),
+      name: cleanClientName(projectName, website) || cleanClientName(clientName, website) || 'Visite 360°',
       clientProfile,
       brandKit,
       introDesign: appliedIntro,
@@ -1118,30 +1129,53 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
         {/* Entête */}
         <header className="nv-ai-header">
           <div className="nv-ai-title-wrap">
-            <img className="nv-ai-brand-logo" src="/brand/novavisio-logo.png" alt="NovaVisio" />
-            <div className="nv-ai-badge">
-              <Sparkles size={16} />
-              <span>NovaStudio AI</span>
+            <img className="nv-ai-brand-logo" src="/brand/novatour-logo.png" alt="NovaTour" />
+            <div className="nv-ai-title-text">
+              <h2>Novastudio — Création intelligente</h2>
+              <p>Assistant de création de visite immersive</p>
             </div>
-            <h2>Création intelligente de visite immersive 360°</h2>
           </div>
+          <p className="nv-ai-draft-saved" aria-live="polite">
+            {draftSavedAt ? `Brouillon enregistré à ${draftSavedAt}` : 'Brouillon auto-sauvegardé'}
+          </p>
           <button className="nv-ai-close-btn" onClick={close} title="Fermer" aria-label="Fermer">
             <X size={18} />
           </button>
         </header>
 
         {/* Parcours express : 3 temps, aucun onglet tronqué */}
-        <ol className="nv-ai-progress nv-ai-progress-8" aria-label="Flux de création en 8 étapes">
+        <ol className="nv-ai-progress nv-ai-progress-8" aria-label="Flux de création en 8 étapes" style={{'--nv-progress-fill': `${((flowStep - 1) / 7) * 87.5}%`} as React.CSSProperties}>
           {CREATION_STEPS.map(step => (
-            <li key={step.n} className={flowStep === step.n ? 'is-active' : flowStep > step.n ? 'is-done' : ''}>
-              <span>{step.n}</span> {step.label}
+            <li key={step.n} className={flowStep === step.n ? 'is-active' : flowStep > step.n ? 'is-done' : ''}
+              aria-current={flowStep === step.n ? 'step' : undefined}>
+              <span>{flowStep > step.n ? '✓' : step.n}</span>
+              <small>{step.label}</small>
             </li>
           ))}
-          <li className="nv-ai-progress-draft">Brouillon auto-sauvegardé</li>
         </ol>
 
         {/* Corps de la modale */}
         <div className="nv-ai-body">
+          {(() => {
+            const headings: Record<number, [string, string]> = {
+              1: ['Le site du client', "Collez le lien du client et choisissez les langues dès le départ : l'analyse pré-remplit la fiche, le logo, les couleurs et les menus."],
+              2: ['Fiche du client', "Vérifiez ce que l'analyse a trouvé et corrigez seulement ce qui manque. Rien n'est créé à cette étape."],
+              3: ['Introduction et skin de la visite', "L'iris NovaTour est la signature : il s'ouvre en tournant, puis révèle l'univers du client. Choisissez la version d'introduction, puis le skin et ses boutons."],
+              4: ['Panoramas 360°', 'Ajoutez les panoramas de la visite, renommez-les si besoin. Cette étape peut être passée et complétée plus tard dans l’éditeur.'],
+              5: ['Photos de la visite', 'Choisissez les photos détectées sur le site, renommez-les éventuellement, ou importez les vôtres.'],
+              6: ['Plans', 'Ajoutez le ou les plans du lieu. Cette étape peut être passée.'],
+              7: ['Musique', "Importez une musique sans droits d'auteur : le volume est toujours réglé à 50 %."],
+              8: ['Récapitulatif final', 'Tout est prêt : vérifiez la fiche, le skin, l’introduction et les médias, puis créez la visite.'],
+            };
+            const [title, text] = headings[flowStep];
+            return (
+              <div className="nv-ai-step-heading">
+                <p className="nv-ai-step-kicker">Étape {flowStep} sur 8 · {CREATION_STEPS.find(step => step.n === flowStep)?.label}</p>
+                <h3>{title}</h3>
+                <p className="nv-ai-step-lead">{text}</p>
+              </div>
+            );
+          })()}
           {/* DÉPART EXPRESS : un seul champ pour démarrer */}
           {flowStep === 1 && (
             <div className="nv-ai-express-start">
@@ -1519,12 +1553,21 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                   </button>
                   {introCreated && <span className="nv-ai-flow-ok">Intro créée par Muse · {INTRO_VERSIONS.find(v => v.id === introVersion)?.label}</span>}
                 </div>
+                <p className="nv-ai-choose-intro">Choisissez l'introduction :</p>
                 <div className="nv-ai-flow-versions" role="group" aria-label="Version de l'introduction">
                   {INTRO_VERSIONS.map(version => (
                     <button key={version.id} type="button" aria-pressed={introVersion === version.id}
                       className={`nv-ai-flow-version ${introVersion === version.id ? 'is-active' : ''}`}
                       onClick={() => { setIntroVersion(version.id); setIrisReplay(n => n + 1); }}>
+                      <span className={`nv-ai-version-preview is-v${version.id}`} aria-hidden="true">
+                        {version.id === 2 && (introBackground || detectedPhotos[0])
+                          ? <img src={introBackground || detectedPhotos[0]} alt="" />
+                          : version.id === 1 && logoUrl
+                            ? <img className="nv-ai-version-badge" src={logoUrl} alt="" />
+                            : <span className="nv-ai-version-name">{cleanClientName(clientName, website) || 'Établissement'}</span>}
+                      </span>
                       <strong>{version.label}</strong><small>{version.description}</small>
+                      <span className="nv-ai-version-pill">{introVersion === version.id ? '✓ Sélectionnée' : 'Choisir cette version'}</span>
                     </button>
                   ))}
                 </div>
@@ -1542,19 +1585,25 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                   <p className="nv-ai-iris-signature">Visite immersive by <strong>NovaVisio</strong></p>
                 </div>
                 {introVersion === 2 && (
-                  <div className="nv-ai-flow-bg">
+                  <div className="nv-ai-flow-bg nv-ai-bg-card">
+                    <h4>Photo de fond — version 2 plein écran</h4>
+                    <p className="nv-ai-express-hint">Choisissez la photo du lieu qui s'affichera en plein écran après l'ouverture de l'iris, ou prenez-en une parmi les photos détectées sur le site.</p>
                     <label className="nv-ai-btn-ghost nv-ai-file-label">
                       Choisir la photo de fond
                       <input type="file" accept={CREATION_FILE_ACCEPT.introBackground} className="nv-ai-file-input"
                         onClick={e => { e.currentTarget.value = ''; }}
                         onChange={e => void importMediaFiles(e.target.files, 'introBackground')} />
                     </label>
-                    {detectedPhotos.slice(0, 6).map((url, index) => (
-                      <button key={url} type="button" className="nv-ai-flow-thumb-btn" aria-label={`Photo détectée ${index + 1} en fond d'intro`}
-                        onClick={() => { setIntroBackground(url); setIrisReplay(n => n + 1); }}>
-                        <img src={url} alt="" />
-                      </button>
-                    ))}
+                    <div className="nv-ai-bg-thumbs">
+                      {detectedPhotos.slice(0, 8).map((url, index) => (
+                        <button key={url} type="button" className={`nv-ai-flow-thumb-btn ${introBackground === url ? 'is-active' : ''}`}
+                          aria-label={`Photo détectée ${index + 1} en fond d'intro`} aria-pressed={introBackground === url}
+                          onClick={() => { setIntroBackground(url); setIrisReplay(n => n + 1); }}>
+                          <img src={url} alt="" />
+                          <span>Photo {index + 1}</span>
+                        </button>
+                      ))}
+                    </div>
                     <small>Voile semi-transparent automatique, plus dense au centre, pour garder le nom lisible.</small>
                   </div>
                 )}
@@ -2591,12 +2640,9 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
             bouton « Créer la visite » uniquement en dernière étape. */}
         <footer className="nv-ai-footer">
           <div className="nv-ai-footer-left">
-            <span>NovaStudio AI · Création en 8 étapes</span>
-            <span>· Étape {flowStep}/8 {CREATION_STEPS.find(step => step.n === flowStep)?.label}</span>
-            <span>· Brouillon auto-sauvegardé</span>
+            <span>Étape {flowStep} sur 8 — {CREATION_STEPS.find(step => step.n === flowStep)?.label}</span>
             {hasContrastError && <span style={{color: '#f43f5e'}}> · ⚠️ Contrastes WCAG à surveiller</span>}
             {appliedPack && <span style={{color: '#34d399'}}> · ✓ Packs 3 états prêts</span>}
-            <span style={{color: '#38bdf8'}}> · {barButtons.length} boutons actifs</span>
           </div>
           <div className="nv-ai-footer-right">
             {flowStep === 1 && (clientName.trim() || sourceUrl.trim()) && (
@@ -2608,16 +2654,22 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                 <ArrowLeft size={16} /><span>Retour</span>
               </button>
             )}
+            {flowStep >= 4 && flowStep <= 7 && (
+              <button type="button" className="nv-ai-btn-ghost"
+                onClick={() => { setShowAnalysis(false); setOpenSection(null); setFlowStep((flowStep + 1) as CreationStep); }}>
+                <span>Passer</span>
+              </button>
+            )}
             {flowStep >= 2 && flowStep < 8 && (
               <button type="button" className="nv-ai-btn-primary"
                 disabled={flowStep === 2 && !clientName.trim()}
                 title={flowStep === 2 && !clientName.trim() ? 'Renseigne le nom commercial du client pour continuer' : undefined}
                 onClick={() => { setShowAnalysis(false); setOpenSection(null); setFlowStep((flowStep + 1) as CreationStep); }}>
-                <span>Suivant : {CREATION_STEPS.find(step => step.n === flowStep + 1)?.label}</span><ArrowRight size={16} />
+                <span>Suivant</span><ArrowRight size={16} />
               </button>
             )}
             {flowStep === 8 && (
-              <button type="button" className="nv-ai-btn-primary" onClick={handleApply}
+              <button type="button" className="nv-ai-btn-primary nv-ai-btn-create" onClick={handleApply}
                 disabled={creating || !clientName.trim()}
                 title={!clientName.trim() ? 'Renseigne le nom commercial du client pour créer la visite' : undefined}>
                 <Sparkles size={16} />
@@ -2643,7 +2695,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
               enabled: true,
               styleId: introStyleId,
               animation: introCreated ? 'iris' : introAnimation,
-              title: introTitle.trim() || clientName.trim() || 'Établissement',
+              title: cleanClientName(introTitle, website) || cleanClientName(clientName, website) || 'Établissement',
               subtitle: introSubtitle.trim(),
               buttonLabel: introButtonLabel.trim() || 'Découvrir',
               backgroundColor: colors.background,

@@ -17,7 +17,7 @@
  * Voir docs/api-agent.md.
  */
 import {createHash, randomUUID, timingSafeEqual} from 'node:crypto';
-import {crawlSite} from './_aspirate.js';
+import {crawlSite, sanitizeClientName, cleanTrackingParams} from './_aspirate.js';
 import {safeFetch} from './_net.js';
 import {analyzeSiteBrand, collectStylesheetUrls} from '../shared/siteBrandCore.js';
 
@@ -319,18 +319,19 @@ export function sourceBrandColors(found) {
   };
 }
 
-export function inferCategory(name, description, services) {
-  const text = `${name || ''} ${description || ''} ${(services || []).join(' ')}`.toLowerCase();
-  if (/restaurant|bistrot|brasserie|carte|menu|table|dégustation|chef|cuisine/i.test(text)) return 'restaurant';
-  if (/hôtel|hotel|chambre|suite|relais|auberge/i.test(text)) return 'hotel';
-  if (/camping|mobil-home|tente|caravane|bungalow|emplacement/i.test(text)) return 'camping';
-  if (/immo|agence|appartement|villa|maison|terrain|vente|location|mandat/i.test(text)) return 'immobilier';
-  if (/airbnb|location saisonnière|court séjour/i.test(text)) return 'airbnb';
-  if (/gîte|gite|meublé de tourisme|chambre d'hôtes/i.test(text)) return 'gite';
-  if (/spa|massage|institut|beauté|bien-être|sauna|hammam|soin/i.test(text)) return 'spa';
-  if (/musée|galerie|exposition|monument|château|patrimoine/i.test(text)) return 'musee';
-  if (/tourisme|office|visite|activité|excursion|loisir/i.test(text)) return 'tourisme';
-  if (/boutique|magasin|commerce|produit|vente/i.test(text)) return 'commerce';
+export function inferCategory(name, description, services, extra) {
+  const text = `${name || ''} ${description || ''} ${(services || []).join(' ')} ${extra || ''}`
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/restaurant|steakhouse|grillades?|grill\b|bistrot|brasserie|pizzeria|burger|couscous|sushi|traiteur|rotisserie|carte des|notre carte|menu du|menus?\b|table|degustation|chef|cuisine|reservation de table|reserver une table/.test(text)) return 'restaurant';
+  if (/hotel|chambre|suite|relais|auberge/.test(text)) return 'hotel';
+  if (/camping|mobil-home|tente|caravane|bungalow|emplacement/.test(text)) return 'camping';
+  if (/immo|agence immobiliere|appartement|villa|terrain|mandat/.test(text)) return 'immobilier';
+  if (/airbnb|location saisonniere|court sejour/.test(text)) return 'airbnb';
+  if (/gite|meuble de tourisme|chambre d'hotes/.test(text)) return 'gite';
+  if (/spa|massage|institut|beaute|bien-etre|sauna|hammam|soin/.test(text)) return 'spa';
+  if (/musee|galerie|exposition|monument|chateau|patrimoine/.test(text)) return 'musee';
+  if (/tourisme|office de tourisme|excursion|loisir/.test(text)) return 'tourisme';
+  if (/boutique|magasin|commerce|produit/.test(text)) return 'commerce';
   return 'autre';
 }
 
@@ -433,9 +434,8 @@ const safeHttps = (value) => {
 export function buildDraftProject({input, detected = {}, uuid = randomUUID, now = new Date()}) {
   const category = input.category || inferCategory(detected.name || input.clientName, detected.description, detected.services);
   const cat = CATEGORIES[category] || CATEGORIES.autre;
-  const clientName = cleanText(input.clientName || detected.name, 160) ||
-    cleanText(new URL(input.site || 'https://client').hostname.replace(/^www\./, ''), 160);
-  const website = safeHttps(detected.website) || safeHttps(input.website) || safeHttps(input.site);
+  const clientName = sanitizeClientName(input.clientName || detected.name, input.site || detected.website) || 'Client';
+  const website = cleanTrackingParams(safeHttps(detected.website) || safeHttps(input.website) || safeHttps(input.site));
   const logoUrl = (detected.logoUrls || []).map(safeHttps).find(Boolean) || '';
   const profile = {
     novagenId: '',

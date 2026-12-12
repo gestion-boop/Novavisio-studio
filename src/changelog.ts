@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Création en 8 étapes : l’assistant reprend le graphisme du modèle validé (en-tête bleu pétrole avec l’iris à gauche et la croix centrée, grandes pastilles d’étapes reliées, cartes claires, boutons pilule, pied fixe Retour / Passer / Suivant). Correctif Grill Lounge : le nom du client ne peut plus être l’adresse du site avec ses paramètres de suivi, la catégorie Restaurant est reconnue pour un steakhouse, et le titre d’introduction reste dans sa carte.',
     'Création en 8 étapes : départ avec les langues choisies dès le début, analyse et fiche client, skin et intro iris (3 versions, photo de fond possible, bibliothèque de boutons propre à côté de l’ancienne), panoramas, photos, plans, musique sans droits d’auteur à 50 %, puis récapitulatif — le bouton « Créer la visite » n’arrive qu’en toute dernière étape. Les boutons Ajouter ouvrent le sélecteur de fichier de l’ordinateur.',
     'Mes projets Cloud : les cartes affichent maintenant le logo du client en cercle quand la fiche en a un (posé à la création ou ajouté ensuite), pour se repérer d’un coup d’œil ; sans logo, les initiales restent affichées en cercle.',
     'Création express : l’adresse, la ville et les horaires affichés en texte sur le site du client sont maintenant aspirés aussi, même sans données structurées — plus besoin de les saisir à la main au récapitulatif.',
