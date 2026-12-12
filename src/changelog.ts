@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-12',items:[
+    'Mes projets Cloud : panneau plus clair — recherche en premier, réglages sensibles repliés dans « Réglages Cloud », projets en cartes avec vignette, bouton Ouvrir toujours au même endroit et autres actions rangées dans un menu « … ».',
+  ]},
   {date:'2026-12-11',items:[
     'Photothèque Narbo Via : les deux pages s’affichent côte à côte sur les grands écrans (elle n’affichait qu’une page).',
     'Nouvelle photothèque Narbo Via à feuilleter comme un livre (6 pages, couverture, double pages, flèches, plein écran, adapté au téléphone).',
