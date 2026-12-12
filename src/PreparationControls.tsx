@@ -84,8 +84,18 @@ export function PreparationDialog({title,children,onClose}:{title:string;childre
     };
     document.addEventListener('keydown',key,true);return ()=>{document.removeEventListener('keydown',key,true);previous?.focus();};
   },[]);
+  // Même coquille que l'assistant de création 8 étapes (graphisme blanc/bleu
+  // validé par Sylvain) : en-tête dégradé pétrole, logo à gauche, croix
+  // centrée et fixe, corps clair. Un seul parcours, une seule interface.
   return <div className="nv-preparation-overlay"><section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="nv-preparation-dialog">
-    <header><div><small>NOVAVISIO STUDIO</small><h2>{title}</h2></div><button type="button" onClick={onClose} aria-label="Fermer la préparation"><XMark/></button></header>
+    <header>
+      <div className="nv-preparation-title">
+        <img src="/brand/novatour-logo.png" alt="" aria-hidden="true"/>
+        <div><small>NOVASTUDIO</small><h2>{title}</h2></div>
+      </div>
+      <button type="button" onClick={onClose} aria-label="Fermer la préparation"><XMark/></button>
+      <span aria-hidden="true"/>
+    </header>
     {children}
   </section></div>;
 }

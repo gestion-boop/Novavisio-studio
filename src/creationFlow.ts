@@ -167,6 +167,32 @@ export const CREATION_SKINS: ReadonlyArray<CreationSkin> = [
 export const creationSkin = (id: CreationSkinId): CreationSkin =>
   CREATION_SKINS.find(skin => skin.id === id) ?? CREATION_SKINS[0];
 
+/**
+ * Bien Immosphera raccroché au parcours unifié (Sylvain, 2026-12-12) :
+ * depuis l'étape Départ de l'assistant, on ajoute un bien à Immosphera et on
+ * continue directement les étapes, sans analyse ni recherche de site.
+ * Client = Immosphera, catégorie Immobilier, skin Immosphera (couleurs
+ * fixes), visite mixte avec casque VR. Le nom du bien devient le nom du
+ * projet ; à défaut, un libellé propre à renommer dans la fiche.
+ */
+export const IMMOSPHERA_CLIENT_NAME = 'Immosphera';
+export function immospheraPropertyPreset(propertyName?: string): {
+  clientName: string; projectName: string; category: 'immobilier';
+  visitType: 'hybrid'; skinId: CreationSkinId;
+} {
+  const name = String(propertyName || '').trim().slice(0, 150);
+  return {
+    clientName: IMMOSPHERA_CLIENT_NAME,
+    projectName: name || 'Nouveau bien Immosphera',
+    category: 'immobilier',
+    visitType: 'hybrid',
+    skinId: 'immosphera',
+  };
+}
+/** Vrai si ce nom désigne le client Immosphera (accents/casse ignorés). */
+export const isImmospheraClientName = (value?: string | null): boolean =>
+  String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes('immosphera');
+
 /** Boutons par défaut d'un skin : 5 positions, Espaces/Plan au centre selon le skin. */
 export function defaultSkinActionKeys(skinId: CreationSkinId, hasBooking: boolean): string[] {
   if (skinId === 'immosphera') return ['plan', 'photos', 'espaces', 'appeler', 'informations'];

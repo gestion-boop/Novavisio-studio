@@ -2175,6 +2175,12 @@ function App(){
     if(activeSpaceId && !visibleIds.has(activeId)){
       setActiveId(startSceneId(visibleScenes));setSelectedId('');
       setArrivedVia(null);nextArrivalRef.current=null;
+    }else if(!activeSpaceId && visibleScenes.length && !visibleIds.has(activeId)){
+      // Des panoramas existent mais aucun n'est actif (ex. visite créée par
+      // l'assistant avec des panoramas importés) : ouvrir le premier au lieu
+      // de rester sur l'écran d'accueil « Importer les panoramas ».
+      setActiveId(startSceneId(visibleScenes));setSelectedId('');
+      setArrivedVia(null);nextArrivalRef.current=null;
     }
   },[activeSpaceId,project.spaces,project.scenes,activeId]);
   const selected=active?.hotspots.find(h=>h.id===selectedId) ?? null;
@@ -7102,11 +7108,13 @@ function App(){
         setActiveSpaceId(null);
         setSpaceManagerOpen(false);
         resetProject({...created,updatedAt:new Date().toISOString()});
-        setActiveId('');
+        setActiveId(startSceneId(created.scenes));
         setSelectedId('');
         setMode(null);
         setPreview(false);
-        setStatus('Nouvelle visite « '+created.name+' » créée · ajoute tes panoramas 360°.');
+        setStatus(created.scenes.length
+          ?'Nouvelle visite « '+created.name+' » créée · '+created.scenes.length+' panorama'+(created.scenes.length>1?'s':'')+' importé'+(created.scenes.length>1?'s':'')+', premier panorama ouvert.'
+          :'Nouvelle visite « '+created.name+' » créée · ajoute tes panoramas 360°.');
       }}/>}
     {introPreview&&project.introDesign&&<div className="nv-native-intro-preview" role="presentation">
       <NativeIntro design={project.introDesign} cover={visibleScenes.find(scene=>scene.id===startSceneId(visibleScenes))?.dataUrl} durationSec={project.introDuration??6} onDone={endIntroPreview}/>

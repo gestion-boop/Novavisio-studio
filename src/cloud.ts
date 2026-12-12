@@ -1,5 +1,5 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
-import {validateProject,type StudioProject,type ClientProfile} from './storage';
+import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
 
 /**
@@ -164,15 +164,7 @@ export type CloudProject={id:string;name:string;created_at:string;revision:numbe
  * la carte retombe alors sur les initiales.
  */
 export function safeCloudLogoUrl(value:unknown):string|undefined{
-  if(typeof value!=='string')return undefined;
-  const url=value.trim();
-  if(!url||/\s/.test(url))return undefined;
-  if(url.length<=4000&&/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url))return url;
-  if(url.length>2048)return undefined;
-  try{
-    const parsed=new URL(url);
-    return parsed.protocol==='https:'&&!parsed.username&&!parsed.password?url:undefined;
-  }catch{return undefined;}
+  return isValidClientLogoUrl(value)?value.trim():undefined;
 }
 export async function listCloudProjects():Promise<CloudProject[]>{
   const db=supabase();

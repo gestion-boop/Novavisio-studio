@@ -148,3 +148,140 @@
 .nv-setup-busy{padding:12px 26px 0;flex:none}
 .nv-setup-busy progress{width:100%;height:5px;border:0;border-radius:10px;overflow:hidden;background:#1c3d4d;accent-color:#5cd4c0}
 .nv-setup-busy progress::-webkit-progress-bar{background:#1c3d4d}.nv-setup-busy progress::-webkit-progress-value{background:#5cd4c0}
+
+/* =====================================================================
+   Uniformisation du parcours de création (Sylvain, 2026-12-12) :
+   « Préparer mon projet » passe au graphisme blanc/bleu validé de
+   l'assistant 8 étapes — fenêtre blanche coins 24, en-tête dégradé
+   pétrole, croix centrée, cartes #f4f7f7, boutons pilule, pied fixe.
+   Même parcours, même interface partout. Ne pas réinterpréter.
+   ===================================================================== */
+.nv-preparation-overlay{background:rgba(238,242,243,.88);padding:14px 16px;overflow:hidden}
+.nv-preparation-dialog{width:min(1120px,100%);max-height:calc(100dvh - 28px);background:#ffffff;color:#14272c;
+  border:1px solid #d8e2e4;border-radius:24px;box-shadow:0 18px 45px rgba(13,59,70,.13);
+  font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+.nv-preparation-dialog>header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
+  min-height:76px;box-sizing:border-box;padding:14px 20px;border-bottom:none;color:#fff;flex:none;
+  background:linear-gradient(120deg,#0a2e37 0%,#0d4a57 55%,#0e7d8c 100%)}
+.nv-preparation-title{display:flex;align-items:center;gap:11px;min-width:0;width:100%}
+.nv-preparation-title>div{min-width:0;flex:1}
+.nv-preparation-title>img{width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none;
+  box-shadow:0 0 0 2px rgba(47,212,196,.55)}
+.nv-preparation-dialog>header small{font-size:10px;letter-spacing:.17em;color:#bfe6e9;font-weight:700}
+.nv-preparation-dialog h2{margin:2px 0 0;color:#fff;font-size:1.02rem;font-weight:800;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-preparation-dialog>header>button{justify-self:center;align-self:center;flex:none;display:grid;place-items:center;
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;
+  background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.55);color:#fff;cursor:pointer;
+  transform:none;transition:background-color .16s ease}
+.nv-preparation-dialog>header>button:hover{background:rgba(255,255,255,.28);color:#fff;transform:none}
+.nv-preparation-dialog>header>button:active{transform:none!important}
+.nv-preparation-dialog>header>button:focus-visible{outline:3px solid rgba(47,212,196,.8);outline-offset:2px}
+.nv-preparation-dialog button,.nv-preparation-dialog .nv-file-button{border:2px solid #d8e2e4;border-radius:999px;
+  background:#fff;color:#14272c;padding:10px 18px;font-size:13px;font-weight:700;min-height:44px}
+.nv-preparation-dialog button:hover:not(:disabled),.nv-preparation-dialog .nv-file-button:hover{
+  background:#fff;border-color:#0e9aa7;color:#0a2e37}
+.nv-preparation-dialog button:focus-visible,.nv-preparation-dialog input:focus-visible,
+.nv-preparation-dialog select:focus-visible,.nv-preparation-dialog textarea:focus-visible{
+  outline:3px solid rgba(47,212,196,.7);outline-offset:2px}
+.nv-preparation-dialog .nv-setup-next{background:#0a2e37;border-color:#0a2e37;color:#fff}
+.nv-preparation-dialog .nv-setup-next:hover:not(:disabled){background:#0e4a57;border-color:#0e4a57;color:#fff}
+.nv-preparation-dialog label{color:#14272c;font-size:13px;font-weight:700}
+.nv-preparation-dialog input:not([type=checkbox]):not([type=color]):not([type=range]),
+.nv-preparation-dialog select,.nv-preparation-dialog textarea{background:#fff;border:1.5px solid #d8e2e4;
+  border-radius:12px;color:#14272c;min-height:50px;padding:11px 14px;font-size:14px}
+.nv-preparation-dialog input::placeholder,.nv-preparation-dialog textarea::placeholder{color:#93a7ad}
+.nv-preparation-dialog input[type=checkbox]{accent-color:#0e9aa7}
+.nv-preparation-dialog input[type=range]{accent-color:#0e9aa7}
+.nv-preparation-dialog input[type=color]{background:#fff;border:1.5px solid #d8e2e4;border-radius:10px}
+.nv-preparation-dialog small{color:#5d7076}
+.nv-preparation-content{background:#fff;color:#14272c}
+.nv-setup-layout>nav{background:#f4f7f7;border-right:1px solid #d8e2e4;padding:20px 14px}
+.nv-setup-layout>nav button{border:2px solid transparent;background:transparent;color:#5d7076;
+  border-radius:14px;min-height:48px;font-weight:700;text-align:left}
+.nv-setup-layout>nav button:hover:not(:disabled){background:#fff;border-color:#d8e2e4;color:#14272c}
+.nv-setup-layout>nav button>span{width:30px;height:30px;border-radius:50%;background:#fff;
+  border:2px solid #d8e2e4;color:#5d7076;font-weight:800}
+.nv-setup-layout>nav button[aria-current=step]{border-color:#0e9aa7;background:rgba(14,154,167,.09);color:#14272c}
+.nv-setup-layout>nav button[aria-current=step]>span{background:#0a2e37;border-color:#2fd4c4;color:#fff}
+.nv-setup-main{background:#fff;min-height:0}
+.nv-setup-progress{padding:18px 26px 0}
+.nv-setup-progress>span{color:#0e9aa7;font-weight:800;letter-spacing:.09em}
+.nv-setup-progress progress{background:#d8e2e4;accent-color:#0e9aa7}
+.nv-setup-progress progress::-webkit-progress-bar{background:#d8e2e4}
+.nv-setup-progress progress::-webkit-progress-value{background:linear-gradient(90deg,#0e9aa7,#2fd4c4)}
+.nv-setup-step{flex:1 1 auto;min-height:0;max-height:none;padding:20px 26px 26px}
+.nv-setup-step>h3{color:#14272c;font-size:clamp(1.4rem,2.6vw,1.9rem);font-weight:800}
+.nv-setup-step>p{color:#5d7076;line-height:1.55;max-width:68ch}
+.nv-setup-main>footer{flex:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid #d8e2e4;background:rgba(255,255,255,.92);backdrop-filter:blur(10px)}
+.nv-setup-main>footer button{min-height:52px;padding:12px 24px;font-size:14px;font-weight:800}
+.nv-setup-note{color:#5d7076}
+.nv-setup-message{color:#177245;font-weight:700}
+.nv-setup-empty{background:#f4f7f7;border:1.5px dashed #d8e2e4;border-radius:16px;color:#5d7076}
+.nv-skin-card{background:#f4f7f7;border:2px solid #d8e2e4;border-radius:16px;color:#14272c}
+.nv-skin-card-actions button:first-child{background:#0a2e37;border-color:#0a2e37;color:#fff}
+.nv-skin-card-actions button:first-child:hover:not(:disabled){background:#0e4a57;border-color:#0e4a57;color:#fff}
+.nv-skin-toolbar>small{color:#5d7076}
+.nv-icon-pack-choices>button{background:#f4f7f7;border:2px solid #d8e2e4;border-radius:16px;color:#14272c}
+.nv-icon-pack-choices>button>small{color:#5d7076}
+.nv-icon-pack-choices>button[aria-pressed=true]{border-color:#0e9aa7;background:rgba(14,154,167,.09);
+  box-shadow:0 0 0 3px rgba(14,154,167,.2)}
+.nv-classic-pack{color:#0b7f8a}
+.nv-palette-choices>button{background:#fff}
+.nv-setup-languages>label{border:2px solid #d8e2e4;border-radius:14px;background:#fff;color:#14272c;min-height:52px}
+.nv-setup-languages>label:has(input:checked){border-color:#0e9aa7;background:rgba(14,154,167,.09)}
+.nv-preparation-dialog .nv-setup-upload{border:2.5px dashed #0e9aa7;border-radius:18px;
+  background:rgba(14,154,167,.06);color:#0a3a44;font-weight:800}
+.nv-preparation-dialog .nv-setup-upload:hover{background:rgba(14,154,167,.12);color:#0a3a44}
+.nv-setup-scene-list{color:#14272c}
+.nv-setup-scene-list li{background:#f4f7f7;border:1px solid #d8e2e4;border-radius:12px}
+.nv-button-importer{border:2px solid #d8e2e4;border-radius:16px;background:#f4f7f7}
+.nv-button-importer>summary{color:#14272c}
+.nv-button-importer>summary small{color:#5d7076}
+.nv-button-importer[open]>summary{border-bottom:1px solid #d8e2e4}
+.nv-button-importer-body>p{color:#5d7076}
+.nv-button-importer-body>small{color:#5d7076}
+.nv-button-state-files .nv-button-state-upload{border:2px dashed #0e9aa7;border-radius:14px;background:#fff}
+.nv-button-state-upload>span{color:#5d7076}
+.nv-button-import-demo{border:1px solid #d8e2e4;border-radius:14px;background:#fff}
+.nv-button-import-demo>span{color:#5d7076}
+.nv-preparation-dialog .nv-button-import-preview{background:#fff;border:1.5px dashed #d8e2e4;border-radius:14px}
+.nv-imported-button-list{border-top:1px solid #d8e2e4}
+.nv-imported-button-list>div{border:1px solid #d8e2e4;border-radius:14px;background:#fff}
+.nv-setup-preview-panel{border:1.5px dashed #d8e2e4;border-radius:16px;background:#f4f7f7}
+.nv-setup-preview-panel>small{color:#5d7076}
+.nv-setup-review{border:1px solid #d8e2e4;border-radius:16px}
+.nv-setup-review>div{background:#f4f7f7}
+.nv-setup-review dt{color:#5d7076;font-weight:700}
+.nv-setup-review dd{color:#14272c;font-weight:700}
+.nv-setup-busy progress{background:#d8e2e4;accent-color:#0e9aa7}
+.nv-setup-busy progress::-webkit-progress-bar{background:#d8e2e4}
+.nv-setup-busy progress::-webkit-progress-value{background:linear-gradient(90deg,#0e9aa7,#2fd4c4)}
+.nv-bar-dimensions{color:#14272c}
+.nv-bar-dimensions small{color:#5d7076}
+.nv-bar-dimensions input[type=range]{accent-color:#0e9aa7}
+/* Composants partagés (fiche client, propositions, boutons, photos) : même clair. */
+.nv-preparation-dialog .nv-setup-client{border:1px solid #d8e2e4;border-radius:16px;background:#f4f7f7}
+.nv-preparation-dialog .nv-setup-client-head small{color:#5d7076}
+.nv-preparation-dialog .nv-info-ico{background:#fff;border:1px solid #d8e2e4}
+.nv-preparation-dialog .nv-info-row strong{color:#14272c}
+.nv-preparation-dialog .nv-info-row a{color:#0b7f8a}
+.nv-preparation-dialog .nv-skin-choices button{border:2px solid #d8e2e4;border-radius:14px;background:#fff;color:#14272c}
+.nv-preparation-dialog .nv-skin-choices button.is-selected{border-color:#0e9aa7;background:rgba(14,154,167,.09);
+  box-shadow:0 0 0 3px rgba(14,154,167,.2)}
+.nv-preparation-dialog .nv-discovery-photos button{border-radius:14px;background:transparent;min-height:0;padding:0}
+.nv-preparation-dialog .nv-discovery-photos button.is-on{border-color:#0e9aa7}
+.nv-preparation-dialog .nv-setup-button-list label{border:2px solid #d8e2e4;border-radius:14px;background:#fff;color:#14272c}
+.nv-preparation-dialog .nv-setup-button-list small{color:#5d7076}
+.nv-preparation-dialog .nv-directory-muted{color:#5d7076}
+@media(max-width:700px){
+  .nv-preparation-overlay{padding:8px}
+  .nv-preparation-dialog{max-height:calc(100dvh - 16px);border-radius:18px}
+  .nv-preparation-dialog>header{padding:12px 14px;min-height:64px}
+  .nv-preparation-dialog h2{font-size:.95rem;white-space:normal}
+  .nv-setup-layout>nav{border-right:none;border-bottom:1px solid #d8e2e4;padding:10px}
+  .nv-setup-step{padding:16px;max-height:none}
+  .nv-setup-main>footer{padding:10px}
+  .nv-setup-main>footer button{min-height:48px;padding:10px 14px;font-size:13px}
+}

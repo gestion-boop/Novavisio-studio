@@ -8,6 +8,9 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Parcours de création uniformisé : « Préparer mon projet » passe à la même interface blanche et bleue que l’assistant (en-tête pétrole, croix centrée, cartes claires, boutons pilule, pied toujours visible), et l’étape Départ de l’assistant permet d’« Ajouter un bien Immosphera » : le bien est raccroché au parcours et on continue directement les étapes, sans analyse ni recherche de site, avec le skin Immosphera déjà choisi.',
+    'Correctif logo : un logo importé trop lourd est réduit automatiquement à la création et s’affiche en rond sur la carte Cloud ; un logo invalide est retiré proprement (initiales affichées) au lieu de bloquer avec un message technique.',
+    'Correctif : une visite créée avec des panoramas importés dans l’assistant s’ouvre maintenant directement sur le premier panorama dans l’éditeur, au lieu de rester sur l’écran « Importer les panoramas » alors que les panoramas étaient bien là.',
     'Assistant de création : les grands boutons d’ajout (panorama, photos, plan, musique, photo de fond) sont de nouveau lisibles en blanc sur leur fond sombre ou turquoise, au repos comme au survol.',
     'Assistant de création : le pied de la fenêtre (Annuler / Retour / Passer / Suivant / Créer la visite) reste toujours entièrement visible et cliquable, à toutes les étapes et toutes les hauteurs d’écran — seul le contenu central défile.',
     'Panoramas : un bouton « ✎ Renommer » est visible sous chaque vignette de la galerie (et dans l’aperçu au survol) pour donner un vrai nom d’espace au panorama. Tant qu’un panorama garde son nom de fichier technique, la visite affiche un libellé propre (« Retour », « Panorama suivant ») dans les infobulles, les Espaces, le plan et sous les sphères, jamais le nom du fichier.',

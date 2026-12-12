@@ -67,6 +67,8 @@ import {
   type ImportedButtonSet,
   type BottomBarItem,
   isSafeMediaUrl,
+  isValidClientLogoUrl,
+  CLIENT_LOGO_MAX_CHARS,
   newProject,
   readImage,
   readPanorama
@@ -98,7 +100,7 @@ import {
   BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_FILE_ACCEPT, CREATION_MUSIC_VOLUME, CREATION_SKINS,
   CREATION_STEPS, INTRO_SIGNATURE, INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
   buttonAction, chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin,
-  defaultBarButtons, searchPictograms,
+  defaultBarButtons, immospheraPropertyPreset, isImmospheraClientName, searchPictograms,
   type CreationBarButton, type CreationSkinId, type CreationStep, type IntroVersion, type SkinColors,
 } from './creationFlow';
 import {cloudConfigured, listCloudProjects, readCloudClientProfile, type CloudProject} from './cloud';
@@ -151,6 +153,7 @@ type ExpressDraft = {
   step?: CreationStep; skinId?: CreationSkinId; skinColors?: SkinColors;
   introVersion?: IntroVersion; introBackground?: string; introPrompt?: string; introCreated?: boolean;
   barButtons?: CreationBarButton[]; selectedPhotoUrls?: string[] | null; photoNames?: Record<string, string>;
+  immospheraProperty?: boolean;
 };
 function loadExpressDraft(): ExpressDraft | null {
   try {
@@ -351,6 +354,9 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // Flux 8 étapes : skin/intro, bibliothèque de boutons, médias importés
   // ==========================================
   const [skinId, setSkinId] = useState<CreationSkinId>(initialDraft?.skinId || 'restaurant');
+  // Bien Immosphera raccroché au parcours depuis l'étape Départ, sans recherche.
+  const [immospheraProperty, setImmospheraProperty] = useState(!!initialDraft?.immospheraProperty);
+  const [propertyName, setPropertyName] = useState('');
   const [skinColors, setSkinColors] = useState<SkinColors>(initialDraft?.skinColors || creationSkin(initialDraft?.skinId || 'restaurant').colors);
   const [introVersion, setIntroVersion] = useState<IntroVersion>(initialDraft?.introVersion || 2);
   const [introBackground, setIntroBackground] = useState(initialDraft?.introBackground || '');
@@ -586,7 +592,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       barLayout, iconShape, iconFinish,
       step: flowStep, skinId, skinColors, introVersion,
       introBackground: introBackground.startsWith('http') || introBackground.length < 200000 ? introBackground : '',
-      introPrompt, introCreated, barButtons, selectedPhotoUrls, photoNames,
+      introPrompt, introCreated, barButtons, selectedPhotoUrls, photoNames, immospheraProperty,
     };
     try {
       localStorage.setItem(EXPRESS_DRAFT_KEY, JSON.stringify(draft));
@@ -597,7 +603,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     website, address, city, phone, email, bookingUrl, facebook, instagram, logoUrl,
     styleId, seedColor, colors, introTitle, introSubtitle, introButtonLabel, barLayout, iconShape, iconFinish,
     flowStep, skinId, skinColors, introVersion, introBackground, introPrompt, introCreated, barButtons,
-    selectedPhotoUrls, photoNames]);
+    selectedPhotoUrls, photoNames, immospheraProperty]);
 
   const resetExpress = () => {
     clearExpressDraft();
@@ -608,6 +614,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     setLogoUrl(''); setLogoColors(null); setDetected(null); setAnalysisError('');
     setIntroTitle(''); setOpenSection(null); setQuickEntry(false); setFlowStep(1); setShowAnalysis(false);
     setSkinId('restaurant'); setSkinColors(creationSkin('restaurant').colors);
+    setImmospheraProperty(false); setPropertyName('');
     setIntroVersion(2); setIntroBackground(''); setIntroPrompt(''); setIntroCreated(false);
     setBarButtons(defaultBarButtons('restaurant', false)); setBarEdited(false); setLibraryIndex(null);
     setImportedPanoramas([]); setImportedPhotos([]); setImportedPlans([]); setImportedMusic([]);
@@ -664,6 +671,29 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
         setColors(current => withManualColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle), current));
       }
     }
+  };
+
+  // Ajouter un bien Immosphera : raccroché ici, à l'étape Départ, puis on
+  // continue directement les étapes sans analyse ni recherche de site.
+  // Client Immosphera, catégorie Immobilier, skin Immosphera (couleurs
+  // fixes), visite mixte VR ; la fiche du bien se complète à l'étape 2.
+  const startImmospheraProperty = () => {
+    const preset = immospheraPropertyPreset(propertyName || projectName);
+    setImmospheraProperty(true);
+    setClientName(preset.clientName);
+    setProjectName(preset.projectName);
+    setCategoryManual(true);
+    setActivityCategory(preset.category);
+    setVisitType(preset.visitType);
+    setDetected(null);
+    setAnalysisError('');
+    setIntroTitle(preset.projectName);
+    setSkinId(preset.skinId);
+    setSkinColors(creationSkin(preset.skinId).colors);
+    setBarEdited(false);
+    setBarButtons(defaultBarButtons(preset.skinId, false));
+    setLibraryIndex(null);
+    setFlowStep(2);
   };
 
   const startAnalysis = async () => {
@@ -726,6 +756,18 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       setPhone(profile.phone || ''); setEmail(profile.email || '');
       setBookingUrl(profile.bookingUrl || ''); setFacebook(profile.facebook || ''); setInstagram(profile.instagram || '');
       setSourceUrl(profile.website || '');
+      if (isImmospheraClientName(profile.name)) {
+        // Client Immosphera existant : on raccroche un nouveau bien, skin
+        // Immosphera et VR, sans repasser par une recherche.
+        setImmospheraProperty(true);
+        setCategoryManual(true);
+        setActivityCategory('immobilier');
+        setVisitType('hybrid');
+        setSkinId('immosphera');
+        setSkinColors(creationSkin('immosphera').colors);
+        setBarEdited(false);
+        setBarButtons(defaultBarButtons('immosphera', false));
+      }
       setIntroTitle(profile.name);
       if (profile.stylePreference) setStyleId(profile.stylePreference as StyleId);
       if (profile.logoUrl) {
@@ -967,7 +1009,35 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     }
   };
 
+  // Logo de la fiche client : jamais de logoUrl invalide dans le projet créé.
+  // Un logo importé trop lourd est réduit en WebP ; sinon il est retiré
+  // proprement (initiales sur la carte Cloud) plutôt que de bloquer plus tard.
+  const normalizeClientLogo = async (raw: string): Promise<string | undefined> => {
+    const url = raw.trim();
+    if (!url) return undefined;
+    if (isValidClientLogoUrl(url)) return url;
+    if (!(url as string).startsWith('data:image/')) return undefined;
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error('logo illisible')); img.src = url; });
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return undefined;
+      for (const maxEdge of [512, 384, 256, 192]) {
+        const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const reduced = canvas.toDataURL('image/webp', 0.86);
+        if (reduced.length <= CLIENT_LOGO_MAX_CHARS && isValidClientLogoUrl(reduced)) return reduced;
+      }
+    } catch { /* logo retiré proprement ci-dessous */ }
+    return undefined;
+  };
+
   const createVisit = async () => {
+    const clientLogoUrl = await normalizeClientLogo(logoUrl);
     const brandKit: BrandKit = {
       styleId,
       colors,
@@ -991,7 +1061,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       bookingUrl: bookingUrl.trim() || undefined,
       openingHours: detected?.openingHours || project.clientProfile?.openingHours || undefined,
       services: detected?.services?.length ? detected.services.join(', ') : project.clientProfile?.services || undefined,
-      logoUrl: logoUrl.trim() || undefined,
+      logoUrl: clientLogoUrl,
       photoUrls: chosenDetectedPhotos.length ? chosenDetectedPhotos.slice(0, 30) : project.clientProfile?.photoUrls || [],
       preferredSkinId: skinId,
       sourceNotes: detected?.notes?.length ? detected.notes : project.clientProfile?.sourceNotes || [],
@@ -1130,7 +1200,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       buttonColor: colors.btnRest,
       welcomeColor: introWelcomeColor(colors.accent, introVersion === 3 ? '#f3ead9' : colors.background),
       logoShape: introVersion === 1 ? 'round' : introLogoShape,
-      logoDataUrl: logoUrl || undefined,
+      logoDataUrl: clientLogoUrl,
       version: introCreated ? introVersion : undefined,
       backgroundImageUrl: introVersion === 2 ? (introBackground || detectedPhotos[0] || undefined) : undefined,
     };
@@ -1317,6 +1387,27 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                 </div>
               )}
 
+              <div className="nv-ai-express-block nv-ai-immosphera-block">
+                <span className="nv-ai-express-label">Ajouter un bien Immosphera</span>
+                <p className="nv-ai-express-hint">Raccroche le bien ici et continue directement les étapes — fiche du bien, skin Immosphera, panoramas, photos, plans, musique — sans analyse ni recherche de site.</p>
+                <div className="nv-ai-express-row">
+                  <input
+                    id="nv-ai-immosphera-property"
+                    type="text"
+                    className="nv-ai-input nv-ai-express-input"
+                    aria-label="Nom du bien Immosphera"
+                    placeholder="Nom du bien ou du mandat, ex. Mandat 265"
+                    value={propertyName}
+                    onChange={(e) => setPropertyName(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); startImmospheraProperty(); } }}
+                  />
+                  <button type="button" className="nv-ai-btn-primary nv-ai-express-cta" onClick={startImmospheraProperty}>
+                    <span>Ajouter un bien Immosphera</span>
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+              </div>
+
               {cloudConfigured && (
                 <div className="nv-ai-express-block">
                   <label className="nv-ai-express-label" htmlFor="nv-ai-existing-client">Client existant</label>
@@ -1453,6 +1544,13 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                     {(detected.services?.length ?? 0) > 0 && <span> Prestations : {(detected.services ?? []).slice(0, 4).join(', ')}.</span>}
                     {detected.notes && detected.notes.length > 0 && <span> {detected.notes[0]}</span>}
                   </div>
+                </div>
+              )}
+
+              {immospheraProperty && (
+                <div className="nv-ai-alert nv-ai-alert-info" role="status">
+                  <CheckCircle2 size={16} />
+                  <span>Bien Immosphera raccroché au parcours : complète la fiche du bien ci-dessous, le skin Immosphera est déjà choisi à l'étape suivante. Aucune recherche de site nécessaire.</span>
                 </div>
               )}
 

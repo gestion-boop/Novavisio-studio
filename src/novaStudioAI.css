@@ -1900,3 +1900,7 @@
   .nv-ai-footer-right{width:100%}
   .nv-ai-footer-right button{flex:1;padding:12px 13px;font-size:.92rem}
 }
+
+/* Bien Immosphera raccroché à l'étape Départ : même carte claire, liseré doré Immosphera. */
+.nv-ai-modal .nv-ai-immosphera-block{border-left:5px solid #c99645}
+.nv-ai-immosphera-block .nv-ai-express-row{margin-top:10px}

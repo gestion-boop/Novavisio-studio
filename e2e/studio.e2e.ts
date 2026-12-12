@@ -280,6 +280,36 @@ test('NovaStudio AI démarre une visite vierge et conserve le brouillon précéd
   await expect(page.getByRole('button',{name:/Reprendre « Visite précédente »/})).toBeVisible();
 });
 
+test('NovaStudio AI : visite créée avec 2 panoramas importés ouvre le premier panorama',async({page,context})=>{
+  test.setTimeout(120_000);
+  await context.route(supabase+'/**',route=>route.abort());
+  await page.goto('/');
+  await closePreparation(page);
+  await page.getByRole('button',{name:'Ouvrir le menu de navigation'}).click();
+  await page.getByRole('navigation',{name:'Navigation NovaStudio'}).getByRole('button',{name:'NovaStudio AI',exact:true}).click();
+  const assistant=page.getByRole('dialog',{name:'NovaStudio AI'});
+  await assistant.getByRole('button',{name:/Sans site : saisie rapide/}).click();
+  await assistant.getByPlaceholder(/Le Mas des Oliviers/).fill('Cadence test');
+  await assistant.getByRole('button',{name:/Préparer la visite/}).click();
+  // Analyse → Skin → Panoramas
+  for(let i=0;i<2;i++)await assistant.getByRole('button',{name:/^Suivant/}).click();
+  const data=Buffer.from((await panorama(page)).split(',')[1],'base64');
+  await assistant.locator('input[type="file"][multiple]').first().setInputFiles(
+    ['Entrée','Salon'].map(name=>({name:name+'.jpg',mimeType:'image/jpeg',buffer:data})),
+  );
+  await expect(assistant.getByLabel('Nom du panorama')).toHaveCount(2);
+  // Panoramas → Photos → Plans → Musique → Récapitulatif
+  for(let i=0;i<4;i++)await assistant.getByRole('button',{name:/^Suivant/}).click();
+  await assistant.getByRole('button',{name:'Créer la visite',exact:true}).click();
+  await expect(assistant).toHaveCount(0,{timeout:30_000});
+  // Le premier panorama est ouvert, pas l'écran d'accueil « Importer les panoramas ».
+  await expect(page.locator('.panorama canvas').first()).toBeVisible();
+  await expect(page.getByRole('button',{name:'Importer les panoramas',exact:true})).toHaveCount(0);
+  await expect(page.getByText(/2 panoramas/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.panorama canvas').first()).toBeVisible();
+});
+
 test('NovaStudio AI conserve le logo dans les trois états et applique les boutons sans importer le catalogue',async({page,context})=>{
   await context.route(supabase+'/**',route=>route.abort());
   await page.goto('/');

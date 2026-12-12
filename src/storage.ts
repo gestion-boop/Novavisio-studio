@@ -5,6 +5,16 @@ import {validLinkPlayback,type LinkPlaybackOptions} from './linkPlayback';
 
 import type {TransitionStyle} from './transitionPrefs';
 
+/** Logo client valide : adresse https courte, ou image intégrée bornée (logo importé réduit). */
+export const CLIENT_LOGO_MAX_CHARS=98_304;
+export function isValidClientLogoUrl(value:unknown):value is string{
+  if(typeof value!=='string')return false;
+  const url=value.trim();
+  if(!url||/\s/.test(url))return false;
+  if(url.length<=CLIENT_LOGO_MAX_CHARS&&/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url))return true;
+  if(url.length>2048)return false;
+  try{const parsed=new URL(url);return parsed.protocol==='https:'&&!parsed.username&&!parsed.password;}catch{return false;}
+}
 export const VIDEO_MAX_BYTES = 250*1024*1024;
 export const VIDEO360_MAX_BYTES = VIDEO_MAX_BYTES;
 export type Corner = {x:number;y:number};
@@ -481,10 +491,14 @@ export function validateProject(value:unknown):StudioProject {
   }
   if(p.clientProfile){
     const client=p.clientProfile as ClientProfile;
-    for(const field of ['agentId','agentFirstName','agentLastName','agentPhone','agentInfoUrl','introUrl','bookingUrl','openingHours','services','logoUrl','preferredSkinId','activityCategory','stylePreference','visitType','brandLibraryId'] as const){
+    for(const field of ['agentId','agentFirstName','agentLastName','agentPhone','agentInfoUrl','introUrl','bookingUrl','openingHours','services','preferredSkinId','activityCategory','stylePreference','visitType','brandLibraryId'] as const){
       if(client[field]!==undefined&&(typeof client[field]!=='string'||client[field].length>4000))
         throw new Error('Informations NovaGen invalides : '+field);
     }
+    // Un logo invalide ou trop lourd ne doit jamais bloquer l'ouverture ni
+    // l'enregistrement avec un message technique : on le retire proprement,
+    // la carte Cloud affichera les initiales en attendant un logo valide.
+    if(client.logoUrl!==undefined&&!isValidClientLogoUrl(client.logoUrl))delete client.logoUrl;
     for(const field of ['photoUrls','sourceNotes'] as const){
       if(client[field]!==undefined&&(!Array.isArray(client[field])||client[field].length>30||
         client[field].some(v=>typeof v!=='string'||v.length>2048)))
