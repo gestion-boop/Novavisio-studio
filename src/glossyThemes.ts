@@ -1,4 +1,4 @@
-import type {BarStyle, StudioProject, VrMenuConfig} from './storage';
+import type {BarStyle, BottomBarItem, StudioProject, VrMenuConfig} from './storage';
 import {validateProject} from './storage';
 import {glossyIconStates} from './glossyIcon';
 import {renderIconGlyph} from './generalIconDesign';
@@ -8,7 +8,7 @@ import {X} from 'lucide-react';
 import type {ComponentType} from 'react';
 import {DEFAULT_VR_MENU} from './vrMenu';
 
-/** 12 thèmes NovaStudio : couleurs de la barre et charte glossy (icônes générées à l'application). */
+/** Thèmes NovaStudio (dont le skin Restaurant) : couleurs de la barre et charte glossy (icônes générées à l'application). */
 export type GlossyTheme = {
   id: string;
   name: string;
@@ -17,10 +17,49 @@ export type GlossyTheme = {
   /** Thème qui configure aussi le casque : autorise la VR et règle l'interface jaune. */
   vr?: VrMenuConfig;
   mioza?:boolean;
+  /** Skin métier : boutons de la barre du bas imposés par le thème (contenus existants conservés). */
+  bottomBar?: ReadonlyArray<Pick<BottomBarItem,'title'|'type'|'builtinIcon'>>;
 };
+
+/** Skin Restaurant (demande de Syl) : Carte, Photos, Appeler, Informations. Couleurs sobres par défaut, modifiables ensuite via la charte de la barre. */
+export const RESTAURANT_BAR: NonNullable<GlossyTheme['bottomBar']> = [
+  {title:'Carte',type:'information',builtinIcon:'utensils'},
+  {title:'Photos',type:'photos',builtinIcon:'images'},
+  {title:'Appeler',type:'lien',builtinIcon:'phone'},
+  {title:'Informations',type:'information',builtinIcon:'info'},
+];
+const RESTAURANT_ALIASES: Record<string,string[]> = {
+  utensils:['carte','menu','restaurant'],
+  images:['photos','galerie','images'],
+  phone:['appeler','appel','telephone','téléphone'],
+  info:['informations','information','info'],
+};
+/**
+ * Barre du skin Restaurant : exactement les 4 boutons, dans l'ordre.
+ * Le contenu déjà saisi (texte de la carte, photos, numéro, infos) est repris
+ * du bouton équivalent existant ; rien n'est inventé ni effacé d'autre.
+ */
+export function restaurantBottomBar(existing: BottomBarItem[]): BottomBarItem[] {
+  const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const used=new Set<string>();
+  return RESTAURANT_BAR.map(preset=>{
+    const aliases=RESTAURANT_ALIASES[preset.builtinIcon!].map(norm);
+    const found=existing.find(item=>!used.has(item.id)&&(item.builtinIcon===preset.builtinIcon||aliases.includes(norm(item.title))));
+    if(found)used.add(found.id);
+    const keepLink=found?.type==='lien'&&!!found.url.trim()&&preset.type==='information';
+    return {
+      ...(found??{id:crypto.randomUUID(),target:'',text:'',url:''}),
+      title:preset.title,
+      type:keepLink?'lien' as const:preset.type,
+      builtinIcon:preset.builtinIcon,
+      ...(preset.type==='photos'?{photos:found?.photos??[]}:{}),
+    } as BottomBarItem;
+  });
+}
 
 export const GLOSSY_THEMES: ReadonlyArray<GlossyTheme> = [
   {id:'mioza-glossy',name:'Glossy Mioza',mioza:true,bar:{background:'#c8b8b1',outline:'#ce8b78',button:'#f9e3d8',buttonOutline:'#ce8b78',icon:'#bf422a'},glossy:{base:'#f9e3d8',rim:'#ce8b78',gloss:.8,shadow:.35}},
+  {id:'restaurant',name:'Restaurant',bottomBar:RESTAURANT_BAR,bar:{background:'#f7f2e9',outline:'#b08d57',button:'#5d131a',buttonOutline:'#7a2435',icon:'#f4d69a'},glossy:{base:'#5d131a',rim:'#b08d57',gloss:0.8,shadow:0.5}},
   {id: 'nuit-or', name: 'Nuit et or', bar: {background: '#0b1826', outline: '#c79c5a', button: '#c79c5a', buttonOutline: '#e6c17c', icon: '#f7f5ef'}, glossy: {base: '#c79c5a', rim: '#6b4f26', gloss: 0.8, shadow: 0.5}},
   {id: 'ocean-profond', name: 'Océan profond', bar: {background: '#153f59', outline: '#2ad8cf', button: '#153f59', buttonOutline: '#2ad8cf', icon: '#f7f5ef'}, glossy: {base: '#2ad8cf', rim: '#0b5c5a', gloss: 0.7, shadow: 0.5}},
   {id: 'coucher-soleil', name: 'Coucher de soleil', bar: {background: '#0b1826', outline: '#e8734a', button: '#e8734a', buttonOutline: '#e6c17c', icon: '#f7f5ef'}, glossy: {base: '#e8734a', rim: '#7a2435', gloss: 0.8, shadow: 0.5}},
@@ -52,7 +91,8 @@ const MAX_ICONS = 147;
  * plus le son et les paramètres. Les icônes sont en WebP 512 px pour rester légères.
  */
 export async function applyGlossyTheme(project: StudioProject, theme: GlossyTheme, options: {defaults?: boolean} = {}): Promise<StudioProject> {
-  const barKeys = [...new Set(project.bottomBar.map(keyOfItem).filter((k): k is string => !!k && k in glyphs))];
+  const sourceBar = theme.bottomBar ? restaurantBottomBar(project.bottomBar) : project.bottomBar;
+  const barKeys = [...new Set(sourceBar.map(keyOfItem).filter((k): k is string => !!k && k in glyphs))];
   const keys = [...new Set([...barKeys, ...GLOBAL_KEYS, ...(options.defaults ? ['arrow', 'camera'] : []), ...(theme.mioza ? ['close','arrow','camera','info','web'] : [])])];
   const retained=project.icons;
   if (retained.length + keys.length * 3 > MAX_ICONS) {
@@ -71,7 +111,7 @@ export async function applyGlossyTheme(project: StudioProject, theme: GlossyThem
     icons.push(a, b, c);
     packs.set(key, {iconId: a.id, hoverIconId: b.id, pressedIconId: c.id});
   }
-  const bottomBar = project.bottomBar.map((item) => {
+  const bottomBar = sourceBar.map((item) => {
     const key = keyOfItem(item);
     const pack = key ? packs.get(key) : undefined;
     return pack ? {...item, ...pack,useCustomIcon:true} : item;
