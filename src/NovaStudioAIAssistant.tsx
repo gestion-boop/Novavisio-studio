@@ -425,8 +425,8 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     try {
       const items: ImportedMedia[] = [];
       for (const file of list) {
-        if (kind === 'music' && file.size > 25 * 1024 * 1024) throw new Error('« ' + file.name + ' » dépasse 25 Mo.');
-        if (kind !== 'music' && file.size > 30 * 1024 * 1024) throw new Error('« ' + file.name + ' » dépasse 30 Mo.');
+        const maxFileMo = kind === 'panorama' ? 40 : kind === 'music' ? 25 : 30;
+        if (file.size > maxFileMo * 1024 * 1024) throw new Error('« ' + file.name + ' » dépasse ' + maxFileMo + ' Mo.');
         let dataUrl = kind === 'panorama' ? await readPanorama(file) : await readImage(file);
         if (kind === 'introBackground' || kind === 'photo' || kind === 'plan') {
           // Réduction douce pour rester dans les limites du projet (photo de fond ≤ 1 Mo).
@@ -1941,7 +1941,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {flowStep === 4 && (
             <div className="nv-ai-flow-step">
               <h3>Panoramas 360°</h3>
-              <p className="nv-ai-express-hint">Ajoute les panoramas de la visite depuis ton ordinateur. Étape passable : tu pourras les ajouter dans l'éditeur.</p>
+              <p className="nv-ai-express-hint">Ajoute les panoramas de la visite depuis ton ordinateur (40 Mo par fichier). Tu peux aussi les ajouter plus tard dans l’éditeur.</p>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter un panorama</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.panorama} className="nv-ai-file-input"
