@@ -127,3 +127,12 @@ describe('cartes Cloud : logo rond uniquement', () => {
     expect(css).toMatch(/\.nv-cloud2-thumb \.nv-cloud2-initials\{[^}]*border-radius:50%/);
   });
 });
+
+describe('Lien public/privé : tokens exacts du panneau Cloud', () => {
+  it('bandeau, fond, cartes et croix sans recouvrir le titre', () => {
+    const css = read('src/cloudCards.css');
+    expect(css).toContain('.overlay>.modal.cloud-panel.private-panel.nv-share-cloud');
+    expect(css).toMatch(/\.nv-share-cloud>h2\{[^}]*background:#0e223a[^}]*padding:22px 88px/);
+    expect(css).toMatch(/\.nv-share-cloud>p\.warning-inline\{background:#102946/);
+  });
+});
