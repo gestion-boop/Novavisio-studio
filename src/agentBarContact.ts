@@ -7,7 +7,7 @@ export const agentInfoLink=(agent:Pick<Agent,'infoUrl'|'cardUrl'>)=>
   [agent.infoUrl,agent.cardUrl].find(isDirectoryHttps)?.trim();
 
 export const agentCallLink=(phone:string)=>{
-  const number=diallable(phone);
+  const number=diallable(phone.replace(/^(\+33|0033)\s*\(0\)/,'$1'));
   return /^\+?\d{6,15}$/.test(number)?'tel:'+number:'';
 };
 
@@ -25,5 +25,5 @@ export function applyAgentBarContact(project:StudioProject,infoId:string,spaceId
   if(space){
     return {...project,spaces:project.spaces?.map(item=>item.id===space.id?{...item,barUrls:{...item.barUrls,...urls}}:item)};
   }
-  return {...project,bottomBar:project.bottomBar.map(item=>Object.hasOwn(urls,item.id)?{...item,url:urls[item.id]!}:item)};
+  return {...project,bottomBar:project.bottomBar.map(item=>Object.prototype.hasOwnProperty.call(urls,item.id)?{...item,url:urls[item.id]!}:item)};
 }
