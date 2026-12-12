@@ -43,7 +43,7 @@ import {STAGING_STYLES,stagingLabels,type StagingStyle} from './staging';
 import {PanoramaPreviewEditor} from './PanoramaPreviewEditor';
 import {overlayClose} from './overlayClose';
 import {FloorPlanEditor,FloorPlanDialog,PlanMiniMap} from './FloorPlan';
-import {MediaIconSelector} from './MediaIconSettings';
+import {MediaIconDefaults,MediaIconSelector} from './MediaIconSettings';
 import {BarSmartCard,barKind,recommendedType} from './BarSmartCard';
 import {InformationEditor,informationFont} from './InformationEditor';
 import {EmbeddedPage} from './EmbeddedPage';
@@ -55,9 +55,8 @@ import {reorderItems,useGripSort} from './gripSort';
 import {useHorizontalSort} from './hSort';
 import {isPopupMedia,MediaDisplayControl} from './mediaDisplay';
 import './creation.css';
-const ProjectPreparation=lazyNamed(()=>import('./ProjectPreparation'),'ProjectPreparation');
 const SkinLibrary=lazyNamed(()=>import('./SkinLibrary'),'SkinLibrary');
-import {cloudHasDefaultSkin,cloudListSkins,cloudNewProjectFromDefault} from './cloudSkins';
+import {cloudListSkins} from './cloudSkins';
 import {applySkin} from './skins';
 import {applyImmospheraDefaults,isImmospheraProject} from './immospheraDefaults';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
@@ -319,8 +318,9 @@ function App(){
   /** Remplace tout le projet (ouverture, nouveau projet…) : l'historique repart de zéro. */
   const resetProject=useCallback((p:StudioProject)=>{setRecoveryDocument(crypto.randomUUID());histRef.current={past:[],future:[],last:0,ops:0};setProjectRaw(indexLegacyPointPdfs(p));setHistTick(t=>t+1);},[]);
   const [ready,setReady]=useState(false);
-  const [preparationOpen,setPreparationOpen]=useState(false);
   const [aiAssistantOpen,setAiAssistantOpen]=useState(false);
+  // Bien/client raccroché depuis l'annuaire vers le parcours blanc 8 étapes.
+  const [assistantInitial,setAssistantInitial]=useState<{profile:NonNullable<StudioProject['clientProfile']>;visitName?:string;immosphera?:boolean}|undefined>(undefined);
   const [skinsOpen,setSkinsOpen]=useState(false);
   const [agentsOpen,setAgentsOpen]=useState(false);
   /** Détourage en cours : contour (yaw, pitch) tracé sur le panorama autour d'un objet placé devant l'écran incrusté. */
@@ -341,7 +341,7 @@ function App(){
       if(event.key==='Tab'){const buttons=[...document.querySelectorAll<HTMLButtonElement>('.nv-publish-warning button')];const first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}}
     };document.addEventListener('keydown',close);return ()=>document.removeEventListener('keydown',close);
   },[publishConfirm]);
-  const preparationPrompted=useRef(false);
+  const creationPrompted=useRef(false);
   const [savingManually,setSavingManually]=useState(false);
   const [updateAvailable,setUpdateAvailable]=useState(false);
   const [changelogOpen,setChangelogOpen]=useState(false);
@@ -1801,7 +1801,7 @@ function App(){
   },[]);
   lockRef.current=lock;
   function adopt(p:StudioProject,stamp:string|null){
-    setPreparationOpen(false);
+    
     setActiveSpaceId(null);setSpaceManagerOpen(false);
     const upgraded=indexLegacyPointPdfs(ensureFrameReferences(inayaVisitSpanish(validateProject(p)),viewAreaRef.current?.clientHeight||550));
     savedRef.current=upgraded;baseRef.current=stamp;
@@ -1963,7 +1963,7 @@ function App(){
       histRef.current={past:[],future:[],last:0,ops:1};
       setProjectRaw(recovered);setHistTick(t=>t+1);
       setActiveSpaceId(null);setSpaceManagerOpen(false);setActiveId(startSceneId(recovered.scenes));
-      setSelectedId('');setMode(null);setPreview(false);setPreparationOpen(false);setLock(null);
+      setSelectedId('');setMode(null);setPreview(false);setLock(null);
       setStatus('Brouillon récupéré : '+recovered.name+' · Utilise la disquette pour enregistrer.');
     }catch(error){setStatus('Brouillon impossible à lire : '+(error instanceof Error?error.message:String(error)));}
     finally{resumingDraft.current=false;}
@@ -2218,9 +2218,9 @@ function App(){
   const closeIcon=project.icons.find(icon=>icon.id===project.closeIconId);
   const popupThemeClass=closeIcon?' nv-custom-close':'';
   useEffect(()=>{
-    if(ready&&!lock&&!preparationPrompted.current){
-      preparationPrompted.current=true;
-      if(!project.preparationComplete&&project.scenes.length===0&&!readLink())setPreparationOpen(true);
+    if(ready&&!lock&&!creationPrompted.current){
+      creationPrompted.current=true;
+      if(!project.preparationComplete&&project.scenes.length===0&&!readLink())setAiAssistantOpen(true);
     }
   },[ready,lock,project.preparationComplete,project.scenes.length]);
   const barSort=useGripSort('visit-bar',project.bottomBar.map(item=>item.id),(from,to)=>setProject(p=>({...p,bottomBar:reorderItems(p.bottomBar,from,to,item=>item.id)})));
@@ -4164,7 +4164,7 @@ function App(){
       if(!await confirmAsk('Remplacer le projet actuellement ouvert par ce fichier ?'))return;
       setActiveSpaceId(null);setSpaceManagerOpen(false);resetProject(imported);setActiveId(startSceneId(imported.scenes));setSelectedId('');setMode(null);setPreview(false);
       cloud.unlink(); // un autre projet : il aura sa propre visite dans le cloud (l'ancienne reste intacte)
-      setStatus('Projet importé');setPreparationOpen(false);
+      setStatus('Projet importé');
     }catch(e){window.alert('Impossible d’ouvrir ce projet : '+String(e));}
     finally {if(projectInput.current)projectInput.current.value='';}
   }
@@ -4179,25 +4179,13 @@ function App(){
     if(!await confirmAsk('Repartir d’un projet vide REMPLACE définitivement le projet enregistré dans ce navigateur. As-tu téléchargé les données brutes ?'))return;
     baseRef.current=(rawStoredRef.current as {updatedAt?:string}|null)?.updatedAt??null;
     const fresh=newProject();
-    setProject(fresh);setActiveId('');setSelectedId('');setLock(null);setPreparationOpen(true);
+    setProject(fresh);setActiveId('');setSelectedId('');setLock(null);setAiAssistantOpen(true);
     void persist(fresh,true);
   }
-  async function startFresh(){
-    if(project.scenes.length && !await confirmAsk('Créer un nouveau projet ? Pense à exporter celui-ci avant.'))return;
-    // Toujours charger le modèle Supabase AVANT de quitter la visite active.
-    // En cas d'échec réseau, conserver l'ancien projet pour éviter toute perte.
-    let fresh:StudioProject,hasModel:boolean;
-    try{
-      hasModel=await cloudHasDefaultSkin();
-      fresh=await cloudNewProjectFromDefault();
-    }catch(e){
-      setStatus('Impossible de préparer la nouvelle visite depuis le Cloud : '+String(e));
-      window.alert('Le modèle Cloud n’a pas pu être chargé. La visite actuelle est conservée. Vérifie ta connexion Supabase.');
-      return;
-    }
-    setActiveSpaceId(null);setSpaceManagerOpen(false);resetProject(fresh);setActiveId('');setSelectedId('');setMode(null);setPreview(false);setPreparationOpen(true);
-    cloud.unlink();
-    if(hasModel)setStatus('Modèle Cloud appliqué au nouveau projet : packs d’icônes, charte, barre et VR. Ajoute les panoramas puis sauvegarde.');
+  function startFresh(){
+    // Parcours unique blanc 8 étapes : le projet en cours n'est remplacé qu'à la
+    // création finale (avec point de contrôle si du travail n'est pas enregistré).
+    setAssistantInitial(undefined);setAiAssistantOpen(true);
   }
   function addClientLink(item:ClientLink){
     const next:BottomBarItem={id:uid(),title:item.label,type:item.kind==='info'?'information':'lien',target:'',text:'',url:item.url,builtinIcon:item.label==='Appeler'?'phone':item.label==='Itinéraire'?'grid':'info'};
@@ -4881,8 +4869,8 @@ function App(){
             {currentSpace&&<div className="empty-icon">◎</div>}
             {currentSpace&&<h1>Cet espace est vide</h1>}
             {currentSpace&&<p>Sélectionne les panoramas de la visite principale à inclure dans cet espace.</p>}
-            <button className="primary" onClick={()=>currentSpace?setSpaceManagerOpen(true):project.preparationComplete?upload.current?.click():setPreparationOpen(true)}>
-              {currentSpace?'Choisir les panoramas':project.preparationComplete?'Importer les panoramas':'Démarrer'}
+            <button className="primary" onClick={()=>currentSpace?setSpaceManagerOpen(true):project.preparationComplete?upload.current?.click():setAiAssistantOpen(true)}>
+              {currentSpace?'Choisir les panoramas':project.preparationComplete?'Importer les panoramas':'Créer une visite'}
             </button>
           </div>}
           {!preview&&navigationDraft&&visibleScenes.some(sc=>sc.id===navigationDraft.targetId)&&
@@ -6717,6 +6705,7 @@ function App(){
           <button type="button" className="style-reset" onClick={()=>setProject(p=>editableBurger?{...p,settingsIconSize:undefined}:{...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined})}>{editableBurger?'Réinitialiser la taille':'Réinitialiser taille et couleurs'}</button>
           
 </>},
+{key:'media-icons',title:"Icônes des popups photo et vidéo par défaut",hint:"Appliquées aux prochaines photos et vidéos",icon:<Images size={26}/>,tone:'#3aa0d8',content:<MediaIconDefaults project={project} setProject={setProject}/>},
 {key:'vr',title:"Visite immersive 360° et VR (facultatif)",hint:"Casque et hauteur du regard",icon:<Eye size={26}/>,tone:'#9b68e0',content:<>
 
             <label>Hauteur du regard dans le casque : {Math.round((project.vrEyeOffset??0)*100)} cm<input type="range" min={-100} max={50} step={5} value={Math.round((project.vrEyeOffset??0)*100)} onChange={e=>setProject(p=>({...p,vrEyeOffset:Number(e.target.value)/100}))}/></label>
@@ -7010,36 +6999,14 @@ function App(){
         setPanel('client');pendingClientSaveRef.current=true;
         setStatus('Client « '+clientProfile.name+' » enregistré dans la visite…');
       }}
-      onCreateVisit={async (clientProfile,style,visitName)=>{
-        if((project.scenes.length||projectRef.current!==savedRef.current)&&!await confirmAsk('Créer une nouvelle visite pour « '+clientProfile.name+' » ? Pense à enregistrer ou exporter le projet actuel avant.'))return;
-        // Le skin préféré de ce client (ou le skin Immosphera par défaut + VR activé) est appliqué avant d'ouvrir la nouvelle visite.
-        void (async()=>{
-          try{
-            let fresh=newProject();
-            let chosenSkin:Awaited<ReturnType<typeof cloudListSkins>>[number]|undefined;
-            if(clientProfile.preferredSkinId){
-              chosenSkin=(await cloudListSkins()).find(item=>item.id===clientProfile.preferredSkinId);
-              if(!chosenSkin)throw Error('Skin du client introuvable dans ce compte Cloud.');
-            }
-            const name=visitName?.trim()||clientProfile.name||'Nouvelle visite';
-            fresh={...fresh,name,clientProfile};
-            const immo=isImmospheraProject(fresh,clientProfile);
-            if(immo){
-              fresh=await applyImmospheraDefaults(fresh,chosenSkin,{replaceEmptyBar:true});
-            }else if(chosenSkin){
-              fresh=applySkin({...fresh,bottomBar:[]},chosenSkin);
-            }
-            fresh={...fresh,name,clientProfile,
-              ...(style?{barStyle:{...fresh.barStyle,...style}}:{}),
-              ...(immo?{vrEnabled:true}:{})};
-            setActiveSpaceId(null);setSpaceManagerOpen(false);
-            setProject(fresh);setActiveId('');setSelectedId('');setMode(null);setPreview(false);setPreparationOpen(true);
-            cloud.unlink();
-            setStatus('Bien « '+name+' » préparé pour « '+clientProfile.name+' »'+(immo?' (skin Immosphera et casque VR activés)':clientProfile.preferredSkinId?' avec son skin':'')+'. Ajoute les panoramas puis enregistre avec la disquette.');
-          }catch(e){
-            setStatus('Impossible de préparer ce bien avec le skin choisi : '+(e instanceof Error?e.message:String(e)));
-          }
-        })();
+      onCreateVisit={(clientProfile,_style,visitName)=>{
+        // Bien raccroché directement au parcours blanc 8 étapes, sans recherche :
+        // fiche pré-remplie, skin Immosphera déjà choisi si c'est un bien Immosphera.
+        const immo=isImmospheraProject({...newProject(),name:visitName?.trim()||clientProfile.name,clientProfile},clientProfile);
+        setClientOpen(false);
+        setAssistantInitial({profile:clientProfile,visitName:visitName?.trim()||clientProfile.name,immosphera:immo});
+        setAiAssistantOpen(true);
+        setStatus('Bien « '+(visitName?.trim()||clientProfile.name)+' » raccroché au parcours de création'+(immo?' · skin Immosphera et casque VR activés':'')+'.');
       }}
       onAssociate={clientProfile=>{
         const cur=projectRef.current;
@@ -7093,11 +7060,16 @@ function App(){
       iconCount={project.icons.length}
       onAddIcons={files=>{setProject(p=>({...p,icons:[...p.icons,...files.map(f=>({id:uid(),name:f.name.slice(0,150),dataUrl:f.dataUrl}))]}));setStatus(files.length+' icônes de charte ajoutées à « Mes icônes » · enregistre avec la disquette.');}}
       onApply={(patch,kit)=>{setProject(p=>({...p,barStyle:{...p.barStyle,...patch},brandKit:kit}));setStatus('Charte graphique appliquée à la barre du bas · enregistre avec la disquette.');}}/>}
-    {aiAssistantOpen&&<NovaStudioAIAssistant onClose={()=>setAiAssistantOpen(false)}
+    {aiAssistantOpen&&<NovaStudioAIAssistant initialClient={assistantInitial} onClose={()=>{setAiAssistantOpen(false);setAssistantInitial(undefined);}}
       onApply={async visit=>{
         const previous=projectRef.current;
         const immo=isImmospheraProject(visit);
-        const created=immo?await applyImmospheraDefaults({...visit,vrEnabled:true},undefined,{replaceEmptyBar:true}):visit;
+        let created=immo?await applyImmospheraDefaults({...visit,vrEnabled:true},undefined,{replaceEmptyBar:true}):visit;
+        // Skin préféré du client (annuaire) conservé à la création, comme avant.
+        if(!immo&&visit.clientProfile?.preferredSkinId){
+          const chosen=(await cloudListSkins().catch(()=>[])).find(item=>item.id===visit.clientProfile?.preferredSkinId);
+          if(chosen)created={...applySkin(created,chosen),name:created.name,clientProfile:created.clientProfile,scenes:created.scenes};
+        }
         if(projectRef.current!==previous)throw new Error('La visite active a changé. Réessaie la création.');
         if(savingManually||savingRef.current)throw new Error('Attends la fin de l’enregistrement avant de créer la visite.');
         if(hasUnsavedWork&&!await recovery.checkpoint()){
@@ -7138,8 +7110,6 @@ function App(){
         <FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[scene.id]}/>
       </PanoramaPreviewEditor>;
     })()}
-    {preparationOpen&&<ProjectPreparation project={project} setProject={setProject} onImportPanoramas={addImages}
-      onClose={()=>setPreparationOpen(false)} onFinish={()=>{setProject(p=>({...p,preparationComplete:true}));setPreparationOpen(false);setStatus('Projet préparé · Enregistre pour conserver tes réglages');}}/>}
     {skinsOpen&&<SkinLibrary project={project} setProject={setProject} onClose={()=>setSkinsOpen(false)}/>}
     {agentsOpen&&<AgentsDialog onClose={()=>setAgentsOpen(false)}/>}
     {vrMenuOpen&&<VrMenuEditor project={project} setProject={setProject} onClose={()=>setVrMenuOpen(false)}/>}
@@ -7172,7 +7142,7 @@ function App(){
         if(spaceId&&intent)setPendingSpaceIntent({spaceId,intent});
         const applyOpened=(opened:StudioProject)=>{
           recoveryOwner.current=cloud.getUserId();
-          resetProject(opened);setPreparationOpen(false);
+          resetProject(opened);
           const openSpace=spaceId?(opened.spaces??[]).find(sp=>sp.id===spaceId):undefined;
           setActiveSpaceId(openSpace?.id??null);setActiveId(openSpace?(scenesInSpace(opened,openSpace)[0]?.id??''):(startSceneId(opened.scenes)));
           setSelectedId('');setMode(null);setPreview(false);savedRef.current=opened;setLock(null);cloud.markSynced(opened,link);

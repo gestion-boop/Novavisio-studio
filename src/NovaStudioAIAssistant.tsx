@@ -108,6 +108,9 @@ import {cloudConfigured, listCloudProjects, readCloudClientProfile, type CloudPr
 export type NovaStudioAIProps = {
   onApply: (visit: StudioProject) => Promise<void>;
   onClose: () => void;
+  /** Bien/client raccroché depuis l'annuaire : on entre directement dans le
+      parcours blanc 8 étapes, sans recherche ni analyse de site. */
+  initialClient?: {profile: ClientProfile; visitName?: string; immosphera?: boolean};
 };
 
 
@@ -167,13 +170,13 @@ function clearExpressDraft() {
   try { localStorage.removeItem(EXPRESS_DRAFT_KEY); } catch { /* stockage indisponible */ }
 }
 
-export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
-  const [project] = useState(() => ({...newProject(), name: '', introEnabled: true}) as StudioProject);
-  const [initialDraft] = useState(loadExpressDraft);
+export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStudioAIProps) {
+  const [project] = useState(() => ({...newProject(), name: initialClient?.visitName || '', clientProfile: initialClient?.profile, vrEnabled: initialClient?.immosphera ? true : undefined, introEnabled: true}) as StudioProject);
+  const [initialDraft] = useState(() => initialClient ? null : loadExpressDraft());
   const [draftRestored, setDraftRestored] = useState(() => !!(initialDraft?.clientName?.trim() || initialDraft?.sourceUrl?.trim()));
   // Flux de création en 8 étapes validé par Sylvain : Départ/langues -> Analyse/fiche ->
   // Skin/intro -> Panoramas -> Photos -> Plans -> Musique -> Récapitulatif (création en dernier).
-  const [flowStep, setFlowStep] = useState<CreationStep>(initialDraft?.step && initialDraft.step > 1 ? initialDraft.step : draftRestored ? 2 : 1);
+  const [flowStep, setFlowStep] = useState<CreationStep>(initialClient ? 2 : initialDraft?.step && initialDraft.step > 1 ? initialDraft.step : draftRestored ? 2 : 1);
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [openSection, setOpenSection] = useState<'brand' | 'icons' | 'intro' | 'menu' | null>(null);
   const [creating, setCreating] = useState(false);
@@ -183,14 +186,14 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // Champs Module 1 — Création et analyse
   // ==========================================
   const [clientName, setClientName] = useState(cleanClientName(initialDraft?.clientName || project.clientProfile?.name || project.name, initialDraft?.sourceUrl || initialDraft?.website));
-  const [projectName, setProjectName] = useState(cleanClientName(initialDraft?.projectName, initialDraft?.sourceUrl || initialDraft?.website));
+  const [projectName, setProjectName] = useState(cleanClientName(initialDraft?.projectName || initialClient?.visitName, initialDraft?.sourceUrl || initialDraft?.website));
   // Brouillon repris : une ancienne catégorie qui contredit le nom/site du
   // brouillon (ex. Immobilier pour Grill Lounge) est assainie dès l'ouverture,
   // sauf si Sylvain l'avait choisie à la main (categoryManual).
   const [categoryManual, setCategoryManual] = useState(!!initialDraft?.categoryManual);
   const [activityCategory, setActivityCategory] = useState<ActivityCategory>(() =>
     reconcileCategory(
-      initialDraft?.activityCategory || (project.clientProfile?.activityCategory as ActivityCategory) || 'autre',
+      initialDraft?.activityCategory || (initialClient?.immosphera ? 'immobilier' : (project.clientProfile?.activityCategory as ActivityCategory)) || 'autre',
       !!initialDraft?.categoryManual,
       [initialDraft?.clientName, initialDraft?.projectName].filter(Boolean).join(' '),
       undefined, undefined,
@@ -353,18 +356,18 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // ==========================================
   // Flux 8 étapes : skin/intro, bibliothèque de boutons, médias importés
   // ==========================================
-  const [skinId, setSkinId] = useState<CreationSkinId>(initialDraft?.skinId || 'restaurant');
+  const [skinId, setSkinId] = useState<CreationSkinId>(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant'));
   // Bien Immosphera raccroché au parcours depuis l'étape Départ, sans recherche.
-  const [immospheraProperty, setImmospheraProperty] = useState(!!initialDraft?.immospheraProperty);
+  const [immospheraProperty, setImmospheraProperty] = useState(!!initialDraft?.immospheraProperty || !!initialClient?.immosphera);
   const [propertyName, setPropertyName] = useState('');
-  const [skinColors, setSkinColors] = useState<SkinColors>(initialDraft?.skinColors || creationSkin(initialDraft?.skinId || 'restaurant').colors);
+  const [skinColors, setSkinColors] = useState<SkinColors>(initialDraft?.skinColors || creationSkin(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant')).colors);
   const [introVersion, setIntroVersion] = useState<IntroVersion>(initialDraft?.introVersion || 2);
   const [introBackground, setIntroBackground] = useState(initialDraft?.introBackground || '');
   const [introPrompt, setIntroPrompt] = useState(initialDraft?.introPrompt || '');
   const [introCreated, setIntroCreated] = useState(!!initialDraft?.introCreated);
   const [irisReplay, setIrisReplay] = useState(0);
   const [barButtons, setBarButtons] = useState<CreationBarButton[]>(
-    initialDraft?.barButtons?.length === 5 ? initialDraft.barButtons : defaultBarButtons(initialDraft?.skinId || 'restaurant', false));
+    initialDraft?.barButtons?.length === 5 ? initialDraft.barButtons : defaultBarButtons(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant'), false));
   const [barEdited, setBarEdited] = useState(!!initialDraft?.barButtons?.length);
   const [libraryIndex, setLibraryIndex] = useState<number | null>(null);
   const [libraryTab, setLibraryTab] = useState<'action' | 'pictogramme' | 'jeu'>('action');

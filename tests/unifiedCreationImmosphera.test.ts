@@ -39,7 +39,7 @@ describe('bien Immosphera raccroché au parcours unifié', () => {
   });
 });
 
-describe('interface blanche unifiée de « Préparer mon projet »', () => {
+describe('coquille blanche conservée pour Mes skins / Information', () => {
   const css = read('src/preparation.css');
   const controls = read('src/PreparationControls.tsx');
 
@@ -62,5 +62,33 @@ describe('interface blanche unifiée de « Préparer mon projet »', () => {
     expect(css).toMatch(/\.nv-setup-step\{flex:1 1 auto;min-height:0;max-height:none/);
     expect(css).toMatch(/\.nv-setup-main>footer\{flex:none/);
     expect(css).toContain('env(safe-area-inset-bottom');
+  });
+});
+
+describe('fenêtre « Préparer mon projet » supprimée (décision Sylvain 2026-12-12)', () => {
+  const main = read('src/main.tsx');
+  const assistant = read('src/NovaStudioAIAssistant.tsx');
+
+  it('plus aucun point d’entrée vers l’ancien parcours 12 étapes', () => {
+    expect(main).not.toContain('ProjectPreparation');
+    expect(main).not.toContain('preparationOpen');
+    expect(main).not.toContain('setPreparationOpen');
+  });
+
+  it('tous les départs mènent au parcours blanc 8 étapes', () => {
+    // Nouvelle visite, écran vide, ouverture auto, bien depuis l’annuaire.
+    expect(main).toContain('setAssistantInitial(undefined);setAiAssistantOpen(true);');
+    expect(main).toContain("'Créer une visite'");
+    expect(main).toContain('setAssistantInitial({profile:clientProfile');
+    expect(main).toContain('initialClient={assistantInitial}');
+    expect(assistant).toContain('initialClient ? 2');
+    expect(assistant).toContain("initialClient?.immosphera ? 'immosphera'");
+  });
+
+  it('réglages utiles raccrochés dans l’éditeur, pas perdus', () => {
+    expect(main).toContain('MediaIconDefaults project={project}');
+    expect(main).toContain('Icônes des popups photo et vidéo par défaut');
+    expect(main).toContain('Autoriser le mode casque VR dans cette visite');
+    expect(main).toContain('Dimensions de la barre');
   });
 });
