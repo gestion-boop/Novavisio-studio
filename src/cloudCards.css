@@ -115,3 +115,6 @@
 
 /* The editor welcome note must not cover the Cloud dialog controls. */
 :root:has(.nv-cloud-cards) .nv-welcome{visibility:hidden}
+.nv-cloud-card-title .nv-cloud-rename{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;min-height:28px;white-space:nowrap;border:1px solid #41617a;border-radius:8px;background:#1a334a;color:#daedfc;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.nv-cloud-card-title .nv-cloud-rename:hover:not(:disabled){background:#23536a;border-color:#65d7d0}
+.nv-cloud-card-title .nv-cloud-rename:focus-visible{outline:2px solid #65d7d0;outline-offset:2px}

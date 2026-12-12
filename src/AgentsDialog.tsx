@@ -214,6 +214,45 @@ export function AgentPicker({value,profile,onPick,onManage,onUseCard,managementO
   </div>;
 }
 
+/** Select only the saved public web link; leave all other Info settings intact. */
+export function AgentInfoLinkPicker({currentUrl,onApply}:{currentUrl?:string;onApply:(url:string)=>void}){
+  const [open,setOpen]=useState(false);
+  return <div className="nv-agent-info-picker">
+    <button type="button" className="tool" aria-expanded={open} onClick={()=>setOpen(!open)}>Choisir un conseiller de l’annuaire</button>
+    {open&&<AgentInfoLinkOptions currentUrl={currentUrl} onApply={url=>{onApply(url);setOpen(false);}}/>}
+  </div>;
+}
+
+function AgentInfoLinkOptions({currentUrl,onApply}:{currentUrl?:string;onApply:(url:string)=>void}){
+  const {agents,agencies,error}=useDirectory();
+  const [agencyId,setAgencyId]=useState('');
+  const [agentId,setAgentId]=useState('');
+  const infoLink=(a:Agent)=>[a.infoUrl,a.cardUrl].find(isDirectoryHttps)?.trim();
+  const eligible=(agents??[]).filter(agent=>infoLink(agent));
+  const options=agencies.filter(agency=>eligible.some(agent=>agent.agencyId===agency.id));
+  const members=eligible.filter(agent=>agent.agencyId===agencyId);
+  const chosen=members.find(agent=>agent.id===agentId);
+  const url=chosen?infoLink(chosen):undefined;
+  if(error)return <p role="alert">{error}</p>;
+  if(agents===null)return <p role="status">Chargement de l’annuaire…</p>;
+  if(!options.length)return <p className="hint-inline">Aucun conseiller rattaché à une agence n’a de lien web enregistré.</p>;
+  return <fieldset>
+    <legend>Lien enregistré du conseiller</legend>
+    <label>Agence<select value={agencyId} onChange={e=>{setAgencyId(e.target.value);setAgentId('');}}>
+      <option value="">Choisir une agence…</option>
+      {options.map(agency=><option key={agency.id} value={agency.id}>{agency.name}</option>)}
+    </select></label>
+    <label>Conseiller<select disabled={!agencyId} value={agentId} onChange={e=>setAgentId(e.target.value)}>
+      <option value="">Choisir un conseiller…</option>
+      {members.map(agent=><option key={agent.id} value={agent.id}>{agentLabel(agent)}</option>)}
+    </select></label>
+    {url&&<small className="hint-inline">{new URL(url).hostname} · {chosen?.infoUrl?.trim()===url?'Page Info':'Carte de visite'}</small>}
+    <button type="button" className="tool" disabled={!url||url===currentUrl?.trim()} onClick={()=>{if(url)onApply(url);}}>
+      {url&&url===currentUrl?.trim()?'Lien déjà utilisé':currentUrl?.trim()?'Remplacer le lien par celui du conseiller':'Utiliser le lien du conseiller'}
+    </button>
+  </fieldset>;
+}
+
 /** Browse account-private agencies without editing the current visit. */
 export function AgencyDirectoryPanel({onManage,managementOpen=false}:{onManage:()=>void;managementOpen?:boolean}){
   const {agents,agencies,error}=useDirectory(managementOpen);

@@ -30,7 +30,7 @@ import {requestLoupeFull} from './FrameLoupe';
 import {fitCornersToAspect} from './frameOcclusion';
 import type {FrameSphericalCorners} from './storage';
 import {withClientAutomation} from './clientAutomation';
-import {AgencyDirectoryPanel,AgentPicker,AgentsDialog} from './AgentsDialog';
+import {AgencyDirectoryPanel,AgentInfoLinkPicker,AgentPicker,AgentsDialog} from './AgentsDialog';
 import {applyAgent,applyAgentCard,emptyAgent,hasConflictingAgentCard} from './agents';
 import {StudioPreview} from './StudioPreview';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
@@ -152,6 +152,7 @@ import '@photo-sphere-viewer/markers-plugin/index.css';
 import {updateBarStyle,refusesEmbedding,getFloorPlans,loadProject,newProject,readImage,readPanorama,saveProject,projectJsonParts,readProjectFile,SaveConflictError,WINDOW_ANIMATIONS,type WindowAnimation,barIconSize,barHeightFor,withBarSize,uid,validateProject,defaultBar,isSafeIconDataUrl,type Hotspot,type CustomIcon,type BottomBarItem,type Scene,type StudioProject,type ProjectComment,type StudioLanguage,STUDIO_LANGUAGES,type BarStyle,defaultBarStyle,defaultFrameCorners,isSafeFrameImage,isSafeVideoData,isSafeAudioData,isSafeMediaUrl,VIDEO_MAX_BYTES} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto,readReplacementPhoto,panoramaReplacementName} from './panoramaReplacement';
 import './style.css';
+import './studioLeftNavigation.css';
 import './windowAnim.css';
 import {initWindowAnimOrigin} from './windowAnimOrigin';
 import {applyCloseColor} from './closeColor';
@@ -568,6 +569,14 @@ function App(){
   const [introEnding,setIntroEnding]=useState(false);
   const [exporting,setExporting]=useState(false);
   const [cloudOpen,setCloudOpen]=useState(false);
+  const titleInputRef=useRef<HTMLInputElement>(null);
+  const [editProjectTitle,setEditProjectTitle]=useState(false);
+  useEffect(()=>{
+    if(!editProjectTitle||cloudOpen)return;
+    const field=titleInputRef.current;
+    field?.focus();field?.select();
+    setEditProjectTitle(false);
+  },[editProjectTitle,cloudOpen]);
   const [saveWarning,setSaveWarning]=useState<string|null>(null);
   const [authNotice,setAuthNotice]=useState<string|null>(null);
   const [recoveryPw,setRecoveryPw]=useState(false);
@@ -4387,7 +4396,7 @@ function App(){
       </div>
       <label className="nv-v3-name" title="Nom du projet">
         <Edit3 size={14} aria-hidden="true"/>
-        <input aria-label="Nom du projet" value={project.name}
+        <input ref={titleInputRef} aria-label="Nom du projet" value={project.name}
           onChange={event=>setProject(current=>({...current,name:event.target.value}))}/>
       </label>
       {toast&&<button type="button" className={'nv-top-status'+(toast.error?' is-error':'')} role="status" aria-live="polite" title={toast.text+' (cliquer pour masquer)'} onClick={()=>setToast(null)}>{toast.text}</button>}
@@ -6255,7 +6264,8 @@ function App(){
               <button type="button" className="tool" onClick={()=>{setPanel('plan');setRightHidden(false);}}>⌖ Configurer le plan</button></>:selectedBar.type==='gallery'?<BarGalleryEditor renderPreview={id=>{const scene=project.scenes.find(sc=>sc.id===id);return scene?<FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[id]}/>:null;}} item={selectedBar} scenes={project.scenes} spaces={project.spaces??[]} thumbs={sceneThumbs} tab={barGalleryTab} onTabChange={setBarGalleryTab} onChange={patchBar} onPreview={()=>{setPreview(true);setMode(null);setSelectedId('');setIntroVisible(false);setGalleryOpen(selectedBar.id);}}/>:selectedBar.type==='navigation'?<label>Scène de destination<select value={selectedBar.target} onChange={e=>patchBar({target:e.target.value})}><option value="">Première scène (accueil)</option>{project.scenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select></label>
             : selectedBar.type==='information'?<>
               <label>Texte<textarea rows={4} value={selectedBar.text} onChange={e=>patchBar({text:e.target.value})} placeholder={isRestaurantMenuButton(selectedBar)?'Plats, boissons, tarifs…':'Horaires, description, informations utiles…'}/></label>
-              <label>Ou page web intégrée<input type="text" value={barUrlHere(selectedBar)??''} placeholder="https://… (remplace le texte)" onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/></label></>
+              <label>Ou page web intégrée<input type="text" value={barUrlHere(selectedBar)??''} placeholder="https://… (remplace le texte)" onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/></label>
+              <AgentInfoLinkPicker key={selectedBar.id+':'+(currentSpace?.id??'')} currentUrl={barUrlHere(selectedBar)} onApply={url=>{setBarUrlHere(selectedBar,url);setStatus('Lien du conseiller ajouté. Vérifie en aperçu puis enregistre.');}}/></>
             :<label>Lien<input type="text" value={barUrlHere(selectedBar)??''} placeholder={selectedBar.type==='photos'?'Facultatif : https://… galerie en ligne':'https://… ou tel:+33…'} onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/>{barUrlHere(selectedBar) && !safeLink(barUrlHere(selectedBar))&&<small className="warning-inline">Adresse invalide : https://, mailto: ou tel: requis</small>}</label>}
             {selectedBar.type!=='plan'&&<BarSmartCard item={selectedBar} onPatch={patchBar} onChooseGallery={()=>chooseBarAction('gallery','panoramas')} library={project.mediaLibrary??[]} onOpenLibrary={()=>{setPanel('medialib');setRightHidden(false);}}/>}
             {(selectedBar.type==='lien'||selectedBar.type==='information'||selectedBar.type==='photos')&&!!selectedBar.url&&<label>Ouverture
@@ -7136,16 +7146,17 @@ function App(){
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
     {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);backFrom();}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
     {shareOpen&&<SharePanel project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} onClose={()=>{setShareOpen(false);backFrom();}} onStatus={setStatus}/>}
-    {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={projectRef.current!==savedRef.current} onStatus={setStatus}
+    {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={projectRef.current!==savedRef.current} onStatus={setStatus} onEditCurrentName={()=>setEditProjectTitle(true)}
       autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} localDraftOn={localDraftOn} onLocalDraftChange={changeLocalDraft} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
-      onOpen={(p:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export')=>{
-        if(spaceId&&intent)setPendingSpaceIntent({spaceId,intent});
+      onOpen={(p:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export'|'rename')=>{
+        if(spaceId&&(intent==='share'||intent==='export'))setPendingSpaceIntent({spaceId,intent});
         const applyOpened=(opened:StudioProject)=>{
           recoveryOwner.current=cloud.getUserId();
           resetProject(opened);
           const openSpace=spaceId?(opened.spaces??[]).find(sp=>sp.id===spaceId):undefined;
           setActiveSpaceId(openSpace?.id??null);setActiveId(openSpace?(scenesInSpace(opened,openSpace)[0]?.id??''):(startSceneId(opened.scenes)));
           setSelectedId('');setMode(null);setPreview(false);savedRef.current=opened;setLock(null);cloud.markSynced(opened,link);
+          if(intent==='rename')setEditProjectTitle(true);
         };
         const up0=ensureFrameReferences(p,viewAreaRef.current?.clientHeight||550);
         if(isImmospheraProject(up0)&&!up0.glossyStyle&&!up0.vrMenu&&up0.barStyle.button.toLowerCase()==='#5d131a'){

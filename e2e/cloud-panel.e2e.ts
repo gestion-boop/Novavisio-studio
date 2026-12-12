@@ -23,13 +23,14 @@ test('Mes projets Cloud : recherche par espace, filtres, regroupement et actions
     await route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   });
   await page.goto('/');
-  const prep=page.getByRole('button',{name:'Fermer la préparation'});
+  const prep=page.getByRole('dialog',{name:'NovaStudio AI'}).getByRole('button',{name:'Fermer',exact:true});
   await expect(prep).toBeVisible(); await prep.click();
   const cloud=page.getByRole('button',{name:'Cloud',exact:true});
   if(!(await cloud.first().isVisible()))await page.locator('.nv-menu-trigger').filter({hasText:'Cloud'}).evaluate((b:HTMLButtonElement)=>b.click());
   else await cloud.first().click();
   const dialog=page.getByRole('dialog',{name:/Mes projets Cloud/});
   await expect(dialog.getByText('Figurotta - Cottage',{exact:true})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Modifier le titre : Figurotta - Cottage'})).toBeVisible();
   await expect(page.locator('.nv-welcome')).toBeHidden();
   await page.screenshot({path:'test-results/cloud-panel-layout.png'});
   const search=dialog.getByRole('searchbox');
@@ -44,6 +45,7 @@ test('Mes projets Cloud : recherche par espace, filtres, regroupement et actions
   await expect(dialog.getByText('Figurotta - Accueil',{exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:/Partagées avec moi/}).click();
   await expect(dialog.getByText('Narbo Via',{exact:true})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Modifier le titre : Narbo Via'})).toHaveCount(0);
   await expect(dialog.getByRole('button',{name:/Plus d’actions pour Narbo Via/})).toHaveCount(0);
   await dialog.getByRole('button',{name:/Liens publics actifs/}).click();
   const actions=dialog.getByRole('button',{name:'Plus d’actions pour Figurotta - Cottage'});

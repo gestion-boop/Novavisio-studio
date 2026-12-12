@@ -1,6 +1,6 @@
 import './publicationState.css';
 import './cloudCards.css';
-import {Cloud,Grid2X2,UserRound,Users,Link2,Clock3,List,PanelsTopLeft,Settings2,Search,Plus,ChevronDown,MoreHorizontal,BriefcaseBusiness,KeyRound,LogOut,RotateCw} from 'lucide-react';
+import {Cloud,Grid2X2,UserRound,Users,Link2,Clock3,List,PanelsTopLeft,Settings2,Search,Plus,ChevronDown,MoreHorizontal,BriefcaseBusiness,KeyRound,LogOut,Pencil,RotateCw} from 'lucide-react';
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useState} from 'react';
 import {overlayClose} from './overlayClose';
@@ -17,7 +17,8 @@ type Props={
   onClose:()=>void;
   onOpenClients?:()=>void;
   hasUnsavedChanges:boolean;
-  onOpen:(project:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export')=>void;
+  onOpen:(project:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export'|'rename')=>void;
+  onEditCurrentName:()=>void;
   onStatus:(message:string)=>void;
   autoEnabled:boolean;
   onAutoChange:(on:boolean)=>void;
@@ -26,7 +27,7 @@ type Props={
   localDraftOn?:boolean;onLocalDraftChange?:(on:boolean)=>void;
   manualMode?:boolean;
 };
-export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOpen,onStatus,autoEnabled,onAutoChange,autoLabel,manualMode=false,localDraftOn=true,onLocalDraftChange}:Props){
+export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOpen,onEditCurrentName,onStatus,autoEnabled,onAutoChange,autoLabel,manualMode=false,localDraftOn=true,onLocalDraftChange}:Props){
   const [userEmail,setUserEmail]=useState<string|null>(null);
   const [showPw,setShowPw]=useState(false);
   const [busy,setBusy]=useState('');
@@ -101,7 +102,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     onStatus('Visite enregistrée dans le cloud (révision '+next.revision+')');
     await refresh();
   });
-  const open=(item:CloudProject,spaceId?:string,intent?:'share'|'export')=>run('Ouverture…',async()=>{
+  const open=(item:CloudProject,spaceId?:string,intent?:'share'|'export'|'rename')=>run('Ouverture…',async()=>{
     if(hasUnsavedChanges&&!await confirmAsk('Des modifications du projet actuel ne sont pas encore enregistrées. Ouvrir « '+item.name+' » sans sauvegarder ces modifications ?\n\nClique sur Annuler pour utiliser la disquette avant de changer de projet.'))return;
     const loaded=await openCloudProject(item.id,setBusy);
     writeLink(loaded.link);setLink(loaded.link);
@@ -209,6 +210,11 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       <div className="nv-cloud2-name-text">
         <div className="nv-cloud-card-title">
           <strong>{item.name}</strong>
+          {!item.shared&&<button type="button" className="nv-cloud-rename" disabled={!!busy||(!item.revision&&!item.autosave)}
+            aria-label={'Modifier le titre : '+item.name} title="Modifier le titre dans l’éditeur"
+            onClick={()=>{if(link?.projectId===item.id&&!mismatch){onClose();onEditCurrentName();}else void open(item,undefined,'rename');}}>
+            <Pencil size={14} aria-hidden="true"/> Modifier
+          </button>}
           {link?.projectId===item.id&&<span className="nv-tag t-current">Projet ouvert</span>}
           {published.has(item.id)&&<span className="nv-tag t-pub">Lien public</span>}
           {item.shared&&<span className="nv-tag t-share">Partagé</span>}
