@@ -1789,8 +1789,17 @@
 .nv-ai-btn-primary:disabled{opacity:.45;cursor:not-allowed}
 .nv-ai-btn-ghost{background:transparent;border:2px solid #d8e2e4;color:#14272c}
 .nv-ai-btn-ghost:hover{background:#fff;border-color:#0e9aa7;color:#0a2e37}
-.nv-ai-express-cta{background:#0e9aa7;border-color:#0e9aa7}
-.nv-ai-express-cta:hover:not(:disabled){background:#0b7f8a;border-color:#0b7f8a}
+/* Boutons d'import en <label> (panorama/photo/plan/musique/logo) : la règle
+   générique des labels de formulaire ne doit jamais les recolorer en sombre
+   sur fond sombre (capture Sylvain 2026-12-12, étape Panoramas illisible). */
+.nv-ai-modal label.nv-ai-btn-primary{color:#fff}
+.nv-ai-modal label.nv-ai-btn-primary:hover,.nv-ai-modal label.nv-ai-btn-primary:focus-within{background:#0e4a57;border-color:#0e4a57;color:#fff}
+.nv-ai-modal label.nv-ai-btn-ghost{color:#14272c}
+.nv-ai-modal label.nv-ai-btn-ghost:hover,.nv-ai-modal label.nv-ai-btn-ghost:focus-within{color:#0a2e37}
+.nv-ai-modal label.nv-ai-file-label>span,.nv-ai-modal label.nv-ai-file-label>svg{color:inherit}
+.nv-ai-bg-card label.nv-ai-file-label:hover,.nv-ai-bg-card label.nv-ai-file-label:focus-within{background:#096874;border-color:#096874;color:#fff}
+.nv-ai-express-cta{background:#0b7f8a;border-color:#0b7f8a;color:#fff}
+.nv-ai-express-cta:hover:not(:disabled){background:#096874;border-color:#096874;color:#fff}
 .nv-ai-btn-create{min-height:60px;padding:16px 34px;font-size:1.08rem;border:none;color:#fff;
   background:linear-gradient(120deg,#b4552d,#6e2434);box-shadow:0 12px 28px rgba(110,36,52,.35)}
 .nv-ai-btn-create:hover:not(:disabled){background:linear-gradient(120deg,#b4552d,#6e2434)}
@@ -1825,7 +1834,7 @@
 .nv-ai-flow-version.is-active .nv-ai-version-pill{background:#0e9aa7;color:#fff}
 .nv-ai-bg-card{background:#fff;border:1px solid #d8e2e4;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .nv-ai-bg-card h4{margin:0;font-size:1.02rem;font-weight:800}
-.nv-ai-bg-card .nv-ai-file-label{background:#0e9aa7;border-color:#0e9aa7;color:#fff;border-radius:999px;min-height:52px;padding:12px 24px;font-weight:800}
+.nv-ai-modal .nv-ai-bg-card label.nv-ai-file-label{background:#0b7f8a;border-color:#0b7f8a;color:#fff;border-radius:999px;min-height:52px;padding:12px 24px;font-weight:800}
 .nv-ai-bg-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;width:100%}
 .nv-ai-flow-thumb-btn{width:auto;height:auto;padding:0;border:3px solid transparent;border-radius:12px;overflow:hidden;background:#f4f7f7;cursor:pointer;display:flex;flex-direction:column}
 .nv-ai-flow-thumb-btn img{width:100%;height:64px;object-fit:cover;display:block}
@@ -1864,7 +1873,7 @@
 .nv-ai-footer-left{font-weight:700;font-size:.9rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .nv-ai-footer-right{display:flex;gap:12px;flex-wrap:wrap;margin-left:auto}
 .nv-ai-modal :focus-visible{outline:3px solid rgba(47,212,196,.7);outline-offset:2px}
-.nv-ai-modal label,.nv-ai-modal summary{color:#14272c}
+.nv-ai-modal label:not(.nv-ai-file-label),.nv-ai-modal summary{color:#14272c}
 .nv-ai-modal small{color:#5d7076}
 .nv-ai-modal textarea{background:#fff;border-color:#d8e2e4;color:#14272c}
 .nv-ai-modal .nv-ai-style-card,.nv-ai-modal .nv-ai-icon-card,.nv-ai-modal .nv-ai-proposal-row,

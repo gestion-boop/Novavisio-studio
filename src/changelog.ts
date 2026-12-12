@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Assistant de création : les grands boutons d’ajout (panorama, photos, plan, musique, photo de fond) sont de nouveau lisibles en blanc sur leur fond sombre ou turquoise, au repos comme au survol.',
     'Assistant de création : le pied de la fenêtre (Annuler / Retour / Passer / Suivant / Créer la visite) reste toujours entièrement visible et cliquable, à toutes les étapes et toutes les hauteurs d’écran — seul le contenu central défile.',
     'Panoramas : un bouton « ✎ Renommer » est visible sous chaque vignette de la galerie (et dans l’aperçu au survol) pour donner un vrai nom d’espace au panorama. Tant qu’un panorama garde son nom de fichier technique, la visite affiche un libellé propre (« Retour », « Panorama suivant ») dans les infobulles, les Espaces, le plan et sous les sphères, jamais le nom du fichier.',
     'Éditeur plein écran : le panneau Outils se déploie maintenant jusqu’en bas de l’écran, avec défilement interne pour tout atteindre. Assistant de création : croix du haut fixe et centrée dans le bandeau (Échap ferme aussi), bouton « Réinitialiser la fiche » à l’étape Analyse pour remettre nom, catégorie, type, langues, coordonnées, logo, palette, intro et menus à zéro sans toucher aux médias importés, et catégorie corrigée quand un brouillon repris contredit le site analysé (un steakhouse reste un Restaurant, menus compris), sauf choix manuel.',
