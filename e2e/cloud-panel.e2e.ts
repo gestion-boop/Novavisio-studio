@@ -30,6 +30,8 @@ test('Mes projets Cloud : recherche par espace, filtres, regroupement et actions
   else await cloud.first().click();
   const dialog=page.getByRole('dialog',{name:/Mes projets Cloud/});
   await expect(dialog.getByText('Figurotta - Cottage',{exact:true})).toBeVisible();
+  await expect(page.locator('.nv-welcome')).toBeHidden();
+  await page.screenshot({path:'test-results/cloud-panel-layout.png'});
   const search=dialog.getByRole('searchbox');
   await search.fill('terrasse ombragee');
   await expect(dialog.getByText('Figurotta - Cottage',{exact:true})).toBeVisible();

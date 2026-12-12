@@ -1,4 +1,6 @@
 import './publicationState.css';
+import './cloudCards.css';
+import {Cloud,Grid2X2,UserRound,Users,Link2,Clock3,List,PanelsTopLeft,Settings2,Search,Plus,ChevronDown,MoreHorizontal,BriefcaseBusiness,KeyRound,LogOut,RotateCw} from 'lucide-react';
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useState} from 'react';
 import {overlayClose} from './overlayClose';
@@ -195,24 +197,29 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     const menuOpen=actionMenu===item.id;
     return <div key={item.id} className={'nv-cloud2-item'+(child?' is-child':'')+(link?.projectId===item.id?' is-current':'')}>
     <div className="nv-cloud2-row">
-      <div className="nv-cloud2-name">
-        <span className={'nv-cloud2-thumb'+thumbTone(item.name)} aria-hidden="true">{initials(item.name)}</span>
-        <span className="nv-cloud2-name-text"><b>{item.name}</b>
-        {item.shared?<small className="shared-tag">👥 Partagé avec moi</small>
-          :(recipients[item.id]?.length??0)>0&&<small className="shared-tag" title={recipients[item.id].join(' · ')}>👥 Partagé avec {recipients[item.id].map(email=>email.split('@')[0]).join(', ')}</small>}
-        {link?.projectId===item.id&&<small className="nv-cloud2-linked">● Projet ouvert dans l’éditeur</small>}
-        </span>
+      <div className={'nv-cloud2-thumb'+thumbTone(item.name)} aria-hidden="true">
+        <span>{link?.projectId===item.id?(project.scenes[0]?.name||initials(item.name)):initials(item.name)}</span>
       </div>
-      <div className="nv-cloud2-num"><span className="nv-cloud2-field-label">Panoramas</span>{typeof item.scenes==='number'?<><b>{item.scenes}</b></>:<span className="nv-cloud2-dash">—</span>}</div>
-      <div className="nv-cloud2-num"><span className="nv-cloud2-field-label">Espaces</span>{typeof item.spaces==='number'&&item.spaces>0?<b>{item.spaces}</b>:<span className="nv-cloud2-dash">–</span>}</div>
-      <div className="nv-cloud2-date">{dateFr(item.updated_at)}<small>{item.autosave?'sauvegarde auto':'rév. '+item.revision}</small></div>
-      <div className="nv-cloud2-tags">{published.has(item.id)?<span className="nv-tag t-pub">Lien public</span>:<span className="nv-tag t-priv">Privé</span>}{item.shared&&<span className="nv-tag t-share">Partagé</span>}</div>
+      <div className="nv-cloud2-name-text">
+        <div className="nv-cloud-card-title">
+          <strong>{item.name}</strong>
+          {link?.projectId===item.id&&<span className="nv-tag t-current">Projet ouvert</span>}
+          {published.has(item.id)&&<span className="nv-tag t-pub">Lien public</span>}
+          {item.shared&&<span className="nv-tag t-share">Partagé</span>}
+        </div>
+        <div className="nv-cloud-card-meta">
+          {typeof item.scenes==='number'&&<span>{plural(item.scenes,'panorama')}</span>}
+          {typeof item.spaces==='number'&&item.spaces>0&&<span>{plural(item.spaces,'espace')}</span>}
+          <span>{item.autosave?'Sauvegarde auto le ':'Rév. '+item.revision+' · '}{dateFr(item.updated_at)}</span>
+        </div>
+        {!item.shared&&(recipients[item.id]?.length??0)>0&&<small className="nv-cloud-card-recipients" title={recipients[item.id].join(' · ')}>Partagé avec {recipients[item.id].map(email=>email.split('@')[0]).join(', ')}</small>}
+      </div>
       <div className="nv-cloud2-actions">
         <button type="button" className="is-open" disabled={!!busy||(!item.revision&&!item.autosave)} onClick={()=>void open(item)}>Ouvrir</button>
         {hasMenu&&<span className="nv-cloud2-menu-wrap">
           <button type="button" className="nv-cloud2-dots" disabled={!!busy} aria-haspopup="menu" aria-expanded={menuOpen}
             aria-label={'Plus d’actions pour '+item.name} title={'Plus d’actions pour '+item.name}
-            onClick={e=>{e.stopPropagation();setActionMenu(menuOpen?null:item.id);}}>…</button>
+            onClick={e=>{e.stopPropagation();setActionMenu(menuOpen?null:item.id);}}><MoreHorizontal size={19} aria-hidden="true"/></button>
           {menuOpen&&<span className="nv-cloud2-menu" role="menu" onClick={e=>e.stopPropagation()}>
             {canReplace&&<label className="nv-cloud2-menu-item nv-cloud2-file" role="menuitem" title="Remplacer uniquement les images des panoramas portant les mêmes noms">
               Remplacer les images
@@ -249,26 +256,33 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       {!revisions.length&&<small>Aucune révision disponible.</small>}
     </div>}
   </div>;};
-  const filterBtn=(key:typeof filter,label:string,n:number)=><button type="button" className={'nv-cloud2-nav'+(filter===key?' is-on':'')} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}<b>{n}</b></button>;
-  const sortBtn=(key:typeof sort,label:string)=><button type="button" className={'nv-cloud2-nav'+(sort===key?' is-on':'')} aria-pressed={sort===key} onClick={()=>setSort(key)}>{label}</button>;
-  return <div className="overlay nv-cloud-overlay" {...overlayClose(onClose)}><div className="modal cloud-panel nv-cloud2" role="dialog" aria-modal="true" aria-labelledby="nv-cloud2-title" onClick={e=>{e.stopPropagation();setActionMenu(null);setSpaceMenu(null);}}>
+  const filterBtn=(key:typeof filter,label:string,n:number,Icon:typeof Cloud)=><button type="button" className={'nv-cloud2-nav'+(filter===key?' is-on':'')} aria-pressed={filter===key} onClick={()=>setFilter(key)}><span><Icon size={16} aria-hidden="true"/>{label}</span><b>{n}</b></button>;
+  const sortBtn=(key:typeof sort,label:string,Icon:typeof Cloud)=><button type="button" className={'nv-cloud2-nav'+(sort===key?' is-on':'')} aria-pressed={sort===key} onClick={()=>setSort(key)}><span><Icon size={16} aria-hidden="true"/>{label}</span></button>;
+  return <div className="overlay nv-cloud-overlay" {...overlayClose(onClose)}><div className="modal cloud-panel nv-cloud2 nv-cloud-cards" role="dialog" aria-modal="true" aria-labelledby="nv-cloud2-title" onClick={e=>{e.stopPropagation();setActionMenu(null);setSpaceMenu(null);}}>
     <button className="close" onClick={onClose} aria-label="Fermer Mes projets Cloud" title="Fermer"><XMark/></button>
     <header className="nv-cloud2-head">
-      <div><h2 id="nv-cloud2-title">Mes projets Cloud{userEmail&&<span className="nv-cloud2-chip">{userEmail}</span>}</h2>
+      <div><h2 id="nv-cloud2-title"><span className="nv-cloud-brand-icon"><Cloud size={22} aria-hidden="true"/></span>Mes projets Cloud</h2>
         <small>{plural(counts.all,'visite')}{counts.shared>0?' · '+counts.shared+' partagée'+(counts.shared>1?'s':'')+' avec toi':''}{counts.public>0?' · '+counts.public+' lien'+(counts.public>1?'s':'')+' public'+(counts.public>1?'s':'')+' actif'+(counts.public>1?'s':''):''}</small></div>
       <div className="nv-cloud2-head-actions">
-        <button type="button" disabled={!!busy||!userEmail} onClick={()=>void refresh()}>↻ Actualiser</button>
-        {userEmail&&<button type="button" className="is-primary" disabled={!!busy||!project.scenes.length} title={project.scenes.length?undefined:'Ajoute d’abord au moins un panorama : un projet vide ne peut pas être envoyé.'} onClick={()=>void send(true)}>＋ Envoyer comme nouvelle visite</button>}
+        <button type="button" disabled={!!busy||!userEmail} onClick={()=>void refresh()} className="nv-cloud-refresh" title="Actualiser" aria-label="Actualiser"><RotateCw size={17} aria-hidden="true"/></button>
+        {userEmail&&<button type="button" className="is-primary" disabled={!!busy||!project.scenes.length} title={project.scenes.length?undefined:'Ajoute d’abord au moins un panorama : un projet vide ne peut pas être envoyé.'} onClick={()=>void send(true)}><Plus size={18} aria-hidden="true"/> Nouvelle visite</button>}
         {userEmail&&!project.scenes.length&&<small className="nv-cloud2-empty-hint">Ajoute d’abord un panorama pour l’envoyer.</small>}
       </div>
     </header>
+      {userEmail&&<div className="nv-cloud2-tools">
+        <div className="nv-cloud-search-wrap"><Search size={18} aria-hidden="true"/><input className="nv-cloud2-search" type="search" value={query} onChange={e=>{setQuery(e.target.value);setGroupOverrides(new Map());}} placeholder="Rechercher un projet, un client, un espace…" aria-label="Rechercher un projet"/></div>
+        <button type="button" className={'nv-cloud2-chip'+(grouped?' is-on':'')} aria-pressed={grouped} onClick={()=>setGrouped(true)}><PanelsTopLeft size={16} aria-hidden="true"/> Regrouper par client</button>
+        <button type="button" className={'nv-cloud2-chip'+(!grouped?' is-on':'')} aria-pressed={!grouped} onClick={()=>setGrouped(false)}><List size={16} aria-hidden="true"/> Liste simple</button>
+        <button type="button" className={'nv-cloud2-chip'+(showSettings?' is-on':'')} aria-expanded={showSettings} onClick={()=>setShowSettings(v=>!v)}><Settings2 size={16} aria-hidden="true"/> Réglages Cloud <ChevronDown size={14} aria-hidden="true"/></button>
+        {link&&<button type="button" className="nv-cloud2-chip" disabled={!!busy||!project.scenes.length} onClick={()=>void send(false)}>Nouvelle révision (visite liée, rév. {link.revision})</button>}
+      </div>}
     <aside className="nv-cloud2-side">
-      <h4>Afficher</h4>{filterBtn('all','Tout',counts.all)}{filterBtn('mine','Mes visites',counts.mine)}{filterBtn('shared','Partagées avec moi',counts.shared)}{filterBtn('public','Liens publics actifs',counts.public)}
-      <h4>Trier par</h4>{sortBtn('recent','Dernière modification')}{sortBtn('name','Nom')}{sortBtn('panos','Nombre de panoramas')}
+      <h4>Afficher</h4>{filterBtn('all','Tout',counts.all,Grid2X2)}{filterBtn('mine','Mes visites',counts.mine,UserRound)}{filterBtn('shared','Partagées avec moi',counts.shared,Users)}{filterBtn('public','Liens publics actifs',counts.public,Link2)}
+      <h4>Trier par</h4>{sortBtn('recent','Dernière modification',Clock3)}{sortBtn('name','Nom',List)}{sortBtn('panos','Nombre de panoramas',PanelsTopLeft)}
       <h4>Outils</h4>
-      {onOpenClients&&<button type="button" className="nv-cloud2-nav" onClick={onOpenClients}>👥 Clients &amp; logos</button>}
-      {userEmail&&<button type="button" className={'nv-cloud2-nav'+(showPw?' is-on':'')} onClick={()=>setShowPw(v=>!v)}>🔑 Mon mot de passe</button>}
-      {userEmail&&<button type="button" className="nv-cloud2-nav" onClick={()=>void signOut()}>⎋ Se déconnecter</button>}
+      {onOpenClients&&<button type="button" className="nv-cloud2-nav" onClick={onOpenClients}><span><BriefcaseBusiness size={16} aria-hidden="true"/>Clients &amp; logos</span></button>}
+      {userEmail&&<button type="button" className={'nv-cloud2-nav'+(showPw?' is-on':'')} onClick={()=>setShowPw(v=>!v)}><span><KeyRound size={16} aria-hidden="true"/>Mon mot de passe</span></button>}
+      {userEmail&&<button type="button" className="nv-cloud2-nav nv-cloud-signout" onClick={()=>void signOut()}><span><LogOut size={16} aria-hidden="true"/>Se déconnecter</span></button>}
     </aside>
     <main className="nv-cloud2-main">
     {!cloudConfigured?<>
@@ -276,13 +290,6 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     </>:!userEmail?<LoginBox intro="Connecte-toi pour sauvegarder tes visites dans Supabase, ou pour ouvrir une visite à laquelle on t’a invité."/>
     :<>
       {mismatch&&linked&&<div className="nv-cloud2-warn" role="alert">⚠ <div><b>Projet ouvert dans l’éditeur : « {project.name} »</b> — lié au Cloud « {linked.name} ». Les noms ne correspondent pas : à l’enregistrement, une confirmation te sera demandée. Pour garder deux projets séparés, utilise « Envoyer comme nouvelle visite ».</div></div>}
-      <div className="nv-cloud2-tools">
-        <input className="nv-cloud2-search" type="search" value={query} onChange={e=>{setQuery(e.target.value);setGroupOverrides(new Map());}} placeholder="Rechercher un projet, un client, un espace…" aria-label="Rechercher un projet"/>
-        <button type="button" className={'nv-cloud2-chip'+(grouped?' is-on':'')} aria-pressed={grouped} onClick={()=>setGrouped(true)}>Regrouper par client</button>
-        <button type="button" className={'nv-cloud2-chip'+(!grouped?' is-on':'')} aria-pressed={!grouped} onClick={()=>setGrouped(false)}>Liste simple</button>
-        <button type="button" className={'nv-cloud2-chip'+(showSettings?' is-on':'')} aria-expanded={showSettings} onClick={()=>setShowSettings(v=>!v)}>Réglages Cloud {showSettings?'▴':'▾'}</button>
-        {link&&<button type="button" className="nv-cloud2-chip" disabled={!!busy||!project.scenes.length} onClick={()=>void send(false)}>Nouvelle révision (visite liée, rév. {link.revision})</button>}
-      </div>
       {showSettings&&<section className="nv-cloud2-settings" aria-label="Réglages Cloud">
         <label className="toggle-row cloud-auto" title="Quand le Cloud a une version plus récente, ta version la remplace sans conflit. La version remplacée reste archivée dans l’historique.">
           <input type="checkbox" defaultChecked={alwaysOverwrite()} onChange={e=>setAlwaysOverwrite(e.target.checked)}/>
@@ -305,22 +312,21 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       </div>}
       </section>}
       {showPw&&<PasswordBox intro="Définis (ou change) le mot de passe de ton compte : tu pourras te connecter avec ton e-mail et ce mot de passe, en plus du lien magique."/>}
-      <div className="nv-cloud2-cols" aria-hidden="true"><span>Projet</span><span>Panoramas</span><span>Espaces</span><span>Dernière sauvegarde</span><span>État</span><span/></div>
+      <p className="nv-cloud-list-count" aria-live="polite"><b>{plural(visible.length,'projet')} affiché{visible.length>1?'s':''}</b>{visible.length!==counts.all&&<span> sur {counts.all}</span>}</p>
       {!visible.length&&<div className="nv-cloud2-empty" role="status">
         <b>{items.length?'Aucun projet ne correspond à ta recherche ou à ce filtre.':'Aucune visite cloud pour l’instant.'}</b>
         {items.length>0&&(query.trim()||filter!=='all')&&<button type="button" className="nv-cloud2-chip" onClick={()=>{setQuery('');setFilter('all');}}>Réinitialiser la recherche et les filtres</button>}
       </div>}
       <div className="nv-cloud-scroll nv-cloud2-list" role="region" aria-label="Liste des projets Cloud" tabIndex={0}>
         {groups.map(g=>{
-          if(g.items.length===1)return projectRow(g.items[0],false);
-          const open=groupOverrides.get(g.key)??(g.items.length<=3||!!query.trim()||g.items.some(i=>i.id===link?.projectId));
-          const total=g.items.reduce((n,i)=>n+(i.scenes??0),0);
-          const best=g.items.reduce((a,i)=>(i.scenes??0)>(a.scenes??0)?i:a,g.items[0]);
+          if(!grouped)return projectRow(g.items[0],false);
+          const n=g.items.length;
+          const open=groupOverrides.get(g.key)??(n<=3||!!query.trim()||g.items.some(i=>i.id===link?.projectId));
           return <section key={g.key} className="nv-cloud2-group">
-            <button type="button" className="nv-cloud2-group-head" aria-expanded={open} onClick={()=>setGroupOverrides(prev=>new Map(prev).set(g.key,!open))}>
-              <span>{open?'▾':'▸'} <b>{g.key}</b> <small>{plural(g.items.length,'projet')}</small></span>
-              <small>plus grande visite : {typeof best.scenes==='number'?plural(best.scenes,'panorama'):'? panoramas'}{total>0?' · '+total+' au total (copies comprises)':''}</small>
-            </button>
+            {n===1?<h3 className="nv-cloud-group-label">{g.key}<small>1 projet</small></h3>
+              :<button type="button" className="nv-cloud2-group-head nv-cloud-group-label" aria-expanded={open} onClick={()=>setGroupOverrides(prev=>new Map(prev).set(g.key,!open))}>
+                <ChevronDown size={14} aria-hidden="true"/> {g.key}<small>{plural(n,'projet')}</small>
+              </button>}
             {open&&g.items.map(i=>projectRow(i,true))}
           </section>;})}
       </div>

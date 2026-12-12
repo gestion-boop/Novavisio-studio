@@ -1,0 +1,109 @@
+/* Cloud editor only. Keep the existing modal, shortcuts and Cloud actions. */
+.overlay>.modal.cloud-panel.nv-cloud2.nv-cloud-cards{
+  --nv-cloud-muted:#adc3db;--nv-cloud-border:#324c68;--nv-cloud-control:#192e47;
+  --cloud-card:#102946;--cloud-line:#263e57;--cloud-mint:#3ee6c4;--cloud-blue:#4da3ff;
+  color:#edf6ff;background:#0b1d32;width:min(93vw,1440px);height:min(88dvh,930px);
+  display:grid;grid-template-columns:clamp(195px,17vw,232px) minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:'head head' 'tools tools' 'side main';
+  padding:0;gap:0;border:1px solid #37526d;border-radius:22px;overflow:hidden;
+  box-shadow:0 24px 80px #020e20bf;
+}
+.nv-cloud-cards .nv-cloud2-head{grid-area:head;display:flex;justify-content:space-between;align-items:flex-start;gap:15px;
+  padding:22px 80px 14px 28px;border:0;background:#0e223a}
+.nv-cloud-cards .nv-cloud2-head h2{display:flex;align-items:center;gap:12px;line-height:1.08;font-size:clamp(24px,2.4vw,36px);letter-spacing:-.035em;margin:0 0 8px;font-weight:800}
+.nv-cloud-cards .nv-cloud2-head small{font-size:.85rem;font-weight:650}
+.nv-cloud-brand-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;
+  border:1px solid #2b67a0;background:#142f51;color:var(--cloud-blue)}
+.nv-cloud-cards .nv-cloud2-head-actions{gap:8px;align-items:flex-start;flex-wrap:nowrap}
+.nv-cloud-cards .nv-cloud2-head-actions>button{gap:7px;min-height:45px;padding:0 12px;border-radius:13px;white-space:nowrap;font-size:.93rem}
+.nv-cloud-cards .nv-cloud2-head-actions>.is-primary{background:var(--cloud-mint);color:#06241f;border-color:transparent;padding-inline:16px}
+.nv-cloud-cards .nv-cloud2-head-actions>.nv-cloud-refresh{width:43px;padding:0}
+.nv-cloud-cards .nv-cloud2-empty-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:root:not(#nv-x) .overlay>.modal.cloud-panel.nv-cloud2.nv-cloud-cards>.close{
+  top:22px!important;right:28px!important;width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important;
+  border-radius:12px!important;background:#152b44!important;border-color:#38536e!important;color:#edf6ff!important}
+.nv-cloud-cards .nv-cloud2-tools{grid-area:tools;padding:0 28px 16px;gap:9px;border-bottom:1px solid var(--cloud-line);background:#0e223a}
+.nv-cloud-search-wrap{position:relative;display:flex;flex:1 1 270px;min-width:0;align-items:center}
+.nv-cloud-search-wrap>svg{position:absolute;left:15px;color:#a6bfd7;pointer-events:none}
+.nv-cloud-cards .nv-cloud2-search{height:48px;width:100%;padding:0 14px 0 44px;background:#091b31;border:1px solid #3c5976;border-radius:13px;font-size:.94rem}
+.nv-cloud-cards .nv-cloud2-tools .nv-cloud2-chip{display:inline-flex;align-items:center;gap:8px;border-radius:13px;min-height:48px;padding:0 13px;
+  background:#132940;color:#bcd3ec;border-color:#324d68;font-size:.86rem}
+.nv-cloud-cards .nv-cloud2-tools .nv-cloud2-chip.is-on{color:#e1efff;border-color:#397abc;background:#183c62}
+.nv-cloud-cards .nv-cloud2-side{grid-area:side;padding:14px 14px 20px;gap:5px;border-right:1px solid var(--cloud-line)}
+.nv-cloud-cards .nv-cloud2-side h4{margin:11px 10px 4px;color:#91aac4;letter-spacing:.11em}
+.nv-cloud-cards .nv-cloud2-nav{min-height:43px;font-weight:700;color:#b9cfe5;border-radius:11px;padding:7px 10px}
+.nv-cloud-cards .nv-cloud2-nav>span{display:flex;gap:9px;align-items:center;text-align:left}
+.nv-cloud-cards .nv-cloud2-nav svg{flex:none;color:#91afce}
+.nv-cloud-cards .nv-cloud2-nav b{padding:3px 8px;background:#1a304a;border-radius:20px;line-height:1.1}
+.nv-cloud-cards .nv-cloud2-nav.is-on{color:#dbfbf5;background:#123947}
+.nv-cloud-cards .nv-cloud2-nav.is-on svg{color:var(--cloud-mint)}
+.nv-cloud-cards .nv-cloud2-nav.is-on b{background:var(--cloud-mint);color:#06241f}
+.nv-cloud-cards .nv-cloud2-nav.nv-cloud-signout{color:#ffb6bd}
+.nv-cloud-cards .nv-cloud2-main{grid-area:main;min-width:0;background:#0b1d32;padding:12px clamp(13px,2vw,28px) 18px;gap:9px}
+.nv-cloud-list-count{font-size:.84rem;margin:3px 0;color:var(--nv-cloud-muted)}
+.nv-cloud-list-count b{color:#edf6ff}
+.nv-cloud-cards .nv-cloud2-list{gap:12px;padding:1px 3px 12px 0;scrollbar-color:#3c5a79 transparent}
+.nv-cloud-cards .nv-cloud2-list:has(.nv-cloud2-menu){padding-bottom:176px}
+.nv-cloud-cards .nv-cloud2-group{display:flex;border:0;background:transparent;padding:0;gap:8px}
+.nv-cloud-cards .nv-cloud-group-label,.nv-cloud-cards .nv-cloud2-group-head.nv-cloud-group-label{
+  width:100%;display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:0;padding:4px 0;border:0;border-radius:5px;
+  background:transparent;color:#a9c1da;font-size:.77rem;font-weight:800;letter-spacing:.055em;text-transform:uppercase;text-align:left;}
+.nv-cloud-cards .nv-cloud-group-label::after{content:'';flex:1;height:1px;background:var(--cloud-line)}
+.nv-cloud-cards .nv-cloud-group-label small{color:#8ba4c1;font-size:.75rem;letter-spacing:0;text-transform:none;font-weight:650;white-space:nowrap}
+.nv-cloud-cards button.nv-cloud-group-label[aria-expanded=false]>svg{transform:rotate(-90deg)}
+.nv-cloud-cards .nv-cloud2-item,.nv-cloud-cards .nv-cloud2-item.is-child{padding:13px;border:1px solid #284965;border-radius:17px;background:var(--cloud-card)}
+.nv-cloud-cards .nv-cloud2-item.is-current{border-color:#3ee6c496;box-shadow:none;background:linear-gradient(90deg,#133a47,var(--cloud-card) 60%)}
+.nv-cloud-cards .nv-cloud2-row{display:flex;gap:15px;align-items:center}
+.nv-cloud-cards .nv-cloud2-thumb{position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:flex-start;flex:none;
+  width:clamp(102px,10.2vw,132px);height:84px;border:0;border-radius:13px;padding:9px;letter-spacing:.15em;font-size:.68rem;text-transform:uppercase}
+.nv-cloud-cards .nv-cloud2-thumb::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 80% 0%,#ffffff52,transparent 65%)}
+.nv-cloud-cards .nv-cloud2-thumb::after{content:'';position:absolute;inset:auto -25% -30px;height:56px;border-radius:50%;border-top:1px solid #ffffff72}
+.nv-cloud-cards .nv-cloud2-thumb span{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-cloud-cards .nv-cloud2-thumb.tone-0{background:linear-gradient(148deg,#37816c,#163f5e 75%)}
+.nv-cloud-cards .nv-cloud2-thumb.tone-1{background:linear-gradient(148deg,#795d85,#303757 75%)}
+.nv-cloud-cards .nv-cloud2-thumb.tone-2{background:linear-gradient(148deg,#5b78ad,#24365f 75%)}
+.nv-cloud-cards .nv-cloud2-thumb.tone-3{background:linear-gradient(148deg,#526a87,#233a53 75%)}
+.nv-cloud-cards .nv-cloud2-item.is-current .nv-cloud2-thumb{background:linear-gradient(148deg,#318e76,#163f5e 75%)}
+.nv-cloud-cards .nv-cloud2-name-text{flex:1;gap:5px;min-width:0}
+.nv-cloud-card-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px}
+.nv-cloud-card-title strong{font-size:clamp(16px,1.35vw,19px);font-weight:800;letter-spacing:-.025em}
+.nv-cloud-cards .nv-tag{white-space:nowrap;border:1px solid transparent;font-size:.69rem;padding:3px 9px}
+.nv-cloud-cards .nv-tag.t-current{background:var(--cloud-mint);color:#06241f}
+.nv-cloud-cards .nv-tag.t-pub{color:#c4e3ff;background:#214870;border-color:#4176a6}
+.nv-cloud-cards .nv-tag.t-share{color:#e2d4ff;background:#342e61;border-color:#62548c}
+.nv-cloud-card-meta{display:flex;flex-wrap:wrap;gap:2px 6px;color:#adc3db;font-size:.84rem;font-weight:650}
+.nv-cloud-card-meta span+span::before{content:'·';color:#87a2bd;margin-right:6px}
+.nv-cloud-card-recipients{color:#c5d6e8;font-size:.75rem}
+.nv-cloud-cards .nv-cloud2-actions{display:flex;flex:none;gap:8px;padding:0;border:0}
+.nv-cloud-cards .nv-cloud2-actions>.is-open,.nv-cloud-cards .nv-cloud2-dots{
+  height:46px;min-height:46px;border-radius:13px;font-size:.88rem;font-weight:800}
+.nv-cloud-cards .nv-cloud2-actions>.is-open{background:var(--cloud-blue);color:#071c36;border:0}
+.nv-cloud-cards .nv-cloud2-item.is-current .is-open{background:var(--cloud-mint);color:#06241f}
+.nv-cloud-cards .nv-cloud2-dots{width:46px;display:grid;place-items:center;background:#192f4a;color:#ecf5ff;border:1px solid #38536e;cursor:pointer}
+.nv-cloud-cards .nv-cloud2-dots:hover{background:#273f5b}
+.nv-cloud-cards :is(button,input):focus-visible{outline:2px solid #7ae9d8;outline-offset:2px}
+.nv-cloud-cards .nv-cloud-spaces{margin:7px 0 0;gap:4px}
+.nv-cloud-cards .nv-cloud-space-chip>button{font-size:.75rem;color:#c1d5e9}
+@media(max-width:1000px){
+  .overlay>.modal.cloud-panel.nv-cloud2.nv-cloud-cards{grid-template-columns:172px minmax(0,1fr)}
+  .nv-cloud-cards .nv-cloud2-head,.nv-cloud-cards .nv-cloud2-tools{padding-left:17px}
+  .nv-cloud-cards .nv-cloud2-tools{padding-right:17px}
+}
+@media(max-width:760px){
+  .overlay>.modal.cloud-panel.nv-cloud2.nv-cloud-cards{width:97vw;height:94dvh;grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:'head' 'tools' 'side' 'main';border-radius:16px}
+  .nv-cloud-cards .nv-cloud2-head{padding:13px 55px 11px 12px;flex-wrap:wrap;gap:7px}
+  :root:not(#nv-x) .overlay>.modal.cloud-panel.nv-cloud2.nv-cloud-cards>.close{top:12px!important;right:12px!important}
+  .nv-cloud-cards .nv-cloud2-tools{padding:0 12px 9px;gap:6px}
+  .nv-cloud-search-wrap{flex-basis:100%}
+  .nv-cloud-cards .nv-cloud2-tools .nv-cloud2-chip{min-height:35px;font-size:.73rem;padding:0 7px;gap:4px}
+  .nv-cloud-cards .nv-cloud2-side{padding:5px 8px;border-right:0;border-bottom:1px solid var(--cloud-line)}
+  .nv-cloud-cards .nv-cloud2-main{padding:9px}
+  .nv-cloud-cards .nv-cloud2-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}
+  .nv-cloud-cards .nv-cloud2-thumb{width:76px;height:55px}
+  .nv-cloud-cards .nv-cloud2-actions{grid-column:2;justify-content:flex-end}
+  .nv-cloud-cards .nv-cloud2-actions>.is-open,.nv-cloud-cards .nv-cloud2-dots{height:37px;min-height:37px}
+}
+
+/* The editor welcome note must not cover the Cloud dialog controls. */
+:root:has(.nv-cloud-cards) .nv-welcome{visibility:hidden}
