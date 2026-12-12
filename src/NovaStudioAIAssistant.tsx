@@ -184,6 +184,12 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   );
   const [logoUrl, setLogoUrl] = useState<string>(initialDraft?.logoUrl || project.clientProfile?.logoUrl || '');
   const [logoColors, setLogoColors] = useState<{primary: string; accent: string} | null>(null);
+  const [logoWarning, setLogoWarning] = useState('');
+  const handleLogoError = () => {
+    setLogoUrl('');
+    setLogoColors(null);
+    setLogoWarning('Aucun logo fiable détecté : le logo trouvé sur le site est inaccessible, ajoute le logo du client manuellement.');
+  };
 
   // Données détectées
   const [htmlInputKey, setHtmlInputKey] = useState(0);
@@ -320,6 +326,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
 
   const runSourceAnalysis = async () => {
     setAnalyzing(true);
+    setLogoWarning('');
     setAnalysisError('');
     setDetected(null);
     try {
@@ -333,7 +340,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       const detectedLogoColors = logoColors || (isSafeMediaUrl(selectedLogo)
         ? await analyzeSourceImage(selectedLogo).catch(() => null)
         : null);
-      const palettePhoto = !detectedLogoColors && !data.colors.length && data.photoUrls.find(isSafeMediaUrl);
+      const palettePhoto = !detectedLogoColors && !data.colorsReliable && data.photoUrls.find(isSafeMediaUrl);
       const palette = detectedLogoColors || (palettePhoto
         ? await analyzeSourceImage(palettePhoto).catch(() => null)
         : null);
@@ -384,6 +391,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     try {
       const dataUrl = await readImage(file);
       setLogoUrl(dataUrl);
+      setLogoWarning('');
       setLogoColors(null);
       setAnalysisError('');
       const extracted = await analyzeLogoColors(dataUrl);
@@ -986,7 +994,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
               )}
               {logoUrl && (
                 <div className="nv-ai-logo-row">
-                  <div className="nv-ai-logo-preview"><img src={logoUrl} alt="Logo client" /></div>
+                  <div className="nv-ai-logo-preview"><img src={logoUrl} alt="Logo client" onError={handleLogoError} /></div>
                   {logoColors && (
                     <span className="nv-ai-extracted-chip">
                       Couleurs du logo : <span className="nv-ai-swatch" style={{background: logoColors.primary}} /> {logoColors.primary} · <span className="nv-ai-swatch" style={{background: logoColors.accent}} /> {logoColors.accent}
@@ -1176,7 +1184,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                   <h4>Logo et palette</h4>
                   <div className="nv-ai-logo-row">
                     {logoUrl ? (
-                      <div className="nv-ai-logo-preview"><img src={logoUrl} alt="Logo client" /></div>
+                      <div className="nv-ai-logo-preview"><img src={logoUrl} alt="Logo client" onError={handleLogoError} /></div>
                     ) : (
                       <span className="nv-ai-recap-empty">Aucun logo {!logoUrl && <span className="nv-ai-missing">À compléter</span>}</span>
                     )}
@@ -1187,6 +1195,10 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                       <span style={{background: colors.btnRest}} title={colors.btnRest} />
                     </span>
                   </div>
+                  {logoWarning && <p className="nv-ai-recap-empty">{logoWarning}</p>}
+                  {detected && !detected.colorsReliable && !logoColors && (
+                    <p className="nv-ai-recap-empty">Palette à définir : couleurs du site non relevées de façon fiable, proposition neutre de la catégorie en attendant.</p>
+                  )}
                   <div className="nv-ai-recap-actions">
                     <label className="nv-ai-btn-ghost nv-ai-file-label">
                       {logoUrl ? 'Changer le logo' : 'Importer un logo'}
@@ -1200,7 +1212,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                   <h4>Introduction proposée</h4>
                   {introEnabled ? (
                     <div className="nv-ai-intro-mini" style={{backgroundColor: colors.background, color: colors.text}}>
-                      {logoUrl && <img src={logoUrl} alt="" />}
+                      {logoUrl && <img src={logoUrl} alt="" onError={handleLogoError} />}
                       <strong>{introTitle || clientName || 'Établissement'}</strong>
                       <small style={{color: colors.accent}}>{introSubtitle}</small>
                       <span style={{backgroundColor: colors.btnRest, color: readableOn(colors.btnRest)}}>{introButtonLabel || 'Découvrir'}</span>

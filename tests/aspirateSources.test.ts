@@ -112,6 +112,42 @@ it('ne remplace pas adresse et horaires structurés par le texte visible',async(
   expect(result.fiche.horaires).toEqual(['Mercredi, Jeudi, Vendredi, Samedi : 12:00–13:30']);
 });
 
+const chezPauleHtml = `
+  <title>Chez Paule - Restaurant &amp; Cuisine de Terroir | Château l'Hospitalet</title>
+  <meta property="og:site_name" content="Chez Paule">
+  <script type="application/ld+json">${JSON.stringify({'@type':'Restaurant',name:'Chez Paule',telephone:'04 68 45 28 50',email:'reception.hospitalet@gerard-bertrand.com',address:{postalCode:'11100',addressLocality:'Narbonne'},logo:'https://www.chez-paule.fr/favicon.ico'})}</script>
+  <header><img alt="Chez Paule" src="https://static.wixstatic.com/media/3db253_logo123~mv2.png/v1/fill/w_220,h_120,al_c,q_90,enc_auto/logo.png?utm_source=wix">
+  <img class="logo" alt="pixel" src="https://static.wixstatic.com/media/tracking-pixel.png"></header>
+  <h1>Chez Paule</h1>
+  <p>Château l'Hospitalet Route de, 11100 Narbonne</p>
+  <p>Tél : 04 68 45 28 50</p>
+  <h2>HORAIRES</h2>
+  <p>Lundi midi au Samedi soir</p>
+  <p>Horaires de service : 12 à 14h - 19h à 21h30</p>
+  <a href="https://bookings.zenchef.com/results?rid=123&utm_medium=site&gclid=abc">Réserver</a>
+`;
+
+it('site Wix type Chez Paule : lieu-dit, horaires « 12 à 14h », logo d’en-tête, suivi nettoyé',async()=>{
+  const result=await crawlSite('https://www.chez-paule.fr/?gad_source=1&utm_campaign=x',async(target:string)=>({html:chezPauleHtml,finalUrl:target}),{followLinks:false});
+  expect(result.fiche).toMatchObject({
+    adresse:"Château l'Hospitalet Route de 11100",
+    ville:'Narbonne',
+    tel:'04 68 45 28 50',
+    email:'reception.hospitalet@gerard-bertrand.com',
+    site:'https://www.chez-paule.fr/',
+    booking:'https://bookings.zenchef.com/results?rid=123',
+  });
+  expect(result.fiche.horaires).toContain('Lundi au samedi : 12h–14h, 19h–21h30');
+  expect(result.logos).toEqual(['https://static.wixstatic.com/media/3db253_logo123~mv2.png/v1/fill/w_220,h_120,al_c,q_90,enc_auto/logo.png']);
+});
+
+it('sans logo plausible : aucun logo présenté, note claire',async()=>{
+  const html='<title>Bistrot</title><img class="logo" src="http://example.fr/logo.png"><img class="logo" src="https://example.fr/favicon.ico">';
+  const result=await crawlSite('https://bistrot.example.fr/',async(target:string)=>({html,finalUrl:target}),{followLinks:false});
+  expect(result.logos).toEqual([]);
+  expect(result.notes.join(' ')).toContain('Aucun logo fiable détecté');
+});
+
 it('utilise l’adresse d’origine pour résoudre les médias relatifs sans explorer le site',async()=>{
   const visited:string[]=[];
   const url='https://atelier.example.com/accueil';

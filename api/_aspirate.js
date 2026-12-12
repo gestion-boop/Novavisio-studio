@@ -50,6 +50,29 @@ export function absolute(raw, base) {
   } catch { return ''; }
 }
 
+const TRACKING_PARAMS = /^(?:utm_\w+|gad_source|gclid|dclid|gbraid|wbraid|fbclid|msclkid|yclid|_ga|_gl|mc_cid|mc_eid)$/i;
+/** Retire les paramètres de suivi publicitaire d'une URL stockée (site, réservation, logo). */
+export function cleanTrackingParams(raw) {
+  try {
+    const u = new URL(raw);
+    for (const key of [...u.searchParams.keys()]) if (TRACKING_PARAMS.test(key)) u.searchParams.delete(key);
+    return u.href;
+  } catch { return String(raw || ''); }
+}
+
+/** Un logo présentable : https, image plausible (PNG/JPG/WebP, y compris URLs Wix
+ * static.wixstatic.com/media/…~mv2.png/v1/fill/…), pas un pixel/favicon/placeholder. */
+export function isPlausibleLogoUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 2048) return false;
+  const path = decodeURIComponent(u.pathname).toLowerCase();
+  if (!/\.(?:png|jpe?g|webp)(?:\/|~|$)/.test(path)) return false;
+  if (/(?:favicon|sprite|spacer|pixel|placeholder|blank|1x1|tracking|captcha)/.test(path)) return false;
+  if (/[,\/]w_[01](?:,|\/|$)/.test(path) || /[,\/]h_[01](?:,|\/|$)/.test(path)) return false;
+  return true;
+}
+
 const attr = (tag, name) => {
   const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
   return m ? decode(m[1] ?? m[2] ?? m[3] ?? '') : '';
@@ -97,7 +120,7 @@ const DAY_FR = {Monday: 'Lundi', Tuesday: 'Mardi', Wednesday: 'Mercredi', Thursd
 const STREET_TYPE = '(?:rue|avenue|av\\.|boulevard|bd\\.|place|impasse|chemin|route|allée|allee|quai|cours|passage|square|montée|descente|traverse)';
 const CITY_WORD = "[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'’-]*";
 const CITY_NAME = `${CITY_WORD}(?:[- ](?:${CITY_WORD}|le|la|les|de|des|du|sur|en|aux?)){0,3}`;
-const cleanCity = (s) => clean(s, 80).replace(/\s+France$/i, '').trim();
+const cleanCity = (s) => clean(s, 80).replace(/\s+(?:France|Tél|Tel|Phone|Contact)$/i, '').trim();
 const validPostal = (s) => /^(?:0[1-9]|[1-8]\d|9[0-8])\d{3}$/.test(s);
 
 export function extractVisibleAddress(plain) {
@@ -123,6 +146,16 @@ export function extractVisibleAddress(plain) {
     const score = (postal ? 4 : 0) + (city ? 3 : 0) + (/(?:0\d|\+33)[\s.-]?\d/.test(tail) ? 1 : 0);
     if (!best || score > best.score) best = {address: postal ? `${street} ${postal}` : street, city, score};
   }
+  // Lieu-dit sans numéro de rue : « Château l'Hospitalet Route de, 11100 Narbonne ».
+  const lieuRe = new RegExp(`\\b((?:Château|Domaine|Mas|Route|Lieu-dit|Ferme|Moulin|Abbaye|Hameau)\\b[^,;|•]{0,60}?),\\s*(\\d{5})\\s+(${CITY_NAME})`, 'gi');
+  for (const m of text.matchAll(lieuRe)) {
+    if (!validPostal(m[2])) continue;
+    let phrase = clean(m[1], 120);
+    const lastKeyword = [...phrase.matchAll(/\b(?:Château|Domaine|Mas|Lieu-dit|Ferme|Moulin|Abbaye|Hameau)\b/gi)].at(-1);
+    if (lastKeyword && phrase.split(' ').length > 7) phrase = phrase.slice(lastKeyword.index);
+    const candidate = {address: `${phrase} ${m[2]}`, city: cleanCity(m[3]), score: 7};
+    if (!best || candidate.score > best.score) best = candidate;
+  }
   return best ? {address: best.address, city: best.city} : {address: '', city: ''};
 }
 
@@ -139,14 +172,15 @@ const timeLabel = (h, min) => `${Number(h)}h${min && min !== '00' ? min : ''}`;
 export function extractVisibleHours(plain) {
   const text = plain.replace(/\s+/g, ' ');
   const out = [];
-  const dayRe = new RegExp(`\\b(?:du\\s+|de\\s+|le\\s+|les\\s+)?${DAY_FULL}(?:\\s+(?:au|à|-|–|—)\\s+(?:le\\s+)?${DAY_FULL})?(?:\\s+et\\s+(?:le\\s+)?${DAY_FULL})?`, 'gi');
+  const dayRe = new RegExp(`\\b(?:du\\s+|de\\s+|le\\s+|les\\s+)?${DAY_FULL}(?:\\s+(?:midi|soir|matin))?(?:\\s+(?:au|à|-|–|—)\\s+(?:le\\s+)?${DAY_FULL}(?:\\s+(?:midi|soir|matin))?)?(?:\\s+et\\s+(?:le\\s+)?${DAY_FULL})?`, 'gi');
   for (const m of text.matchAll(dayRe)) {
     const before = text.slice(Math.max(0, m.index - 45), m.index);
     if (/ferm/i.test(before)) continue;
     const window = text.slice(m.index + m[0].length, m.index + m[0].length + 110)
       .split(new RegExp(`\\b${DAY_FULL}\\b`, 'i'))[0];
     const ranges = [];
-    for (const r of window.matchAll(/(\d{1,2})\s*[h:]\s*(\d{2})?\s*(?:à|-|–|—)\s*(\d{1,2})\s*[h:]\s*(\d{2})?/g)) {
+    for (const r of window.matchAll(/(\d{1,2})(?:\s*[h:]\s*(\d{2})?)?\s*(?:à|-|–|—)\s*(\d{1,2})(?:\s*[h:]\s*(\d{2})?)?/g)) {
+      if (!/[h:]/.test(r[0])) continue;
       const [, h1, min1, h2, min2] = r;
       if (Number(h1) > 23 || Number(h2) > 24 || Number(min1 || 0) > 59 || Number(min2 || 0) > 59) continue;
       ranges.push(`${timeLabel(h1, min1)}–${timeLabel(h2, min2)}`);
@@ -250,7 +284,7 @@ export function parsePage(html, pageUrl) {
       if (days && spec.opens && spec.closes) found.hours.push(`${days} : ${spec.opens}–${spec.closes}`);
     }
     const logo = typeof item.logo === 'string' ? item.logo : item.logo?.url;
-    if (logo) { const u = absolute(logo, pageUrl); if (u) found.logos.push({url: u, score: 90, label: `${entity.name} ${u}`}); }
+    if (logo) { const u = absolute(logo, pageUrl); if (u) found.logos.push({url: cleanTrackingParams(u), score: 90, label: `${entity.name} ${u}`}); }
     for (const im of asArray(item.image)) {
       const u = absolute(typeof im === 'string' ? im : im?.url, pageUrl);
       if (u) found.images.push({url: u, score: 70});
@@ -278,7 +312,7 @@ export function parsePage(html, pageUrl) {
       const cleanLink = link.split('?')[0].replace(/\/+$/, '');
       (socialCandidates[key] ||= []).push(cleanLink);
     }
-    if (!found.booking && BOOKING_HOSTS.test(link) && !SOCIALS.some(([, re]) => re.test(host))) found.booking = link;
+    if (!found.booking && BOOKING_HOSTS.test(link) && !SOCIALS.some(([, re]) => re.test(host))) found.booking = cleanTrackingParams(link);
   }
   for (const [key, candidates] of Object.entries(socialCandidates)) {
     const unique = [...new Set(candidates)];
@@ -294,9 +328,10 @@ export function parsePage(html, pageUrl) {
   }
 
   // Adresse dans le texte visible, en complément des données structurées.
-  if (!found.address || !found.city) {
+  // Une adresse réduite au code postal (« 11100 ») est incomplète : le texte la complète.
+  if (!found.address || /^\d{5}$/.test(found.address.trim()) || !found.city) {
     const visible = extractVisibleAddress(plain);
-    if (!found.address && visible.address) found.address = visible.address;
+    if ((!found.address || /^\d{5}$/.test(found.address.trim())) && visible.address) found.address = visible.address;
     if (!found.city && visible.city) found.city = visible.city;
   }
 
@@ -323,6 +358,9 @@ export function parsePage(html, pageUrl) {
   }
 
   // Images : <img>, data-src, srcset, <source>, fonds CSS.
+  // Logo d'en-tête (cas Wix : nom de fichier opaque, alt = nom de l'établissement).
+  const headerRanges = [...text.matchAll(/<header\b[\s\S]*?<\/header>/gi)].map((m) => [m.index, m.index + m[0].length]);
+  const inHeader = (index) => headerRanges.some(([a, b]) => index >= a && index < b);
   for (const m of text.matchAll(/<(?:img|source)\b[^>]*>/gi)) {
     const t = m[0];
     const w = parseInt(attr(t, 'width'), 10) || 0, h = parseInt(attr(t, 'height'), 10) || 0;
@@ -332,7 +370,13 @@ export function parsePage(html, pageUrl) {
     if (!src || src.startsWith('data:')) continue;
     const meta2 = `${src} ${attr(t, 'alt')} ${attr(t, 'class')} ${attr(t, 'id')}`;
     const isLogo = /logo/i.test(meta2) && !/(partenaire|partner|sponsor|client|label|certif)/i.test(meta2);
-    if (isLogo) { found.logos.push({url: src, score: 60, label: meta2}); continue; }
+    if (isLogo) { found.logos.push({url: cleanTrackingParams(src), score: 60, label: meta2}); continue; }
+    const alt = attr(t, 'alt');
+    if (inHeader(m.index) && alt && (overlap(alt, found.siteName) > 0 || overlap(alt, found.title) > 0)
+      && !/(partenaire|partner|sponsor|label|certif)/i.test(meta2)) {
+      found.logos.push({url: cleanTrackingParams(src), score: 55, label: meta2});
+      continue;
+    }
     if ((w && w < 120) || (h && h < 120) || (!GOOD_EXT.test(src) && !/^<img\b/i.test(t)) || BAD_IMAGE.test(src)) continue;
     found.images.push({url: src, score: 30 + Math.min(40, Math.round(w / 40)) + (attr(t, 'alt') ? 5 : 0)});
   }
@@ -344,7 +388,7 @@ export function parsePage(html, pageUrl) {
     const rel = attr(t, 'rel').toLowerCase();
     if (/apple-touch-icon|^icon$|shortcut icon/.test(rel)) {
       const u = absolute(attr(t, 'href'), pageUrl);
-      if (u && !/\.svg(\?|$)/i.test(u) && !/\.ico(\?|$)/i.test(u)) found.logos.push({url: u, score: 40, label: `${found.siteName} ${u}`});
+      if (u && !/\.svg(\?|$)/i.test(u) && !/\.ico(\?|$)/i.test(u)) found.logos.push({url: cleanTrackingParams(u), score: 40, label: `${found.siteName} ${u}`});
     }
   }
   // Identité : sur une sous-page d'établissement, la page prime sur la maison mère
@@ -377,7 +421,7 @@ export function parsePage(html, pageUrl) {
     const phoneKey = (p) => p.replace(/\D/g, '');
     found.phones = [...chosen.phones, ...found.phones.filter((p) => !chosen.phones.some((c) => phoneKey(c) === phoneKey(p)))];
     found.emails = [...chosen.emails, ...found.emails.filter((e) => !chosen.emails.includes(e))];
-    if (chosen.address) found.address = chosen.address;
+    if (chosen.address && !/^\d{5}$/.test(chosen.address.trim())) found.address = chosen.address;
     if (chosen.city) found.city = chosen.city;
   }
   if (identity.isSubpage && found.siteName && norm(found.name) !== norm(found.siteName)) {
@@ -471,7 +515,7 @@ export async function crawlSite(startUrl, fetchPage, {maxPages = 6, maxPhotos = 
     ville: results.map((r) => r.city).find(Boolean) || '',
     tel: phones[0] || '',
     email: emails[0] || '',
-    site: startUrl,
+    site: cleanTrackingParams(startUrl),
     facebook: socials.facebook || '',
     instagram: socials.instagram || '',
     booking: results.map((r) => r.booking).find(Boolean) || '',
@@ -481,10 +525,11 @@ export async function crawlSite(startUrl, fetchPage, {maxPages = 6, maxPhotos = 
     autres: Object.fromEntries(Object.entries(socials).filter(([k]) => !['facebook', 'instagram'].includes(k))),
   };
   const photos = rank(results.flatMap((r) => r.images), imageKey, maxPhotos);
-  const logos = rank(results.flatMap((r) => r.logos), imageKey, 8);
+  const logos = rank(results.flatMap((r) => r.logos).filter((l) => isPlausibleLogoUrl(l.url)), imageKey, 8);
   // Avertissements d'identité en tête : l'assistant affiche la première note dans le récapitulatif.
   if (first.logoWarning) notes.unshift(first.logoWarning);
   if (first.socialWarning) notes.splice(first.logoWarning ? 1 : 0, 0, first.socialWarning);
+  if (!logos.length) notes.push('Aucun logo fiable détecté sur le site — ajoute le logo du client manuellement.');
   if (!hours.length) notes.push('Aucun horaire trouvé sur le site.');
   if (!fiche.facebook && !fiche.instagram) notes.push('Aucun lien Facebook ou Instagram trouvé sur le site.');
   if (!photos.length) notes.push('Aucune photo exploitable trouvée sur le site.');

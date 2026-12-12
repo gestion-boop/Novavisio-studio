@@ -53,6 +53,7 @@ export type DetectedInfo = {
   description?: string;
   website?: string;
   colors: string[];
+  colorsReliable?: boolean;
   themeColor?: string;
   fonts: string[];
   logoUrls: string[];
@@ -103,6 +104,7 @@ export async function analyzeWebsite(url: string, signal?: AbortSignal, html?: s
     description: fiche.description || undefined,
     website: fiche.site || url,
     colors,
+    colorsReliable: Boolean(brand?.reliable),
     themeColor: brand?.themeColor || undefined,
     fonts,
     logoUrls: result.logos || [],
@@ -117,7 +119,12 @@ export async function analyzeWebsite(url: string, signal?: AbortSignal, html?: s
     instagram: fiche.instagram || undefined,
     openingHours,
     services: fiche.services || [],
-    notes: result.notes || [],
+    notes: [
+      ...(result.notes || []),
+      ...(brand && !brand.reliable
+        ? ['Palette à définir : les couleurs du site n’ont pas pu être relevées de façon fiable, proposition neutre de la catégorie en attendant.']
+        : []),
+    ],
     raw: result,
   };
 }
@@ -173,7 +180,7 @@ export function buildInitialBrandKit(
     seed = logoColors.primary;
   } else if (detected?.themeColor && isHex(detected.themeColor)) {
     seed = detected.themeColor;
-  } else if (detected?.colors?.length && isHex(detected.colors[0])) {
+  } else if (detected?.colorsReliable && detected.colors.length && isHex(detected.colors[0])) {
     seed = detected.colors[0];
   }
 

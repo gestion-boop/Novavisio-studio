@@ -642,7 +642,7 @@ export async function analyzeClientSite(site) {
   const fiche = result.fiche || {};
   const colors = [];
   if (brand?.themeColor && isHex(brand.themeColor)) colors.push(brand.themeColor);
-  for (const c of brand?.colors || []) {
+  for (const c of brand?.reliable ? brand.colors || [] : []) {
     if (c?.hex && isHex(c.hex) && !colors.includes(c.hex)) colors.push(c.hex);
   }
   return {
@@ -664,7 +664,12 @@ export async function analyzeClientSite(site) {
     instagram: fiche.instagram || '',
     openingHours: Array.isArray(fiche.horaires) && fiche.horaires.length ? fiche.horaires.join(' · ') : '',
     services: fiche.services || [],
-    notes: result.notes || [],
+    notes: [
+      ...(result.notes || []),
+      ...(brand && !brand.reliable
+        ? ['Palette à définir : les couleurs du site n’ont pas pu être relevées de façon fiable, proposition neutre de la catégorie en attendant.']
+        : []),
+    ],
     pages: result.pages || [],
   };
 }
