@@ -26,7 +26,7 @@ export function IntroIris(){
       const cx=width/2,cy=height/2;
       const maxRadius=Math.hypot(cx,cy)/Math.cos(Math.PI/BLADES)+4;
       const radius=maxRadius*progress;
-      const rotation=-(1-progress)*Math.PI/3;
+      const rotation=-(1-progress)*Math.PI*2;
       svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
       const points=Array.from(lines.children,(line,i)=>{
         const angle=rotation+i*TURN;

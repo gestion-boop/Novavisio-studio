@@ -6,7 +6,7 @@ import {type SiteBrandAnalysis} from '../shared/siteBrandCore';
  * L'extraction (couleurs, polices, couleur de thème) est dans shared/siteBrandCore.js, partagée avec l'API.
  * Tout résultat est une PROPOSITION : source indiquée, à valider par l'utilisateur.
  */
-export {analyzeSiteBrand, extractColors, extractFonts, extractThemeColor, isUsefulColor, normalizeHex} from '../shared/siteBrandCore';
+export {analyzeSiteBrand, extractColors, extractFonts, extractInlineColors, extractThemeColor, isUsefulColor, normalizeHex} from '../shared/siteBrandCore';
 export type {ColorFinding, FontFinding, SiteBrandAnalysis} from '../shared/siteBrandCore';
 
 /**
@@ -14,7 +14,8 @@ export type {ColorFinding, FontFinding, SiteBrandAnalysis} from '../shared/siteB
  * sinon on génère une charte adaptée au secteur (style par défaut de la catégorie).
  */
 export function proposeBrand(analysis: SiteBrandAnalysis | null, fallbackStyle: StyleId, fallbackSeed: string): {colors: BrandColors; origin: 'site' | 'proposition'; seed: string} {
-  const seed = analysis && analysis.colors[0] ? analysis.colors[0].hex : fallbackSeed;
-  const origin = analysis && analysis.colors.length ? 'site' : 'proposition';
+  const reliable = Boolean(analysis?.reliable && analysis.colors.length);
+  const seed = reliable && analysis ? analysis.colors[0].hex : fallbackSeed;
+  const origin = reliable ? 'site' : 'proposition';
   return {colors: generateBrand(seed, fallbackStyle), origin, seed};
 }

@@ -46,9 +46,17 @@ describe('analyse de l’identité du site',()=>{
     expect(isUsefulColor(r.colors.primary)).toBe(true);
   });
   it('avec couleurs trouvées : la charte part de la couleur du site',()=>{
-    const r=proposeBrand(analyzeSiteBrand('','a{color:#2b899d}'),'moderne','#c9973a');
+    const r=proposeBrand(analyzeSiteBrand('<div style="background-color:#2b899d;color:#2b899d">x</div>',''),'moderne','#c9973a');
     expect(r.origin).toBe('site');
     expect(r.seed).toBe('#2b899d');
+  });
+  it('bleus génériques d’une feuille externe Wix : palette non fiable, pas inventée',()=>{
+    const css='.a{color:#269dd9}.b{color:#269dd9}.c{background:#3d8f88}.d{color:#305ee8}';
+    const analysis=analyzeSiteBrand('<p>Chez Paule</p>',css);
+    expect(analysis.reliable).toBe(false);
+    const r=proposeBrand(analysis,'luxe','#8f2d2f');
+    expect(r.origin).toBe('proposition');
+    expect(r.seed).toBe('#8f2d2f');
   });
 });
 

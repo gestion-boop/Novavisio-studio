@@ -155,7 +155,25 @@ export async function setMyPassword(password:string){
 export const MIN_PASSWORD=8;
 export async function signOut(){await supabase().auth.signOut();}
 
-export type CloudProject={id:string;name:string;created_at:string;revision:number;updated_at:string;autosave:boolean;shared:boolean;clientName?:string;/** Nombre de panoramas / d'espaces de la visite (absent si le Cloud ne peut pas le lire). */scenes?:number;spaces?:number};
+export type CloudProject={id:string;name:string;created_at:string;revision:number;updated_at:string;autosave:boolean;shared:boolean;clientName?:string;/** Logo du client (fiche client), pour la vignette des cartes Cloud. */logoUrl?:string;/** Nombre de panoramas / d'espaces de la visite (absent si le Cloud ne peut pas le lire). */scenes?:number;spaces?:number};
+/**
+ * Logo affichable dans une carte Cloud : URL https sans identifiants intégrés
+ * (les logos détectés sur le site client, y compris les URL transformées type
+ * Wix sans extension finale) ou petite image intégrée PNG/JPG/WebP/GIF.
+ * Tout le reste (http, javascript:, SVG intégré, chaîne trop longue) est écarté :
+ * la carte retombe alors sur les initiales.
+ */
+export function safeCloudLogoUrl(value:unknown):string|undefined{
+  if(typeof value!=='string')return undefined;
+  const url=value.trim();
+  if(!url||/\s/.test(url))return undefined;
+  if(url.length<=4000&&/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url))return url;
+  if(url.length>2048)return undefined;
+  try{
+    const parsed=new URL(url);
+    return parsed.protocol==='https:'&&!parsed.username&&!parsed.password?url:undefined;
+  }catch{return undefined;}
+}
 export async function listCloudProjects():Promise<CloudProject[]>{
   const db=supabase();
   const {data:{user},error:authError}=await db.auth.getUser();
@@ -167,7 +185,9 @@ export async function listCloudProjects():Promise<CloudProject[]>{
     .eq('email',(user.email??'').trim().toLowerCase());
   if(membership.error)throw new Error('Lecture des invitations impossible : '+membership.error.message);
   const invitedIds=[...new Set((membership.data??[]).map(m=>m.project_id).filter(Boolean))];
-  const fields='id,name,created_at,owner_id,working_version,working_updated_at';
+  // Nom et logo du client projetés depuis la fiche (working->clientProfile) :
+  // deux petites chaînes par projet, sans télécharger les visites.
+  const fields='id,name,created_at,owner_id,working_version,working_updated_at,client_name:working->clientProfile->>name,logo_url:working->clientProfile->>logoUrl';
   const ownRes=await db.from('nvstudio_projects').select(fields).eq('owner_id',user.id);
   if(ownRes.error)throw new Error('Lecture des projets personnels impossible : '+ownRes.error.message);
   let sharedRows:typeof ownRes.data=[];
@@ -180,9 +200,9 @@ export async function listCloudProjects():Promise<CloudProject[]>{
   for(const row of [...(ownRes.data??[]),...(sharedRows??[])])all.set(row.id,row);
   // Les anciennes révisions ne sont pas indispensables à l'affichage :
   // leur politique RLS peut en interdire la lecture aux collaborateurs.
-  const revisionRes=await db.from('nvstudio_revisions').select('project_id,revision,created_at')
+  const revisionRes=await db.from('nvstudio_revisions').select('project_id,revision,created_at,client_name:snapshot->clientProfile->>name,logo_url:snapshot->clientProfile->>logoUrl')
     .order('revision',{ascending:false});
-  const latest=new Map<string,{revision:number;created_at:string}>();
+  const latest=new Map<string,{revision:number;created_at:string;client_name?:string|null;logo_url?:string|null}>();
   if(!revisionRes.error)for(const row of revisionRes.data??[])
     if(!latest.has(row.project_id))latest.set(row.project_id,row);
   // Nombre de panoramas et d'espaces : calculé côté Cloud (fonction nvstudio_project_stats), sans télécharger les visites. Facultatif.
@@ -200,6 +220,8 @@ export async function listCloudProjects():Promise<CloudProject[]>{
     return {id:p.id,name:p.name||'Visite',created_at:p.created_at,
       revision:last?.revision??0,updated_at:updated,autosave:workingVersion>0,
       shared:p.owner_id!==user.id,
+      ...(((p.client_name||last?.client_name)||'').trim()?{clientName:((p.client_name||last?.client_name) as string).trim()}:{}),
+      ...(safeCloudLogoUrl(p.logo_url)??safeCloudLogoUrl(last?.logo_url)?{logoUrl:(safeCloudLogoUrl(p.logo_url)??safeCloudLogoUrl(last?.logo_url)) as string}:{}),
       ...(typeof stat?.scenes==='number'?{scenes:stat.scenes}:{}),...(typeof stat?.spaces==='number'?{spaces:stat.spaces}:{})};
   }).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)||a.name.localeCompare(b.name,'fr'));
 }

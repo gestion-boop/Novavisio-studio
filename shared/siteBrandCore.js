@@ -63,11 +63,42 @@ export function extractFonts(html, css) {
   return out.slice(0, 6);
 }
 
+/** Couleurs réellement appliquées dans la page : styles en ligne et blocs <style>.
+ * Les feuilles externes des constructeurs (Wix…) contiennent des palettes génériques
+ * (bleus par défaut) qui ne sont pas les couleurs visibles du site : elles ne suffisent
+ * pas à déclarer une palette fiable. */
+export function extractInlineColors(html) {
+  const counts = new Map();
+  const chunks = [];
+  for (const m of String(html || '').matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) chunks.push(m[1]);
+  for (const m of String(html || '').matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) chunks.push(m[1] ?? m[2] ?? '');
+  for (const chunk of chunks) {
+    for (const decl of chunk.matchAll(/(background(?:-color)?|color|border(?:-color)?|fill)\s*:\s*([^;}{]+)/gi)) {
+      const weight = /^background/i.test(decl[1]) ? 3 : 1;
+      for (const m of decl[2].matchAll(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g)) {
+        const hex = normalizeHex(m[0]);
+        if (!hex || !isUsefulColor(hex)) continue;
+        counts.set(hex, (counts.get(hex) || 0) + weight);
+      }
+    }
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12)
+    .map(([hex, count]) => ({hex, count, source: 'inline'}));
+}
+
 export function analyzeSiteBrand(html, css = '') {
   const themeColor = extractThemeColor(html);
-  const colors = extractColors(css + ' ' + html);
+  const inline = extractInlineColors(html);
+  const cssColors = extractColors(css);
+  const seen = new Set();
+  const colors = [];
+  for (const c of inline) { seen.add(c.hex); colors.push(c); }
+  for (const c of cssColors) if (!seen.has(c.hex)) colors.push(c);
   const all = themeColor ? [{hex: themeColor, count: 999, source: 'theme-color'}, ...colors.filter((c) => c.hex !== themeColor)] : colors;
-  return {colors: all.slice(0, 10), fonts: extractFonts(html, css), themeColor};
+  // Fiable seulement si la couleur vient du site visible (theme-color ou styles de la page),
+  // pas uniquement d'une feuille externe générique.
+  const reliable = Boolean(themeColor) || inline.some((c) => c.count >= 2);
+  return {colors: all.slice(0, 10), fonts: extractFonts(html, css), themeColor, reliable};
 }
 
 /** Feuilles de style liées par une page, résolues par rapport à son adresse (au plus `limit`). */

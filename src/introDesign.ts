@@ -28,6 +28,10 @@ export type IntroDesign = {
   animation: IntroAnimation;
   logoDataUrl?: string;
   logoShape?: IntroLogoShape;
+  /** Version d'intro iris du flux de création : 1 badge rond, 2 photo plein écran, 3 éditoriale crème. */
+  version?: 1|2|3;
+  /** Photo de fond de la version 2 (image intégrée ou URL https d'image). */
+  backgroundImageUrl?: string;
   backgroundColor?: string;
   buttonColor?: string;
   welcomeColor?: string;
@@ -37,6 +41,14 @@ export const INTRO_LIMITS={title:80,subtitle:160,button:30,logoChars:1_500_000} 
 export const DEFAULT_INTRO_DESIGN: IntroDesign={enabled:false,styleId:'premium',title:'',subtitle:'',buttonLabel:'Découvrir',animation:'fade'};
 
 const LOGO=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+/**
+ * Logo détecté par l'analyse du site client : URL https distante d'une image
+ * PNG, JPG ou WebP (paramètres de requête acceptés, longueur bornée comme les
+ * autres médias distants). L'affichage se fait en <img>, sans exécution.
+ */
+const REMOTE_LOGO=/^https:\/\/[^\s]+\.(png|jpe?g|webp)(?:[?#][^\s]*)?$/i;
+export const isValidIntroLogo=(value:unknown):value is string=>
+  typeof value==='string'&&((value.length<=INTRO_LIMITS.logoChars&&LOGO.test(value))||(value.length<=2048&&REMOTE_LOGO.test(value)));
 /** Vérifie la forme d'une introduction native (lève une erreur explicite sinon). */
 export function validateIntroDesign(v: unknown): IntroDesign {
   const d=v as IntroDesign;
@@ -50,7 +62,10 @@ export function validateIntroDesign(v: unknown): IntroDesign {
     if(color!==undefined&&!isHex(color))throw new Error('Couleur d’introduction invalide');
   }
   if(d.logoShape!==undefined&&!INTRO_LOGO_SHAPES.some(shape=>shape.id===d.logoShape)) throw new Error('Forme du logo invalide');
-  if(d.logoDataUrl!==undefined&&(typeof d.logoDataUrl!=='string'||d.logoDataUrl.length>INTRO_LIMITS.logoChars||!LOGO.test(d.logoDataUrl)))
+  if(d.version!==undefined&&![1,2,3].includes(d.version)) throw new Error('Version d’introduction invalide');
+  if(d.backgroundImageUrl!==undefined&&!isValidIntroLogo(d.backgroundImageUrl))
+    throw new Error('Photo de fond d’introduction invalide (PNG, JPG ou WebP, 1 Mo maximum)');
+  if(d.logoDataUrl!==undefined&&!isValidIntroLogo(d.logoDataUrl))
     throw new Error('Logo d’introduction invalide (PNG, JPG ou WebP, 1 Mo maximum)');
   return {...DEFAULT_INTRO_DESIGN,...d};
 }

@@ -8,8 +8,15 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Création en 8 étapes : départ avec les langues choisies dès le début, analyse et fiche client, skin et intro iris (3 versions, photo de fond possible, bibliothèque de boutons propre à côté de l’ancienne), panoramas, photos, plans, musique sans droits d’auteur à 50 %, puis récapitulatif — le bouton « Créer la visite » n’arrive qu’en toute dernière étape. Les boutons Ajouter ouvrent le sélecteur de fichier de l’ordinateur.',
+    'Mes projets Cloud : les cartes affichent maintenant le logo du client en cercle quand la fiche en a un (posé à la création ou ajouté ensuite), pour se repérer d’un coup d’œil ; sans logo, les initiales restent affichées en cercle.',
+    'Création express : l’adresse, la ville et les horaires affichés en texte sur le site du client sont maintenant aspirés aussi, même sans données structurées — plus besoin de les saisir à la main au récapitulatif.',
+    'Création express : un logo inaccessible n’est plus présenté comme détecté (message clair pour l’ajouter à la main), la palette bleue générique des constructeurs de sites n’est plus inventée quand les vraies couleurs ne sont pas relevées, et les paramètres de suivi publicitaire sont retirés des liens stockés.',
+    'Création express : quand le lien analysé est la page d’un établissement au sein d’un site plus large (ex. un restaurant dans le site de sa maison mère), le nom, le téléphone et l’adresse proposés sont ceux de l’établissement, et le récapitulatif signale si le logo détecté semble être celui de la maison mère.',
+    'Éditeur : dans la colonne de navigation du panneau, les libellés longs sur deux lignes (comme « Agence immobilière ») sont maintenant calés à gauche comme les autres.',
+    'Correctif : le logo détecté sur le site du client ne bloque plus l’application d’un skin ni la reprise du brouillon (« Logo d’introduction invalide »).',
     'API agent : ton assistant peut maintenant préparer un brouillon de visite depuis le lien du client — fiche client, logo, couleurs, intro et menus rangés au bon endroit, sans rien publier.',
-    'Skin Restaurant : dans « Mes skins », le thème Restaurant règle la barre du bas sur Carte, Photos, Appeler et Informations (les contenus déjà saisis sont conservés) ; les couleurs par défaut restent modifiables dans la charte.',
+    'Skin Restaurant : dans « Mes skins », le thème Restaurant règle la barre du bas sur Carte, Photos, Espaces au centre, Réserver (ou Appeler sans lien de réservation) et Informations (les contenus déjà saisis sont conservés) ; les couleurs par défaut restent modifiables dans la charte.',
     'Création express : colle le site du client (ou choisis un client existant) et la visite se prépare toute seule — tu ne corriges que ce qui manque, les réglages fins restent repliés dans « Personnaliser », et ton brouillon est repris si tu fermes la fenêtre.',
     'Mes projets Cloud : panneau plus clair — recherche en premier, réglages sensibles repliés dans « Réglages Cloud », projets en cartes avec vignette, bouton Ouvrir toujours au même endroit et autres actions rangées dans un menu « … ».',
   ]},

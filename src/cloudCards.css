@@ -59,6 +59,13 @@
 .nv-cloud-cards .nv-cloud2-thumb::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 80% 0%,#ffffff52,transparent 65%)}
 .nv-cloud-cards .nv-cloud2-thumb::after{content:'';position:absolute;inset:auto -25% -30px;height:56px;border-radius:50%;border-top:1px solid #ffffff72}
 .nv-cloud-cards .nv-cloud2-thumb span{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Logo du client : cercle uniquement, fond neutre, aucun rectangle autour. */
+.nv-cloud-cards .nv-cloud2-thumb.has-logo{align-items:center;justify-content:center;padding:4px;background:#f4f1ea}
+.nv-cloud-cards .nv-cloud2-thumb.has-logo::before,.nv-cloud-cards .nv-cloud2-thumb.has-logo::after{content:none}
+.nv-cloud-cards .nv-cloud2-thumb.has-logo img{width:72px;height:72px;max-width:100%;border-radius:50%;object-fit:contain;background:#fff;box-shadow:0 1px 5px #0b1d3233}
+.nv-cloud-cards .nv-cloud2-thumb .nv-cloud2-initials{display:grid;place-items:center;width:72px;height:72px;margin:auto;border-radius:50%;
+  background:#ffffff2b;border:1px solid #ffffff59;font-size:1rem;font-weight:800;letter-spacing:.08em}
+.nv-cloud-cards .nv-cloud2-thumb:has(.nv-cloud2-initials){align-items:center;justify-content:center;padding:4px}
 .nv-cloud-cards .nv-cloud2-thumb.tone-0{background:linear-gradient(148deg,#37816c,#163f5e 75%)}
 .nv-cloud-cards .nv-cloud2-thumb.tone-1{background:linear-gradient(148deg,#795d85,#303757 75%)}
 .nv-cloud-cards .nv-cloud2-thumb.tone-2{background:linear-gradient(148deg,#5b78ad,#24365f 75%)}
@@ -101,6 +108,7 @@
   .nv-cloud-cards .nv-cloud2-main{padding:9px}
   .nv-cloud-cards .nv-cloud2-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}
   .nv-cloud-cards .nv-cloud2-thumb{width:76px;height:55px}
+  .nv-cloud-cards .nv-cloud2-thumb.has-logo img,.nv-cloud-cards .nv-cloud2-thumb .nv-cloud2-initials{width:47px;height:47px}
   .nv-cloud-cards .nv-cloud2-actions{grid-column:2;justify-content:flex-end}
   .nv-cloud-cards .nv-cloud2-actions>.is-open,.nv-cloud-cards .nv-cloud2-dots{height:37px;min-height:37px}
 }
