@@ -8,7 +8,7 @@ Ces règles s'appliquent à toutes les sessions et à toutes les visites virtuel
 - Mini-plan fixe : pendant la navigation (PC, tablette, téléphone), en haut à droite (sous le bouton plein écran), fond gris anthracite transparent à 30 %. Le logo carte à droite masque ou affiche le plan. Au survol (souris), le plan grandit depuis le coin haut droit ; le coin bas droit du carré l'ouvre en plein écran ; le choix d'un numéro change de panorama et le plan revient à sa taille normale. La pièce courante a son halo qui scintille. Composant `PlanMiniMap` (`src/FloorPlan.tsx`), styles dans `src/floorPlan.css`.
 
 ## Fenêtres et panneaux (toutes les visites, éditeur compris)
-- La croix de fermeture est TOUJOURS en haut, au milieu de la fenêtre, jamais en haut à droite. Elle vaut pour chaque fenêtre ou panneau qui s'ouvre (visiteur, éditeur, casque VR).
+- La croix de fermeture est TOUJOURS en haut, au milieu de la fenêtre, jamais en haut à droite. Elle vaut pour chaque fenêtre ou panneau qui s'ouvre (visiteur, éditeur, casque VR). Exception validée par Syl le 2026-12-12 : le panneau « Mes projets Cloud » de l'éditeur a sa croix en haut à droite.
 - La croix et le bouton Paramètres prennent automatiquement les couleurs des boutons de la barre du bas (fond, contour, pictogramme). Règles centralisées dans `src/windowAnim.css` (visiteur et éditeur) et `closeIconTexture` dans `src/vr.ts` (casque).
 - Panneau « Réglages » : le bouton « Réglages » de la barre du bas de l'éditeur ouvre le panneau du panorama à droite ; pas de bouton Réglages en haut à droite hors plein écran.
 
