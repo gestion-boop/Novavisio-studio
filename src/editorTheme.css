@@ -90,3 +90,8 @@
   border-color:var(--nv-editor-accent)!important;
   color:var(--nv-editor-accent)!important;
 }
+.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group :is(.mode-btn,.nv-device-icon):not([aria-pressed="true"]):hover:not(:disabled){
+  background:var(--nv-editor-surface)!important;
+  border-color:var(--nv-editor-accent)!important;
+  color:var(--nv-editor-accent)!important;
+}
