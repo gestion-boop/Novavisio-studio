@@ -92,3 +92,29 @@ describe('fenêtre « Préparer mon projet » supprimée (décision Sylvain 2026
     expect(main).toContain('Dimensions de la barre');
   });
 });
+
+describe('panneau Lien public au design du panneau Cloud', () => {
+  it('même coquille, fonctionnalités conservées', () => {
+    const share = read('src/SharePanel.tsx');
+    const css = read('src/cloudCards.css');
+    expect(share).toContain('nv-share-cloud');
+    expect(css).toContain('.nv-share-cloud');
+    expect(css).toContain('background:#0b1d32');
+    expect(share).toContain('Mettre à jour maintenant');
+    expect(share).toContain('Mettre à jour ce lien à chaque enregistrement');
+    expect(share).toContain('LIEN PERMANENT · NOVATOUR & NOVAWEB');
+  });
+});
+
+describe('panneau Lien privé au design du panneau Cloud', () => {
+  it('même coquille, cases alignées à gauche, fonctionnalités conservées', () => {
+    const priv = read('src/PrivatePanel.tsx');
+    const css = read('src/cloudCards.css');
+    expect(priv).toContain('nv-private-cloud');
+    expect(css).toMatch(/\.nv-share-cloud \.toggle-row\{[^}]*justify-content:flex-start/);
+    expect(css).toContain('accent-color:#3ee6c4');
+    expect(priv).toContain('Partager avec cet utilisateur');
+    expect(priv).toContain('Donner également accès aux espaces du projet');
+    expect(priv).toContain('Donner aussi la main pour enregistrer');
+  });
+});

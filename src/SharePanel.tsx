@@ -1,4 +1,5 @@
 import './publicationState.css';
+import './cloudCards.css';
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useState} from 'react';
 import {overlayClose} from './overlayClose';
@@ -118,7 +119,7 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
     void run('Désactivation…',async()=>{await revokeShare(row.id);onStatus('Lien désactivé');await refresh(link?.projectId);});
   };
 
-  return <div className="overlay" {...overlayClose(onClose)}><div className="modal cloud-panel share-panel" onClick={e=>e.stopPropagation()}>
+  return <div className="overlay" {...overlayClose(onClose)}><div className="modal cloud-panel share-panel nv-share-cloud" onClick={e=>e.stopPropagation()}>
     <button className="close" onClick={onClose}><XMark/></button>
     <h2>Lien public · {space?space.name:'Projet complet'}</h2>
     {space?

@@ -115,3 +115,72 @@
 
 /* The editor welcome note must not cover the Cloud dialog controls. */
 :root:has(.nv-cloud-cards) .nv-welcome{visibility:hidden}
+
+/* Panneau « Lien public » : même design que « Mes projets Cloud »
+   (demande Sylvain 2026-12-12). Fonctionnalités inchangées. */
+.overlay>.modal.cloud-panel.share-panel.nv-share-cloud{
+  --nv-cloud-muted:#adc3db;--cloud-card:#102946;--cloud-line:#263e57;--cloud-mint:#3ee6c4;--cloud-blue:#4da3ff;
+  color:#edf6ff;background:#0b1d32;width:min(94vw,760px);max-width:760px;max-height:min(92dvh,930px);
+  padding:26px 28px 22px;gap:14px;border:1px solid #37526d;border-radius:22px;overflow-y:auto;
+  box-shadow:0 24px 80px #020e20bf;font-size:.95rem;line-height:1.45}
+.nv-share-cloud>h2{font-size:clamp(24px,2.4vw,34px);font-weight:800;letter-spacing:-.035em;line-height:1.08;margin:0 56px 2px 0}
+:root:not(#nv-x) .overlay>.modal.cloud-panel.share-panel.nv-share-cloud>.close{
+  top:22px!important;right:28px!important;width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important;
+  border-radius:12px!important;background:#152b44!important;border:1px solid #38536e!important;color:#edf6ff!important}
+.nv-share-cloud .hint-inline{color:var(--nv-cloud-muted)}
+.nv-share-cloud .warning-inline{color:#ffd9a0}
+.nv-share-cloud>p.warning-inline,.nv-share-cloud>p.hint-inline{
+  padding:13px 15px;border:1px solid #8a6a35;border-radius:17px;background:#2a2113;color:#ffe2b8;margin:0}
+.nv-share-cloud>p.hint-inline{border-color:#284965;background:var(--cloud-card);color:#c9dcee}
+.nv-share-cloud .permanent-card,.nv-share-cloud .share-result{
+  padding:16px;border:1px solid #284965;border-radius:17px;background:var(--cloud-card);gap:10px}
+.nv-share-cloud .icon-state-label{color:#a9c1da;font-size:.77rem;font-weight:800;letter-spacing:.055em;text-transform:uppercase}
+.nv-share-cloud input[readonly]{height:48px;padding:0 14px;background:#091b31;border:1px solid #3c5976;border-radius:13px;color:#edf6ff;font-size:.9rem;width:100%;box-sizing:border-box}
+.nv-share-cloud .nv-pub-state{border:1px solid var(--cloud-line);border-radius:13px;background:#0e223a;padding:12px 14px}
+.nv-share-cloud .cloud-actions{display:flex;flex-wrap:wrap;gap:8px}
+.nv-share-cloud button,.nv-share-cloud a.quiet{
+  min-height:46px;padding:0 16px;border-radius:13px;font-size:.9rem;font-weight:800;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
+.nv-share-cloud button.primary{background:var(--cloud-mint);color:#06241f;border:0}
+.nv-share-cloud button.primary:disabled{opacity:.45;cursor:not-allowed}
+.nv-share-cloud button.quiet,.nv-share-cloud a.quiet{background:#192f4a;color:#ecf5ff;border:1px solid #38536e}
+.nv-share-cloud button.quiet:hover,.nv-share-cloud a.quiet:hover{background:#273f5b}
+.nv-share-cloud .toggle-row{color:#d7e7f7;font-weight:650}
+.nv-share-cloud .share-days{display:flex;flex-wrap:wrap;gap:8px}
+.nv-share-cloud .share-day{min-height:48px;padding:6px 14px;border-radius:13px;background:#132940;color:#bcd3ec;border:1px solid #324d68}
+.nv-share-cloud .share-day.is-on{color:#06241f;background:var(--cloud-mint);border-color:transparent}
+.nv-share-cloud h3{font-size:1.05rem;font-weight:800;margin:6px 0 0}
+.nv-share-cloud .cloud-list{display:flex;flex-direction:column;gap:10px;padding:0;margin:0;list-style:none}
+.nv-share-cloud .cloud-list>li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:13px 15px;border:1px solid #284965;border-radius:17px;background:var(--cloud-card);color:#d7e7f7}
+.nv-share-cloud .cloud-list small{color:var(--nv-cloud-muted);display:block}
+.nv-share-cloud .share-row-actions{display:flex;gap:8px}
+.nv-share-cloud :is(button,input,a):focus-visible{outline:2px solid #7ae9d8;outline-offset:2px}
+@media(max-width:760px){
+  .overlay>.modal.cloud-panel.share-panel.nv-share-cloud{width:97vw;max-height:94dvh;padding:16px 14px;border-radius:16px}
+  :root:not(#nv-x) .overlay>.modal.cloud-panel.share-panel.nv-share-cloud>.close{top:12px!important;right:12px!important}
+  .nv-share-cloud .cloud-actions>button,.nv-share-cloud .cloud-actions>a{flex:1 1 100%}
+}
+
+/* Panneau « Lien privé » : même design Cloud, cases alignées à gauche. */
+.nv-private-cloud .login-form{display:flex;flex-direction:column;gap:14px}
+.nv-private-cloud .login-form>label{display:flex;flex-direction:column;gap:7px;font-weight:700;color:#d7e7f7;text-align:left}
+.nv-private-cloud :is(input[type=email],input[type=password],input[type=text],select,textarea){
+  min-height:48px;padding:0 14px;background:#091b31;border:1px solid #3c5976;border-radius:13px;color:#edf6ff;font-size:.94rem;width:100%;box-sizing:border-box}
+.nv-private-cloud .pw-row{display:flex;gap:8px;flex-wrap:wrap}
+.nv-private-cloud .pw-row input{flex:1 1 200px}
+.nv-private-cloud .private-sync,.nv-private-cloud .private-rule{
+  padding:13px 15px;border:1px solid #284965;border-radius:17px;background:var(--cloud-card);color:#c9dcee}
+.nv-private-cloud fieldset.nv-private-space-picker{
+  border:1px solid #284965;border-radius:17px;background:var(--cloud-card);padding:14px 16px;margin:0;
+  display:flex;flex-direction:column;gap:10px;text-align:left}
+.nv-private-cloud fieldset.nv-private-space-picker legend{
+  padding:0 6px;color:#a9c1da;font-size:.77rem;font-weight:800;letter-spacing:.055em;text-transform:uppercase}
+.nv-private-cloud fieldset small{color:var(--nv-cloud-muted)}
+/* Case à gauche, libellé à droite, zone cliquable propre (défaut signalé). */
+.nv-share-cloud .toggle-row{
+  display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;text-align:left;
+  min-height:44px;padding:9px 12px;border-radius:12px;cursor:pointer}
+.nv-share-cloud .toggle-row:hover{background:#132940}
+.nv-share-cloud .toggle-row>input[type=checkbox],.nv-share-cloud .toggle-row>input[type=radio]{
+  flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#3ee6c4;cursor:pointer}
+.nv-private-cloud .nv-private-space-list{display:flex;flex-direction:column;gap:4px;padding-left:14px}

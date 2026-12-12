@@ -1,3 +1,4 @@
+import './cloudCards.css';
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useState} from 'react';
 import {overlayClose} from './overlayClose';
@@ -182,7 +183,7 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
     finally{setBusy('');}
   }
 
-  return <div className="overlay" {...overlayClose(onClose)}><div className="modal cloud-panel private-panel" onClick={e=>e.stopPropagation()}>
+  return <div className="overlay" {...overlayClose(onClose)}><div className="modal cloud-panel private-panel nv-share-cloud nv-private-cloud" onClick={e=>e.stopPropagation()}>
     <button className="close" onClick={onClose}><XMark/></button>
     <h2>Lien privé{space?' · '+space.name:''}</h2>
     {space&&<p className="hint-inline"><b>Espace actuellement ouvert : {space.name}</b>. Tu peux choisir plusieurs espaces ci-dessous ; seuls ceux que tu coches seront transmis.</p>}
