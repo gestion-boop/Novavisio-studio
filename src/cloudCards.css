@@ -184,3 +184,25 @@
 .nv-share-cloud .toggle-row>input[type=checkbox],.nv-share-cloud .toggle-row>input[type=radio]{
   flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#3ee6c4;cursor:pointer}
 .nv-private-cloud .nv-private-space-list{display:flex;flex-direction:column;gap:4px;padding-left:14px}
+
+/* Cartes Cloud : logo rond uniquement, aucun rectangle derrière
+   (demande Sylvain 2026-12-12, rappelée sur captures). */
+.nv-cloud-cards .nv-cloud2-thumb,
+.nv-cloud-cards .nv-cloud2-thumb.has-logo,
+.nv-cloud-cards .nv-cloud2-item.is-current .nv-cloud2-thumb{
+  width:88px;height:84px;padding:0;background:transparent;border:0;border-radius:0;
+  display:flex;align-items:center;justify-content:center;overflow:visible}
+.nv-cloud-cards .nv-cloud2-thumb::before,.nv-cloud-cards .nv-cloud2-thumb::after{content:none}
+.nv-cloud-cards .nv-cloud2-thumb.has-logo img{
+  width:76px;height:76px;border-radius:50%;object-fit:contain;background:#fff;box-shadow:0 1px 5px #0b1d3233}
+.nv-cloud-cards .nv-cloud2-thumb .nv-cloud2-initials{
+  width:76px;height:76px;margin:0;border-radius:50%;border:1px solid #ffffff59;color:#fff;
+  font-size:1.05rem;font-weight:800;letter-spacing:.08em}
+.nv-cloud-cards .nv-cloud2-thumb.tone-0 .nv-cloud2-initials{background:linear-gradient(148deg,#37816c,#163f5e 75%)}
+.nv-cloud-cards .nv-cloud2-thumb.tone-1 .nv-cloud2-initials{background:linear-gradient(148deg,#795d85,#303757 75%)}
+.nv-cloud-cards .nv-cloud2-thumb.tone-2 .nv-cloud2-initials{background:linear-gradient(148deg,#5b78ad,#24365f 75%)}
+.nv-cloud-cards .nv-cloud2-thumb.tone-3 .nv-cloud2-initials{background:linear-gradient(148deg,#526a87,#233a53 75%)}
+@media(max-width:760px){
+  .nv-cloud-cards .nv-cloud2-thumb{width:64px;height:64px}
+  .nv-cloud-cards .nv-cloud2-thumb.has-logo img,.nv-cloud-cards .nv-cloud2-thumb .nv-cloud2-initials{width:56px;height:56px}
+}

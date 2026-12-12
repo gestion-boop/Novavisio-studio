@@ -118,3 +118,12 @@ describe('panneau Lien privé au design du panneau Cloud', () => {
     expect(priv).toContain('Donner aussi la main pour enregistrer');
   });
 });
+
+describe('cartes Cloud : logo rond uniquement', () => {
+  it('aucun rectangle derrière le logo ou les initiales', () => {
+    const css = read('src/cloudCards.css');
+    expect(css).toMatch(/\.nv-cloud2-thumb\.has-logo,\s*\.nv-cloud-cards \.nv-cloud2-item\.is-current \.nv-cloud2-thumb\{[^}]*background:transparent/);
+    expect(css).toContain('.nv-cloud2-thumb::before,.nv-cloud-cards .nv-cloud2-thumb::after{content:none}');
+    expect(css).toMatch(/\.nv-cloud2-thumb \.nv-cloud2-initials\{[^}]*border-radius:50%/);
+  });
+});
