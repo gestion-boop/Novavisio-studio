@@ -1,0 +1,241 @@
+import type {BottomBarItem} from './storage';
+
+/**
+ * Flux de création Novastudio en 8 étapes (modèle validé par Sylvain le 2026-12-12).
+ * Logique pure : étapes, skins, bibliothèque de boutons propre (action / pictogramme /
+ * jeu d'icônes), versions d'intro iris et règles d'import. L'ancienne bibliothèque
+ * d'icônes reste accessible à côté, sans toucher aux projets existants.
+ */
+
+export const CREATION_STEPS = [
+  {n: 1, label: 'Départ'},
+  {n: 2, label: 'Analyse'},
+  {n: 3, label: 'Skin'},
+  {n: 4, label: 'Panoramas'},
+  {n: 5, label: 'Photos'},
+  {n: 6, label: 'Plans'},
+  {n: 7, label: 'Musique'},
+  {n: 8, label: 'Récapitulatif'},
+] as const;
+export type CreationStep = typeof CREATION_STEPS[number]['n'];
+
+/** Volume de la musique de visite : toujours 50 %, non réglable (règle Sylvain). */
+export const CREATION_MUSIC_VOLUME = 50;
+
+/** Sélecteurs de fichier natifs : types acceptés par étape. */
+export const CREATION_FILE_ACCEPT = {
+  panorama: 'image/jpeg,image/png,image/webp',
+  photo: 'image/jpeg,image/png,image/webp',
+  plan: 'image/jpeg,image/png,image/webp',
+  music: 'audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/webm,audio/mp4,.mp3,.ogg,.wav,.m4a',
+  introBackground: 'image/jpeg,image/png,image/webp',
+} as const;
+
+/** Nom lisible d'un fichier importé : sans extension, tirets/underscores en espaces. */
+export function creationFileLabel(fileName: string): string {
+  const base = fileName.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[-_]+/g, ' ').trim();
+  return (base || 'Sans nom').slice(0, 80);
+}
+
+// ---------------------------------------------------------------------------
+// Introduction iris : 3 versions verrouillées, iris NovaTour constant.
+// ---------------------------------------------------------------------------
+export type IntroVersion = 1 | 2 | 3;
+export const INTRO_VERSIONS: ReadonlyArray<{id: IntroVersion; label: string; description: string}> = [
+  {id: 1, label: 'Version 1 · Badge rond', description: 'Badge rond centré sur fond crème, signature en bas.'},
+  {id: 2, label: 'Version 2 · Photo plein écran', description: 'Photo du lieu plein écran voilée, nom et signature lisibles.'},
+  {id: 3, label: 'Version 3 · Éditoriale', description: 'Grand nom typographique sur fond crème beige.'},
+];
+/** Couleurs NovaTour de l'iris (signature de marque, relevées sur le logo officiel). */
+export const IRIS_NOVATOUR = {turquoise: '#208090', blue: '#305090', petrol: '#005060', gold: '#f2c272', bronze: '#8f6216'} as const;
+export const INTRO_SIGNATURE = 'Visite immersive by NovaVisio';
+
+// ---------------------------------------------------------------------------
+// Skins du flux de création.
+// ---------------------------------------------------------------------------
+export type CreationSkinId = 'restaurant' | 'immosphera' | 'camping' | 'commerce' | 'airbnb' | 'professionnel' | 'tourisme';
+export type SkinColors = {background: string; outline: string; button: string; icon: string};
+export type CreationSkin = {
+  id: CreationSkinId;
+  name: string;
+  available: boolean;
+  /** Immosphera garde exactement ses couleurs : jamais adaptées à la charte. */
+  fixedColors: boolean;
+  colors: SkinColors;
+  description: string;
+};
+export const CREATION_SKINS: ReadonlyArray<CreationSkin> = [
+  {
+    id: 'restaurant', name: 'Restaurant', available: true, fixedColors: false,
+    colors: {background: '#f7f2e9', outline: '#b08d57', button: '#5d131a', icon: '#f4d69a'},
+    description: 'Carte · Photos · Espaces au centre · Réserver (ou Appeler) · Informations. Couleurs adaptables à la charte.',
+  },
+  {
+    id: 'immosphera', name: 'Immosphera', available: true, fixedColors: true,
+    colors: {background: '#f8f2e4', outline: '#d9c69c', button: '#171717', icon: '#e9b558'},
+    description: 'Barre pilule crème, boutons ronds noirs glossy, icônes dorées. Couleurs fixes, jamais adaptées.',
+  },
+  {
+    id: 'camping', name: 'Camping', available: true, fixedColors: false,
+    colors: {background: '#eef6f2', outline: '#b7d3c5', button: '#2f7fb8', icon: '#dff5e3'},
+    description: 'Structure type Figuerota, couleurs de la charte du client, modifiables.',
+  },
+  {id: 'commerce', name: 'Commerce', available: false, fixedColors: false, colors: {background: '#f7f2e9', outline: '#b08d57', button: '#334155', icon: '#ffffff'}, description: 'À venir.'},
+  {id: 'airbnb', name: 'Airbnb', available: false, fixedColors: false, colors: {background: '#fff7f5', outline: '#f0c6bd', button: '#c94f42', icon: '#ffffff'}, description: 'À venir.'},
+  {id: 'professionnel', name: 'Professionnel', available: false, fixedColors: false, colors: {background: '#eef2f7', outline: '#b9c6d6', button: '#224a95', icon: '#ffffff'}, description: 'À venir.'},
+  {id: 'tourisme', name: 'Tourisme', available: false, fixedColors: false, colors: {background: '#f3ead9', outline: '#c9b18a', button: '#6b4a2f', icon: '#f7f2e9'}, description: 'À venir.'},
+];
+export const creationSkin = (id: CreationSkinId): CreationSkin =>
+  CREATION_SKINS.find(skin => skin.id === id) ?? CREATION_SKINS[0];
+
+/** Boutons par défaut d'un skin : 5 positions, Espaces/Plan au centre selon le skin. */
+export function defaultSkinActionKeys(skinId: CreationSkinId, hasBooking: boolean): string[] {
+  if (skinId === 'immosphera') return ['plan', 'photos', 'espaces', 'appeler', 'informations'];
+  if (skinId === 'camping') return ['reserver', 'photos', 'plan', 'appeler', 'informations'];
+  return ['carte', 'photos', 'espaces', hasBooking ? 'reserver' : 'appeler', 'informations'];
+}
+
+// ---------------------------------------------------------------------------
+// Bibliothèque de boutons propre : 27 actions.
+// ---------------------------------------------------------------------------
+export type ButtonAction = {
+  key: string;
+  title: string;
+  type: BottomBarItem['type'];
+  builtinIcon: string;
+  /** Clé dans le catalogue d'icônes de charte existant (génération 3 états). */
+  brandIconKey: string;
+  /** Pictogramme par défaut dans la nouvelle bibliothèque. */
+  pictogram: string;
+};
+const action = (key: string, title: string, type: BottomBarItem['type'], builtinIcon: string, brandIconKey: string, pictogram: string): ButtonAction =>
+  ({key, title, type, builtinIcon, brandIconKey, pictogram});
+
+export const BUTTON_ACTIONS: ReadonlyArray<ButtonAction> = [
+  action('carte', 'Carte', 'information', 'utensils', 'carte', 'Restaurant'),
+  action('photos', 'Photos', 'photos', 'images', 'galerie-photos', 'Galerie'),
+  action('espaces', 'Espaces', 'navigation', 'grid', 'plan', 'Espaces'),
+  action('panoramas', 'Panoramas', 'gallery', 'panorama', 'plan', 'Panoramas'),
+  action('plan', 'Plan', 'plan', 'plan', 'plan', 'Plan'),
+  action('reserver', 'Réserver', 'lien', 'calendar', 'reservation', 'Réserver'),
+  action('appeler', 'Appeler', 'lien', 'phone', 'telephone', 'Téléphone'),
+  action('informations', 'Informations', 'information', 'info', 'informations', 'Information'),
+  action('email', 'E-mail', 'lien', 'web', 'email', 'Email'),
+  action('siteweb', 'Site internet', 'lien', 'web', 'site-internet', 'Site web'),
+  action('facebook', 'Facebook', 'lien', 'web', 'facebook', 'Partager'),
+  action('instagram', 'Instagram', 'lien', 'camera', 'instagram', 'Photo'),
+  action('itineraire', 'Itinéraire', 'lien', 'map', 'itineraire', 'Itinéraire'),
+  action('horaires', 'Horaires', 'information', 'info', 'horaires', 'Horaires'),
+  action('chambres', 'Chambres & Suites', 'information', 'home', 'chambres', 'Chambre'),
+  action('hebergements', 'Hébergements', 'information', 'home', 'hebergements', 'Hébergements'),
+  action('plan-domaine', 'Plan du domaine', 'plan', 'plan', 'plan', 'Plan du domaine'),
+  action('caracteristiques', 'Caractéristiques', 'information', 'info', 'caracteristiques', 'Dimensions'),
+  action('plans-bien', 'Plans du bien', 'plan', 'plan', 'plan', 'Étages'),
+  action('soins', 'Soins & Massages', 'information', 'star', 'soins', 'Massage'),
+  action('boutique', 'Boutique & Produits', 'lien', 'web', 'boutique', 'Boutique'),
+  action('guide', 'Guide de visite', 'information', 'info', 'guide', 'Livre'),
+  action('plan-site', 'Plan du site', 'information', 'map', 'plan', 'Signalétique'),
+  action('services', 'Services & Prestations', 'information', 'star', 'services', 'Favori'),
+  action('video', 'Vidéo', 'information', 'video', 'video', 'Vidéo'),
+  action('avis', 'Avis', 'lien', 'star', 'avis', 'Avis'),
+  action('contact', 'Contact', 'information', 'info', 'contact', 'Messagerie'),
+];
+export const buttonAction = (key: string): ButtonAction =>
+  BUTTON_ACTIONS.find(item => item.key === key) ?? BUTTON_ACTIONS[7];
+
+// ---------------------------------------------------------------------------
+// 109 pictogrammes en 7 familles. `glyph` = libellé du catalogue général
+// existant (src/generalIconCatalog.ts) utilisé pour le dessin.
+// ---------------------------------------------------------------------------
+export type Pictogram = {name: string; family: string; glyph: string};
+const pictoFamily = (family: string, entries: ReadonlyArray<readonly [string, string]>): Pictogram[] =>
+  entries.map(([name, glyph]) => ({name, family, glyph}));
+const same = (names: string[]): ReadonlyArray<readonly [string, string]> => names.map(name => [name, name] as const);
+
+export const PICTOGRAM_FAMILIES = [
+  'Navigation', 'Médias', 'Contact', 'Lieux & hébergement',
+  'Restauration & bien-être', 'Transport & services', 'Immobilier & culture',
+] as const;
+
+export const PICTOGRAMS: ReadonlyArray<Pictogram> = [
+  ...pictoFamily('Navigation', [
+    ...same(['Avancer', 'Reculer', 'Gauche', 'Droite', 'Retour', 'Orientation', 'Plan', 'Localisation', 'Itinéraire', 'Accueil', 'Entrée', 'Signalétique', 'Destination']),
+    ['Espaces', 'Plan'], ['Panorama', 'Panorama'], ['Carte', 'Plan'], ['Panoramas', 'Panorama'],
+    ['Appeler', 'Téléphone'], ['Info', 'Information'], ['Hébergements', 'Chambre'], ['Plan du domaine', 'Plan'],
+  ]),
+  ...pictoFamily('Médias', [
+    ...same(['Photo', 'Galerie', 'Vidéo', 'Lecture', 'Pause', 'Cinéma', 'Musique', 'Écran', 'Aperçu', 'Scanner']),
+    ['Images', 'Galerie'], ...same(['Son activé', 'Son coupé', 'Casque', 'Langues']),
+  ]),
+  ...pictoFamily('Contact', [
+    ...same(['Site web', 'Téléphone', 'Email', 'Messagerie', 'Réserver', 'Billetterie', 'Partager', 'Horaires', 'Avis', 'Lien', 'QR code']),
+  ]),
+  ...pictoFamily('Lieux & hébergement', [
+    ...same(['Chambre', 'Baignoire', 'Douche', 'Caravane', 'Camping', 'Forêt', 'Montagne', 'Piscine', 'Plage', 'Soleil', 'Vélo', 'Animaux admis', 'Barbecue', 'Maison', 'Immeuble', 'Salon', 'Extérieur', 'Étages', 'Dimensions', 'Bureau']),
+  ]),
+  ...pictoFamily('Restauration & bien-être', [
+    ...same(['Restaurant', 'Cuisine', 'Café', 'Vin', 'Cocktail', 'Pizza', 'Glaces', 'Dessert', 'Snack', 'Végétarien', 'Soins', 'Spa', 'Massage']),
+  ]),
+  ...pictoFamily('Transport & services', [
+    ...same(['Voiture', 'Parking', 'Bus', 'Train', 'Aéroport', 'Wi-Fi', 'Recharge', 'Clés', 'Accès sécurisé', 'Sécurité', 'Consigne', 'Paiement', 'Boutique', 'Offrir', 'Favori', 'Accessibilité', 'Paramètres']),
+  ]),
+  ...pictoFamily('Immobilier & culture', [
+    ...same(['Télévision', 'Éducation', 'Livre', 'Patrimoine', 'Spectacle', 'Santé', 'Fitness', 'Activité', 'Vestiaire', 'Hammam', 'Sauna', 'Huiles']),
+  ]),
+];
+
+/** Recherche de pictogrammes, insensible aux accents et à la casse. */
+export function searchPictograms(query: string, family?: string): Pictogram[] {
+  const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const term = norm(query);
+  return PICTOGRAMS.filter(p =>
+    (!family || p.family === family) && (!term || norm(p.name).includes(term) || norm(p.family).includes(term)));
+}
+
+// ---------------------------------------------------------------------------
+// Jeux d'icônes enregistrés « Mes icônes » : 16 jeux + Style du skin,
+// chacun en Normal / Survol / Pressé.
+// ---------------------------------------------------------------------------
+export const ICON_SET_STATES = ['Normal', 'Survol', 'Pressé'] as const;
+export const SKIN_ICON_SET = 'Style du skin';
+export const BUTTON_ICON_SETS: ReadonlyArray<string> = [
+  'Galerie', 'Infos', 'Paramètres doré 3D', 'Photos', 'Réservation', 'Téléphone',
+  'Sable — Appeler', 'Sable — Espaces', 'Sable — Images', 'Sable — Information',
+  'Sable — Paramètres', 'Sable — Plan', 'Sable — Restaurant', 'Sable — Son activé',
+  'Sable — Son coupé', 'Sable — Vidéo',
+];
+
+// ---------------------------------------------------------------------------
+// Bouton de barre du flux : action · pictogramme · jeu d'icônes.
+// ---------------------------------------------------------------------------
+export type CreationBarButton = {actionKey: string; pictogram: string; iconSet: string};
+
+export function defaultBarButtons(skinId: CreationSkinId, hasBooking: boolean): CreationBarButton[] {
+  return defaultSkinActionKeys(skinId, hasBooking).map(key => ({
+    actionKey: key,
+    pictogram: buttonAction(key).pictogram,
+    iconSet: SKIN_ICON_SET,
+  }));
+}
+
+/**
+ * Choisir une action déjà présente dans la barre échange les deux positions
+ * au lieu de créer un doublon (comportement validé dans le modèle).
+ */
+export function chooseBarAction(buttons: CreationBarButton[], index: number, actionKey: string): CreationBarButton[] {
+  if (index < 0 || index >= buttons.length || buttons[index].actionKey === actionKey) return buttons;
+  const next = buttons.map(b => ({...b}));
+  const existing = next.findIndex(b => b.actionKey === actionKey);
+  const chosen: CreationBarButton = {actionKey, pictogram: buttonAction(actionKey).pictogram, iconSet: next[index].iconSet};
+  if (existing >= 0) next[existing] = {...next[index]};
+  next[index] = chosen;
+  return next;
+}
+
+export function chooseBarPictogram(buttons: CreationBarButton[], index: number, pictogram: string): CreationBarButton[] {
+  return buttons.map((b, i) => i === index ? {...b, pictogram} : b);
+}
+
+export function chooseBarIconSet(buttons: CreationBarButton[], index: number, iconSet: string): CreationBarButton[] {
+  return buttons.map((b, i) => i === index ? {...b, iconSet} : b);
+}

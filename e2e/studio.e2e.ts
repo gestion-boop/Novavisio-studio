@@ -267,10 +267,12 @@ test('NovaStudio AI démarre une visite vierge et conserve le brouillon précéd
   await assistant.getByRole('button',{name:'Annuler'}).click();
   await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Visite précédente');
 
-  // Le brouillon express est repris à la réouverture, directement au récapitulatif.
+  // Le brouillon est repris à la réouverture, à l'étape Analyse/fiche du flux 8 étapes.
   await openAssistant();
   await expect(client).toHaveValue('Essai annulé');
   await client.fill('Atelier du Canal');
+  // Création uniquement en dernière étape : on traverse Skin, Panoramas, Photos, Plans, Musique.
+  for(let i=0;i<6;i++)await assistant.getByRole('button',{name:/^Suivant/}).click();
   await assistant.getByRole('button',{name:'Créer la visite',exact:true}).click();
   await expect(assistant).toHaveCount(0);
   await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Atelier du Canal');
@@ -291,6 +293,7 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await assistant.locator('input[accept*="image/svg+xml"]').first().setInputFiles({name:'logo-client.svg',mimeType:'image/svg+xml',buffer:logo});
   await expect(assistant.getByText('Couleurs du logo :', {exact:false})).toContainText('#380608');
   await assistant.getByRole('button',{name:'Continuer avec ce logo'}).click();
+  await assistant.getByRole('button',{name:/^Suivant/}).click(); // étape Skin
   await assistant.getByRole('button',{name:'Icônes & boutons',exact:true}).click();
   await expect(assistant.getByText(/Palette des boutons issue du logo client/)).toContainText('#f4d69a');
   const sample=assistant.locator('.nv-ai-icon-card img').first();
@@ -343,11 +346,13 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await assistant.getByLabel('Libellé du bouton 2').fill('Notre site');
   await expect(barPreview.getByText('Notre site',{exact:true})).toBeVisible();
 
+  for(let i=0;i<5;i++)await assistant.getByRole('button',{name:/^Suivant/}).click(); // jusqu'au récapitulatif final
   await assistant.getByRole('button',{name:'Créer la visite',exact:true}).click();
   await expect(assistant.getByRole('alert')).toContainText('Colle le lien HTTPS');
   await assistant.getByRole('button',{name:'Utiliser l’iris NovaTour'}).click();
   await expect(assistant.getByRole('button',{name:'Ouverture iris',exact:true})).toHaveAttribute('aria-pressed','true');
   await assistant.getByRole('button',{name:'Interface & menus',exact:true}).click();
+  for(let i=0;i<5;i++)await assistant.getByRole('button',{name:/^Suivant/}).click();
   await assistant.getByRole('button',{name:'Créer la visite',exact:true}).click();
   await expect(assistant).toHaveCount(0);
   const panoramaFile=page.waitForEvent('filechooser');
@@ -358,7 +363,7 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   await chooser.setFiles([{name:'Entrée.jpg',mimeType:'image/jpeg',buffer}]);
   await expect(page.locator('.panorama canvas').first()).toBeVisible();
   const bar=page.getByRole('navigation',{name:'Barre interactive de la visite'});
-  for(const name of ['Carte','Notre site','Panoramas','Appel','Info'])await expect(bar.getByRole('button',{name,exact:true})).toBeVisible();
+  for(const name of ['Carte','Notre site','Panoramas','Appeler','Informations'])await expect(bar.getByRole('button',{name,exact:true})).toBeVisible();
   await expect(bar.locator('img[src^="data:image/png"]').first()).toBeVisible();
 });
 

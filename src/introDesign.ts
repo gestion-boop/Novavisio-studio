@@ -28,6 +28,10 @@ export type IntroDesign = {
   animation: IntroAnimation;
   logoDataUrl?: string;
   logoShape?: IntroLogoShape;
+  /** Version d'intro iris du flux de création : 1 badge rond, 2 photo plein écran, 3 éditoriale crème. */
+  version?: 1|2|3;
+  /** Photo de fond de la version 2 (image intégrée ou URL https d'image). */
+  backgroundImageUrl?: string;
   backgroundColor?: string;
   buttonColor?: string;
   welcomeColor?: string;
@@ -58,6 +62,9 @@ export function validateIntroDesign(v: unknown): IntroDesign {
     if(color!==undefined&&!isHex(color))throw new Error('Couleur d’introduction invalide');
   }
   if(d.logoShape!==undefined&&!INTRO_LOGO_SHAPES.some(shape=>shape.id===d.logoShape)) throw new Error('Forme du logo invalide');
+  if(d.version!==undefined&&![1,2,3].includes(d.version)) throw new Error('Version d’introduction invalide');
+  if(d.backgroundImageUrl!==undefined&&!isValidIntroLogo(d.backgroundImageUrl))
+    throw new Error('Photo de fond d’introduction invalide (PNG, JPG ou WebP, 1 Mo maximum)');
   if(d.logoDataUrl!==undefined&&!isValidIntroLogo(d.logoDataUrl))
     throw new Error('Logo d’introduction invalide (PNG, JPG ou WebP, 1 Mo maximum)');
   return {...DEFAULT_INTRO_DESIGN,...d};

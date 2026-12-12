@@ -124,3 +124,11 @@
 }
 .nv-ni-staged:has(.nv-ni-logo) .nv-ni-title{font-size:clamp(21px,5.3vmin,50px)}
 .nv-ni-staged:has(.nv-ni-logo) .nv-ni-button{padding:clamp(6px,1.5vmin,14px) clamp(15px,4vmin,30px)}
+
+/* Versions d'intro du flux de création + signature en une ligne en bas à droite. */
+.nv-ni-signature{position:absolute;right:18px;bottom:14px;margin:0;font-size:clamp(12px,1.8vmin,16px);letter-spacing:.04em;white-space:nowrap;color:#5b4632;animation:nvNiUp .9s 1.25s ease-out both}
+.nv-ni-signature strong{color:#8f6216;font-weight:800}
+.nv-ni-version-2 .nv-ni-signature{color:#fff;text-shadow:0 1px 8px #000c}
+.nv-ni-version-2 .nv-ni-signature strong{color:#f2c272}
+.nv-ni-version-3 .nv-ni-title{font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,8vmin,76px);color:#3d2c1e}
+.nv-ni-version-1 .nv-ni-logo,.nv-ni-version-3 .nv-ni-logo{box-shadow:0 15px 55px #5b463233}

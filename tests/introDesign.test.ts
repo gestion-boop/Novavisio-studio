@@ -50,6 +50,14 @@ describe('introduction native (logique pure)',()=>{
       'javascript:alert(1)',
     ])expect(()=>validateIntroDesign({...ok,logoDataUrl:logo})).toThrow('Logo d’introduction invalide');
   });
+  it('accepte les versions d’intro iris du flux de création et la photo de fond',()=>{
+    for(const version of [1,2,3] as const)
+      expect(validateIntroDesign({...ok,animation:'iris',version}).version).toBe(version);
+    expect(validateIntroDesign({...ok,animation:'iris',version:2,backgroundImageUrl:'https://exemple.fr/salle.jpg'}).backgroundImageUrl)
+      .toBe('https://exemple.fr/salle.jpg');
+    expect(()=>validateIntroDesign({...ok,version:4 as never})).toThrow('Version d’introduction invalide');
+    expect(()=>validateIntroDesign({...ok,version:2,backgroundImageUrl:'http://exemple.fr/salle.jpg'})).toThrow('Photo de fond');
+  });
   it('une URL externe existante reste prioritaire',()=>{
     expect(nativeIntroActive({introUrl:'https://intro.exemple.fr/',introDesign:ok})).toBe(false);
     expect(nativeIntroActive({introUrl:'',introDesign:ok})).toBe(true);

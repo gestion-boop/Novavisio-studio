@@ -1,0 +1,93 @@
+import {describe, expect, it} from 'vitest';
+import {
+  BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_MUSIC_VOLUME, CREATION_SKINS, CREATION_STEPS,
+  INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
+  chooseBarAction, chooseBarIconSet, chooseBarPictogram, creationFileLabel, creationSkin,
+  defaultBarButtons, defaultSkinActionKeys, searchPictograms,
+} from '../src/creationFlow';
+
+describe('flux de création en 8 étapes', () => {
+  it('garde l’ordre verrouillé, création en dernier', () => {
+    expect(CREATION_STEPS.map(s => s.label)).toEqual([
+      'Départ', 'Analyse', 'Skin', 'Panoramas', 'Photos', 'Plans', 'Musique', 'Récapitulatif',
+    ]);
+  });
+
+  it('musique toujours à 50 %', () => {
+    expect(CREATION_MUSIC_VOLUME).toBe(50);
+  });
+
+  it('trois versions d’intro iris', () => {
+    expect(INTRO_VERSIONS.map(v => v.id)).toEqual([1, 2, 3]);
+  });
+
+  it('skins actifs et à venir, Immosphera couleurs fixes', () => {
+    expect(CREATION_SKINS.filter(s => s.available).map(s => s.id)).toEqual(['restaurant', 'immosphera', 'camping']);
+    expect(CREATION_SKINS.filter(s => !s.available).map(s => s.name)).toEqual(['Commerce', 'Airbnb', 'Professionnel', 'Tourisme']);
+    expect(creationSkin('immosphera').fixedColors).toBe(true);
+    expect(creationSkin('immosphera').colors).toEqual({background: '#f8f2e4', outline: '#d9c69c', button: '#171717', icon: '#e9b558'});
+    expect(creationSkin('restaurant').fixedColors).toBe(false);
+    expect(creationSkin('camping').fixedColors).toBe(false);
+  });
+
+  it('barre Restaurant : Espaces au centre, Réserver si lien sinon Appeler', () => {
+    expect(defaultSkinActionKeys('restaurant', true)).toEqual(['carte', 'photos', 'espaces', 'reserver', 'informations']);
+    expect(defaultSkinActionKeys('restaurant', false)).toEqual(['carte', 'photos', 'espaces', 'appeler', 'informations']);
+    expect(defaultSkinActionKeys('immosphera', false)).toEqual(['plan', 'photos', 'espaces', 'appeler', 'informations']);
+    expect(defaultSkinActionKeys('camping', false)).toEqual(['reserver', 'photos', 'plan', 'appeler', 'informations']);
+  });
+});
+
+describe('bibliothèque de boutons propre', () => {
+  it('27 actions uniques', () => {
+    expect(BUTTON_ACTIONS).toHaveLength(27);
+    expect(new Set(BUTTON_ACTIONS.map(a => a.key)).size).toBe(27);
+  });
+
+  it('109 pictogrammes uniques en 7 familles', () => {
+    expect(PICTOGRAMS).toHaveLength(109);
+    expect(new Set(PICTOGRAMS.map(p => p.name)).size).toBe(109);
+    expect(PICTOGRAM_FAMILIES).toHaveLength(7);
+    const counts = PICTOGRAM_FAMILIES.map(f => PICTOGRAMS.filter(p => p.family === f).length);
+    expect(counts).toEqual([21, 15, 11, 20, 13, 17, 12]);
+  });
+
+  it('recherche insensible aux accents', () => {
+    expect(searchPictograms('piscine').map(p => p.name)).toContain('Piscine');
+    expect(searchPictograms('telephone').map(p => p.name)).toContain('Téléphone');
+    expect(searchPictograms('', 'Médias')).toHaveLength(15);
+  });
+
+  it('16 jeux Mes icônes + Style du skin', () => {
+    expect(BUTTON_ICON_SETS).toHaveLength(16);
+    expect(BUTTON_ICON_SETS).toContain('Sable — Images');
+    expect(SKIN_ICON_SET).toBe('Style du skin');
+  });
+
+  it('choisir une action déjà présente échange les positions, sans doublon', () => {
+    const buttons = defaultBarButtons('restaurant', false);
+    const next = chooseBarAction(buttons, 0, 'photos');
+    expect(next.map(b => b.actionKey)).toEqual(['photos', 'carte', 'espaces', 'appeler', 'informations']);
+    expect(new Set(next.map(b => b.actionKey)).size).toBe(5);
+  });
+
+  it('pictogramme et jeu se changent sans changer l’action', () => {
+    const buttons = defaultBarButtons('restaurant', false);
+    const next = chooseBarIconSet(chooseBarPictogram(buttons, 1, 'Piscine'), 1, 'Sable — Images');
+    expect(next[1]).toEqual({actionKey: 'photos', pictogram: 'Piscine', iconSet: 'Sable — Images'});
+  });
+
+  it('remettre les boutons d’origine restaure la barre du skin', () => {
+    const changed = chooseBarAction(defaultBarButtons('restaurant', true), 0, 'video');
+    expect(changed[0].actionKey).toBe('video');
+    expect(defaultBarButtons('restaurant', true).map(b => b.actionKey))
+      .toEqual(['carte', 'photos', 'espaces', 'reserver', 'informations']);
+  });
+});
+
+describe('imports du flux', () => {
+  it('nom lisible depuis le fichier', () => {
+    expect(creationFileLabel('salon_principal-360.jpg')).toBe('salon principal 360');
+    expect(creationFileLabel('plan-rdc.png')).toBe('plan rdc');
+  });
+});
