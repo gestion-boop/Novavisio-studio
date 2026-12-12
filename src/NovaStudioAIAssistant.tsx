@@ -1,4 +1,4 @@
-import React, {useState, useMemo} from 'react';
+import React, {useState, useMemo, useEffect} from 'react';
 import './novaStudioAI.css';
 import {
   Sparkles,
@@ -90,6 +90,7 @@ import {
   type AutoButtonItem
 } from './autoMenu';
 import { NativeIntro } from './nativeIntro';
+import {cloudConfigured, listCloudProjects, readCloudClientProfile, type CloudProject} from './cloud';
 
 export type NovaStudioAIProps = {
   onApply: (visit: StudioProject) => Promise<void>;
@@ -125,39 +126,68 @@ function httpsIntroUrl(value: string) {
   }
 }
 
+/** Brouillon local du parcours express : champs texte et choix uniquement
+ * (le logo n'est conservé que s'il est léger), pour reprendre après fermeture. */
+const EXPRESS_DRAFT_KEY = 'novastudio-creation-express-draft';
+type ExpressDraft = {
+  sourceUrl?: string; clientName?: string; projectName?: string;
+  activityCategory?: ActivityCategory; visitType?: VisitType; selectedLanguages?: StudioLanguage[];
+  website?: string; address?: string; city?: string; phone?: string; email?: string;
+  bookingUrl?: string; facebook?: string; instagram?: string; logoUrl?: string;
+  styleId?: StyleId; seedColor?: string; colors?: Partial<BrandColors>;
+  introTitle?: string; introSubtitle?: string; introButtonLabel?: string;
+  barLayout?: AutoBarLayout; iconShape?: IconShape; iconFinish?: 'plat' | 'glossy';
+};
+function loadExpressDraft(): ExpressDraft | null {
+  try {
+    const raw = localStorage.getItem(EXPRESS_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ExpressDraft;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch { return null; }
+}
+function clearExpressDraft() {
+  try { localStorage.removeItem(EXPRESS_DRAFT_KEY); } catch { /* stockage indisponible */ }
+}
+
 export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   const [project] = useState(() => ({...newProject(), name: '', introEnabled: true}) as StudioProject);
-  const [activeTab, setActiveTab] = useState<'info' | 'brand' | 'icons' | 'intro' | 'menu'>('info');
+  const [initialDraft] = useState(loadExpressDraft);
+  const [draftRestored] = useState(() => !!(initialDraft?.clientName?.trim() || initialDraft?.sourceUrl?.trim()));
+  // Parcours express : départ unique -> analyse non bloquante -> récapitulatif.
+  // Les anciennes étapes 2 à 5 deviennent des sections « Personnaliser » repliées.
+  const [flowStep, setFlowStep] = useState<'start' | 'analyzing' | 'recap'>(draftRestored ? 'recap' : 'start');
+  const [openSection, setOpenSection] = useState<'brand' | 'icons' | 'intro' | 'menu' | null>(null);
   const [creating, setCreating] = useState(false);
 
   // ==========================================
   // Champs Module 1 — Création et analyse
   // ==========================================
-  const [clientName, setClientName] = useState(project.clientProfile?.name || project.name || '');
-  const [projectName, setProjectName] = useState(project.name || '');
+  const [clientName, setClientName] = useState(initialDraft?.clientName || project.clientProfile?.name || project.name || '');
+  const [projectName, setProjectName] = useState(initialDraft?.projectName || project.name || '');
   const [activityCategory, setActivityCategory] = useState<ActivityCategory>(
-    (project.clientProfile?.activityCategory as ActivityCategory) || 'autre'
+    initialDraft?.activityCategory || (project.clientProfile?.activityCategory as ActivityCategory) || 'autre'
   );
-  const [website, setWebsite] = useState(project.clientProfile?.website || '');
-  const [address, setAddress] = useState(project.clientProfile?.address || '');
-  const [city, setCity] = useState(project.clientProfile?.city || '');
-  const [phone, setPhone] = useState(project.clientProfile?.phone || '');
-  const [email, setEmail] = useState(project.clientProfile?.email || '');
-  const [bookingUrl, setBookingUrl] = useState(project.clientProfile?.bookingUrl || '');
-  const [facebook, setFacebook] = useState(project.clientProfile?.facebook || '');
-  const [instagram, setInstagram] = useState(project.clientProfile?.instagram || '');
+  const [website, setWebsite] = useState(initialDraft?.website || project.clientProfile?.website || '');
+  const [address, setAddress] = useState(initialDraft?.address || project.clientProfile?.address || '');
+  const [city, setCity] = useState(initialDraft?.city || project.clientProfile?.city || '');
+  const [phone, setPhone] = useState(initialDraft?.phone || project.clientProfile?.phone || '');
+  const [email, setEmail] = useState(initialDraft?.email || project.clientProfile?.email || '');
+  const [bookingUrl, setBookingUrl] = useState(initialDraft?.bookingUrl || project.clientProfile?.bookingUrl || '');
+  const [facebook, setFacebook] = useState(initialDraft?.facebook || project.clientProfile?.facebook || '');
+  const [instagram, setInstagram] = useState(initialDraft?.instagram || project.clientProfile?.instagram || '');
   const [visitType, setVisitType] = useState<VisitType>(
-    (project.clientProfile?.visitType as VisitType) || (project.vrEnabled ? 'hybrid' : 'premium')
+    initialDraft?.visitType || (project.clientProfile?.visitType as VisitType) || (project.vrEnabled ? 'hybrid' : 'premium')
   );
   const [selectedLanguages, setSelectedLanguages] = useState<StudioLanguage[]>(
-    project.languages && project.languages.length ? project.languages : ['fr', 'en']
+    initialDraft?.selectedLanguages?.length ? initialDraft.selectedLanguages.filter(code => STUDIO_LANGUAGES.some(lang => lang.code === code)) : project.languages && project.languages.length ? project.languages : ['fr', 'en']
   );
-  const [logoUrl, setLogoUrl] = useState<string>(project.clientProfile?.logoUrl || '');
+  const [logoUrl, setLogoUrl] = useState<string>(initialDraft?.logoUrl || project.clientProfile?.logoUrl || '');
   const [logoColors, setLogoColors] = useState<{primary: string; accent: string} | null>(null);
 
   // Données détectées
   const [htmlInputKey, setHtmlInputKey] = useState(0);
-  const [sourceUrl, setSourceUrl] = useState('');
+  const [sourceUrl, setSourceUrl] = useState(initialDraft?.sourceUrl || '');
   const [htmlFile, setHtmlFile] = useState<File | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [detected, setDetected] = useState<DetectedInfo | null>(null);
@@ -167,13 +197,13 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // Module 2 — Charte graphique
   // ==========================================
   const [styleId, setStyleId] = useState<StyleId>(
-    (project.brandKit?.styleId as StyleId) || 'moderne'
+    initialDraft?.styleId || (project.brandKit?.styleId as StyleId) || 'moderne'
   );
   const [seedColor, setSeedColor] = useState<string>(
-    project.brandKit?.seed && isHex(project.brandKit.seed) ? project.brandKit.seed : '#2f8fb5'
+    initialDraft?.seedColor && isHex(initialDraft.seedColor) ? initialDraft.seedColor : project.brandKit?.seed && isHex(project.brandKit.seed) ? project.brandKit.seed : '#2f8fb5'
   );
   const [colors, setColors] = useState<BrandColors>(
-    project.brandKit?.colors || generateBrand('#2f8fb5', 'moderne')
+    {...generateBrand('#2f8fb5', 'moderne'), ...(project.brandKit?.colors || {}), ...(initialDraft?.colors || {})}
   );
 
   const [manualColorKeys, setManualColorKeys] = useState<Set<keyof BrandColors>>(new Set());
@@ -183,8 +213,8 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // ==========================================
   // Module 3 — Icônes et Boutons (Phase 2)
   // ==========================================
-  const [iconShape, setIconShape] = useState<IconShape>('circle');
-  const [iconFinish, setIconFinish] = useState<'plat' | 'glossy'>('plat');
+  const [iconShape, setIconShape] = useState<IconShape>(initialDraft?.iconShape || 'circle');
+  const [iconFinish, setIconFinish] = useState<'plat' | 'glossy'>(initialDraft?.iconFinish || 'plat');
   const [glossyOverrides, setGlossyColors] = useState<Partial<GlossyColors>>({});
   const glossyColors:GlossyColors={background:colors.btnRest,pictogram:readableOn(colors.btnRest),outline:colors.accent,...glossyOverrides};
   const iconColors=iconFinish==='glossy' ? {
@@ -224,13 +254,13 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     project.introDesign?.animation ?? 'iris'
   );
   const [introTitle, setIntroTitle] = useState<string>(
-    project.introDesign?.title || clientName || project.name || ''
+    initialDraft?.introTitle || project.introDesign?.title || clientName || project.name || ''
   );
   const [introSubtitle, setIntroSubtitle] = useState<string>(
-    project.introDesign?.subtitle || initialIntroPreset.subtitle
+    initialDraft?.introSubtitle || project.introDesign?.subtitle || initialIntroPreset.subtitle
   );
   const [introButtonLabel, setIntroButtonLabel] = useState<string>(
-    project.introDesign?.buttonLabel || initialIntroPreset.buttonLabel
+    initialDraft?.introButtonLabel || project.introDesign?.buttonLabel || initialIntroPreset.buttonLabel
   );
   const [introDuration, setIntroDuration] = useState<number>(
     project.introDuration ?? 6
@@ -249,7 +279,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // ==========================================
   // Module 7 — Interface & Menus automatiques (Phase 3)
   // ==========================================
-  const [barLayout, setBarLayout] = useState<AutoBarLayout>('discrete');
+  const [barLayout, setBarLayout] = useState<AutoBarLayout>(initialDraft?.barLayout || 'discrete');
   const [menuCustomTitles, setMenuCustomTitles] = useState<Record<string, string>>({});
 
   const [pickedMenuSector,setPickedMenuSector]=useState<MenuSector|'custom'|null>(null);
@@ -349,10 +379,8 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     }
   };
 
-  // Traiter l'import d'un logo par fichier
-  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Traiter l'import d'un logo par fichier (sélecteur ou glisser-déposer)
+  const handleLogoFile = async (file: File) => {
     try {
       const dataUrl = await readImage(file);
       setLogoUrl(dataUrl);
@@ -367,6 +395,159 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
       setAnalysisError('Échec de la lecture du logo : ' + String(err));
     }
   };
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) void handleLogoFile(file);
+  };
+
+
+  // ==========================================
+  // Parcours express : départ, analyse non bloquante, brouillon, client existant
+  // ==========================================
+  const [quickEntry, setQuickEntry] = useState(false);
+  const [analysisStage, setAnalysisStage] = useState(0);
+  const [clientSearch, setClientSearch] = useState('');
+  const [cloudClients, setCloudClients] = useState<CloudProject[]>([]);
+  const [cloudClientsState, setCloudClientsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [applyingClientId, setApplyingClientId] = useState('');
+
+  // Progression affichée pendant l'analyse (états d'interface autour du vrai appel).
+  useEffect(() => {
+    if (!analyzing) { setAnalysisStage(0); return; }
+    const timer = window.setInterval(() => setAnalysisStage(stage => Math.min(stage + 1, 3)), 2600);
+    return () => window.clearInterval(timer);
+  }, [analyzing]);
+
+  // Brouillon auto-sauvegardé : reprise à la réouverture, effacé après création.
+  useEffect(() => {
+    if (!clientName.trim() && !sourceUrl.trim() && !projectName.trim()) return;
+    const draft: ExpressDraft = {
+      sourceUrl, clientName, projectName, activityCategory, visitType, selectedLanguages,
+      website, address, city, phone, email, bookingUrl, facebook, instagram,
+      logoUrl: logoUrl.startsWith('http') || logoUrl.length < 200000 ? logoUrl : '',
+      styleId, seedColor, colors, introTitle, introSubtitle, introButtonLabel,
+      barLayout, iconShape, iconFinish,
+    };
+    try { localStorage.setItem(EXPRESS_DRAFT_KEY, JSON.stringify(draft)); } catch { /* quota ou stockage indisponible */ }
+  }, [sourceUrl, clientName, projectName, activityCategory, visitType, selectedLanguages,
+    website, address, city, phone, email, bookingUrl, facebook, instagram, logoUrl,
+    styleId, seedColor, colors, introTitle, introSubtitle, introButtonLabel, barLayout, iconShape, iconFinish]);
+
+  const resetExpress = () => {
+    clearExpressDraft();
+    setSourceUrl(''); setHtmlFile(null); setHtmlInputKey(key => key + 1);
+    setClientName(''); setProjectName(''); setActivityCategory('autre'); setVisitType('premium');
+    setWebsite(''); setAddress(''); setCity(''); setPhone(''); setEmail('');
+    setBookingUrl(''); setFacebook(''); setInstagram('');
+    setLogoUrl(''); setLogoColors(null); setDetected(null); setAnalysisError('');
+    setIntroTitle(''); setOpenSection(null); setQuickEntry(false); setFlowStep('start');
+  };
+
+  const changeCategory = (cat: ActivityCategory) => {
+    setActivityCategory(cat);
+    const cfg = ACTIVITY_CATEGORIES.find((c) => c.id === cat);
+    if (cfg) {
+      setStyleId(cfg.defaultStyle);
+      if (!logoColors && !detected) {
+        setSeedColor(cfg.defaultSeed);
+        setColors(current => withManualColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle), current));
+      }
+    }
+  };
+
+  const startAnalysis = async () => {
+    if (analyzing || (!sourceUrl.trim() && !htmlFile)) return;
+    // Le lien collé sert aussi de site du client si l'analyse ne trouve rien de mieux.
+    const raw = sourceUrl.trim();
+    if (raw && !website && !facebook && !instagram) {
+      try {
+        const host = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw).hostname;
+        if (/(^|\.)(facebook\.com|fb\.com)$/.test(host)) setFacebook(raw);
+        else if (/(^|\.)instagram\.com$/.test(host)) setInstagram(raw);
+        else setWebsite(raw);
+      } catch { /* lien illisible : l'analyse signalera l'erreur */ }
+    }
+    setFlowStep('analyzing');
+    await runSourceAnalysis();
+    // Si l'utilisateur a déjà cliqué « Passer », on ne le ramène pas en arrière.
+    setFlowStep(current => current === 'analyzing' ? 'recap' : current);
+  };
+
+  const handleDropFiles = (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file) return;
+    if (/\.html?$/i.test(file.name) || file.type === 'text/html') {
+      setHtmlFile(file);
+      setAnalysisError('');
+    } else if (file.type.startsWith('image/')) {
+      void handleLogoFile(file);
+    } else {
+      setAnalysisError('Dépose un logo (image) ou un fichier HTML de la page du client.');
+    }
+  };
+
+  // Client existant : lecture seule des projets Cloud et de leur fiche client.
+  const loadCloudClients = async () => {
+    if (!cloudConfigured || cloudClientsState === 'loading' || cloudClientsState === 'ready') return;
+    setCloudClientsState('loading');
+    try {
+      setCloudClients(await listCloudProjects());
+      setCloudClientsState('ready');
+    } catch {
+      setCloudClientsState('error');
+    }
+  };
+
+  const applyExistingClient = async (item: CloudProject) => {
+    setApplyingClientId(item.id);
+    setAnalysisError('');
+    try {
+      const profile = await readCloudClientProfile(item.id);
+      if (!profile) {
+        setAnalysisError('Aucune fiche client lisible pour « ' + item.name + ' » : pars du site ou de la saisie rapide.');
+        return;
+      }
+      setClientName(profile.name);
+      setProjectName('');
+      if (profile.activityCategory) setActivityCategory(profile.activityCategory as ActivityCategory);
+      if (profile.visitType) setVisitType(profile.visitType as VisitType);
+      setWebsite(profile.website || ''); setAddress(profile.address || ''); setCity(profile.city || '');
+      setPhone(profile.phone || ''); setEmail(profile.email || '');
+      setBookingUrl(profile.bookingUrl || ''); setFacebook(profile.facebook || ''); setInstagram(profile.instagram || '');
+      setSourceUrl(profile.website || '');
+      setIntroTitle(profile.name);
+      if (profile.stylePreference) setStyleId(profile.stylePreference as StyleId);
+      if (profile.logoUrl) {
+        setLogoUrl(profile.logoUrl);
+        try {
+          const extracted = await analyzeLogoColors(profile.logoUrl);
+          setLogoColors(extracted);
+          setSeedColor(extracted.primary);
+          const branded = logoBrandColors(extracted, detected?.colors);
+          if (branded) setColors(current => withManualColors(branded, current));
+        } catch { setLogoColors(null); }
+      }
+      setFlowStep('recap');
+    } catch (err) {
+      setAnalysisError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setApplyingClientId('');
+    }
+  };
+
+  const clientLabel = (item: CloudProject) => item.clientName?.trim() || item.name;
+  const visibleCloudClients = useMemo(() => {
+    const term = clientSearch.trim().toLowerCase();
+    const seen = new Set<string>();
+    return cloudClients.filter(item => {
+      const label = clientLabel(item);
+      if (term && !label.toLowerCase().includes(term) && !item.name.toLowerCase().includes(term)) return false;
+      const key = label.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 6);
+  }, [cloudClients, clientSearch]);
 
   // Recalculer les couleurs en changeant de style prédéfini
   const handleStyleChange = (newStyle: StyleId) => {
@@ -552,13 +733,14 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
   // Validation finale et application au projet (Phases 1, 2 et 3)
   const handleApply = async () => {
     if (!clientName.trim()) {
-      setActiveTab('info');
+      setFlowStep('recap');
       setAnalysisError('Le nom commercial du client est obligatoire.');
       return;
     }
 
     if (introEnabled && useExternalIntro && !externalIntroUrl) {
-      setActiveTab('intro');
+      setFlowStep('recap');
+      setOpenSection('intro');
       setIntroLinkError('Colle le lien HTTPS de l’introduction Vercel, ou choisis l’introduction NovaStudio.');
       return;
     }
@@ -567,7 +749,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     try {
       await createVisit();
     } catch (err) {
-      setActiveTab('info');
+      setFlowStep('recap');
       setAnalysisError(err instanceof Error ? err.message : String(err));
     } finally {
       setCreating(false);
@@ -715,6 +897,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
     };
 
     await onApply(visit);
+    clearExpressDraft();
     onClose();
   };
 
@@ -737,321 +920,369 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
           </button>
         </header>
 
-        {/* Onglets d'étapes (Phases 1, 2 et 3) */}
-        <nav className="nv-ai-tabs" aria-label="Étapes de création">
-          <button
-            type="button"
-            className={`nv-ai-tab ${activeTab === 'info' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('info')}
-          >
-            <span className="nv-ai-tab-step">1</span>
-            <span>Client & Analyse</span>
-          </button>
-          <button
-            type="button"
-            className={`nv-ai-tab ${activeTab === 'brand' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('brand')}
-          >
-            <span className="nv-ai-tab-step">2</span>
-            <span>Charte & Couleurs</span>
-          </button>
-          <button
-            type="button"
-            className={`nv-ai-tab ${activeTab === 'icons' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('icons')}
-          >
-            <span className="nv-ai-tab-step">3</span>
-            <span>Icônes & Boutons (3 états)</span>
-          </button>
-          <button
-            type="button"
-            className={`nv-ai-tab ${activeTab === 'intro' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('intro')}
-          >
-            <span className="nv-ai-tab-step">4</span>
-            <span>Introduction personnalisée</span>
-          </button>
-          <button
-            type="button"
-            className={`nv-ai-tab ${activeTab === 'menu' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('menu')}
-          >
-            <span className="nv-ai-tab-step">5</span>
-            <span>Interface & Menus automatiques</span>
-          </button>
-        </nav>
+        {/* Parcours express : 3 temps, aucun onglet tronqué */}
+        <ol className="nv-ai-progress" aria-label="Parcours de création express">
+          <li className={flowStep === 'start' ? 'is-active' : 'is-done'}><span>1</span> Départ</li>
+          <li className={flowStep === 'analyzing' ? 'is-active' : flowStep === 'recap' ? 'is-done' : ''}><span>2</span> Analyse</li>
+          <li className={flowStep === 'recap' ? 'is-active' : ''}><span>3</span> Récapitulatif</li>
+          <li className="nv-ai-progress-draft">Brouillon auto-sauvegardé</li>
+        </ol>
 
         {/* Corps de la modale */}
         <div className="nv-ai-body">
-          {/* ONGLET 1 : Client & Analyse */}
-          {activeTab === 'info' && (
-            <div>
-              <div className="nv-ai-grid">
-              <div className="nv-ai-field">
-                <label>
-                  Nom commercial du client <span className="is-required">*</span>
-                </label>
-                <input
-                  type="text"
-                  className="nv-ai-input"
-                  placeholder="Ex. Le Mas des Oliviers, Hôtel Spa Grand Large..."
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                  autoFocus
-                />
-              </div>
-
-              <div className="nv-ai-field">
-                <label>Nom du projet / de la visite</label>
-                <input
-                  type="text"
-                  className="nv-ai-input"
-                  placeholder="Ex. Visite immersive 360°, Saison 2026..."
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                />
-              </div>
-
-              <div className="nv-ai-field">
-                <label>Catégorie d'activité</label>
-                <select
-                  className="nv-ai-select"
-                  value={activityCategory}
-                  onChange={(e) => {
-                    const cat = e.target.value as ActivityCategory;
-                    setActivityCategory(cat);
-                    const cfg = ACTIVITY_CATEGORIES.find((c) => c.id === cat);
-                    if (cfg) {
-                      setStyleId(cfg.defaultStyle);
-                      if (!logoColors && !detected) {
-                        setSeedColor(cfg.defaultSeed);
-                        setColors(current => withManualColors(generateBrand(cfg.defaultSeed, cfg.defaultStyle), current));
-                      }
-                    }
-                  }}
-                >
-                  {ACTIVITY_CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="nv-ai-field">
-                <label>Type de visite souhaité</label>
-                <select
-                  className="nv-ai-select"
-                  value={visitType}
-                  onChange={(e) => setVisitType(e.target.value as VisitType)}
-                >
-                  {VISIT_TYPES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label} — {t.description}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="nv-ai-field is-full">
-                <label htmlFor="nv-ai-source-url">Lien public du client</label>
+          {/* DÉPART EXPRESS : un seul champ pour démarrer */}
+          {flowStep === 'start' && (
+            <div className="nv-ai-express-start">
+              {draftRestored && (
+                <div className="nv-ai-alert nv-ai-alert-success">
+                  <CheckCircle2 size={16} />
+                  <span>Brouillon repris là où tu t'étais arrêté. <button type="button" className="nv-ai-link-btn" onClick={() => setFlowStep('recap')}>Aller au récapitulatif</button> ou <button type="button" className="nv-ai-link-btn" onClick={resetExpress}>recommencer à zéro</button>.</span>
+                </div>
+              )}
+              <label className="nv-ai-express-label" htmlFor="nv-ai-source-url">Colle le site du client</label>
+              <p className="nv-ai-express-hint">L'analyse pré-remplit nom, coordonnées, logo, couleurs, intro et menus. Tu ne corrigeras que ce qui manque.</p>
+              <div className="nv-ai-express-row">
                 <input
                   id="nv-ai-source-url"
                   type="url"
-                  className="nv-ai-input"
-                  placeholder="Site web, Facebook, Instagram…"
+                  className="nv-ai-input nv-ai-express-input"
+                  placeholder="https://www.etablissement.fr, Facebook ou Instagram…"
                   value={sourceUrl}
-                  disabled={analyzing}
+                  autoFocus
                   onChange={(e) => setSourceUrl(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void startAnalysis(); } }}
                 />
-                <label htmlFor="nv-ai-source-html">Fichier HTML</label>
-                <input
-                  key={htmlInputKey}
-                  id="nv-ai-source-html"
-                  type="file"
-                  accept=".html,.htm,text/html"
-                  disabled={analyzing}
-                  className="nv-ai-input"
-                  onChange={(e) => setHtmlFile(e.target.files?.[0] ?? null)}
-                />
-                {htmlFile && <>
-                  <small>Indique l’adresse d’origine de la page si le fichier contient des liens relatifs.</small>
-                  <button type="button" className="nv-ai-btn-ghost" disabled={analyzing} onClick={() => {
-                    setHtmlFile(null);
-                    setHtmlInputKey(key => key + 1);
-                  }}>Retirer le fichier HTML</button>
-                </>}
                 <button
                   type="button"
-                  className="nv-ai-btn-primary"
+                  className="nv-ai-btn-primary nv-ai-express-cta"
                   disabled={analyzing || (!sourceUrl.trim() && !htmlFile)}
-                  onClick={runSourceAnalysis}
+                  onClick={() => void startAnalysis()}
                 >
                   <Sparkles size={16} />
-                  {analyzing ? 'Analyse en cours…' : 'Analyser la source'}
+                  <span>Analyser et préparer la visite</span>
                 </button>
               </div>
 
+              <div
+                className="nv-ai-dropzone"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); handleDropFiles(e.dataTransfer.files); }}
+              >
+                <Upload size={18} />
+                <span>ou dépose ici un <strong>logo</strong> ou un <strong>fichier HTML</strong> de la page du client</span>
+                <span className="nv-ai-dropzone-actions">
+                  <label className="nv-ai-btn-ghost nv-ai-file-label">
+                    Logo
+                    <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" style={{display: 'none'}} onChange={handleLogoUpload} />
+                  </label>
+                  <label className="nv-ai-btn-ghost nv-ai-file-label">
+                    Fichier HTML
+                    <input key={htmlInputKey} type="file" accept=".html,.htm,text/html" style={{display: 'none'}} onChange={(e) => setHtmlFile(e.target.files?.[0] ?? null)} />
+                  </label>
+                </span>
+              </div>
+              {htmlFile && (
+                <p className="nv-ai-express-note">Fichier HTML prêt : <strong>{htmlFile.name}</strong>. Indique l'adresse d'origine ci-dessus si la page contient des liens relatifs. <button type="button" className="nv-ai-link-btn" onClick={() => { setHtmlFile(null); setHtmlInputKey(key => key + 1); }}>Retirer</button></p>
+              )}
+              {logoUrl && (
+                <div className="nv-ai-logo-row">
+                  <div className="nv-ai-logo-preview"><img src={logoUrl} alt="Logo client" /></div>
+                  {logoColors && (
+                    <span className="nv-ai-extracted-chip">
+                      Couleurs du logo : <span className="nv-ai-swatch" style={{background: logoColors.primary}} /> {logoColors.primary} · <span className="nv-ai-swatch" style={{background: logoColors.accent}} /> {logoColors.accent}
+                    </span>
+                  )}
+                  <button type="button" className="nv-ai-btn-ghost" onClick={() => setFlowStep('recap')}>Continuer avec ce logo</button>
+                  <button type="button" className="nv-ai-link-btn" onClick={() => { setLogoUrl(''); setLogoColors(null); }}>Retirer le logo</button>
+                </div>
+              )}
+
+              {cloudConfigured && (
+                <div className="nv-ai-express-block">
+                  <label className="nv-ai-express-label" htmlFor="nv-ai-existing-client">Client existant</label>
+                  <p className="nv-ai-express-hint">Réutilise identité, logo et coordonnées d'une visite déjà dans le Cloud, sans analyse.</p>
+                  <input
+                    id="nv-ai-existing-client"
+                    type="search"
+                    className="nv-ai-input"
+                    placeholder="Rechercher parmi tes projets Cloud…"
+                    value={clientSearch}
+                    onFocus={() => void loadCloudClients()}
+                    onChange={(e) => { setClientSearch(e.target.value); void loadCloudClients(); }}
+                  />
+                  {cloudClientsState === 'loading' && <p className="nv-ai-express-note">Chargement de tes projets Cloud…</p>}
+                  {cloudClientsState === 'error' && <p className="nv-ai-express-note">Projets Cloud illisibles pour le moment (session ou connexion) : pars du site ou de la saisie rapide.</p>}
+                  {cloudClientsState === 'ready' && clientSearch.trim() && visibleCloudClients.length === 0 && (
+                    <p className="nv-ai-express-note">Aucun client trouvé pour « {clientSearch.trim()} ».</p>
+                  )}
+                  {visibleCloudClients.length > 0 && (clientSearch.trim() || cloudClientsState === 'ready') && (
+                    <ul className="nv-ai-client-results">
+                      {visibleCloudClients.map(item => (
+                        <li key={item.id}>
+                          <button type="button" disabled={!!applyingClientId} onClick={() => void applyExistingClient(item)}>
+                            <strong>{clientLabel(item)}</strong>
+                            <span>{applyingClientId === item.id ? 'Lecture de la fiche client…' : item.name}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              <div className="nv-ai-express-block">
+                {!quickEntry ? (
+                  <button type="button" className="nv-ai-link-btn nv-ai-quick-toggle" onClick={() => setQuickEntry(true)}>
+                    Sans site : saisie rapide (nom + catégorie)
+                  </button>
+                ) : (
+                  <>
+                    <span className="nv-ai-express-label">Saisie rapide</span>
+                    <div className="nv-ai-grid">
+                      <div className="nv-ai-field">
+                        <label htmlFor="nv-ai-quick-name">Nom commercial du client <span className="is-required">*</span></label>
+                        <input id="nv-ai-quick-name" type="text" className="nv-ai-input" placeholder="Ex. Le Mas des Oliviers" value={clientName} onChange={(e) => setClientName(e.target.value)} />
+                      </div>
+                      <div className="nv-ai-field">
+                        <label htmlFor="nv-ai-quick-category">Catégorie d'activité</label>
+                        <select id="nv-ai-quick-category" className="nv-ai-select" value={activityCategory} onChange={(e) => changeCategory(e.target.value as ActivityCategory)}>
+                          {ACTIVITY_CATEGORIES.map((cat) => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="nv-ai-btn-primary"
+                      disabled={!clientName.trim()}
+                      onClick={() => { setAnalysisError(''); setFlowStep('recap'); }}
+                    >
+                      <span>Préparer la visite</span>
+                      <ArrowRight size={16} />
+                    </button>
+                  </>
+                )}
+              </div>
+
               {analysisError && (
-                <div className="nv-ai-alert nv-ai-alert-error is-full">
+                <div className="nv-ai-alert nv-ai-alert-error" role="alert">
                   <AlertTriangle size={16} />
                   <span>{analysisError}</span>
                 </div>
               )}
+            </div>
+          )}
 
+          {/* ANALYSE NON BLOQUANTE */}
+          {flowStep === 'analyzing' && (
+            <div className="nv-ai-express-analyzing">
+              <h3>Analyse en cours…</h3>
+              <p className="nv-ai-express-hint">Tu peux déjà corriger le nom, la catégorie et le type de visite, ou passer directement au récapitulatif : l'analyse continuera en arrière-plan et remplira ce qui manque.</p>
+              <ol className="nv-ai-analysis-steps" aria-live="polite">
+                {['Lecture du site', 'Identité et coordonnées', 'Logo et couleurs', 'Intro et menus'].map((label, index) => (
+                  <li key={label} className={index < analysisStage ? 'is-done' : index === analysisStage ? 'is-active' : ''}>
+                    {index < analysisStage ? <CheckCircle2 size={16} /> : <span className="nv-ai-analysis-dot" />}
+                    {label}
+                  </li>
+                ))}
+              </ol>
+              <div className="nv-ai-grid">
+                <div className="nv-ai-field">
+                  <label htmlFor="nv-ai-analyzing-name">Nom commercial du client</label>
+                  <input id="nv-ai-analyzing-name" type="text" className="nv-ai-input" placeholder="Détecté automatiquement si tu le laisses vide" value={clientName} onChange={(e) => setClientName(e.target.value)} />
+                </div>
+                <div className="nv-ai-field">
+                  <label htmlFor="nv-ai-analyzing-category">Catégorie d'activité</label>
+                  <select id="nv-ai-analyzing-category" className="nv-ai-select" value={activityCategory} onChange={(e) => changeCategory(e.target.value as ActivityCategory)}>
+                    {ACTIVITY_CATEGORIES.map((cat) => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
+                  </select>
+                </div>
+                <div className="nv-ai-field">
+                  <label htmlFor="nv-ai-analyzing-type">Type de visite souhaité</label>
+                  <select id="nv-ai-analyzing-type" className="nv-ai-select" value={visitType} onChange={(e) => setVisitType(e.target.value as VisitType)}>
+                    {VISIT_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label} — {t.description}</option>)}
+                  </select>
+                </div>
+              </div>
+              <button type="button" className="nv-ai-btn-primary" onClick={() => setFlowStep('recap')}>
+                <span>Passer, je remplirai moi-même</span>
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
+
+          {/* RÉCAPITULATIF UNIQUE ÉDITABLE */}
+          {flowStep === 'recap' && (
+            <div className="nv-ai-express-recap">
+              {analyzing && (
+                <div className="nv-ai-alert nv-ai-alert-info" role="status">
+                  <Sparkles size={16} />
+                  <span>Analyse toujours en cours en arrière-plan : les champs détectés se rempliront tout seuls.</span>
+                </div>
+              )}
+              {analysisError && (
+                <div className="nv-ai-alert nv-ai-alert-error" role="alert">
+                  <AlertTriangle size={16} />
+                  <span>{analysisError}</span>
+                </div>
+              )}
               {detected && (
-                <div className="nv-ai-alert nv-ai-alert-success is-full">
+                <div className="nv-ai-alert nv-ai-alert-success">
                   <CheckCircle2 size={16} />
                   <div>
-                    <strong>Médias détectés</strong>
-                    <ul>
-                      <li>{detected.photoUrls.length} photo(s)</li>
-                      <li>{detected.logoUrls.length} logo(s)</li>
-                      <li>{detected.videoUrls?.length ?? 0} vidéo(s)</li>
-                    </ul>
-                    <div style={{fontSize: '0.82rem', marginTop: '0.25rem'}}>
-                      {(detected.services?.length ?? 0) > 0 && (
-                        <span>Prestations identifiées : {(detected.services ?? []).slice(0, 4).join(', ')}. </span>
-                      )}
-                      {detected.notes && detected.notes.length > 0 && (
-                        <span>{detected.notes[0]}</span>
-                      )}
-                    </div>
+                    <strong>Détecté sur le site :</strong> {detected.photoUrls.length} photo(s), {detected.logoUrls.length} logo(s), {detected.videoUrls?.length ?? 0} vidéo(s).
+                    {(detected.services?.length ?? 0) > 0 && <span> Prestations : {(detected.services ?? []).slice(0, 4).join(', ')}.</span>}
+                    {detected.notes && detected.notes.length > 0 && <span> {detected.notes[0]}</span>}
                   </div>
                 </div>
               )}
 
-              <div className="nv-ai-field is-full">
-                <label>Logo du client</label>
-                <div className="nv-ai-logo-row">
-                  {logoUrl ? (
-                    <div className="nv-ai-logo-preview">
-                      <img src={logoUrl} alt="Logo client" />
-                      <button
-                        type="button"
-                        className="nv-ai-btn-remove"
-                        onClick={() => {
-                          setLogoUrl('');
-                          setLogoColors(null);
-                        }}
-                      >
-                        Retirer
+              <div className="nv-ai-grid">
+                <div className="nv-ai-field">
+                  <label htmlFor="nv-ai-client-name">Nom commercial du client <span className="is-required">*</span>{!clientName.trim() && <span className="nv-ai-missing">À compléter</span>}</label>
+                  <input id="nv-ai-client-name" type="text" className="nv-ai-input" placeholder="Ex. Le Mas des Oliviers, Hôtel Spa Grand Large..." value={clientName} onChange={(e) => setClientName(e.target.value)} />
+                </div>
+                <div className="nv-ai-field">
+                  <label htmlFor="nv-ai-project-name">Nom du projet / de la visite</label>
+                  <input id="nv-ai-project-name" type="text" className="nv-ai-input" placeholder="Reprend le nom du client" value={projectName || clientName} onChange={(e) => setProjectName(e.target.value)} />
+                </div>
+                <div className="nv-ai-field">
+                  <label htmlFor="nv-ai-category">Catégorie d'activité</label>
+                  <select id="nv-ai-category" className="nv-ai-select" value={activityCategory} onChange={(e) => changeCategory(e.target.value as ActivityCategory)}>
+                    {ACTIVITY_CATEGORIES.map((cat) => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
+                  </select>
+                </div>
+                <div className="nv-ai-field">
+                  <label htmlFor="nv-ai-visit-type">Type de visite souhaité</label>
+                  <select id="nv-ai-visit-type" className="nv-ai-select" value={visitType} onChange={(e) => setVisitType(e.target.value as VisitType)}>
+                    {VISIT_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label} — {t.description}</option>)}
+                  </select>
+                </div>
+                <div className="nv-ai-field is-full">
+                  <label>Langues souhaitées pour la visite</label>
+                  <div className="nv-ai-languages-selector">
+                    {STUDIO_LANGUAGES.map((lang) => (
+                      <button key={lang.code} type="button" className={`nv-ai-lang-chip ${selectedLanguages.includes(lang.code) ? 'is-selected' : ''}`} onClick={() => toggleLanguage(lang.code)}>
+                        <span className="nv-ai-lang-flag">{lang.flag}</span>
+                        <span>{lang.name}</span>
+                        {selectedLanguages.includes(lang.code) && <Check size={14} />}
                       </button>
-                    </div>
-                  ) : (
-                    <label className="nv-ai-upload-btn">
-                      <Upload size={16} />
-                      <span>Importer un fichier logo (PNG, JPG, SVG)</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                        style={{display: 'none'}}
-                        onChange={handleLogoUpload}
-                      />
-                    </label>
-                  )}
-                  {logoColors && (
-                    <span className="nv-ai-extracted-chip">
-                      Couleurs du logo :{' '}
-                      <span className="nv-ai-swatch" style={{background: logoColors.primary}} />
-                      {logoColors.primary} ·{' '}
-                      <span className="nv-ai-swatch" style={{background: logoColors.accent}} />
-                      {logoColors.accent}
-                    </span>
-                  )}
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              <div className="nv-ai-field">
-                <label>
-                  <Building2 size={14} style={{display: 'inline', marginRight: 4}} />
-                  Adresse postale
-                </label>
-                <input
-                  type="text"
-                  className="nv-ai-input"
-                  placeholder="Ex. 12 avenue de la Plage"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                />
+              <div className="nv-ai-recap-cards">
+                <section className="nv-ai-recap-card" aria-label="Logo et palette">
+                  <h4>Logo et palette</h4>
+                  <div className="nv-ai-logo-row">
+                    {logoUrl ? (
+                      <div className="nv-ai-logo-preview"><img src={logoUrl} alt="Logo client" /></div>
+                    ) : (
+                      <span className="nv-ai-recap-empty">Aucun logo {!logoUrl && <span className="nv-ai-missing">À compléter</span>}</span>
+                    )}
+                    <span className="nv-ai-palette-swatches" aria-label="Palette de la visite">
+                      <span style={{background: colors.primary}} title={colors.primary} />
+                      <span style={{background: colors.secondary}} title={colors.secondary} />
+                      <span style={{background: colors.accent}} title={colors.accent} />
+                      <span style={{background: colors.btnRest}} title={colors.btnRest} />
+                    </span>
+                  </div>
+                  <div className="nv-ai-recap-actions">
+                    <label className="nv-ai-btn-ghost nv-ai-file-label">
+                      {logoUrl ? 'Changer le logo' : 'Importer un logo'}
+                      <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" style={{display: 'none'}} onChange={handleLogoUpload} />
+                    </label>
+                    {logoUrl && <button type="button" className="nv-ai-link-btn" onClick={() => { setLogoUrl(''); setLogoColors(null); }}>Retirer</button>}
+                  </div>
+                </section>
+
+                <section className="nv-ai-recap-card" aria-label="Introduction proposée">
+                  <h4>Introduction proposée</h4>
+                  {introEnabled ? (
+                    <div className="nv-ai-intro-mini" style={{backgroundColor: colors.background, color: colors.text}}>
+                      {logoUrl && <img src={logoUrl} alt="" />}
+                      <strong>{introTitle || clientName || 'Établissement'}</strong>
+                      <small style={{color: colors.accent}}>{introSubtitle}</small>
+                      <span style={{backgroundColor: colors.btnRest, color: readableOn(colors.btnRest)}}>{introButtonLabel || 'Découvrir'}</span>
+                    </div>
+                  ) : (
+                    <p className="nv-ai-recap-empty">Introduction désactivée.</p>
+                  )}
+                </section>
+
+                <section className="nv-ai-recap-card" aria-label="Menus proposés">
+                  <h4>Menus proposés</h4>
+                  <div className="nv-ai-menu-chips">
+                    {selectedProposals.map(proposal => <span key={proposal.key}>{proposalTitle(proposal)}</span>)}
+                  </div>
+                </section>
               </div>
 
-              <div className="nv-ai-field">
-                <label>Ville & Code postal</label>
-                <input
-                  type="text"
-                  className="nv-ai-input"
-                  placeholder="Ex. 13260 Cassis"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                />
-              </div>
+              <details className="nv-ai-recap-details" open={!phone.trim() || !email.trim()}>
+                <summary>Coordonnées détectées{(!phone.trim() || !email.trim()) && <span className="nv-ai-missing">À compléter</span>}</summary>
+                <div className="nv-ai-grid">
+                  <div className="nv-ai-field">
+                    <label htmlFor="nv-ai-address"><Building2 size={14} /> Adresse postale</label>
+                    <input id="nv-ai-address" type="text" className="nv-ai-input" placeholder="Ex. 12 avenue de la Plage" value={address} onChange={(e) => setAddress(e.target.value)} />
+                  </div>
+                  <div className="nv-ai-field">
+                    <label htmlFor="nv-ai-city">Ville &amp; Code postal</label>
+                    <input id="nv-ai-city" type="text" className="nv-ai-input" placeholder="Ex. 13260 Cassis" value={city} onChange={(e) => setCity(e.target.value)} />
+                  </div>
+                  <div className="nv-ai-field">
+                    <label htmlFor="nv-ai-phone"><Phone size={14} /> Téléphone{!phone.trim() && <span className="nv-ai-missing">À compléter</span>}</label>
+                    <input id="nv-ai-phone" type="tel" className="nv-ai-input" placeholder="Ex. +33 4 42 01 02 03" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  </div>
+                  <div className="nv-ai-field">
+                    <label htmlFor="nv-ai-email"><Mail size={14} /> Adresse e-mail{!email.trim() && <span className="nv-ai-missing">À compléter</span>}</label>
+                    <input id="nv-ai-email" type="email" className="nv-ai-input" placeholder="contact@etablissement.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  </div>
+                  <div className="nv-ai-field">
+                    <label htmlFor="nv-ai-website">Site internet</label>
+                    <input id="nv-ai-website" type="url" className="nv-ai-input" placeholder="https://www.etablissement.fr" value={website} onChange={(e) => setWebsite(e.target.value)} />
+                  </div>
+                  <div className="nv-ai-field">
+                    <label htmlFor="nv-ai-booking"><Calendar size={14} /> Lien de réservation (optionnel)</label>
+                    <input id="nv-ai-booking" type="url" className="nv-ai-input" placeholder="https://etablissement.com/reserver" value={bookingUrl} onChange={(e) => setBookingUrl(e.target.value)} />
+                  </div>
+                  <div className="nv-ai-field">
+                    <label htmlFor="nv-ai-facebook">Facebook</label>
+                    <input id="nv-ai-facebook" type="url" className="nv-ai-input" placeholder="https://facebook.com/…" value={facebook} onChange={(e) => setFacebook(e.target.value)} />
+                  </div>
+                  <div className="nv-ai-field">
+                    <label htmlFor="nv-ai-instagram">Instagram</label>
+                    <input id="nv-ai-instagram" type="url" className="nv-ai-input" placeholder="https://instagram.com/…" value={instagram} onChange={(e) => setInstagram(e.target.value)} />
+                  </div>
+                </div>
+              </details>
 
-              <div className="nv-ai-field">
-                <label>
-                  <Phone size={14} style={{display: 'inline', marginRight: 4}} />
-                  Téléphone
-                </label>
-                <input
-                  type="tel"
-                  className="nv-ai-input"
-                  placeholder="Ex. +33 4 42 01 02 03"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                />
-              </div>
-
-              <div className="nv-ai-field">
-                <label>
-                  <Mail size={14} style={{display: 'inline', marginRight: 4}} />
-                  Adresse e-mail
-                </label>
-                <input
-                  type="email"
-                  className="nv-ai-input"
-                  placeholder="contact@etablissement.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-
-              <div className="nv-ai-field is-full">
-                <label>
-                  <Calendar size={14} style={{display: 'inline', marginRight: 4}} />
-                  Lien direct de réservation en ligne (optionnel)
-                </label>
-                <input
-                  type="url"
-                  className="nv-ai-input"
-                  placeholder="https://booking.com/... ou https://etablissement.com/reserver"
-                  value={bookingUrl}
-                  onChange={(e) => setBookingUrl(e.target.value)}
-                />
-              </div>
-
-              <div className="nv-ai-field is-full">
-                <label>Langues souhaitées pour la visite</label>
-                <div className="nv-ai-languages-selector">
-                  {STUDIO_LANGUAGES.map((lang) => (
+              <div className="nv-ai-personalize" aria-label="Personnaliser (optionnel)">
+                <h4>Personnaliser <small>(optionnel — les réglages proposés conviennent déjà)</small></h4>
+                <div className="nv-ai-personalize-list">
+                  {([
+                    ['brand', 'Charte & couleurs'],
+                    ['icons', 'Icônes & boutons'],
+                    ['intro', 'Introduction'],
+                    ['menu', 'Interface & menus'],
+                  ] as const).map(([section, label]) => (
                     <button
-                      key={lang.code}
+                      key={section}
                       type="button"
-                      className={`nv-ai-lang-chip ${selectedLanguages.includes(lang.code) ? 'is-selected' : ''}`}
-                      onClick={() => toggleLanguage(lang.code)}
+                      className={`nv-ai-personalize-btn ${openSection === section ? 'is-open' : ''}`}
+                      aria-expanded={openSection === section}
+                      onClick={() => setOpenSection(current => current === section ? null : section)}
                     >
-                      <span className="nv-ai-lang-flag">{lang.flag}</span>
-                      <span>{lang.name}</span>
-                      {selectedLanguages.includes(lang.code) && <Check size={14} />}
+                      <span>{label}</span>
+                      <span aria-hidden="true">{openSection === section ? '−' : '+'}</span>
                     </button>
                   ))}
                 </div>
               </div>
             </div>
-          </div>
           )}
 
           {/* ONGLET 2 : Charte & Couleurs */}
-          {activeTab === 'brand' && (
+          {flowStep === 'recap' && openSection === 'brand' && (
             <div className="nv-ai-brand-section">
               <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '0.5rem'}}>
                 Sélectionnez un style prédéfini adapté au client :
@@ -1213,9 +1444,9 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
           )}
 
           {/* ONGLET 3 : Boutons & Icônes IA (3 états) */}
-          {activeTab === 'icons' && (
+          {flowStep === 'recap' && openSection === 'icons' && (
             <div>
-              <p className="nv-ai-extracted-chip">{logoColors ? 'Palette des boutons issue du logo client' : 'Palette des boutons : importe le logo dans Client & Analyse pour reprendre ses couleurs.'}
+              <p className="nv-ai-extracted-chip">{logoColors ? 'Palette des boutons issue du logo client' : 'Palette des boutons : importe le logo dans le récapitulatif pour reprendre ses couleurs.'}
                 {logoColors && <>{' · '}<span className="nv-ai-swatch" style={{background:logoColors.primary}} /> {logoColors.primary} <span className="nv-ai-swatch" style={{background:logoColors.accent}} /> {logoColors.accent}</>}
               </p>
               <div className="nv-ai-icons-toolbar">
@@ -1404,7 +1635,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
           )}
 
           {/* ONGLET 4 : Introduction automatique personnalisée (Module 5) */}
-          {activeTab === 'intro' && (
+          {flowStep === 'recap' && openSection === 'intro' && (
             <div className="nv-ai-intro-container">
               {/* Bannière d'activation */}
               <div className="nv-ai-switch-banner">
@@ -1645,7 +1876,7 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
           )}
 
           {/* ONGLET 5 : Interface & Menus automatiques (Module 7) */}
-          {activeTab === 'menu' && (
+          {flowStep === 'recap' && openSection === 'menu' && (
             <div className="nv-ai-menu-container">
               {/* Disposition de la barre */}
               <div>
@@ -1765,104 +1996,48 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
           )}
         </div>
 
-        {/* Pied de page d'action multi-étapes */}
+        {/* Pied de page du parcours express */}
         <footer className="nv-ai-footer">
           <div className="nv-ai-footer-left">
-            <span>NovaStudio AI · Assistant global</span>
+            <span>NovaStudio AI · Création express</span>
+            <span>· Brouillon auto-sauvegardé</span>
             {hasContrastError && <span style={{color: '#f43f5e'}}> · ⚠️ Contrastes WCAG à surveiller</span>}
             {appliedPack && <span style={{color: '#34d399'}}> · ✓ Packs 3 états prêts</span>}
-            {activeTab==='menu' && <span style={{color:'#38bdf8'}}> · {selectedProposals.length} boutons actifs</span>}
+            {flowStep === 'recap' && <span style={{color: '#38bdf8'}}> · {selectedProposals.length} boutons actifs</span>}
           </div>
           <div className="nv-ai-footer-right">
-            {activeTab === 'info' && (
+            {flowStep === 'start' && (
               <>
-                <button type="button" className="nv-ai-btn-ghost" onClick={close}>
-                  Annuler
-                </button>
-                <button
-                  type="button"
-                  className="nv-ai-btn-primary"
-                  disabled={analyzing}
-                  onClick={() => {
-                    if (!clientName.trim()) {
-                      setAnalysisError('Renseigne le nom commercial du client avant de continuer.');
-                      return;
-                    }
-                    setAnalysisError('');
-                    setActiveTab('brand');
-                  }}
-                >
-                  <span>Continuer vers la Charte</span>
-                  <ArrowRight size={16} style={{display: 'inline', marginLeft: 4}} />
+                {(clientName.trim() || sourceUrl.trim()) && (
+                  <button type="button" className="nv-ai-btn-ghost" onClick={resetExpress}>Effacer le brouillon</button>
+                )}
+                <button type="button" className="nv-ai-btn-ghost" onClick={close}>Annuler</button>
+              </>
+            )}
+            {flowStep === 'analyzing' && (
+              <>
+                <button type="button" className="nv-ai-btn-ghost" onClick={close}>Annuler</button>
+                <button type="button" className="nv-ai-btn-primary" onClick={() => setFlowStep('recap')}>
+                  <span>Passer, je remplirai moi-même</span>
+                  <ArrowRight size={16} />
                 </button>
               </>
             )}
-
-            {activeTab === 'brand' && (
+            {flowStep === 'recap' && (
               <>
-                <button type="button" className="nv-ai-btn-ghost" onClick={() => setActiveTab('info')}>
-                  <ArrowLeft size={16} style={{display: 'inline', marginRight: 4}} />
-                  Précédent
-                </button>
-                <button
-                  type="button"
-                  className="nv-ai-btn-primary"
-                  onClick={() => setActiveTab('icons')}
-                >
-                  <span>Continuer vers les Icônes</span>
-                  <ArrowRight size={16} style={{display: 'inline', marginLeft: 4}} />
-                </button>
-              </>
-            )}
-
-            {activeTab === 'icons' && (
-              <>
-                <button type="button" className="nv-ai-btn-ghost" onClick={() => setActiveTab('brand')}>
-                  <ArrowLeft size={16} style={{display: 'inline', marginRight: 4}} />
-                  Précédent
-                </button>
-                <button
-                  type="button"
-                  className="nv-ai-btn-primary"
-                  onClick={() => setActiveTab('intro')}
-                >
-                  <span>Continuer vers l'Introduction</span>
-                  <ArrowRight size={16} style={{display: 'inline', marginLeft: 4}} />
-                </button>
-              </>
-            )}
-
-            {activeTab === 'intro' && (
-              <>
-                <button type="button" className="nv-ai-btn-ghost" onClick={() => setActiveTab('icons')}>
-                  <ArrowLeft size={16} style={{display: 'inline', marginRight: 4}} />
-                  Précédent
-                </button>
-                <button
-                  type="button"
-                  className="nv-ai-btn-primary"
-                  onClick={() => setActiveTab('menu')}
-                >
-                  <span>Continuer vers les Menus</span>
-                  <ArrowRight size={16} style={{display: 'inline', marginLeft: 4}} />
-                </button>
-              </>
-            )}
-
-            {activeTab === 'menu' && (
-              <>
-                <button type="button" className="nv-ai-btn-ghost" onClick={() => setActiveTab('intro')}>
-                  <ArrowLeft size={16} style={{display: 'inline', marginRight: 4}} />
-                  Précédent
+                <button type="button" className="nv-ai-btn-ghost" onClick={() => setFlowStep('start')}>
+                  <ArrowLeft size={16} />
+                  <span>Retour au départ</span>
                 </button>
                 <button
                   type="button"
                   className="nv-ai-btn-primary"
                   onClick={handleApply}
-                  disabled={creating || analyzing}
+                  disabled={creating || !clientName.trim()}
+                  title={!clientName.trim() ? 'Renseigne le nom commercial du client pour créer la visite' : undefined}
                 >
                   <Sparkles size={16} />
-                  <span>{creating ? 'Création en cours…' : 'Créer la nouvelle visite'}</span>
+                  <span>{creating ? 'Création en cours…' : 'Créer la visite'}</span>
                 </button>
               </>
             )}
