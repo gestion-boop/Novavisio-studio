@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Mes projets Cloud : les cartes affichent maintenant le logo du client en cercle quand la fiche en a un (posé à la création ou ajouté ensuite), pour se repérer d’un coup d’œil ; sans logo, les initiales restent affichées en cercle.',
     'Création express : l’adresse, la ville et les horaires affichés en texte sur le site du client sont maintenant aspirés aussi, même sans données structurées — plus besoin de les saisir à la main au récapitulatif.',
     'Création express : un logo inaccessible n’est plus présenté comme détecté (message clair pour l’ajouter à la main), la palette bleue générique des constructeurs de sites n’est plus inventée quand les vraies couleurs ne sont pas relevées, et les paramètres de suivi publicitaire sont retirés des liens stockés.',
     'Création express : quand le lien analysé est la page d’un établissement au sein d’un site plus large (ex. un restaurant dans le site de sa maison mère), le nom, le téléphone et l’adresse proposés sont ceux de l’établissement, et le récapitulatif signale si le logo détecté semble être celui de la maison mère.',

@@ -52,6 +52,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [showInstall,setShowInstall]=useState(false);
   const [showSettings,setShowSettings]=useState(false);
   const [actionMenu,setActionMenu]=useState<string|null>(null);
+  const [brokenLogos,setBrokenLogos]=useState<Set<string>>(new Set());
 
   async function refresh(){
     try{
@@ -186,7 +187,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const mismatch=!!linked&&!!project.name&&!sameProjectName(linked.name,project.name);
   const dateFr=(d:string)=>new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const plural=(n:number,word:string)=>n+' '+word+(n>1?'s':'');
-  // Vignette de remplacement (aucune image dans les données Cloud) : dégradé + initiales du projet.
+  // Vignette : logo du client en cercle quand la fiche en a un, sinon dégradé + initiales en cercle.
   const initials=(name:string)=>name.split(/[\s\-–_]+/).filter(Boolean).slice(0,2).map(w=>w[0]!.toUpperCase()).join('')||'?';
   const thumbTone=(name:string)=>' tone-'+(Array.from(name).reduce((n,c)=>n+c.charCodeAt(0),0)%4);
   const projectRow=(item:CloudProject,child:boolean)=>{
@@ -197,9 +198,14 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     const menuOpen=actionMenu===item.id;
     return <div key={item.id} className={'nv-cloud2-item'+(child?' is-child':'')+(link?.projectId===item.id?' is-current':'')}>
     <div className="nv-cloud2-row">
-      <div className={'nv-cloud2-thumb'+thumbTone(item.name)} aria-hidden="true">
-        <span>{link?.projectId===item.id?(project.scenes[0]?.name||initials(item.name)):initials(item.name)}</span>
-      </div>
+      {item.logoUrl&&!brokenLogos.has(item.id)
+        ?<div className="nv-cloud2-thumb has-logo">
+          <img src={item.logoUrl} alt={'Logo '+(item.clientName||item.name)} loading="lazy" referrerPolicy="no-referrer"
+            onError={()=>setBrokenLogos(prev=>new Set(prev).add(item.id))}/>
+        </div>
+        :<div className={'nv-cloud2-thumb'+thumbTone(item.name)} aria-hidden="true">
+          <span className="nv-cloud2-initials">{initials(item.clientName||item.name)}</span>
+        </div>}
       <div className="nv-cloud2-name-text">
         <div className="nv-cloud-card-title">
           <strong>{item.name}</strong>
