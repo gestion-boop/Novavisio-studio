@@ -30,7 +30,8 @@ import {requestLoupeFull} from './FrameLoupe';
 import {fitCornersToAspect} from './frameOcclusion';
 import type {FrameSphericalCorners} from './storage';
 import {withClientAutomation} from './clientAutomation';
-import {AgencyDirectoryPanel,AgentPicker,AgentsDialog} from './AgentsDialog';
+import {applyAgentBarContact} from './agentBarContact';
+import {AgencyDirectoryPanel,AgentBarContactPicker,AgentPicker,AgentsDialog} from './AgentsDialog';
 import {applyAgent,applyAgentCard,emptyAgent,hasConflictingAgentCard} from './agents';
 import {StudioPreview} from './StudioPreview';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
@@ -66,7 +67,7 @@ import {PhotoFramePicker} from './photoFrame';
 declare const __NV_BUILD_TIME__:string;
 const buildLabel=new Date(__NV_BUILD_TIME__).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 
-import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties,type ComponentType,type ReactNode} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties,type ComponentType,type ReactNode} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
@@ -127,7 +128,7 @@ import {PrivatePanel} from './PrivatePanel';
 import {ProjectUsers} from './ProjectUsers';
 import {PanoramaGallery,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,preserveNarboGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
-import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone} from 'lucide-react';
+import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
@@ -160,6 +161,7 @@ import {applyTransitionToAll,resolveSceneTransition,setTransitionMs} from './tra
 initWindowAnimOrigin();
 import './media.css';
 import './novastudioWhiteBlue.css';
+import './editorTheme.css';
 import {XMark} from './XMark';
 import {ChangelogDialog} from './ChangelogDialog';
 import {PointNameField} from './PointNameField';
@@ -194,6 +196,14 @@ function mediaAspect(h:Hotspot):Promise<number|null>{
 const sphereNamesMemo=createSphereNamesMemo();
 const webPointInspector=true;
 function App(){
+  const [editorNight,setEditorNight]=useState(()=>{
+    try{return localStorage.getItem('nvstudio-editor-theme')==='night';}catch{return false;}
+  });
+  useLayoutEffect(()=>{
+    document.documentElement.dataset.nvEditorTheme=editorNight?'night':'day';
+    try{localStorage.setItem('nvstudio-editor-theme',editorNight?'night':'day');}catch{/* préférence pour cette session */}
+    return ()=>{delete document.documentElement.dataset.nvEditorTheme;};
+  },[editorNight]);
   const studioRef=useRef<HTMLDivElement>(null);
   const topMenusRef=useRef<HTMLDivElement>(null);
   const [openTopMenu,setOpenTopMenu]=useState<HeaderMenu>(null);
@@ -3144,6 +3154,12 @@ function App(){
     if(!currentSpace||(project.spaces??[]).length<2){patchBar({url});return;}
     setProject(p=>({...p,spaces:(p.spaces??[]).map(sp=>sp.id===currentSpace.id?{...sp,barUrls:{...(sp.barUrls??{}),[item.id]:url}}:sp)}));
   }
+  function agentContactControls(item:BottomBarItem){
+    if(item.type!=='information'&&!(item.type==='lien'&&barKind(item)==='info'))return null;
+    const hasCall=project.bottomBar.some(button=>button.id!==item.id&&button.type==='lien'&&barKind({...button,url:barUrlHere(button)})==='phone');
+    return <AgentBarContactPicker key={item.id+':'+(currentSpace?.id??'')} hasCall={hasCall}
+      onPick={agent=>setProject(p=>applyAgentBarContact(p,item.id,currentSpace?.id,agent))}/>;
+  }
   function triggerBar(item:BottomBarItem){
     const own=currentSpace?.barUrls?.[item.id];if(own!==undefined)item={...item,url:own};
     if(!preview){
@@ -4399,6 +4415,9 @@ function App(){
         {toolsCurtain(false)}
       </div>
       <div className="nv-v3-right">
+        <button type="button" className="nv-v3-icon-btn nv-editor-theme-switch" aria-label="Mode nuit de l’éditeur"
+          aria-pressed={editorNight} title={editorNight?'Passer l’éditeur en mode jour':'Passer l’éditeur en mode nuit'}
+          onClick={()=>setEditorNight(night=>!night)}>{editorNight?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}</button>
         {updateAvailable&&<button type="button" className="nv-header-update is-available"
           onClick={()=>setUpdateSnoozeUntil(0)}
           title="Une nouvelle version de NovaStudio est disponible : cliquer pour voir les nouveautés et l’installer"
@@ -5313,6 +5332,7 @@ function App(){
                     {(selectedBar.type==='lien'||selectedBar.type==='information')&&<label>Lien
                       <input value={barUrlHere(selectedBar)??''} placeholder="https://…" onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/>
                     </label>}
+                    {agentContactControls(selectedBar)}
                     {generalLibraryBlock({barId:selectedBar.id},'à ce bouton')}
                     {fullscreenIconSetPicker(
                       {...selectedBar,size:barIconSize(selectedBar)},
@@ -6259,6 +6279,7 @@ function App(){
               <label>Texte<textarea rows={4} value={selectedBar.text} onChange={e=>patchBar({text:e.target.value})} placeholder={isRestaurantMenuButton(selectedBar)?'Plats, boissons, tarifs…':'Horaires, description, informations utiles…'}/></label>
               <label>Ou page web intégrée<input type="text" value={barUrlHere(selectedBar)??''} placeholder="https://… (remplace le texte)" onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/></label></>
             :<label>Lien<input type="text" value={barUrlHere(selectedBar)??''} placeholder={selectedBar.type==='photos'?'Facultatif : https://… galerie en ligne':'https://… ou tel:+33…'} onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/>{barUrlHere(selectedBar) && !safeLink(barUrlHere(selectedBar))&&<small className="warning-inline">Adresse invalide : https://, mailto: ou tel: requis</small>}</label>}
+            {agentContactControls(selectedBar)}
             {selectedBar.type!=='plan'&&<BarSmartCard item={selectedBar} onPatch={patchBar} onChooseGallery={()=>chooseBarAction('gallery','panoramas')} library={project.mediaLibrary??[]} onOpenLibrary={()=>{setPanel('medialib');setRightHidden(false);}}/>}
             {(selectedBar.type==='lien'||selectedBar.type==='information'||selectedBar.type==='photos')&&!!selectedBar.url&&<label>Ouverture
               <select value={selectedBar.linkMode??'embed'} onChange={e=>patchBar({linkMode:e.target.value as 'embed'|'tab'})}><option value="embed">Dans la visite</option><option value="tab">Nouvel onglet</option></select>

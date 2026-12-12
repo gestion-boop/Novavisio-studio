@@ -1,0 +1,34 @@
+/* Editor chrome only; never used by visitor skin tokens or panoramas. */
+:root{
+  --nv-editor-surface:#fff;
+  --nv-editor-card:#f4f7f7;
+  --nv-editor-line:#d8e2e4;
+  --nv-editor-ink:#14272c;
+  --nv-editor-heading:#0a2e37;
+  --nv-editor-secondary:#5d7076;
+  --nv-editor-placeholder:#687e85;
+  --nv-editor-accent:#0b7f8a;
+  --nv-editor-overlay:rgba(238,242,243,.88);
+  --nv-editor-scrim:rgba(238,242,243,.72);
+  --nv-editor-translucent:rgba(255,255,255,.94);
+  --nv-editor-hover:#e6f6f7;
+}
+:root[data-nv-editor-theme="night"]{
+  --nv-editor-surface:#15232b;
+  --nv-editor-card:#1c303a;
+  --nv-editor-line:#435b65;
+  --nv-editor-ink:#e8f4f6;
+  --nv-editor-heading:#effbfc;
+  --nv-editor-secondary:#aec4cb;
+  --nv-editor-placeholder:#a1b7bf;
+  --nv-editor-accent:#6de0e3;
+  --nv-editor-overlay:rgba(4,12,17,.83);
+  --nv-editor-scrim:rgba(4,12,17,.70);
+  --nv-editor-translucent:rgba(21,35,43,.96);
+  --nv-editor-hover:#23434c;
+}
+[data-nv-editor-theme="night"] :is(.right.panel,.nv-ai-modal,.nv-cloud2,.nv-directory-shell)
+  :is(input:not([type=color]),select,textarea){color-scheme:dark}
+[data-nv-editor-theme="night"] .nv-studio-pro .topbar .nv-editor-theme-switch:focus-visible{
+  outline:2px solid #6de0e3;outline-offset:3px
+}
