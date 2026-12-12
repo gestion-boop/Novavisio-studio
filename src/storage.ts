@@ -250,7 +250,7 @@ export type Scene = {
   sunFlare?:SunFlare;
   /** Animation de deux papillons en vue 360° classique, désactivée par défaut. */
   ambientButterflies?:boolean;
-  /** Optional distant birds, shown only on desktop in the daytime panorama. */
+  /** Optional distant birds, shown in the daytime panorama with a lighter mobile flock. */
   ambientBirds?:boolean;
   flightZones?:FlightZones;
   /** Nom du panorama dans les autres langues de la visite (le français reste dans « name »). */

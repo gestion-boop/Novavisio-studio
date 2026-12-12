@@ -12,7 +12,7 @@ const bird='<svg viewBox="0 0 40 22" focusable="false"><g class="nv-bird-wing" f
 /** Optional screen-space decoration, independent of WebGL and panorama hit targets. */
 function createPanoramaAmbient(host:HTMLElement,birds:boolean,getViewer?:()=>Viewer|null):PanoramaButterflies{
  const doc=host.ownerDocument;
- const desktop=doc.defaultView?.matchMedia('(hover: hover) and (pointer: fine)');
+ const compact=doc.defaultView?.matchMedia('(max-width: 700px), (pointer: coarse)');
  const reduction=doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
  const layer=doc.createElement('div');
  layer.className=birds?'nv-panorama-birds':'nv-panorama-butterflies';
@@ -23,11 +23,15 @@ function createPanoramaAmbient(host:HTMLElement,birds:boolean,getViewer?:()=>Vie
    layer.classList.remove('nv-flight-bounded');layer.removeAttribute('style');
  };
  const sync=()=>{
-   if(!sceneId||!desktop?.matches||reduction?.matches||doc.hidden){detach();return;}
-   if(layer.parentElement===host)return;
+   if(!sceneId||reduction?.matches||doc.hidden){detach();return;}
+   const spriteCount=compact?.matches?(birds?2:1):(birds?4:2);
+   if(layer.parentElement===host){
+     if(layer.childElementCount===spriteCount)return;
+     detach();
+   }
    const viewer=zone?getViewer?.():null;
    if(zone&&!viewer)return;
-   for(let i=0;i<(birds?4:2);i++){
+   for(let i=0;i<spriteCount;i++){
      const trajectory=doc.createElement('div');
      trajectory.className=birds?'nv-bird-trajectory':'nv-butterfly-trajectory';
      trajectory.innerHTML=birds?'<span class="nv-distant-bird">'+bird+'</span>':'<span class="nv-butterfly">'+butterfly+'</span>';
@@ -46,12 +50,12 @@ function createPanoramaAmbient(host:HTMLElement,birds:boolean,getViewer?:()=>Vie
      });
    }
  };
- desktop?.addEventListener('change',sync);
+ compact?.addEventListener('change',sync);
  reduction?.addEventListener('change',sync);
  doc.addEventListener('visibilitychange',sync);
  return {
    set(next,nextZone){if(next!==sceneId||zone!==nextZone){detach();sceneId=next;zone=nextZone;}sync();},
-   destroy(){desktop?.removeEventListener('change',sync);reduction?.removeEventListener('change',sync);doc.removeEventListener('visibilitychange',sync);detach();}
+   destroy(){compact?.removeEventListener('change',sync);reduction?.removeEventListener('change',sync);doc.removeEventListener('visibilitychange',sync);detach();}
  };
 }
 

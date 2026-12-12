@@ -24,7 +24,7 @@
  31%{transform:translate(75%,56%);opacity:.86;animation-timing-function:ease-in-out}
  39%,100%{transform:translate(66%,59%);opacity:0}
 }
-@media (prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){.nv-panorama-butterflies{display:none}.nv-panorama-butterflies *{animation:none}}
+@media (prefers-reduced-motion:reduce){.nv-panorama-butterflies{display:none}.nv-panorama-butterflies *{animation:none}}
 .nv-panorama-birds{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;contain:layout paint}
 .nv-panorama-birds *{pointer-events:none}
 .nv-bird-trajectory{position:absolute;inset:0;opacity:0;animation:nv-birds-cross 23s linear var(--nv-bird-delay,1.65s) infinite both}
@@ -43,7 +43,7 @@
  29%{opacity:.68}
  37%,100%{transform:translate(79%,calc(19% + var(--nv-bird-y,0%)));opacity:0}
 }
-@media (prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){.nv-panorama-birds{display:none}.nv-panorama-birds *{animation:none}}
+@media (prefers-reduced-motion:reduce){.nv-panorama-birds{display:none}.nv-panorama-birds *{animation:none}}
 .nv-flight-bounded{container-type:inline-size}
 .nv-flight-bounded .nv-butterfly{width:clamp(12px,15cqw,42px)}
 .nv-flight-bounded .nv-butterfly-trajectory:nth-child(2) .nv-butterfly{width:clamp(9px,12cqw,32px)}
