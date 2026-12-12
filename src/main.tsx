@@ -30,8 +30,7 @@ import {requestLoupeFull} from './FrameLoupe';
 import {fitCornersToAspect} from './frameOcclusion';
 import type {FrameSphericalCorners} from './storage';
 import {withClientAutomation} from './clientAutomation';
-import {applyAgentBarContact} from './agentBarContact';
-import {AgencyDirectoryPanel,AgentBarContactPicker,AgentPicker,AgentsDialog} from './AgentsDialog';
+import {AgencyDirectoryPanel,AgentPicker,AgentsDialog} from './AgentsDialog';
 import {applyAgent,applyAgentCard,emptyAgent,hasConflictingAgentCard} from './agents';
 import {StudioPreview} from './StudioPreview';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
@@ -160,6 +159,7 @@ import {useEffectiveBarTheme,popupThemeVars} from './barImageTheme';
 import {applyTransitionToAll,resolveSceneTransition,setTransitionMs} from './transitionPrefs';
 initWindowAnimOrigin();
 import './media.css';
+import './novastudioWhiteBlue.css';
 import {XMark} from './XMark';
 import {ChangelogDialog} from './ChangelogDialog';
 import {PointNameField} from './PointNameField';
@@ -3144,12 +3144,6 @@ function App(){
     if(!currentSpace||(project.spaces??[]).length<2){patchBar({url});return;}
     setProject(p=>({...p,spaces:(p.spaces??[]).map(sp=>sp.id===currentSpace.id?{...sp,barUrls:{...(sp.barUrls??{}),[item.id]:url}}:sp)}));
   }
-  function agentContactControls(item:BottomBarItem){
-    if(item.type!=='information'&&!(item.type==='lien'&&barKind(item)==='info'))return null;
-    const hasCall=project.bottomBar.some(button=>button.id!==item.id&&button.type==='lien'&&barKind({...button,url:barUrlHere(button)})==='phone');
-    return <AgentBarContactPicker key={item.id+':'+(currentSpace?.id??'')} hasCall={hasCall}
-      onPick={agent=>setProject(p=>applyAgentBarContact(p,item.id,currentSpace?.id,agent))}/>;
-  }
   function triggerBar(item:BottomBarItem){
     const own=currentSpace?.barUrls?.[item.id];if(own!==undefined)item={...item,url:own};
     if(!preview){
@@ -4278,7 +4272,8 @@ function App(){
         {navigationDrawerOpen&&<button type="button" className="nv-navigation-scrim"
           aria-label="Fermer le menu" onClick={()=>{setNavigationDrawerOpen(false);setOpenTopMenu(null);}}/>}
         <nav id="nv-studio-navigation" className={'nv-navigation-drawer'+(navigationDrawerOpen?' is-open':'')}
-          aria-label="Navigation NovaStudio" aria-hidden={!navigationDrawerOpen}>
+          aria-label="Navigation NovaStudio" aria-hidden={!navigationDrawerOpen}
+          onClickCapture={event=>{const item=(event.target as HTMLElement).closest('[role="menuitem"]');if(item){setNavigationDrawerOpen(false);}}}>
           <div className="nv-navigation-brand">
             <div className="brand">
               <div className="brand-logo">
@@ -5318,7 +5313,6 @@ function App(){
                     {(selectedBar.type==='lien'||selectedBar.type==='information')&&<label>Lien
                       <input value={barUrlHere(selectedBar)??''} placeholder="https://…" onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/>
                     </label>}
-                    {agentContactControls(selectedBar)}
                     {generalLibraryBlock({barId:selectedBar.id},'à ce bouton')}
                     {fullscreenIconSetPicker(
                       {...selectedBar,size:barIconSize(selectedBar)},
@@ -6265,7 +6259,6 @@ function App(){
               <label>Texte<textarea rows={4} value={selectedBar.text} onChange={e=>patchBar({text:e.target.value})} placeholder={isRestaurantMenuButton(selectedBar)?'Plats, boissons, tarifs…':'Horaires, description, informations utiles…'}/></label>
               <label>Ou page web intégrée<input type="text" value={barUrlHere(selectedBar)??''} placeholder="https://… (remplace le texte)" onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/></label></>
             :<label>Lien<input type="text" value={barUrlHere(selectedBar)??''} placeholder={selectedBar.type==='photos'?'Facultatif : https://… galerie en ligne':'https://… ou tel:+33…'} onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/>{barUrlHere(selectedBar) && !safeLink(barUrlHere(selectedBar))&&<small className="warning-inline">Adresse invalide : https://, mailto: ou tel: requis</small>}</label>}
-            {agentContactControls(selectedBar)}
             {selectedBar.type!=='plan'&&<BarSmartCard item={selectedBar} onPatch={patchBar} onChooseGallery={()=>chooseBarAction('gallery','panoramas')} library={project.mediaLibrary??[]} onOpenLibrary={()=>{setPanel('medialib');setRightHidden(false);}}/>}
             {(selectedBar.type==='lien'||selectedBar.type==='information'||selectedBar.type==='photos')&&!!selectedBar.url&&<label>Ouverture
               <select value={selectedBar.linkMode??'embed'} onChange={e=>patchBar({linkMode:e.target.value as 'embed'|'tab'})}><option value="embed">Dans la visite</option><option value="tab">Nouvel onglet</option></select>

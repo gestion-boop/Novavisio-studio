@@ -93,26 +93,26 @@ describe('fenêtre « Préparer mon projet » supprimée (décision Sylvain 2026
   });
 });
 
-describe('panneau Lien public au design du panneau Cloud', () => {
+describe('panneau Lien public en blanc/bleu', () => {
   it('même coquille, fonctionnalités conservées', () => {
     const share = read('src/SharePanel.tsx');
-    const css = read('src/cloudCards.css');
+    const css = read('src/novastudioWhiteBlue.css');
     expect(share).toContain('nv-share-cloud');
-    expect(css).toContain('.nv-share-cloud');
-    expect(css).toContain('background:#0b1d32');
+    expect(css).toContain('.nv-share-cloud>h2');
+    expect(css).toContain('background:#ffffff!important');
     expect(share).toContain('Mettre à jour maintenant');
     expect(share).toContain('Mettre à jour ce lien à chaque enregistrement');
     expect(share).toContain('LIEN PERMANENT · NOVATOUR & NOVAWEB');
   });
 });
 
-describe('panneau Lien privé au design du panneau Cloud', () => {
+describe('panneau Lien privé en blanc/bleu', () => {
   it('même coquille, cases alignées à gauche, fonctionnalités conservées', () => {
     const priv = read('src/PrivatePanel.tsx');
-    const css = read('src/cloudCards.css');
+    const css = read('src/novastudioWhiteBlue.css');
     expect(priv).toContain('nv-private-cloud');
-    expect(css).toMatch(/\.nv-share-cloud \.toggle-row\{[^}]*justify-content:flex-start/);
-    expect(css).toContain('accent-color:#3ee6c4');
+    expect(css).toContain('.nv-share-cloud .toggle-row>input[type=checkbox]');
+    expect(css).toContain('accent-color:#0e9aa7!important');
     expect(priv).toContain('Partager avec cet utilisateur');
     expect(priv).toContain('Donner également accès aux espaces du projet');
     expect(priv).toContain('Donner aussi la main pour enregistrer');
@@ -128,22 +128,34 @@ describe('cartes Cloud : logo rond uniquement', () => {
   });
 });
 
-describe('Lien public/privé : tokens exacts du panneau Cloud', () => {
+describe('Lien public/privé : blanc/bleu, croix sans recouvrir le titre', () => {
   it('bandeau, fond, cartes et croix sans recouvrir le titre', () => {
-    const css = read('src/cloudCards.css');
-    expect(css).toContain('.overlay>.modal.cloud-panel.private-panel.nv-share-cloud');
-    expect(css).toMatch(/\.nv-share-cloud>h2\{[^}]*background:#0e223a[^}]*padding:22px 88px/);
-    expect(css).toMatch(/\.nv-share-cloud>p\.warning-inline\{background:#102946/);
+    const css = read('src/novastudioWhiteBlue.css');
+    expect(css).toContain('.overlay>.modal.cloud-panel.nv-share-cloud');
+    expect(css).toMatch(/\.nv-share-cloud>h2\{[^}]*linear-gradient\(120deg,#0a2e37[^}]*padding:22px 88px/);
+    expect(css).toMatch(/\.nv-share-cloud>p\.warning-inline\{background:#fdf1e3!important/);
   });
 });
 
-describe('design Cloud partout, y compris la création', () => {
-  it('assistant et fenêtres éditeur aux tokens Cloud exacts', () => {
+describe('interface blanche/bleue de l’assistant partout', () => {
+  it('création, Cloud, partage, Clients, skins, Outils et réglages en blanc/bleu', () => {
     const ai = read('src/novaStudioAI.css');
-    const css = read('src/cloudCards.css');
-    expect(ai).toContain('.nv-ai-modal{background:#0b1d32!important');
-    expect(ai).toContain('.nv-ai-header{background:#0e223a!important');
-    expect(ai).toContain('background:#102946!important');
-    expect(css).toContain('.overlay:not(.info-in-view)>.modal:not(.nv-share-cloud)');
+    const css = read('src/novastudioWhiteBlue.css');
+    const main = read('src/main.tsx');
+    expect(ai).toContain('.nv-ai-modal{max-width:1120px;max-height:calc(100dvh - 28px);min-height:0;background:#ffffff');
+    expect(ai).not.toContain('.nv-ai-modal{background:#0b1d32!important');
+    expect(main).toContain("import './novastudioWhiteBlue.css';");
+    expect(css).toContain('linear-gradient(120deg,#0a2e37 0%,#0d4a57 55%,#0e7d8c 100%)');
+    expect(css).toContain('.nv-cloud-cards .nv-cloud2-head');
+    expect(css).toContain('.nv-share-cloud>h2');
+    expect(css).toContain('.nv-directory-shell');
+    expect(css).toContain('.nv-preparation-dialog');
+    expect(css).toContain('.nv-tools-curtain');
+    expect(css).toContain('.right.panel');
+    expect(css).toContain('.nv-navigation-drawer');
+    expect(css).toContain('.topbar.nv-topbar-v3');
+    expect(css).toContain('background:#f4f7f7!important');
+    expect(css).toContain('border-radius:999px!important');
+    expect(css).not.toContain('background:#0b1d32!important');
   });
 });

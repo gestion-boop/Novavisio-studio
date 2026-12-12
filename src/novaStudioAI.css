@@ -1905,53 +1905,7 @@
 .nv-ai-modal .nv-ai-immosphera-block{border-left:5px solid #c99645}
 .nv-ai-immosphera-block .nv-ai-express-row{margin-top:10px}
 
-/* Design unique Novastudio = panneau « Mes projets Cloud »
-   (décision Sylvain 2026-12-12 : « ce design partout, y compris la création »).
-   Tokens exacts : fond #0b1d32, bandeau #0e223a, cartes #102946,
-   bordures #284965/#37526d, menthe #3ee6c4, bleu #4da3ff,
-   texte #edf6ff, secondaire #adc3db. Skins visiteur et intro iris inchangés. */
-.nv-ai-modal{background:#0b1d32!important;color:#edf6ff;border:1px solid #37526d;border-radius:22px;box-shadow:0 24px 80px #020e20bf}
-.nv-ai-header{background:#0e223a!important;border-bottom:1px solid #263e57;color:#edf6ff}
-.nv-ai-header-title,.nv-ai-title-text{color:#edf6ff!important}
-.nv-ai-body{background:#0b1d32;color:#edf6ff}
-.nv-ai-footer{background:#0e223a!important;border-top:1px solid #263e57;color:#adc3db}
-.nv-ai-step-kicker{color:#3ee6c4!important}
-.nv-ai-step-heading{color:#edf6ff!important}
-.nv-ai-step-lead,.nv-ai-express-hint,.nv-ai-express-note{color:#adc3db!important}
-.nv-ai-flow-card,.nv-ai-intro-card,.nv-ai-bg-card,.nv-ai-detected-card,.nv-ai-recap-card,
-.nv-ai-mode-card,.nv-ai-layout-card,.nv-ai-style-card,.nv-ai-icon-card,.nv-ai-express-block,.nv-ai-custom-box{
-  background:#102946!important;border:1px solid #284965!important;color:#edf6ff;border-radius:17px}
-.nv-ai-modal label{color:#d7e7f7}
-.nv-ai-modal input[type=text],.nv-ai-modal input[type=email],.nv-ai-modal input[type=url],
-.nv-ai-modal input[type=tel],.nv-ai-modal input[type=search],.nv-ai-modal select,.nv-ai-modal textarea,
-.nv-ai-express-input{background:#091b31!important;border:1px solid #3c5976!important;color:#edf6ff!important;border-radius:13px}
-.nv-ai-modal input::placeholder,.nv-ai-modal textarea::placeholder{color:#7e97b2}
-.nv-ai-btn-primary,.nv-ai-analyze-btn,.nv-ai-express-cta{background:#3ee6c4!important;color:#06241f!important;border:0!important;border-radius:13px;font-weight:800}
-.nv-ai-btn-ghost{background:#192f4a!important;color:#ecf5ff!important;border:1px solid #38536e!important;border-radius:13px}
-.nv-ai-btn-create{background:#3ee6c4!important;color:#06241f!important;border-radius:13px;font-weight:800}
-.nv-ai-chip,.nv-ai-anim-pill{background:#132940;color:#bcd3ec;border:1px solid #324d68;border-radius:13px}
-.nv-ai-chip.is-on,.nv-ai-anim-pill.is-on{background:#3ee6c4;color:#06241f;border-color:transparent}
-.nv-ai-tab-step{color:#adc3db}
-.nv-ai-dropzone{background:#0e223a!important;border:1.5px dashed #3c5976!important;color:#c9dcee;border-radius:17px}
-.nv-ai-alert-info{background:#102946;border:1px solid #284965;color:#c9dcee}
-.nv-ai-alert-success{background:#0f352c;border:1px solid #1f7a63;color:#b9f4e4}
-.nv-ai-alert-error{background:#3a1620;border:1px solid #8a3550;color:#ffd3dc}
-.nv-ai-badge{background:#214870;color:#c4e3ff}
-.nv-ai-modal :is(button,input,select,textarea,a):focus-visible{outline:2px solid #7ae9d8;outline-offset:2px}
+/* Création en blanc/bleu validé, design de référence partout (novastudioWhiteBlue.css).
+   Cases alignées à gauche, comme demandé pour les panneaux de partage. */
 .nv-ai-modal .toggle-row{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;text-align:left;cursor:pointer}
-.nv-ai-modal input[type=checkbox],.nv-ai-modal input[type=radio]{accent-color:#3ee6c4;width:20px;height:20px;flex:none}
-.nv-ai-steps-bar,.nv-ai-flow-steps{background:#0e223a!important;border-bottom:1px solid #263e57}
-.nv-ai-modal h1,.nv-ai-modal h2,.nv-ai-modal h3,.nv-ai-modal h4,.nv-ai-modal strong{color:#edf6ff}
-.nv-ai-modal p,.nv-ai-modal small{color:#adc3db}
-.nv-ai-field>label,.nv-ai-express-label,.nv-ai-immosphera-block strong{color:#edf6ff!important}
-.nv-ai-lang-chip{background:#132940!important;color:#bcd3ec!important;border:1px solid #324d68!important;border-radius:13px}
-.nv-ai-lang-chip.is-selected{background:#123947!important;color:#dbfbf5!important;border-color:#3ee6c4!important}
-.nv-ai-file-btn,.nv-ai-link-btn{background:#192f4a!important;color:#ecf5ff!important;border:1px solid #38536e!important;border-radius:13px}
-.nv-ai-immosphera-block{background:#102946!important;border:1px solid #284965!important;color:#edf6ff;border-radius:17px}
-.nv-ai-analyze-btn:disabled{background:#1d4a42!important;color:#9fd8cb!important}
-.nv-ai-progress{background:#0e223a!important;border-bottom:1px solid #263e57}
-.nv-ai-progress li small{color:#adc3db!important}
-.nv-ai-progress li.is-active small{color:#edf6ff!important}
-.nv-ai-progress li span{background:#132940!important;color:#bcd3ec!important;border-color:#324d68!important}
-.nv-ai-progress li.is-active span{background:#3ee6c4!important;color:#06241f!important;border-color:#3ee6c4!important}
-.nv-ai-progress li.is-done span{background:#123947!important;color:#3ee6c4!important;border-color:#3ee6c4!important}
+.nv-ai-modal input[type=checkbox],.nv-ai-modal input[type=radio]{accent-color:#0e9aa7;width:20px;height:20px;flex:none}
