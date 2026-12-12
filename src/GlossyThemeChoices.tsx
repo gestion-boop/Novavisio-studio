@@ -9,7 +9,7 @@ function readableOn(background:string):string{
   return lum>0.6?'#1b2a33':'#f7f5ef';
 }
 
-/** Choix d'un des 12 thèmes glossy NovaStudio à la création d'une visite. */
+/** Choix d'un des thèmes glossy NovaStudio (dont le skin Restaurant) à la création d'une visite. */
 export function GlossyThemeChoices({project,setProject}:{project:StudioProject;setProject:Dispatch<SetStateAction<StudioProject>>}){
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
@@ -20,7 +20,7 @@ export function GlossyThemeChoices({project,setProject}:{project:StudioProject;s
     try{
       const next=await applyGlossyTheme(project,theme);
       setProject(next);
-      setMessage('Thème « '+theme.name+' » appliqué : barre, charte et icônes glossy (son, paramètres compris).');
+      setMessage('Thème « '+theme.name+' » appliqué : '+(theme.bottomBar?'barre du bas '+theme.bottomBar.map(b=>b.title).join(' · ')+', ':'')+'charte et icônes glossy (son, paramètres compris). Les couleurs restent modifiables dans la charte de la barre.');
     }catch(e){setMessage(e instanceof Error?e.message:'Thème impossible à appliquer.');}
     finally{setBusy(false);}
   }
@@ -30,7 +30,7 @@ export function GlossyThemeChoices({project,setProject}:{project:StudioProject;s
       {GLOSSY_THEMES.map(theme=><button key={theme.id} type="button" disabled={busy} onClick={()=>void choose(theme.id)}
         style={{display:'flex',alignItems:'center',gap:8,padding:8,borderRadius:10,border:'1px solid #0005',background:theme.bar.background,color:readableOn(theme.bar.background),cursor:'pointer',textAlign:'left'}}>
         <span style={{width:26,height:26,borderRadius:'50%',flex:'0 0 26px',background:theme.glossy.base,border:'2px solid '+theme.glossy.rim}}/>
-        <span style={{fontSize:13,fontWeight:700}}>{theme.name}</span>
+        <span><span style={{fontSize:13,fontWeight:700,display:'block'}}>{theme.name}</span>{theme.bottomBar&&<small style={{fontSize:11,opacity:.85}}>{theme.bottomBar.map(b=>b.title).join(' · ')}</small>}</span>
       </button>)}
     </div>
     {message&&<small role="status">{message}</small>}
