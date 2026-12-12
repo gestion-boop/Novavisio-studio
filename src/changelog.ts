@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-12',items:[
+    'Création express : quand le lien analysé est la page d’un établissement au sein d’un site plus large (ex. un restaurant dans le site de sa maison mère), le nom, le téléphone et l’adresse proposés sont ceux de l’établissement, et le récapitulatif signale si le logo détecté semble être celui de la maison mère.',
     'Éditeur : dans la colonne de navigation du panneau, les libellés longs sur deux lignes (comme « Agence immobilière ») sont maintenant calés à gauche comme les autres.',
     'Correctif : le logo détecté sur le site du client ne bloque plus l’application d’un skin ni la reprise du brouillon (« Logo d’introduction invalide »).',
     'API agent : ton assistant peut maintenant préparer un brouillon de visite depuis le lien du client — fiche client, logo, couleurs, intro et menus rangés au bon endroit, sans rien publier.',
