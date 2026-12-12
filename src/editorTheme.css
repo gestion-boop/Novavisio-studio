@@ -32,3 +32,39 @@
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar .nv-editor-theme-switch:focus-visible{
   outline:2px solid #6de0e3;outline-offset:3px
 }
+
+/* The top bar keeps only the project name visible; controls keep accessible names. */
+.nv-studio-pro .topbar.nv-topbar-v3 :is(.nv-header-burger,.nv-header-update,.mode-btn,.nv-device-icon,.nv-v3-icon-btn){
+  position:relative;
+  box-sizing:border-box;
+  inline-size:42px!important;
+  block-size:42px!important;
+  min-inline-size:42px!important;
+  min-block-size:42px!important;
+  max-inline-size:42px;
+  padding:0!important;
+  flex:0 0 42px;
+  border-radius:50%!important;
+  align-items:center;
+  justify-content:center;
+  gap:0;
+  font-size:0!important;
+}
+.nv-studio-pro .topbar.nv-topbar-v3 :is(.nv-header-burger,.nv-header-update,.nv-v3-grid-btn)>span{display:none!important}
+.nv-studio-pro .topbar.nv-topbar-v3 :is(.nv-header-burger,.nv-header-update,.mode-btn,.nv-device-icon,.nv-v3-icon-btn)>svg{
+  flex:none;
+  inline-size:21px;
+  block-size:21px;
+}
+.nv-studio-pro .topbar.nv-topbar-v3 :is(.nv-bell-badge,.nv-save-badge){font-size:11px}
+.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group{
+  height:auto;
+  min-height:48px;
+}
+.nv-studio-pro .topbar.nv-topbar-v3 .nv-device-icon{border:1px solid var(--nv-editor-line)}
+.nv-studio-pro .topbar.nv-topbar-v3 .nv-device-switch .nv-device-icon[aria-pressed="true"]{
+  border-color:#0e9aa7;color:var(--nv-editor-accent);
+}
+.nv-studio-pro .topbar.nv-topbar-v3 :is(.nv-header-burger,.mode-btn,.nv-device-icon,.nv-v3-icon-btn):focus-visible{
+  outline:2px solid #0e9aa7;outline-offset:2px;
+}
