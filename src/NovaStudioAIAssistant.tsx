@@ -1852,8 +1852,10 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                 {importedPanoramas.map(item => (
                   <li key={item.id}>
                     <img src={item.dataUrl} alt="" />
+                    <label className="nv-ai-media-name"><span>Nom du panorama</span>
                     <input type="text" className="nv-ai-input" aria-label="Nom du panorama" value={item.name}
                       onChange={e => setImportedPanoramas(prev => prev.map(p => p.id === item.id ? {...p, name: e.target.value} : p))} />
+                    </label>
                     <button type="button" className="nv-ai-link-btn" onClick={() => setImportedPanoramas(prev => prev.filter(p => p.id !== item.id))}>Retirer</button>
                   </li>
                 ))}
@@ -1885,8 +1887,10 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                           return e.target.checked ? [...new Set([...current, url])] : current.filter(u => u !== url);
                         })} />
                       <img src={url} alt="" />
+                      <label className="nv-ai-media-name"><span>Nom de la photo</span>
                       <input type="text" className="nv-ai-input" aria-label="Nom de la photo" value={photoNames[url] ?? `Photo ${index + 1}`}
                         onChange={e => setPhotoNames(prev => ({...prev, [url]: e.target.value}))} />
+                      </label>
                     </li>
                   );
                 })}
@@ -1895,8 +1899,10 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                     <input type="checkbox" aria-label={`Garder ${item.name}`} checked={item.selected}
                       onChange={e => setImportedPhotos(prev => prev.map(p => p.id === item.id ? {...p, selected: e.target.checked} : p))} />
                     <img src={item.dataUrl} alt="" />
+                    <label className="nv-ai-media-name"><span>Nom de la photo</span>
                     <input type="text" className="nv-ai-input" aria-label="Nom de la photo" value={item.name}
                       onChange={e => setImportedPhotos(prev => prev.map(p => p.id === item.id ? {...p, name: e.target.value} : p))} />
+                    </label>
                     <button type="button" className="nv-ai-link-btn" onClick={() => setImportedPhotos(prev => prev.filter(p => p.id !== item.id))}>Retirer</button>
                   </li>
                 ))}
@@ -1922,8 +1928,10 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
                 {importedPlans.map(item => (
                   <li key={item.id}>
                     <img src={item.dataUrl} alt="" />
+                    <label className="nv-ai-media-name"><span>Nom du plan</span>
                     <input type="text" className="nv-ai-input" aria-label="Nom du plan" value={item.name}
                       onChange={e => setImportedPlans(prev => prev.map(p => p.id === item.id ? {...p, name: e.target.value} : p))} />
+                    </label>
                     <button type="button" className="nv-ai-link-btn" onClick={() => setImportedPlans(prev => prev.filter(p => p.id !== item.id))}>Retirer</button>
                   </li>
                 ))}
@@ -1947,8 +1955,10 @@ export function NovaStudioAIAssistant({onApply, onClose}: NovaStudioAIProps) {
               <ul className="nv-ai-media-list">
                 {importedMusic.map(item => (
                   <li key={item.id}>
+                    <label className="nv-ai-media-name"><span>Nom de la musique</span>
                     <input type="text" className="nv-ai-input" aria-label="Nom de la musique" value={item.name}
                       onChange={e => setImportedMusic(prev => prev.map(p => p.id === item.id ? {...p, name: e.target.value} : p))} />
+                    </label>
                     <span className="nv-ai-express-note">Volume {CREATION_MUSIC_VOLUME} %</span>
                     <button type="button" className="nv-ai-link-btn" onClick={() => setImportedMusic(prev => prev.filter(p => p.id !== item.id))}>Retirer</button>
                   </li>

@@ -1,3 +1,4 @@
+import {visitorSceneName} from './sceneDisplayName';
 /**
  * Libellé sous les sphères de navigation : option du projet (onglet Panoramas, `sphereLabels`).
  * Quand elle est active, le nom du panorama de destination s'affiche sous chaque sphère, dans l'éditeur comme dans la visite.
@@ -17,7 +18,7 @@ const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,c=>ESC[c]);
 export function sphereNamesFor<T extends {id:string;name:string}>(enabled:boolean|undefined,scenes:readonly T[],nameOf:(scene:T)=>string=s=>s.name):Record<string,string>|undefined{
   if(!enabled)return undefined;
   const table:Record<string,string>={};
-  for(const scene of scenes){const label=nameOf(scene).trim();if(label)table[scene.id]=label;}
+  for(const scene of scenes){const label=visitorSceneName(nameOf(scene),'');if(label)table[scene.id]=label;}
   return table;
 }
 

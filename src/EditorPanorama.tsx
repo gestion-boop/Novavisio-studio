@@ -1,4 +1,5 @@
 import {drawFlightZone,showFlightGuides,type FlightKind,type FlightZone} from './flightZone';
+import {cleanNavigationTitle} from './sceneDisplayName';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
 import {directionArrowFor,directionArrowHtml} from './directionArrow';
 import {sphereDiameter} from './sphereMotion';
@@ -134,7 +135,7 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
       '<button type="button" class="nv-marker-move-grip" aria-label="Déplacer ce point" title="Glisser pour déplacer ce point">✥</button>'+redCross+'</span>':animated;
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},
     html,className:arrow&&h.type==='information'&&preview?'nv-direction-passive':back?'nv-return-marker':'',
-    size:{width,height},anchor:'center center',tooltip:h.title,
+    size:{width,height},anchor:'center center',tooltip:h.type==='navigation'?cleanNavigationTitle(h.title):h.title,
     ...(isSphere?{data:{nvSphere:{effect:preview?h.interactiveEffect:undefined,size:sz,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:preview?h.sphereBounce:0,ripple:preview?h.sphereRipple:0}}}:{})};
 }
 /** Contour de détourage en cours de tracé, mis à jour par le composant avant chaque synchronisation des marqueurs. */

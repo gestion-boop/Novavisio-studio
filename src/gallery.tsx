@@ -4,6 +4,7 @@ import {overlayClose} from './overlayClose';
 import {X} from 'lucide-react';
 import {renderViewThumb,type ViewSource} from './viewThumbs';
 import type {BottomBarItem,Hotspot,Scene,StudioProject} from './storage';
+import {visitorSceneName} from './sceneDisplayName';
 
 /** Entrées d'une galerie de panoramas : seulement les panoramas qui existent encore, dans l'ordre choisi. */
 const inkOn=(hex:string)=>{const[r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return (0.299*r+0.587*g+0.114*b)/255>0.55?'#1b1208':'#ffffff';};
@@ -19,7 +20,7 @@ export function galleryEntries(item:BottomBarItem,scenes:Scene[],spaces:StudioPr
     const scene=scenes.find(s=>s.id===g.sceneId);
     if(!scene||seen.has(scene.id))continue;
     seen.add(scene.id);
-    out.push({sceneId:scene.id,label:g.label.trim()||scene.name,custom:g.label,sceneName:scene.name});
+    out.push({sceneId:scene.id,label:g.label.trim()||visitorSceneName(scene.name,'Panorama '+(out.length+1)),custom:g.label,sceneName:scene.name});
   }
   for(const space of spaces??[]){if(!item.gallerySpaceIds?.includes(space.id))continue;const scene=scenes.find(s=>space.sceneIds.includes(s.id));if(scene)out.push({sceneId:scene.id,label:space.name,custom:'',sceneName:scene.name,spaceId:space.id,coverDataUrl:space.coverDataUrl} as typeof out[number]);}
   return out;

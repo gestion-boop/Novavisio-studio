@@ -50,3 +50,19 @@ describe('assistant de création : croix fixe et réinitialisation',()=>{
     expect(tsx).toContain('categoryManual');
   });
 });
+
+describe('assistant de création : pied toujours visible',()=>{
+  it('en-tête, étapes et pied sont non compressibles, seul le corps défile',()=>{
+    const css=readSrc('novaStudioAI.css');
+    // Sans flex:none, le pied (base de contenu) absorbait tout le
+    // rétrécissement face au corps en flex:1 (base 0) : boutons coupés.
+    expect(css).toMatch(/\.nv-ai-header,\s*\.nv-ai-progress,\s*\.nv-ai-footer\s*\{\s*flex:\s*none;/);
+    expect(css).toMatch(/\.nv-ai-body\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;/);
+    expect(css).toMatch(/\.nv-ai-footer\{[^}]*flex:none;/);
+  });
+  it('la fenêtre tient dans la hauteur visible, fond non défilant',()=>{
+    const css=readSrc('novaStudioAI.css');
+    expect(css).toContain('max-height:calc(100dvh - 28px)');
+    expect(css).toMatch(/\.nv-ai-overlay\{[^}]*overflow:hidden\}/);
+  });
+});

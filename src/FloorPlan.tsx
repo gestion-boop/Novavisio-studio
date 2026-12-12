@@ -1,4 +1,5 @@
 import {proposePlanLayout} from './planAutoPlace';
+import {visitorSceneName} from './sceneDisplayName';
 import {readPlanImage,matchScenesToRooms,type PlanRoom} from './planRead';
 import {confirmAsk} from './confirmDialog';
 import {createPortal} from 'react-dom';
@@ -110,7 +111,7 @@ function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,
       const showMarker=true;
       return <Fragment key={point.sceneId}>
         {showMarker&&<button type="button" className={'nv-plan-point nv-no-fx'+(current?' is-current':'')+(isMoving?' is-moving':'')} style={{left:point.x+'%',top:point.y+'%'}}
-          aria-label={(onPlace?ui('select',lang):ui('goTo',lang))+pick(scene.name,scene.nameTranslations,lang)} aria-current={current?'location':undefined} title={pick(scene.name,scene.nameTranslations,lang)}
+          aria-label={(onPlace?ui('select',lang):ui('goTo',lang))+visitorSceneName(pick(scene.name,scene.nameTranslations,lang))} aria-current={current?'location':undefined} title={visitorSceneName(pick(scene.name,scene.nameTranslations,lang))}
           onMouseEnter={()=>setHoveredSceneId(point.sceneId)}
           onMouseLeave={()=>setHoveredSceneId(id=>id===point.sceneId?null:id)}
           onPointerDown={onMove?e=>{if(e.button!==0)return;e.stopPropagation();const rect=e.currentTarget.getBoundingClientRect();drag.current={x:e.clientX,y:e.clientY,moved:false,dx:e.clientX-rect.left-rect.width/2,dy:e.clientY-rect.top-rect.height/2};suppressClick.current=false;setMovingPointId(point.sceneId);e.currentTarget.setPointerCapture(e.pointerId);onPick(point.sceneId);}:undefined}
@@ -122,7 +123,7 @@ function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,
           aria-label={'Retirer le point : '+scene.name} title={'Retirer le point : '+scene.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();onRemove(point.sceneId);}}><X size={13}/></button>}
         {isHovered&&<div className="nv-plan-point-tooltip">
           {thumbs?.[point.sceneId]&&<img src={thumbs[point.sceneId]} alt="" draggable={false}/>}
-          <strong>{pick(scene.name,scene.nameTranslations,lang)}</strong>
+          <strong>{visitorSceneName(pick(scene.name,scene.nameTranslations,lang))}</strong>
         </div>}
       </Fragment>;
     })}
@@ -368,8 +369,8 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
               onRemove={removePoint} thumbs={thumbs}/>
           </div>
           {previewScene&&renderPreview&&<section className="nv-plan-inline-preview" role="dialog"
-              aria-modal="false" aria-label={'Aperçu 360° · '+previewScene.name}>
-            <header><strong><Eye size={18}/> {previewScene.name}</strong>
+              aria-modal="false" aria-label={'Aperçu 360° · '+visitorSceneName(previewScene.name)}>
+            <header><strong><Eye size={18}/> {visitorSceneName(previewScene.name)}</strong>
               <button type="button" aria-label="Fermer l’aperçu 360°" onClick={()=>setPreviewId(null)}><X size={20}/></button>
             </header>
             <div className="nv-plan-inline-preview-view" key={previewScene.id}>{renderPreview(previewScene.id)}</div>

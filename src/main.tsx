@@ -21,6 +21,7 @@ import {closeIconCssVars} from './closeIconVars';
 import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
 import {barUsesIconImage, barButtonColorVars, BAR_BUTTON_COLORS, isRestaurantMenuButton} from './storage';
 import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
+import {cleanNavigationTitle,navigationTitleFor,visitorSceneName} from './sceneDisplayName';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
 import {phaseOf} from './phase';
@@ -2471,7 +2472,7 @@ function App(){
     const twoPi=2*Math.PI;
     const norm=(v:number)=>((v%twoPi)+twoPi)%twoPi;
     const forward:Hotspot={
-      id:uid(),type:'navigation',title:'Aller vers '+dest.name,text:'',
+      id:uid(),type:'navigation',title:navigationTitleFor(dest.name),text:'',
       target:dest.id,yaw,pitch,
       arrivalYaw:arrival.yaw,arrivalPitch:arrival.pitch,arrivalZoom:arrival.zoom,
       arrivalZoomModel:'wide',arrivalCustom:true,
@@ -2579,7 +2580,7 @@ function App(){
     const favorite=defaultNavigationIconSet();
     const id=draft.existingPointId??uid();
     const point:Hotspot={
-      id,type:'navigation',title:'Aller vers '+destination.name,text:'',
+      id,type:'navigation',title:navigationTitleFor(destination.name),text:'',
       target:destination.id,yaw:draft.sourceYaw,pitch:draft.sourcePitch,
       arrivalYaw:arrival.yaw,arrivalPitch:arrival.pitch,arrivalZoom:arrival.zoom,
       arrivalZoomModel:'wide',arrivalCustom:draftOverride?.arrivalCustom??true,
@@ -3665,7 +3666,7 @@ function App(){
       <div className="nv-hub-tiles">
         {viaHotspot&&viaFrom?<>
           {tile('arrow','Pour cette flèche',viaHotspot.arrivalYaw!==undefined?'✓ '+deg(viaHotspot.arrivalYaw)+' · zoom '+Math.round(viaHotspot.arrivalZoom??60)+'%':'« '+(viaHotspot.title||'Navigation')+' »',<Eye size={26}/>,'#2fbf8f',saveArrivalForArrow)}
-          {tile('back','Retour',viaFrom.name,<Undo2 size={26}/>,'#4f7cff',()=>selectScene(viaFrom.id))}
+          {tile('back','Retour',visitorSceneName(viaFrom.name,'Panorama précédent'),<Undo2 size={26}/>,'#4f7cff',()=>selectScene(viaFrom.id))}
           {viaHotspot.arrivalYaw!==undefined&&tile('reset','Réinitialiser','Cette flèche',<RefreshCw size={26}/>,'#e0645c',()=>{setArrowArrival(viaFrom.id,viaHotspot.id,null);nextArrivalRef.current=null;setStatus('Vue d’arrivée de la flèche réinitialisée');})}
           {tile('default','Vue par défaut',defHint,<Home size={26}/>,'#ff8a3d',saveArrivalView)}
         </>:tile('default','Enregistrer la vue actuelle',defHint,<Eye size={26}/>,'#2fbf8f',saveArrivalView)}
@@ -4898,7 +4899,7 @@ function App(){
                   </div>
                 </div>)}
             </section>}
-          {preview&&!desktopPreview&&active&&viaFrom&&!viaFrom.excluded&&arrivedVia?.sceneId===active.id&&<button type="button" className="nv-preview-back" onClick={()=>selectScene(viaFrom.id)} aria-label={'Retour vers '+viaFrom.name} title={'Retour vers '+viaFrom.name}>↩ <span>{viaFrom.name}</span></button>}
+          {preview&&!desktopPreview&&active&&viaFrom&&!viaFrom.excluded&&arrivedVia?.sceneId===active.id&&<button type="button" className="nv-preview-back" onClick={()=>selectScene(viaFrom.id)} aria-label={cleanNavigationTitle('Retour vers '+viaFrom.name,viaFrom.name)} title={cleanNavigationTitle('Retour vers '+viaFrom.name,viaFrom.name)}>↩ <span>{visitorSceneName(viaFrom.name,'Retour')}</span></button>}
           {autoNavigation&&!preview&&guide?.phase==='back'&&<div className="nv-guide-banner" role="status">
             <span>↩ <b>Retour</b> · fais un demi-tour (180°), ajuste la vue si besoin, puis valide.</span>
             <button type="button" className="nv-guide-ok" onClick={guidedBack}>✓ Valider le retour</button>
@@ -5689,6 +5690,7 @@ function App(){
           {!preview&&<button type="button" className="nv-scene-360-preview-btn" title={'Prévisualiser '+s.name+' en 360°'}
             onClick={()=>setPanoModalId(s.id)}>360°</button>}
           {!preview&&<button type="button" className="nv-scene-duplicate" title={'Dupliquer '+s.name+' : la copie est indépendante (aucun espace, aucun lien avec l’original)'} aria-label={'Dupliquer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();void duplicatePanorama(s.id);}}>⧉ Dupliquer</button>}
+          {!preview&&<button type="button" className="nv-scene-rename" title={'Renommer '+s.name} aria-label={'Renommer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();setPickedSceneId(s.id);setPanoNightPreview(false);setPanoModalId(s.id);}}>✎ Renommer</button>}
           {!preview&&project.scenes.length>1&&<button type="button" className="nv-scene-delete-project" title={'Supprimer définitivement '+s.name+' du projet (confirmation requise)'} aria-label={'Supprimer '+s.name+' du projet'} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();deleteScene(s.id);}}>✕</button>}
           {currentSpace?<button type="button" className="nv-space-exclude" title={'Retirer '+s.name+' de cet espace uniquement'}
              aria-label={'Retirer '+s.name+' de cet espace'}
@@ -5709,7 +5711,7 @@ function App(){
           {visibleScenes.filter(sc=>sc.id===galleryPreviewSceneId).map(sc=><div key={sc.id} className="nv-side-preview-content">
             <strong>{sc.name}</strong>
             <div className="nv-side-preview-viewer nv-targeted-preview"><FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]} onOrientation={view=>{galleryOrientationRef.current[sc.id]=view;}}/>{autoNavigation&&!preview&&<div className="nv-target-center" aria-hidden="true"><span/><span/><i/></div>}</div>
-            {autoNavigation&&!preview&&sc.id!==activeId?<button type="button" className="nv-quick-create-arrow" onClick={()=>createNavigationFromGallery(sc.id)}>✓ Valider la direction</button>:<button type="button" onClick={()=>{selectScene(sc.id);setGalleryPreviewSceneId(null);setGalleryPreviewPinned(false);setPanel('points');}}>Ouvrir le panorama</button>}
+            <div className="nv-side-preview-actions">{autoNavigation&&!preview&&sc.id!==activeId?<button type="button" className="nv-quick-create-arrow" onClick={()=>createNavigationFromGallery(sc.id)}>✓ Valider la direction</button>:<button type="button" onClick={()=>{selectScene(sc.id);setGalleryPreviewSceneId(null);setGalleryPreviewPinned(false);setPanel('points');}}>Ouvrir le panorama</button>}{!preview&&<button type="button" className="nv-side-preview-rename" onClick={()=>{setPickedSceneId(sc.id);setGalleryPreviewSceneId(null);setGalleryPreviewPinned(false);setPanoNightPreview(false);setPanoModalId(sc.id);}}>✎ Renommer</button>}</div>
           </div>)}
         </div>}
         <div className="helper nv-gallery-help" hidden>

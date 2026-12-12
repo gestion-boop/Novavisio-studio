@@ -1,4 +1,5 @@
 import type {Hotspot, StudioProject} from './storage';
+import {navigationTitleFor} from './sceneDisplayName';
 
 /**
  * Corrections automatiques sûres avant publication. Ne supprime jamais une photo, une vidéo, un lien ou un texte saisi.
@@ -59,7 +60,7 @@ export function autoFixProject(project: StudioProject, options: {arrows?: boolea
         const created: Hotspot[] = targets.map((t) => ({
           id: crypto.randomUUID(),
           type: 'navigation',
-          title: `Aller vers ${nameOf(t.id)} (à placer)`,
+          title: `${navigationTitleFor(nameOf(t.id))} (à placer)`,
           text: '',
           target: t.id,
           yaw: t.yaw,

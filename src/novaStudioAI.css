@@ -9,13 +9,17 @@
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
-  overflow-y: auto;
+  /* La fenêtre tient toujours dans l'écran : aucun défilement du fond,
+     seul le corps central de l'assistant défile. */
+  overflow: hidden;
 }
 
 .nv-ai-modal {
   width: 100%;
   max-width: 1120px;
-  max-height: 94vh;
+  /* Hauteur bornée par l'écran visible, marges de l'overlay comprises. */
+  max-height: calc(100dvh - 2.5rem);
+  min-height: 0;
   background: #141b24;
   color: #f1f5f9;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -176,7 +180,18 @@
 .nv-ai-body {
   padding: 1.5rem 1.75rem;
   overflow-y: auto;
-  flex: 1;
+  /* Seul élément compressible de la fenêtre : en-tête, étapes et pied
+     gardent toujours leur hauteur, le centre défile. Sans min-height:0
+     ni flex:none sur les voisins, le pied était écrasé et ses boutons
+     débordaient hors de l'écran (capture Sylvain, étape Skin). */
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.nv-ai-header,
+.nv-ai-progress,
+.nv-ai-footer {
+  flex: none;
 }
 
 /* Sélecteur de mode (Créer une nouvelle visite vs Mettre à jour la visite actuelle) */
@@ -1631,6 +1646,9 @@
 .nv-ai-media-list li{display:flex;align-items:center;gap:.8rem;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:.55rem .7rem;background:rgba(255,255,255,.02)}
 .nv-ai-media-list img{width:88px;height:56px;object-fit:cover;border-radius:8px;flex:none}
 .nv-ai-media-list .nv-ai-input{flex:1;min-width:120px}
+.nv-ai-media-name{display:flex;flex-direction:column;gap:4px;flex:1;min-width:150px}
+.nv-ai-media-name>span{font-size:.8rem;font-weight:700;color:#5d7076}
+.nv-ai-media-name .nv-ai-input{width:100%;box-sizing:border-box}
 .nv-ai-media-list input[type=checkbox]{width:22px;height:22px;flex:none;cursor:pointer}
 .nv-ai-final-buttons{margin:.4rem 0 0;padding-left:1.1rem;color:#cbd5e1;font-size:.9rem;line-height:1.55}
 @media (max-width:640px){
@@ -1708,8 +1726,8 @@
    reliées, cartes #f4f7f7, boutons pilule, pied fixe flouté.
    C'est LA référence : ne pas réinterpréter.
    ===================================================================== */
-.nv-ai-overlay{background:rgba(238,242,243,.88);backdrop-filter:blur(3px);padding:14px 16px}
-.nv-ai-modal{max-width:1120px;background:#ffffff;color:#14272c;border:1px solid #d8e2e4;border-radius:24px;
+.nv-ai-overlay{background:rgba(238,242,243,.88);backdrop-filter:blur(3px);padding:14px 16px;overflow:hidden}
+.nv-ai-modal{max-width:1120px;max-height:calc(100dvh - 28px);min-height:0;background:#ffffff;color:#14272c;border:1px solid #d8e2e4;border-radius:24px;
   box-shadow:0 18px 45px rgba(13,59,70,.13);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 .nv-ai-header{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
   min-height:76px;box-sizing:border-box;
@@ -1841,8 +1859,8 @@
 .nv-ai-intro-mini{min-width:0;max-width:100%;overflow:hidden}
 .nv-ai-intro-mini strong,.nv-ai-intro-mini small{overflow-wrap:anywhere;min-width:0;max-width:100%;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.nv-ai-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-  padding:12px 16px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-top:1px solid #d8e2e4;color:#5d7076}
+.nv-ai-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex:none;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-top:1px solid #d8e2e4;color:#5d7076}
 .nv-ai-footer-left{font-weight:700;font-size:.9rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .nv-ai-footer-right{display:flex;gap:12px;flex-wrap:wrap;margin-left:auto}
 .nv-ai-modal :focus-visible{outline:3px solid rgba(47,212,196,.7);outline-offset:2px}
