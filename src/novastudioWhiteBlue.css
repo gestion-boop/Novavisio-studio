@@ -499,3 +499,27 @@
 .right.panel .nv-settings-search input{border:0!important;box-shadow:none!important}
 .right.panel .properties .nv-settings-search input[type=search]{
   background:transparent!important;border:0!important;box-shadow:none!important}
+
+/* Pilule du bas flottante (demande de Sylvain, 2026-12-13 au soir) : le grand
+   rectangle pleine largeur qui portait la pilule (Naviguer, Info, Lien, Auto,
+   Photo, Vidéo, Outils) disparaît. Le dock sort du flux : le panorama occupe
+   toute la hauteur de l'éditeur et la pilule blanche flotte par-dessus,
+   centrée en bas, inchangée (fond, icônes, libellés). Jour comme nuit. */
+.nv-studio-pro .editor{position:relative}
+/* Sélecteur complet (.nv-dock-creation-only) : webDesktopTools.css pose
+   position:relative sur ce même dock avec une spécificité supérieure. */
+.nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only{
+  position:absolute;left:0;right:0;bottom:0;z-index:40;
+  min-height:0;background:transparent;border-top:0;
+  pointer-events:none}
+.nv-studio-pro .toolbar.nv-dock .nv-dock-row{pointer-events:auto}
+/* Le liseré rectangulaire dessiné autour de l'ancienne bande (webDesktopTools.css) n'a plus lieu d'être. */
+.nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only::after{display:none}
+/* Barre visiteur et bandeau de pose : juste au-dessus de la pilule flottante,
+   uniquement quand le dock est présent (mode édition) et hors plein écran de la vue. */
+.nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .visitor-bottom-bar{bottom:118px}
+.nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .mode-active-pill{bottom:118px}
+@media(max-width:780px){
+  .nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .visitor-bottom-bar{bottom:108px}
+  .nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .mode-active-pill{bottom:108px}
+}
