@@ -29,7 +29,9 @@ test('le mode actif reste identifiable sans survol et suit la sélection',async(
   const preview=top.getByRole('button',{name:'Aperçu',exact:true});
   const tablet=top.getByRole('button',{name:/^Aperçu tablette/i});
   await expect(edit).toHaveAttribute('aria-pressed','true');
-  await expect(edit).toHaveCSS('background-color','rgb(0, 103, 117)');
+  await expect(edit).toHaveCSS('background-color','rgb(231, 243, 244)');
+  await expect(edit).toHaveCSS('color','rgb(21, 61, 71)');
+  await expect(edit).toHaveCSS('box-shadow',/rgb\(47, 121, 134\)/);
   await expect(preview).toHaveCSS('background-color','rgb(255, 255, 255)');
   await top.getByRole('button',{name:'Mode nuit de l’éditeur'}).click();
   await preview.hover();

@@ -117,3 +117,104 @@
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(2)>svg{color:#ffb066}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(3)>svg{color:#7ad6ee}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn[aria-pressed="true"]>svg{color:inherit}
+
+/* Jour : surfaces blanches, pétrole réservé aux libellés, contours et états.
+   La pilule de création, la disposition et les skins de visite ne changent pas. */
+:root[data-nv-editor-theme="day"]{
+  --nv-editor-card:#f7fafb;
+  --nv-editor-line:#dce7e9;
+  --nv-editor-heading:#153d47;
+  --nv-editor-accent:#216674;
+  --nv-editor-hover:#f2f8f8;
+  --nv-day-wash:#f5fafb;
+  --nv-day-select:#e7f3f4;
+  --nv-day-edge:#92b8be;
+  --nv-day-focus:#2f7986;
+  --nv-day-shadow:0 12px 30px #163c4620,0 2px 6px #163c4610;
+}
+
+:root[data-nv-editor-theme="day"] :is(.nv-ai-header,.nv-cloud-cards .nv-cloud2-head,.nv-share-cloud>h2,.nv-directory-head,.nv-navigation-brand){
+  background:var(--nv-day-wash)!important;
+  color:var(--nv-editor-heading)!important;
+  border-bottom:1px solid var(--nv-editor-line);
+}
+:root[data-nv-editor-theme="day"] :is(.nv-ai-header h2,.nv-ai-draft-saved,.nv-cloud-cards .nv-cloud2-head h2,.nv-directory-heading h2,.nv-navigation-brand .nv-brand-text strong){
+  color:var(--nv-editor-heading)!important;
+}
+:root[data-nv-editor-theme="day"] :is(.nv-ai-header p,.nv-cloud-cards .nv-cloud2-head small,.nv-directory-heading p,.nv-navigation-brand .nv-brand-text small){
+  color:var(--nv-editor-secondary)!important;
+}
+:root[data-nv-editor-theme="day"] .nv-navigation-brand .nv-brand-text span{color:var(--nv-editor-accent)!important}
+:root[data-nv-editor-theme="day"] .nv-ai-brand-logo{box-shadow:0 0 0 1px var(--nv-day-edge)}
+:root[data-nv-editor-theme="day"]:not(#nv-x) :is(
+  .nv-ai-close-btn,.nv-cloud-brand-icon,.nv-cloud-cards .nv-cloud2-head-actions>button,
+  .nv-directory-head-icon,.nv-directory-head-actions button,.nv-directory-close,
+  .overlay>.modal.cloud-panel:is(.nv-cloud-cards,.nv-share-cloud)>.close
+){
+  background:var(--nv-editor-surface)!important;
+  border-color:var(--nv-editor-line)!important;
+  color:var(--nv-editor-accent)!important;
+}
+:root[data-nv-editor-theme="day"]:not(#nv-x) :is(
+  .nv-ai-close-btn,.nv-cloud-cards .nv-cloud2-head-actions>button,.nv-directory-head-actions button,.nv-directory-close,
+  .overlay>.modal.cloud-panel:is(.nv-cloud-cards,.nv-share-cloud)>.close
+):hover:not(:disabled){
+  background:var(--nv-day-select)!important;border-color:var(--nv-day-edge)!important;
+}
+
+:root[data-nv-editor-theme="day"]:not(#nv-x) :is(
+  .nv-ai-btn-primary,.nv-cloud-cards .nv-cloud2-head-actions>.is-primary,
+  .nv-cloud-cards .nv-cloud2-actions>.is-open,.nv-directory-head-actions .nv-directory-add-client,
+  .overlay:not(.info-in-view)>.modal button.primary,.right.panel .properties button.primary,
+  .nv-tools-file .nv-tools-save,.nv-studio-pro .nv-navigation-drawer .nv-menu-trigger.is-open
+){
+  background:var(--nv-day-select)!important;border-color:var(--nv-day-edge)!important;
+  color:var(--nv-editor-heading)!important;box-shadow:none!important;
+}
+:root[data-nv-editor-theme="day"]:not(#nv-x) :is(
+  .nv-ai-btn-primary,.nv-cloud-cards .nv-cloud2-head-actions>.is-primary,
+  .nv-cloud-cards .nv-cloud2-actions>.is-open,.nv-directory-head-actions .nv-directory-add-client,
+  .overlay:not(.info-in-view)>.modal button.primary,.right.panel .properties button.primary,
+  .nv-tools-file .nv-tools-save
+):is(:hover:not(:disabled),:focus-within){
+  background:#dbecee!important;border-color:var(--nv-day-focus)!important;
+}
+:root[data-nv-editor-theme="day"] .nv-ai-progress li:is(.is-done,.is-active)>span{
+  background:var(--nv-day-select);color:var(--nv-editor-heading);border-color:var(--nv-day-focus);
+  box-shadow:none;
+}
+:root[data-nv-editor-theme="day"] .nv-ai-progress::after{background:var(--nv-day-edge)}
+:root[data-nv-editor-theme="day"] .nv-ai-modal .nv-ai-lang-chip.is-selected{
+  background:var(--nv-day-select);border-color:var(--nv-day-focus);color:var(--nv-editor-heading);
+}
+
+/* Contraste visible au clic et au clavier, sans remplir les boutons de bleu foncé. */
+:root[data-nv-editor-theme="day"] .nv-studio-pro .topbar.nv-topbar-v3{
+  --nv-mode-selected-fill:var(--nv-day-select);
+  --nv-mode-selected-ink:var(--nv-editor-heading);
+  --nv-mode-selected-ring:var(--nv-day-focus);
+}
+:root[data-nv-editor-theme="day"] .nv-studio-pro .topbar.nv-topbar-v3
+:is(.nv-editor-theme-switch,.nv-v3-undo,.nv-v3-redo,.nv-v3-share,.nv-v3-bell,.mode-switch-group .mode-btn:not([aria-pressed="true"])>svg){
+  color:var(--nv-editor-accent);
+}
+:root[data-nv-editor-theme="day"] .nv-studio-pro .toolbar.nv-dock .nv-dock-row{
+  background:var(--nv-editor-surface);border-color:var(--nv-editor-line);box-shadow:var(--nv-day-shadow);
+}
+:root[data-nv-editor-theme="day"] .nv-studio-pro .nv-dock-row .nv-dock-btn{color:var(--nv-editor-heading)}
+:root[data-nv-editor-theme="day"] .nv-studio-pro .nv-dock-row .nv-dock-btn:hover{
+  background:var(--nv-editor-hover);border-color:var(--nv-editor-line);
+}
+:root[data-nv-editor-theme="day"] .nv-studio-pro .nv-dock-row .nv-dock-btn.is-active,
+:root[data-nv-editor-theme="day"] .right.panel .nv-right-tabs button.is-active{
+  background:var(--nv-day-select)!important;border-color:var(--nv-day-focus)!important;
+  color:var(--nv-editor-heading)!important;box-shadow:none;
+}
+:root[data-nv-editor-theme="day"] :is(.nv-studio-pro .nv-dock-row .nv-dock-btn .nv-dock-icon,.right.panel .nv-right-tabs .nv-tool-tab-icon){
+  background:var(--nv-day-wash);border-color:var(--nv-editor-line);color:var(--nv-editor-accent);box-shadow:none;
+}
+:root[data-nv-editor-theme="day"]:not(#nv-x) :is(
+  .nv-studio-pro .topbar,.nv-studio-pro .nv-dock-row,.nv-ai-modal,.nv-cloud-cards,.nv-share-cloud,.right.panel
+) :is(button,input,select,textarea,a):focus-visible{
+  outline:2px solid var(--nv-day-focus);outline-offset:2px;
+}

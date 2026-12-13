@@ -6,6 +6,9 @@ test('le thème de l’éditeur est mémorisé sans s’appliquer au lecteur vis
   await page.goto('/');
   const wizard=page.getByRole('dialog',{name:'NovaStudio AI'});
   await expect(wizard).toBeVisible();
+  await expect(wizard.locator('.nv-ai-header')).toHaveCSS('background-color','rgb(245, 250, 251)');
+  await expect(wizard.locator('.nv-ai-header h2')).toHaveCSS('color','rgb(21, 61, 71)');
+  await expect(wizard.locator('.nv-ai-progress [aria-current=step] > span')).toHaveCSS('border-top-color','rgb(47, 121, 134)');
   await expect(wizard.locator('.nv-ai-body')).toHaveCSS('background-color','rgb(255, 255, 255)');
   await wizard.getByRole('button',{name:'Fermer',exact:true}).click();
   const top=page.locator('.topbar.nv-topbar-v3');
@@ -17,6 +20,7 @@ test('le thème de l’éditeur est mémorisé sans s’appliquer au lecteur vis
   await expect(top).toHaveCSS('background-color','rgb(21, 35, 43)');
   await page.reload();
   await expect(wizard).toBeVisible();
+  await expect(wizard.locator('.nv-ai-header')).toHaveCSS('background-image',/linear-gradient/);
   await expect(wizard.locator('.nv-ai-body')).toHaveCSS('background-color','rgb(21, 35, 43)');
   await expect(wizard.locator('.nv-ai-body')).toHaveCSS('color','rgb(232, 244, 246)');
   await wizard.getByRole('button',{name:'Fermer',exact:true}).click();
