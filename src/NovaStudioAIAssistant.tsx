@@ -2173,7 +2173,12 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
               {analysisError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{analysisError}</span></div>}
               {giraffeShortcut && giraffeResult && (
                 <section className="nv-ai-recap-card nv-ai-giraffe-recap" aria-label="Visite Giraffe360 Immosphera">
-                  <h4>Immosphera · {giraffeResult.title || projectName}</h4>
+                  <h4>Immosphera · {projectName}</h4>
+                  <label className="nv-ai-media-name"><span>Nom du projet (modifiable)</span>
+                    <input type="text" className="nv-ai-input" aria-label="Nom du projet" placeholder="Mandat XXX"
+                      value={projectName}
+                      onChange={e => { setProjectName(e.target.value); setPropertyName(e.target.value); setIntroTitle(e.target.value); }} />
+                  </label>
                   {giraffeResult.thumbnailUrl && <img className="nv-ai-giraffe-thumb" src={giraffeResult.thumbnailUrl} alt="" />}
                   <p className="nv-ai-recap-empty">Raccourci Giraffe360 : skin Immosphera, français + anglais et intro iris déjà préparés. Dépose ici les panoramas, photos et plans exportés de ton tableau de bord Giraffe360 connecté : à la création, les sphères jaunes respirantes sont posées automatiquement entre les panoramas, avec le nom de la destination sous chaque sphère. Renomme ensuite les pièces sur le plan dans l’éditeur, les noms suivront sous les sphères et en haut de la visite.</p>
                   <div className="nv-ai-giraffe-drops">

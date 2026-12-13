@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-13',items:[
+    'Immosphera : le nom du projet est toujours « Mandat » + numéro, extrait du titre Giraffe (« 251 quarante » devient « Mandat 251 40 ») ; sans numéro, « Mandat XXX ». Le nom reste modifiable au récapitulatif avant création.',
     'Création Immosphera Giraffe360 : au panneau 1, l’onglet « Agence immobilière » permet de cliquer Immosphera et de coller le lien public Giraffe360. Muse prépare la visite (skin Immosphera, français + anglais, intro iris) et arrive directement au récapitulatif, où les panoramas, photos et plans exportés de Giraffe360 se déposent ; les sphères jaunes respirantes sont posées automatiquement entre les panoramas, avec le nom de la destination sous chaque sphère.',
   ]},
   {date:'2026-12-12',items:[

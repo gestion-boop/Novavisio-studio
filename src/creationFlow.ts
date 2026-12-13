@@ -176,6 +176,34 @@ export const creationSkin = (id: CreationSkinId): CreationSkin =>
  * projet ; à défaut, un libellé propre à renommer dans la fiche.
  */
 export const IMMOSPHERA_CLIENT_NAME = 'Immosphera';
+
+/**
+ * Règle de nommage Immosphera (Sylvain, 2026-12-13) : le nom du projet,
+ * tout en haut, est toujours « Mandat » + numéro. Le numéro est extrait du
+ * titre Giraffe quand il existe (« 251 quarante » → « Mandat 251 40 »,
+ * « Mandat 265 » → « Mandat 265 ») ; sans numéro, « Mandat XXX », à
+ * renommer ensuite (champ éditable au récapitulatif).
+ */
+const FRENCH_NUMBER_WORDS: Record<string, number> = {
+  zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6,
+  sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13,
+  quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40,
+  cinquante: 50, soixante: 60, septante: 70, huitante: 80, octante: 80,
+  nonante: 90, cent: 100, cents: 100,
+};
+export function immospheraMandatName(title?: string | null): string {
+  const raw = String(title || '').trim().slice(0, 150);
+  const flat = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const parts: string[] = [];
+  for (const token of flat.split(/[^a-z0-9]+/).filter(Boolean)) {
+    if (/^\d+$/.test(token)) { parts.push(token); continue; }
+    if (token in FRENCH_NUMBER_WORDS) { parts.push(String(FRENCH_NUMBER_WORDS[token])); continue; }
+    if (token === 'mandat' || token === 'et') continue;
+    if (parts.length) break;
+  }
+  return parts.length ? 'Mandat ' + parts.join(' ') : 'Mandat XXX';
+}
+
 export function immospheraPropertyPreset(propertyName?: string): {
   clientName: string; projectName: string; category: 'immobilier';
   visitType: 'hybrid'; skinId: CreationSkinId;
@@ -183,7 +211,7 @@ export function immospheraPropertyPreset(propertyName?: string): {
   const name = String(propertyName || '').trim().slice(0, 150);
   return {
     clientName: IMMOSPHERA_CLIENT_NAME,
-    projectName: name || 'Nouveau bien Immosphera',
+    projectName: immospheraMandatName(name),
     category: 'immobilier',
     visitType: 'hybrid',
     skinId: 'immosphera',

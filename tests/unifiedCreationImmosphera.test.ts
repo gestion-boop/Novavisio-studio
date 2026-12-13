@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {
-  creationSkin, defaultBarButtons, immospheraPropertyPreset, isImmospheraClientName,
+  creationSkin, defaultBarButtons, immospheraMandatName, immospheraPropertyPreset, isImmospheraClientName,
 } from '../src/creationFlow';
 
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -15,7 +15,7 @@ describe('bien Immosphera raccroché au parcours unifié', () => {
       visitType: 'hybrid',
       skinId: 'immosphera',
     });
-    expect(immospheraPropertyPreset('  ').projectName).toBe('Nouveau bien Immosphera');
+    expect(immospheraPropertyPreset('  ').projectName).toBe('Mandat XXX');
     expect(creationSkin('immosphera').fixedColors).toBe(true);
     expect(defaultBarButtons('immosphera', false).map(b => b.actionKey))
       .toEqual(['plan', 'photos', 'espaces', 'appeler', 'informations']);
@@ -157,5 +157,24 @@ describe('interface blanche/bleue de l’assistant partout', () => {
     expect(css).toContain('background:var(--nv-editor-card, #f4f7f7)!important');
     expect(css).toContain('border-radius:999px!important');
     expect(css).not.toContain('background:#0b1d32!important');
+  });
+});
+
+describe('règle de nommage Immosphera : Mandat + numéro (Sylvain, 2026-12-13)', () => {
+  it('extrait le numéro du titre Giraffe, chiffres et lettres', () => {
+    expect(immospheraMandatName('251 quarante')).toBe('Mandat 251 40');
+    expect(immospheraMandatName('Mandat 265')).toBe('Mandat 265');
+    expect(immospheraMandatName('247')).toBe('Mandat 247');
+    expect(immospheraPropertyPreset('251 quarante').projectName).toBe('Mandat 251 40');
+  });
+  it('sans numéro : Mandat XXX, à renommer ensuite', () => {
+    expect(immospheraMandatName('Villa Soleil')).toBe('Mandat XXX');
+    expect(immospheraMandatName('')).toBe('Mandat XXX');
+    expect(immospheraMandatName(null)).toBe('Mandat XXX');
+  });
+  it('nom éditable au récapitulatif Giraffe avant création', () => {
+    const assistant = read('src/NovaStudioAIAssistant.tsx');
+    expect(assistant).toContain('Nom du projet (modifiable)');
+    expect(assistant).toContain('placeholder="Mandat XXX"');
   });
 });
