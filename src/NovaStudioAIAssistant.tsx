@@ -107,8 +107,9 @@ import {
 import {cloudConfigured, listCloudProjects, readCloudClientProfile, type CloudProject} from './cloud';
 import {
   giraffeImportConfigured, importGiraffeProject, parseGiraffeLink,
-  type GiraffeProjectRef,
+  type GiraffeProjectRef, type GiraffeRoom,
 } from './giraffeImport';
+import {proposePlanLayout} from './planAutoPlace';
 
 export type NovaStudioAIProps = {
   onApply: (visit: StudioProject) => Promise<void>;
@@ -162,6 +163,7 @@ type ExpressDraft = {
   introVersion?: IntroVersion; introBackground?: string; introPrompt?: string; introCreated?: boolean;
   barButtons?: CreationBarButton[]; selectedPhotoUrls?: string[] | null; photoNames?: Record<string, string>;
   immospheraProperty?: boolean;
+  immospheraMode?: boolean;
   giraffeLink?: string;
 };
 function loadExpressDraft(): ExpressDraft | null {
@@ -368,6 +370,9 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   const [skinId, setSkinId] = useState<CreationSkinId>(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant'));
   // Bien Immosphera raccroché au parcours depuis l'étape Départ, sans recherche.
   const [immospheraProperty, setImmospheraProperty] = useState(!!initialDraft?.immospheraProperty || !!initialClient?.immosphera);
+  // Mode test Immosphera sélectionné tout en haut de l'étape Départ : preset
+  // agence appliqué, puis création complète depuis le lien Giraffe collé.
+  const [immospheraMode, setImmospheraMode] = useState(!!initialDraft?.immospheraMode);
   const [propertyName, setPropertyName] = useState('');
   // Import Giraffe360 en 1 clic depuis l'étape Départ : lien collé, projet
   // reconnu, import API quand le token Giraffe sera configuré, sinon repli
@@ -376,6 +381,10 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   const [giraffeBusy, setGiraffeBusy] = useState(false);
   const [giraffeNotice, setGiraffeNotice] = useState('');
   const [giraffeImported, setGiraffeImported] = useState(false);
+  // Pièces Giraffe (nom + surface + sphère) : plan 2D cliquable et en-tête
+  // « Pièce | surface » définis automatiquement, rien à saisir pour Nova.
+  const [giraffeRooms, setGiraffeRooms] = useState<GiraffeRoom[]>([]);
+  const [giraffePlan3dUrl, setGiraffePlan3dUrl] = useState('');
   const giraffeParsed = giraffeLink.trim() ? parseGiraffeLink(giraffeLink) : null;
   const [skinColors, setSkinColors] = useState<SkinColors>(initialDraft?.skinColors || creationSkin(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant')).colors);
   const [introVersion, setIntroVersion] = useState<IntroVersion>(initialDraft?.introVersion || 2);
@@ -390,7 +399,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   const [libraryTab, setLibraryTab] = useState<'action' | 'pictogramme' | 'jeu'>('action');
   const [pictoSearch, setPictoSearch] = useState('');
   const [pictoFamily, setPictoFamily] = useState('');
-  type ImportedMedia = {id: string; name: string; dataUrl: string};
+  type ImportedMedia = {id: string; name: string; dataUrl: string; surfaceM2?: number};
   const [importedPanoramas, setImportedPanoramas] = useState<ImportedMedia[]>([]);
   const [importedPhotos, setImportedPhotos] = useState<Array<ImportedMedia & {selected: boolean}>>([]);
   const [importedPlans, setImportedPlans] = useState<ImportedMedia[]>([]);
@@ -612,7 +621,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       barLayout, iconShape, iconFinish,
       step: flowStep, skinId, skinColors, introVersion,
       introBackground: introBackground.startsWith('http') || introBackground.length < 200000 ? introBackground : '',
-      introPrompt, introCreated, barButtons, selectedPhotoUrls, photoNames, immospheraProperty, giraffeLink,
+      introPrompt, introCreated, barButtons, selectedPhotoUrls, photoNames, immospheraProperty, immospheraMode, giraffeLink,
     };
     try {
       localStorage.setItem(EXPRESS_DRAFT_KEY, JSON.stringify(draft));
@@ -623,7 +632,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     website, address, city, phone, email, bookingUrl, facebook, instagram, logoUrl,
     styleId, seedColor, colors, introTitle, introSubtitle, introButtonLabel, barLayout, iconShape, iconFinish,
     flowStep, skinId, skinColors, introVersion, introBackground, introPrompt, introCreated, barButtons,
-    selectedPhotoUrls, photoNames, immospheraProperty, giraffeLink]);
+    selectedPhotoUrls, photoNames, immospheraProperty, immospheraMode, giraffeLink]);
 
   const resetExpress = () => {
     clearExpressDraft();
@@ -634,8 +643,8 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     setLogoUrl(''); setLogoColors(null); setDetected(null); setAnalysisError('');
     setIntroTitle(''); setOpenSection(null); setQuickEntry(false); setFlowStep(1); setShowAnalysis(false);
     setSkinId('restaurant'); setSkinColors(creationSkin('restaurant').colors);
-    setImmospheraProperty(false); setPropertyName('');
-    setGiraffeLink(''); setGiraffeNotice(''); setGiraffeImported(false);
+    setImmospheraProperty(false); setImmospheraMode(false); setPropertyName('');
+    setGiraffeLink(''); setGiraffeNotice(''); setGiraffeImported(false); setGiraffeRooms([]); setGiraffePlan3dUrl('');
     setIntroVersion(2); setIntroBackground(''); setIntroPrompt(''); setIntroCreated(false);
     setBarButtons(defaultBarButtons('restaurant', false)); setBarEdited(false); setLibraryIndex(null);
     setImportedPanoramas([]); setImportedPhotos([]); setImportedPlans([]); setImportedMusic([]);
@@ -694,6 +703,40 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     }
   };
 
+  // Case Immosphera tout en haut de l'étape Départ : mode à sélectionner
+  // pour les premiers tests. Sélectionné, le preset agence est appliqué
+  // (Immobilier, skin Immosphera, VR, Français + English, sans adresse ni
+  // logo à fournir) et le champ lien Giraffe passe juste en dessous, mis
+  // en avant : la création complète part du lien collé. Désélectionné, on
+  // revient aux autres modes sans rien perdre de ce qui a été collé.
+  const toggleImmospheraMode = () => {
+    if (immospheraMode) {
+      setImmospheraMode(false);
+      setImmospheraProperty(false);
+      return;
+    }
+    const preset = immospheraPropertyPreset(propertyName || projectName);
+    setImmospheraMode(true);
+    setImmospheraProperty(true);
+    setClientName(preset.clientName);
+    if (!projectName.trim()) setProjectName(preset.projectName);
+    setCategoryManual(true);
+    setActivityCategory(preset.category);
+    setVisitType(preset.visitType);
+    setSelectedLanguages(['fr', 'en']);
+    setAddress(''); setCity('');
+    setLogoUrl(''); setLogoColors(null);
+    setDetected(null);
+    setAnalysisError('');
+    setIntroTitle(projectName.trim() || preset.projectName);
+    setSkinId(preset.skinId);
+    setSkinColors(creationSkin(preset.skinId).colors);
+    setBarEdited(false);
+    setBarButtons(defaultBarButtons(preset.skinId, false));
+    setLibraryIndex(null);
+    window.setTimeout(() => document.getElementById('nv-ai-giraffe-link')?.focus(), 60);
+  };
+
   // Ajouter un bien Immosphera : raccroché ici, à l'étape Départ, puis on
   // continue directement les étapes sans analyse ni recherche de site.
   // Client Immosphera, catégorie Immobilier, skin Immosphera (couleurs
@@ -735,6 +778,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     setLibraryIndex(null);
     setAnalysisError('');
     if (ref.tourUrl && !website) setWebsite(ref.tourUrl);
+    if (ref.plan3dUrl) setGiraffePlan3dUrl(ref.plan3dUrl);
   };
   const startGiraffeImport = async () => {
     if (giraffeBusy) return;
@@ -759,8 +803,11 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       if (project.title) { setProjectName(project.title); setIntroTitle(project.title); }
       if (project.tourUrl) setWebsite(project.tourUrl);
       setImportedPanoramas(project.panoramas.map(pano => ({
-        id: `giraffe-pano-${pano.id}`, name: pano.floor ? `${pano.name} · ${pano.floor}` : pano.name, dataUrl: pano.url,
+        id: `giraffe-pano-${pano.id}`, name: pano.name, dataUrl: pano.url,
+        surfaceM2: pano.surfaceM2 ?? project.rooms.find(room => room.panoramaId === pano.id)?.surfaceM2,
       })));
+      setGiraffeRooms(project.rooms);
+      setGiraffePlan3dUrl(project.plan3dUrl || '');
       setImportedPhotos(project.photos.map(photo => ({
         id: `giraffe-photo-${photo.id}`, name: photo.name, dataUrl: photo.url, selected: true,
       })));
@@ -1328,9 +1375,23 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     }));
     const scenes = importedPanoramas.map(pano => ({
       id: pano.id, name: pano.name.slice(0, 120) || 'Panorama', dataUrl: pano.dataUrl, hotspots: [],
+      // En-tête de visite « Pièce | surface » : nom + superficie automatiques.
+      ...(pano.surfaceM2 ? {surfaceM2: pano.surfaceM2} : {}),
+      showRoomName: true, showRoomNameVr: true,
       ...(audioTracks[0] ? {musicTrackId: audioTracks[0].id, audioVolume: CREATION_MUSIC_VOLUME} : {}),
     }));
-    const floorPlans = importedPlans.map(plan => ({id: plan.id, name: plan.name.slice(0, 120) || 'Plan', imageDataUrl: plan.dataUrl, points: []}));
+    // Plan 2D cliquable : chaque pièce est un raccourci vers sa sphère,
+    // nom et surface définis automatiquement (Giraffe), positions proposées.
+    const planPoints = proposePlanLayout(scenes as never).map(point => {
+      const scene = scenes.find(sc => sc.id === point.sceneId);
+      const room = giraffeRooms.find(r => r.name === scene?.name);
+      return {...point, label: scene?.name, surfaceM2: scene?.surfaceM2 ?? room?.surfaceM2};
+    });
+    const floorPlans = importedPlans.map(plan => ({
+      id: plan.id, name: plan.name.slice(0, 120) || 'Plan', imageDataUrl: plan.dataUrl,
+      points: planPoints,
+      rooms: scenes.map(scene => ({sceneId: scene.id, name: scene.name, surfaceM2: scene.surfaceM2})),
+    }));
 
     const visit: StudioProject = {
       ...project,
@@ -1351,7 +1412,12 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       bottomBar: newBottomBar,
       barStyle: appliedBarStyle,
       languages: selectedLanguages,
-      vrEnabled: visitType === 'vr' || visitType === 'hybrid' || /immosphera/i.test((clientName + ' ' + projectName).normalize('NFD').replace(/[\u0300-\u036f]/g, '')),
+      // Version casque toujours cochée par défaut pour Immosphera.
+      vrEnabled: immospheraMode || immospheraProperty || visitType === 'vr' || visitType === 'hybrid' || /immosphera/i.test((clientName + ' ' + projectName).normalize('NFD').replace(/[\u0300-\u036f]/g, '')),
+      hideRoomNames: false, hideRoomNamesVr: false,
+      planMiniMap: {enabled: true, position: 'top-right' as const},
+      roomHeader: {enabled: true, showSurface: true},
+      ...(giraffePlan3dUrl ? {giraffePlan3dUrl} : {}),
       icons: iconsToAdd,
       buttonSets: buttonSetsToAdd,
     };
@@ -1362,6 +1428,56 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   };
 
   const close = () => { if (!creating) onClose(); };
+
+  const giraffeBlock = (
+              <div className={`nv-ai-express-block nv-ai-giraffe-block ${immospheraMode ? 'is-highlighted' : ''}`}>
+                <label className="nv-ai-express-label" htmlFor="nv-ai-giraffe-link">Importer depuis Giraffe360</label>
+                <p className="nv-ai-express-hint">{immospheraMode ? 'Mode Immosphera actif, skin Immosphera déjà appliqué. Colle ton lien Giraffe : la création de toute la visite immersive part de ce lien, panoramas dans l’ordre Giraffe, noms et surfaces des pièces, photos et plans récupérés au maximum, sans adresse ni logo à fournir.' : 'Colle le lien public de la visite Giraffe, le lien du projet dans le tableau de bord, ou l’identifiant du projet. NovaStudio reconnaît le projet et prépare l’import en un clic : panoramas dans l’ordre Giraffe, noms des pièces, photos, plans et surfaces.'}</p>
+                <div className="nv-ai-express-row">
+                  <input
+                    id="nv-ai-giraffe-link"
+                    type="text"
+                    className="nv-ai-input nv-ai-express-input"
+                    placeholder="https://tour.giraffe360.com/… ou https://dashboard.giraffe360.com/…/projects/…"
+                    value={giraffeLink}
+                    onChange={(e) => { setGiraffeLink(e.target.value); setGiraffeNotice(''); setGiraffeImported(false); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void startGiraffeImport(); } }}
+                  />
+                  <button
+                    type="button"
+                    className="nv-ai-btn-primary nv-ai-express-cta"
+                    disabled={giraffeBusy || !giraffeParsed?.ok}
+                    onClick={() => void startGiraffeImport()}
+                  >
+                    <FolderDown size={16} />
+                    <span>{giraffeBusy ? 'Import Giraffe en cours…' : 'Importer depuis Giraffe'}</span>
+                  </button>
+                </div>
+                {giraffeParsed && (giraffeParsed.ok ? (
+                  <p className="nv-ai-express-note" role="status">
+                    <CheckCircle2 size={15} /> {giraffeParsed.ref.label} reconnu — identifiant <strong>{giraffeParsed.ref.id}</strong>
+                    {giraffeParsed.ref.workspace ? <> · espace <strong>{giraffeParsed.ref.workspace}</strong></> : null}
+                    {giraffeImportConfigured() ? ' · import API prêt.' : " · import automatique en attente du token API Giraffe."}
+                  </p>
+                ) : (
+                  <p className="nv-ai-express-note" role="alert">
+                    <AlertTriangle size={15} /> {giraffeParsed.error}
+                  </p>
+                ))}
+                {giraffeNotice && (
+                  <div className={`nv-ai-alert ${giraffeImported ? 'nv-ai-alert-success' : 'nv-ai-alert-info'}`} role="status">
+                    {giraffeImported ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+                    <span>{giraffeNotice}</span>
+                  </div>
+                )}
+                {giraffeParsed?.ok && !giraffeImported && (
+                  <button type="button" className="nv-ai-btn-ghost" onClick={continueWithoutGiraffeImport}>
+                    <span>Continuer sans import automatique — je déposerai les panoramas à l'étape 4</span>
+                    <ArrowRight size={16} />
+                  </button>
+                )}
+              </div>
+  );
 
   return (
     <div className="nv-ai-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
@@ -1425,6 +1541,22 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   <span>Brouillon repris là où tu t'étais arrêté. <button type="button" className="nv-ai-link-btn" onClick={() => setFlowStep(2)}>Aller à la fiche client</button> ou <button type="button" className="nv-ai-link-btn" onClick={resetExpress}>recommencer à zéro</button>.</span>
                 </div>
               )}
+              <button
+                type="button"
+                className={`nv-ai-immosphera-mode-card ${immospheraMode ? 'is-selected' : ''}`}
+                aria-pressed={immospheraMode}
+                onClick={toggleImmospheraMode}
+              >
+                <span className="nv-ai-immosphera-mode-check" aria-hidden="true">{immospheraMode ? <Check size={18} /> : null}</span>
+                <span className="nv-ai-immosphera-mode-text">
+                  <strong>Test Immosphera — visite immersive complète</strong>
+                  <small>{immospheraMode
+                    ? 'Mode sélectionné : skin Immosphera appliqué, VR activée, Français + English. Colle ton lien Giraffe juste en dessous, la création part de ce lien. Reclique pour revenir aux autres modes.'
+                    : 'Sélectionne ce mode pour les premiers tests agence : aucune adresse ni logo à fournir, tu colles ton lien Giraffe et la visite complète se crée avec le skin Immosphera.'}</small>
+                </span>
+              </button>
+              {immospheraMode && giraffeBlock}
+
               <label className="nv-ai-express-label" htmlFor="nv-ai-source-url">Colle le site du client</label>
               <p className="nv-ai-express-hint">L'analyse pré-remplit nom, coordonnées, logo, couleurs, intro et menus. Tu ne corrigeras que ce qui manque.</p>
               <div className="nv-ai-express-row">
@@ -1522,54 +1654,9 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                 </div>
               )}
 
-              <div className="nv-ai-express-block nv-ai-giraffe-block">
-                <label className="nv-ai-express-label" htmlFor="nv-ai-giraffe-link">Importer depuis Giraffe360</label>
-                <p className="nv-ai-express-hint">Colle le lien public de la visite Giraffe, le lien du projet dans le tableau de bord, ou l'identifiant du projet. NovaStudio reconnaît le projet et prépare l'import en un clic : panoramas dans l'ordre Giraffe, noms des pièces, photos, plans et surfaces.</p>
-                <div className="nv-ai-express-row">
-                  <input
-                    id="nv-ai-giraffe-link"
-                    type="text"
-                    className="nv-ai-input nv-ai-express-input"
-                    placeholder="https://tour.giraffe360.com/… ou https://dashboard.giraffe360.com/…/projects/…"
-                    value={giraffeLink}
-                    onChange={(e) => { setGiraffeLink(e.target.value); setGiraffeNotice(''); setGiraffeImported(false); }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void startGiraffeImport(); } }}
-                  />
-                  <button
-                    type="button"
-                    className="nv-ai-btn-primary nv-ai-express-cta"
-                    disabled={giraffeBusy || !giraffeParsed?.ok}
-                    onClick={() => void startGiraffeImport()}
-                  >
-                    <FolderDown size={16} />
-                    <span>{giraffeBusy ? 'Import Giraffe en cours…' : 'Importer depuis Giraffe'}</span>
-                  </button>
-                </div>
-                {giraffeParsed && (giraffeParsed.ok ? (
-                  <p className="nv-ai-express-note" role="status">
-                    <CheckCircle2 size={15} /> {giraffeParsed.ref.label} reconnu — identifiant <strong>{giraffeParsed.ref.id}</strong>
-                    {giraffeParsed.ref.workspace ? <> · espace <strong>{giraffeParsed.ref.workspace}</strong></> : null}
-                    {giraffeImportConfigured() ? ' · import API prêt.' : " · import automatique en attente du token API Giraffe."}
-                  </p>
-                ) : (
-                  <p className="nv-ai-express-note" role="alert">
-                    <AlertTriangle size={15} /> {giraffeParsed.error}
-                  </p>
-                ))}
-                {giraffeNotice && (
-                  <div className={`nv-ai-alert ${giraffeImported ? 'nv-ai-alert-success' : 'nv-ai-alert-info'}`} role="status">
-                    {giraffeImported ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
-                    <span>{giraffeNotice}</span>
-                  </div>
-                )}
-                {giraffeParsed?.ok && !giraffeImported && (
-                  <button type="button" className="nv-ai-btn-ghost" onClick={continueWithoutGiraffeImport}>
-                    <span>Continuer sans import automatique — je déposerai les panoramas à l'étape 4</span>
-                    <ArrowRight size={16} />
-                  </button>
-                )}
-              </div>
+              {!immospheraMode && giraffeBlock}
 
+              {!immospheraMode && (
               <div className="nv-ai-express-block nv-ai-immosphera-block">
                 <span className="nv-ai-express-label">Ajouter un bien Immosphera</span>
                 <p className="nv-ai-express-hint">Raccroche le bien ici et continue directement les étapes — fiche du bien, skin Immosphera, panoramas, photos, plans, musique — sans analyse ni recherche de site.</p>
@@ -1590,6 +1677,8 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   </button>
                 </div>
               </div>
+
+              )}
 
               {cloudConfigured && (
                 <div className="nv-ai-express-block">
@@ -2294,6 +2383,8 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   ['Panoramas ajoutés', importedPanoramas.length > 0],
                   ['Photos retenues', chosenPhotoCount > 0],
                   ['Langues activées', selectedLanguages.length > 0],
+                  ['Version casque VR activée', immospheraMode || immospheraProperty || visitType === 'vr' || visitType === 'hybrid'],
+                  ['Plan 2D cliquable (mini-carte haut à droite)', importedPlans.length > 0 && importedPanoramas.length > 0],
                 ].map(([label, done]) => (
                   <li key={label as string} className={done ? 'is-done' : ''}>
                     {done ? <CheckCircle2 size={15} /> : <span className="nv-ai-analysis-dot" />}
@@ -2322,6 +2413,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   <h4>Médias</h4>
                   <p className="nv-ai-recap-empty">{importedPanoramas.length} panorama(s) · {chosenPhotoCount} photo(s) · {importedPlans.length} plan(s) · {importedMusic.length} musique(s) à {CREATION_MUSIC_VOLUME} %</p>
                   <p className="nv-ai-recap-empty">Rien n'est publié : la visite est créée en brouillon, à relire dans l'éditeur.</p>
+                  <p className="nv-ai-recap-empty">Plan 2D cliquable en mini-carte en haut à droite de la visite : chaque pièce est un raccourci vers sa sphère, noms et surfaces définis automatiquement{giraffeRooms.length ? ` (${giraffeRooms.length} pièce(s) Giraffe)` : ''}. En haut de chaque sphère : nom de la pièce | superficie. Version casque VR activée par défaut.{giraffePlan3dUrl ? ' Plan 3D + Sun Path Giraffe intégré via son lien visionneuse.' : ''}</p>
                 </section>
               </div>
             </div>

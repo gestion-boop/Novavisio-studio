@@ -30,6 +30,8 @@ export type GiraffeProjectRef = {
   workspace?: string;
   /** Lien public de visite, quand il est connu depuis le lien collé. */
   tourUrl?: string;
+  /** Lien visionneuse plan 3D + Sun Path Giraffe, quand le lien collé le porte. */
+  plan3dUrl?: string;
   /** URL API du projet, prête pour l'appel authentifié. */
   apiUrl: string;
   /** Libellé lisible du type de lien reconnu. */
@@ -126,7 +128,7 @@ export function parseGiraffeLink(raw: string): GiraffeParseResult {
     if (!isGiraffeId(id)) return {ok: false, error: "Lien de plan 3D Giraffe reconnu, mais son identifiant est illisible."};
     return {
       ok: true,
-      ref: {kind: 'plan-3d', id: id.toLowerCase(), label: 'Plan 3D Giraffe', apiUrl: giraffeApiUrl(id.toLowerCase())},
+      ref: {kind: 'plan-3d', id: id.toLowerCase(), label: 'Plan 3D Giraffe', plan3dUrl: `https://view.giraffe360.com/3d-floor-plan/${id.toLowerCase()}/?lsf=1`, apiUrl: giraffeApiUrl(id.toLowerCase())},
     };
   }
 
@@ -145,10 +147,20 @@ export type GiraffePanorama = {
   /** Nom de la pièce, tel que Giraffe le nomme (renommage automatique). */
   name: string;
   floor?: string;
+  /** Superficie de la pièce en m², quand Giraffe la fournit. */
+  surfaceM2?: number;
   url: string;
 };
+/** Pièce du plan 2D : nom + surface définis automatiquement, sphère associée. */
+export type GiraffeRoom = {
+  name: string;
+  surfaceM2?: number;
+  floor?: string;
+  /** Id du panorama Giraffe de cette pièce, quand il est connu. */
+  panoramaId?: string;
+};
 export type GiraffePhoto = {id: string; name: string; url: string};
-export type GiraffePlan = {id: string; name: string; url: string; surfaceM2?: number};
+export type GiraffePlan = {id: string; name: string; url: string; surfaceM2?: number; rooms?: GiraffeRoom[]};
 export type GiraffeProjectImport = {
   id: string;
   title: string;
@@ -162,6 +174,10 @@ export type GiraffeProjectImport = {
   bedrooms?: number;
   bathrooms?: number;
   floors?: number;
+  /** Pièces (nom + surface + sphère) pour le plan 2D cliquable et l'en-tête de visite. */
+  rooms: GiraffeRoom[];
+  /** Lien visionneuse plan 3D + Sun Path Giraffe, intégré tel quel. */
+  plan3dUrl?: string;
 };
 
 export type GiraffeImportOutcome =
@@ -213,6 +229,7 @@ export function normalizeGiraffeProject(payload: unknown, ref: GiraffeProjectRef
         id: firstString(record, ['id', 'uuid', 'name']) || `panorama-${index + 1}`,
         name: firstString(record, ['room_name', 'name', 'title', 'label']) || `Panorama ${index + 1}`,
         floor: firstString(record, ['floor', 'floor_name', 'level']) || undefined,
+        surfaceM2: asNumber(record.surface_m2 ?? record.area_m2 ?? record.surface ?? record.room_surface_m2),
         url: firstString(record, ['url', 'download_url', 'image_url', 'file_url', 'src']),
       };
     })
@@ -237,11 +254,27 @@ export function normalizeGiraffeProject(payload: unknown, ref: GiraffeProjectRef
         name: firstString(record, ['name', 'title', 'label', 'floor_name']) || `Plan ${index + 1}`,
         url: firstString(record, ['url', 'download_url', 'image_url', 'file_url', 'src']),
         surfaceM2: asNumber(record.surface_m2 ?? record.area_m2 ?? record.surface),
+        rooms: asArray(record.rooms ?? record.room_areas).map(room => {
+          const r = asRecord(room);
+          return {
+            name: firstString(r, ['name', 'room_name', 'title', 'label']),
+            surfaceM2: asNumber(r.surface_m2 ?? r.area_m2 ?? r.surface),
+            floor: firstString(r, ['floor', 'floor_name', 'level']) || undefined,
+            panoramaId: firstString(r, ['panorama_id', 'scene_id', 'panorama']) || undefined,
+          };
+        }).filter(room => room.name),
       };
     })
     .filter(plan => plan.url);
 
   const tour = asRecord(project.virtual_tour);
+  // Pièces pour le plan cliquable et l'en-tête « Pièce | surface » :
+  // d'abord les pièces des plans, sinon les panoramas nommés par pièce.
+  const planRooms = plans.flatMap(plan => plan.rooms ?? []);
+  const rooms: GiraffeRoom[] = planRooms.length ? planRooms : panoramas.map(pano => ({
+    name: pano.name, surfaceM2: pano.surfaceM2, floor: pano.floor, panoramaId: pano.id,
+  }));
+  const plan3d = asRecord(project.floor_plan_3d ?? project.plan_3d);
   return {
     id: firstString(project, ['id', 'uuid']) || ref.id,
     title: firstString(project, ['title', 'name']) || '',
@@ -256,6 +289,11 @@ export function normalizeGiraffeProject(payload: unknown, ref: GiraffeProjectRef
     bedrooms: asNumber(project.bedrooms ?? project.bedroom_count),
     bathrooms: asNumber(project.bathrooms ?? project.bathroom_count),
     floors: asNumber(project.floors ?? project.floor_count),
+    rooms,
+    plan3dUrl: firstString(project, ['floor_plan_3d_url', 'plan_3d_url', 'sun_path_url'])
+      || firstString(plan3d, ['url', 'viewer_url', 'public_url'])
+      || ref.plan3dUrl
+      || undefined,
   };
 }
 

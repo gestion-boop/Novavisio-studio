@@ -1929,3 +1929,13 @@
 .nv-ai-modal .nv-ai-giraffe-block{border-left:5px solid #0e9aa7}
 .nv-ai-giraffe-block .nv-ai-express-row{margin-top:10px}
 .nv-ai-giraffe-block .nv-ai-express-note{display:flex;align-items:center;gap:.45rem}
+
+/* Case test Immosphera tout en haut de l'étape Départ (2026-12-13). */
+.nv-ai-immosphera-mode-card{display:flex;align-items:flex-start;gap:.8rem;width:100%;text-align:left;padding:1rem;border:2px solid #c99645;border-radius:16px;background:linear-gradient(135deg,rgba(201,150,69,.14),rgba(201,150,69,.05));cursor:pointer}
+.nv-ai-immosphera-mode-card.is-selected{background:linear-gradient(135deg,rgba(201,150,69,.28),rgba(201,150,69,.12));box-shadow:0 0 0 3px rgba(201,150,69,.25)}
+.nv-ai-immosphera-mode-check{flex:none;width:26px;height:26px;border:2px solid #c99645;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#8a5f1d;background:#fff}
+.nv-ai-immosphera-mode-card.is-selected .nv-ai-immosphera-mode-check{background:#c99645;color:#fff}
+.nv-ai-immosphera-mode-text{display:flex;flex-direction:column;gap:.25rem}
+.nv-ai-immosphera-mode-text strong{font-size:1.02rem}
+.nv-ai-immosphera-mode-text small{opacity:.85;line-height:1.45}
+.nv-ai-modal .nv-ai-giraffe-block.is-highlighted{border:2px solid #0e9aa7;border-radius:16px;padding:1rem;background:rgba(14,154,167,.08)}

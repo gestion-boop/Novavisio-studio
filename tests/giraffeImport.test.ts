@@ -111,6 +111,30 @@ describe('couche d’import Giraffe', () => {
     if (missing.status === 'erreur') expect(missing.message).toContain('étape 4');
   });
 
+  it('pièces, surfaces et plan 3D : prêts pour plan cliquable et en-tête visite', () => {
+    const project = normalizeGiraffeProject({
+      panoramas: [
+        {id: 'PAN001', room_name: 'Cuisine', surface_m2: 8.7, url: 'https://cdn.example/pan001.jpg'},
+        {id: 'PAN002', room_name: 'Séjour', url: 'https://cdn.example/pan002.jpg'},
+      ],
+      floor_plans: [{
+        id: 'plan-0', name: 'Étage 0', url: 'https://cdn.example/plan0.png', surface_m2: 282.3,
+        rooms: [
+          {name: 'Cuisine', surface_m2: 8.7, panorama_id: 'PAN001'},
+          {name: 'Séjour', surface_m2: 18.7, panorama_id: 'PAN002'},
+        ],
+      }],
+      floor_plan_3d_url: 'https://view.giraffe360.com/3d-floor-plan/16b3a6d2e1e04cd9b1a62eec8a1d7e5e/?lsf=1',
+    }, ref);
+    expect(project.panoramas[0].surfaceM2).toBe(8.7);
+    expect(project.rooms).toEqual([
+      {name: 'Cuisine', surfaceM2: 8.7, floor: undefined, panoramaId: 'PAN001'},
+      {name: 'Séjour', surfaceM2: 18.7, floor: undefined, panoramaId: 'PAN002'},
+    ]);
+    expect(project.plans[0].rooms).toHaveLength(2);
+    expect(project.plan3dUrl).toContain('3d-floor-plan');
+  });
+
   it('normalisation défensive : réponse vide = listes vides, rien d’inventé', () => {
     const project = normalizeGiraffeProject({}, ref);
     expect(project.panoramas).toEqual([]);
