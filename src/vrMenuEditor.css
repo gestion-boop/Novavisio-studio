@@ -136,3 +136,25 @@
 .nv-vrx-plan-dot{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#1c1d20;border:2px solid #f6bb34;color:#f6bb34;font:700 12px system-ui;pointer-events:none}
 .nv-vrx-plan-dot.is-current{animation:nvVrxHalo 1.6s ease-in-out infinite}
 @keyframes nvVrxHalo{0%,100%{box-shadow:0 0 0 3px #f6bb3466,0 0 8px 2px #f6bb3466}50%{box-shadow:0 0 0 6px #f6bb3433,0 0 18px 7px #f6bb34aa}}
+
+/* Chrome de l'éditeur casque accordé au thème jour/nuit de l'éditeur :
+   la scène simulée (coque, slots, boutons VR aux variables --vr-*) garde
+   son fond sombre de casque, seuls les panneaux d'édition suivent le thème. */
+.nv-vrx{background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c)}
+.nv-vrx-top{background:var(--nv-editor-surface,#fff);border-bottom-color:var(--nv-editor-line,#d8e2e4)}
+.nv-vrx-tabs{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4)}
+.nv-vrx-tabs button{color:var(--nv-editor-secondary,#5d7076)}
+.nv-vrx-close{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}
+.nv-vrx-palette,.nv-vrx-card{background:var(--nv-editor-surface,#fff)}
+.nv-vrx-palette{border-right-color:var(--nv-editor-line,#d8e2e4)}
+.nv-vrx-card{border-left-color:var(--nv-editor-line,#d8e2e4)}
+.nv-vrx-tile{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}
+.nv-vrx-tile:hover{background:var(--nv-editor-hover,#e6f6f7)}
+.nv-vrx-tile em,.nv-vrx-palette>small,.nv-vrx-card-empty small,.nv-vrx-empty,.nv-vrx-align,.nv-vrx-card-foot small{color:var(--nv-editor-secondary,#5d7076)}
+.nv-vrx-card p{color:var(--nv-editor-secondary,#5d7076)}
+.nv-vrx-card label{color:var(--nv-editor-ink,#14272c)}
+.nv-vrx-card select{background:var(--nv-editor-surface,#fff);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}
+.nv-vrx-card-actions button{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}
+.nv-vrx-card-empty{border-color:var(--nv-editor-line,#d8e2e4)}
+.nv-vrx-card-foot{border-top-color:var(--nv-editor-line,#d8e2e4)}
+.nv-vrx-reset{border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}

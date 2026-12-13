@@ -11,9 +11,9 @@
 .nv-studio-pro .nv-device-switch .nv-device-icon:focus-visible{outline:2px solid #4bebde;outline-offset:1px}
 .nv-device-preview{
   position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;
-  padding:12px;background:#0a1a23;
+  padding:12px;background:var(--nv-editor-card,#f4f7f7);
 }
-.nv-device-preview-label{margin:0;text-align:center;color:#c1d9e2;font:600 12px/1.35 system-ui}
+.nv-device-preview-label{margin:0;text-align:center;color:var(--nv-editor-secondary,#5d7076);font:600 12px/1.35 system-ui}
 .nv-device-preview-viewport{position:relative;display:grid;place-items:center;min-width:0;min-height:0}
 .nv-device-preview-shell{position:relative;overflow:hidden;border-radius:12px;background:#071219;box-shadow:0 0 0 1px #477080,0 12px 40px #0009}
 .nv-device-preview-shell iframe{display:block;position:absolute;inset:0;max-width:none;max-height:none;border:0;transform-origin:top left;transform:scale(var(--nv-device-scale,1))}

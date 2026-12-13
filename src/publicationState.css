@@ -1,15 +1,15 @@
 /* Lien permanent : état de publication (ce qui est montré, quelle version, à jour ou non) */
-.nv-pub-state{display:grid;gap:6px;margin:10px 0;padding:10px 12px;border:1px solid #3f7f8c;border-radius:12px;background:#0f2a35}
+.nv-pub-state{display:grid;gap:6px;margin:10px 0;padding:10px 12px;border:1px solid var(--nv-editor-line,#d8e2e4);border-radius:12px;background:var(--nv-editor-card,#f4f7f7)}
 .nv-pub-state>div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
 .nv-pub-state>div span{opacity:.75}
 .nv-pub-state>div b{text-align:right}
 .nv-pub-state p{margin:4px 0 0}
 
 /* Cloud : contrôle de l'installation Supabase */
-.nv-install-check{margin:10px 0;padding:8px 12px;border:1px solid #3f7f8c;border-radius:12px;background:#0f2a35}
+.nv-install-check{margin:10px 0;padding:8px 12px;border:1px solid var(--nv-editor-line,#d8e2e4);border-radius:12px;background:var(--nv-editor-card,#f4f7f7)}
 .nv-install-check summary{cursor:pointer;font-weight:700}
 .nv-install-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
-.nv-install-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#12333f}
+.nv-install-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--nv-editor-surface,#fff)}
 .nv-install-list li.is-missing{border:1px solid #d9a63b}
 .nv-install-list li>span:nth-child(2){flex:1;display:grid;gap:2px}
 .nv-install-list small{opacity:.8}

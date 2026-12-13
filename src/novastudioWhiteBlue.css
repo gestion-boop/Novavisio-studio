@@ -326,6 +326,10 @@
 .right.panel .properties button.primary{
   background:#0a2e37!important;color:#ffffff!important;border:2px solid #0a2e37!important;border-radius:999px!important;font-weight:800}
 .right.panel .properties button.primary:hover:not(:disabled){background:#0e4a57!important;border-color:#0e4a57!important}
+.right.panel .properties button.tool,.right.panel .properties button.style-reset{
+  background:var(--nv-editor-card, #f4f7f7)!important;color:var(--nv-editor-ink, #14272c)!important;border:1px solid var(--nv-editor-line, #d8e2e4)!important;box-shadow:none!important}
+.right.panel .properties button.tool:hover:not(:disabled),.right.panel .properties button.style-reset:hover{
+  background:var(--nv-editor-hover, #e6f6f7)!important}
 .right.panel .nv-inspector-section{background:var(--nv-editor-card, #f4f7f7)!important;border:1px solid var(--nv-editor-line, #d8e2e4)!important;border-radius:16px!important}
 .right.panel .nv-inspector-section>summary{background:var(--nv-editor-card, #f4f7f7)!important;color:var(--nv-editor-ink, #14272c)!important}
 .right.panel .nv-inspector-section>summary:hover{background:var(--nv-editor-surface, #ffffff)!important}
@@ -420,8 +424,8 @@
 .nv-studio-pro .topbar .nv-share-menu{
   background:var(--nv-editor-surface, #ffffff)!important;border:1px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #14272c)!important;
   border-radius:18px!important;box-shadow:0 18px 45px rgba(13,59,70,.16)!important}
-.nv-studio-pro .topbar .nv-share-menu button{color:var(--nv-editor-ink, #14272c)!important;border-radius:12px}
-.nv-studio-pro .topbar .nv-share-menu button:hover{background:var(--nv-editor-card, #f4f7f7)!important}
+.nv-studio-pro .topbar .nv-share-menu button{background:var(--nv-editor-card, #f4f7f7)!important;color:var(--nv-editor-ink, #14272c)!important;border-radius:12px}
+.nv-studio-pro .topbar .nv-share-menu button:hover{background:var(--nv-editor-hover, #e6f6f7)!important}
 .nv-studio-pro .topbar .nv-share-group{color:var(--nv-editor-accent, #0e9aa7)!important}
 .nv-studio-pro .nv-navigation-scrim{background:var(--nv-editor-scrim, rgba(238,242,243,.72))!important;backdrop-filter:blur(3px)}
 .nv-studio-pro .nv-navigation-drawer{
