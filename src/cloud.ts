@@ -173,36 +173,50 @@ export async function listCloudProjects():Promise<CloudProject[]>{
   // Les projets auxquels un membre est invité sont lus explicitement depuis
   // nvstudio_members. Cela évite de dépendre exclusivement d'une projection
   // JSON ou de l'historique des révisions (réservé au propriétaire).
-  const membership=await db.from('nvstudio_members').select('project_id')
-    .eq('email',(user.email??'').trim().toLowerCase());
-  if(membership.error)throw new Error('Lecture des invitations impossible : '+membership.error.message);
-  const invitedIds=[...new Set((membership.data??[]).map(m=>m.project_id).filter(Boolean))];
-  // Nom et logo du client projetés depuis la fiche (working->clientProfile) :
-  // deux petites chaînes par projet, sans télécharger les visites.
+  // Invitations et projets personnels sont indépendants : lus en parallèle
+  // (avant, chaque requête attendait la précédente et la liste mettait
+  // plusieurs allers-retours série avant le premier affichage).
   const fields='id,name,created_at,owner_id,working_version,working_updated_at,client_name:working->clientProfile->>name,logo_url:working->clientProfile->>logoUrl';
-  const ownRes=await db.from('nvstudio_projects').select(fields).eq('owner_id',user.id);
+  const [membership,ownRes]=await Promise.all([
+    db.from('nvstudio_members').select('project_id')
+      .eq('email',(user.email??'').trim().toLowerCase()),
+    // Nom et logo du client projetés depuis la fiche (working->clientProfile) :
+    // deux petites chaînes par projet, sans télécharger les visites.
+    db.from('nvstudio_projects').select(fields).eq('owner_id',user.id),
+  ]);
+  if(membership.error)throw new Error('Lecture des invitations impossible : '+membership.error.message);
   if(ownRes.error)throw new Error('Lecture des projets personnels impossible : '+ownRes.error.message);
-  let sharedRows:typeof ownRes.data=[];
-  if(invitedIds.length){
-    const sharedRes=await db.from('nvstudio_projects').select(fields).in('id',invitedIds);
-    if(sharedRes.error)throw new Error('Lecture des projets partagés impossible : '+sharedRes.error.message);
-    sharedRows=sharedRes.data??[];
-  }
+  const invitedIds=[...new Set((membership.data??[]).map(m=>m.project_id).filter(Boolean))];
+  const knownIds=[...new Set([...(ownRes.data??[]).map(p=>p.id),...invitedIds])];
+  // Projets partagés, dernières révisions et statistiques sont indépendants :
+  // lus en parallèle. La requête révisions est bornée aux projets affichés
+  // (avant, elle ramenait toutes les révisions de tous les projets).
+  const [sharedRes,revisionRes,stats]=await Promise.all([
+    invitedIds.length
+      ?db.from('nvstudio_projects').select(fields).in('id',invitedIds)
+      :Promise.resolve({data:[],error:null} as unknown as typeof ownRes),
+    knownIds.length
+      ?db.from('nvstudio_revisions').select('project_id,revision,created_at,client_name:snapshot->clientProfile->>name,logo_url:snapshot->clientProfile->>logoUrl')
+        .in('project_id',knownIds)
+        .order('revision',{ascending:false})
+      :Promise.resolve({data:[],error:null}),
+    // Nombre de panoramas et d'espaces : calculé côté Cloud (fonction nvstudio_project_stats), sans télécharger les visites. Facultatif.
+    (async()=>{try{
+      const st=await db.rpc('nvstudio_project_stats');
+      const map=new Map<string,{scenes:number|null;spaces:number|null}>();
+      if(!st.error)for(const row of (st.data??[]) as {project_id:string;scenes:number|null;spaces:number|null}[])map.set(row.project_id,{scenes:row.scenes,spaces:row.spaces});
+      return map;
+    }catch{return new Map<string,{scenes:number|null;spaces:number|null}>();}})(),
+  ]);
+  if(sharedRes.error)throw new Error('Lecture des projets partagés impossible : '+sharedRes.error.message);
+  const sharedRows=sharedRes.data??[];
   const all=new Map<string,(NonNullable<typeof ownRes.data>)[number]>();
   for(const row of [...(ownRes.data??[]),...(sharedRows??[])])all.set(row.id,row);
   // Les anciennes révisions ne sont pas indispensables à l'affichage :
   // leur politique RLS peut en interdire la lecture aux collaborateurs.
-  const revisionRes=await db.from('nvstudio_revisions').select('project_id,revision,created_at,client_name:snapshot->clientProfile->>name,logo_url:snapshot->clientProfile->>logoUrl')
-    .order('revision',{ascending:false});
   const latest=new Map<string,{revision:number;created_at:string;client_name?:string|null;logo_url?:string|null}>();
   if(!revisionRes.error)for(const row of revisionRes.data??[])
     if(!latest.has(row.project_id))latest.set(row.project_id,row);
-  // Nombre de panoramas et d'espaces : calculé côté Cloud (fonction nvstudio_project_stats), sans télécharger les visites. Facultatif.
-  const stats=new Map<string,{scenes:number|null;spaces:number|null}>();
-  try{
-    const st=await db.rpc('nvstudio_project_stats');
-    if(!st.error)for(const row of (st.data??[]) as {project_id:string;scenes:number|null;spaces:number|null}[])stats.set(row.project_id,{scenes:row.scenes,spaces:row.spaces});
-  }catch{/* fonction non installée : la liste s'affiche sans les nombres */}
   return [...all.values()].map(p=>{
     const last=latest.get(p.id);
     const stat=stats.get(p.id);

@@ -46,6 +46,12 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<'all'|'mine'|'shared'|'public'>('all');
   const [sort,setSort]=useState<'recent'|'name'|'panos'>('recent');
+  // Affichage progressif : les cartes sont rendues par paquets (les plus
+  // récentes d'abord, le tri est appliqué avant la coupe), le reste suit
+  // avec le bouton « Afficher la suite » plutôt que tout d'un coup.
+  const RENDER_STEP=40;
+  const [renderLimit,setRenderLimit]=useState(RENDER_STEP);
+  useEffect(()=>{setRenderLimit(RENDER_STEP);},[query,filter,sort]);
   const [grouped,setGrouped]=useState(true);
   const [groupOverrides,setGroupOverrides]=useState<Map<string,boolean>>(new Map());
   const [published,setPublished]=useState<Set<string>>(new Set());
@@ -56,13 +62,18 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
 
   async function refresh(){
     try{
+      // Espaces et liens publics ne dépendent pas de la liste des projets :
+      // ils partent en même temps qu'elle, pas après. Les cartes s'affichent
+      // dès que la liste arrive (déjà triée, plus récentes d'abord).
+      const spacesPromise=listCloudSpaces().catch(()=>[] as CloudSpace[]);
+      const publishedPromise=listActivePublicationIds().catch(()=>new Set<string>());
       const projects=await listCloudProjects();
       setItems(projects);
       const ownedIds=projects.filter(item=>!item.shared).map(item=>item.id);
       const [nextRecipients,nextSpaces,nextPublished]=await Promise.all([
         listOwnedProjectRecipients(ownedIds).catch(()=>({})),
-        listCloudSpaces().catch(()=>[]),
-        listActivePublicationIds().catch(()=>new Set<string>()),
+        spacesPromise,
+        publishedPromise,
       ]);
       setError('');setRecipients(nextRecipients);setSpaces(nextSpaces);setPublished(nextPublished);
     }
@@ -177,12 +188,13 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     .sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'fr')||(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0)
       :sort==='panos'?(b.scenes??-1)-(a.scenes??-1)||(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0)
       :(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0)||a.name.localeCompare(b.name,'fr'));
+  const renderedVisible=visible.slice(0,renderLimit);
   type Group={key:string;items:CloudProject[]};
   const groups:Group[]=[];
   if(grouped){
     const byKey=new Map<string,Group>();
-    for(const it of visible){const k=clientOf(it);let g=byKey.get(k);if(!g){g={key:k,items:[]};byKey.set(k,g);groups.push(g);}g.items.push(it);}
-  }else for(const it of visible)groups.push({key:it.id,items:[it]});
+    for(const it of renderedVisible){const k=clientOf(it);let g=byKey.get(k);if(!g){g={key:k,items:[]};byKey.set(k,g);groups.push(g);}g.items.push(it);}
+  }else for(const it of renderedVisible)groups.push({key:it.id,items:[it]});
   const linked=link?items.find(i=>i.id===link.projectId):undefined;
   const mismatch=!!linked&&!!project.name&&!sameProjectName(linked.name,project.name);
   const dateFr=(d:string)=>new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -336,7 +348,8 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
             {open&&g.items.map(i=>projectRow(i,true))}
           </section>;})}
       </div>
-      {visible.length>3&&<p className="nv-cloud2-scroll-hint">Fais défiler pour voir les autres visites · {visible.length} affichée{visible.length>1?'s':''} sur {counts.all}</p>}
+      {visible.length>renderLimit&&<p className="nv-cloud2-scroll-hint"><button type="button" className="nv-cloud2-chip" onClick={()=>setRenderLimit(n=>n+RENDER_STEP)}>Afficher la suite ({visible.length-renderLimit} visite{visible.length-renderLimit>1?'s':''} restante{visible.length-renderLimit>1?'s':''})</button></p>}
+      {visible.length>3&&visible.length<=renderLimit&&<p className="nv-cloud2-scroll-hint">Fais défiler pour voir les autres visites · {visible.length} affichée{visible.length>1?'s':''} sur {counts.all}</p>}
     </>}
     </main>
     {toDelete&&<div className="overlay nv-cloud-delete-overlay" onClick={e=>{e.stopPropagation();}}>
