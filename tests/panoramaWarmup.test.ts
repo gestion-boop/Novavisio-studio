@@ -38,7 +38,7 @@ describe('bounded panorama warmup',()=>{
     expect(FakeImage.created[1].src).toBe('');
     expect(FakeImage.created[2].src).toBe(url(3));
   });
-  it('avoids redundant local decodes and does not preload in hidden tabs',async()=>{
+  it('never decodes local panoramas at full resolution via Image and does not preload in hidden tabs',async()=>{
     const {warmPanoramas}=await import('../src/transitionPrefs');
     warmPanoramas(['blob:local','data:image/jpeg;base64,AA',undefined]);
     vi.stubGlobal('document',{hidden:true});warmPanoramas([url(1)]);

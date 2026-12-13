@@ -31,6 +31,8 @@ export function applyTransitionToAll<S extends TransitionSettings,P extends Tran
   };
 }
 
+import {ensurePanoramaPreview} from './panoPreview';
+
 /** Précharge les panoramas voisins (adresses réseau) pour que le changement soit quasi instantané. */
 const warmed = new Set<string>();
 const queue = new Set<string>();
@@ -55,9 +57,17 @@ function drainWarm(){
 }
 export function warmPanoramas(urls:Array<string|undefined>):void{
   if(typeof Image==='undefined'||document.hidden)return;
+  let localPreviews=0;
   for(const url of urls){
-    // Local object URLs are already available; decoding all HD neighbours again wastes memory.
-    if(!url||!/^https?:/i.test(url)||warmed.has(url)||queue.has(url)||inFlight.has(url))continue;
+    if(!url)continue;
+    if(/^(data:|blob:)/i.test(url)){
+      // Panorama local (data:/blob:) : le télécharger ne sert à rien, il est déjà là — ce qui coûte,
+      // c'est le décodage pleine résolution à l'affichage. On prépare donc seulement un aperçu
+      // réduit (2048 px) du voisin, en file séquentielle bornée, jamais un décodage HD complet.
+      if(localPreviews<4){localPreviews++;void ensurePanoramaPreview(url);}
+      continue;
+    }
+    if(!/^https?:/i.test(url)||warmed.has(url)||queue.has(url)||inFlight.has(url))continue;
     if(queue.size>=8)break;queue.add(url);
   }
   drainWarm();

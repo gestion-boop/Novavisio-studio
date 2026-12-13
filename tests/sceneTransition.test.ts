@@ -76,6 +76,41 @@ describe('scene transition preview',()=>{
   });
 });
 
+describe('progressive appearance from a cached reduced preview',()=>{
+  afterEach(()=>vi.unstubAllGlobals());
+  it('shows the reduced preview first, then swaps in the full resolution in place',async()=>{
+    const {cachePanoramaPreview,clearPanoramaPreviews}=await import('../src/panoPreview');
+    clearPanoramaPreviews();
+    cachePanoramaPreview(second.texture,'blob:preview-room');
+    const {controller,setPanorama}=setup();
+    const commit=vi.fn();
+    await controller.change(second,600,commit,vi.fn());
+    expect(setPanorama).toHaveBeenCalledTimes(2);
+    expect(setPanorama).toHaveBeenNthCalledWith(1,'blob:preview-room',{
+      showLoader:false,transition:{effect:'fade',rotation:false,speed:600},
+      position:second.position,zoom:second.zoom,
+    });
+    expect(setPanorama).toHaveBeenNthCalledWith(2,second.texture,{
+      showLoader:false,transition:false,
+      position:second.position,zoom:second.zoom,
+    });
+    expect(commit).toHaveBeenCalledOnce();
+    clearPanoramaPreviews();
+  });
+  it('keeps the preview on screen if the full resolution fails afterwards',async()=>{
+    const {cachePanoramaPreview,clearPanoramaPreviews}=await import('../src/panoPreview');
+    clearPanoramaPreviews();
+    cachePanoramaPreview(second.texture,'blob:preview-room');
+    const {controller,setPanorama}=setup();
+    setPanorama.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('full failed'));
+    const commit=vi.fn(),onError=vi.fn();
+    await controller.change(second,600,commit,onError);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(onError).not.toHaveBeenCalled();
+    clearPanoramaPreviews();
+  });
+});
+
 describe('project and per-panorama transition settings',()=>{
   afterEach(()=>setTransitionMs());
   it('defaults to image blending and preserves explicitly saved settings, including instant mode',async()=>{

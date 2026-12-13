@@ -1,5 +1,6 @@
 import type {Viewer} from '@photo-sphere-viewer/core';
 import type {TransitionStyle} from './transitionPrefs';
+import {ensurePanoramaPreview,getCachedPanoramaPreview} from './panoPreview';
 
 type Destination = {texture:string;position:{yaw:number;pitch:number};zoom:number};
 
@@ -49,23 +50,47 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
       if(request!==generation)return;
       loading=true;
       try{
+        // Apparition progressive : si un aperçu réduit (2048 px) de la destination est déjà prêt,
+        // on l'affiche d'abord — il décode ~16 fois moins de pixels, donc la scène apparaît vite —
+        // puis la pleine résolution le remplace en place, même position et même zoom.
+        // L'original n'est jamais modifié ; sans aperçu prêt, comportement habituel.
+        const preview=getCachedPanoramaPreview(destination.texture);
+        let committed=false;
+        if(preview&&preview!==destination.texture){
+          try{
+            const shown=await viewer.setPanorama(preview,{
+              showLoader:false,
+              transition:blend?{effect:'fade',rotation:false,speed:duration}:false,
+              position:destination.position,zoom:destination.zoom,
+            });
+            if(request!==generation)return;
+            if(shown){commit();committed=true;viewer.needsUpdate();}
+          }catch{/* Aperçu illisible : on passe directement à la pleine résolution. */}
+        }
         // A crossfade blends the two textures directly without adding a dark veil.
         let success:boolean;
         try{
           success=await viewer.setPanorama(destination.texture,{
             showLoader:false,
-            transition:blend?{effect:'fade',rotation:false,speed:duration}:false,
+            transition:committed?false:(blend?{effect:'fade',rotation:false,speed:duration}:false),
             position:destination.position,zoom:destination.zoom,
           });
         }catch{
-          if(request===generation){
+          if(request===generation&&!committed){
             viewer.hideError();
             onError();
           }
           return;
         }
         // The texture and arrival camera are set. Update markers before the next paint.
-        if(request===generation){if(success){commit();viewer.needsUpdate();}else{viewer.hideError();onError();}}
+        if(request===generation){
+          if(success){
+            if(!committed){commit();viewer.needsUpdate();}
+            // Prépare l'aperçu de cette scène pour ses prochaines apparitions (retours, voisins).
+            if(!preview)setTimeout(()=>{void ensurePanoramaPreview(destination.texture);},1200);
+          }else if(!committed){viewer.hideError();onError();}
+          // Si l'aperçu est affiché mais que la pleine résolution échoue, on garde l'aperçu visible.
+        }
       }finally{
         if(request===generation){
           pending=false;
