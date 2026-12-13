@@ -1437,8 +1437,9 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       introEnabled: appliedIntro.enabled,
       introDuration,
       bottomBar: newBottomBar,
-      // Boutons tous de même grosseur : marges transparentes rognées par défaut.
-      barIconTrim: true,
+      // Case « Remplir les boutons » décochée par défaut (décision de Sylvain du 2026-12-13) :
+      // les marges transparentes des icônes ne sont rognées que si on la coche dans l'éditeur.
+      barIconTrim: false,
       barStyle: appliedBarStyle,
       languages: selectedLanguages,
       vrEnabled: visitType === 'vr' || visitType === 'hybrid' || /immosphera/i.test((clientName + ' ' + projectName).normalize('NFD').replace(/[\u0300-\u036f]/g, '')),

@@ -534,7 +534,7 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
   // sont masqués par une découpe circulaire dans la texture WebXR.
   const barCircleTexture=async(iconSrc:string|undefined,glyph:string,zoom=100):Promise<CanvasTexture>=>{
     // Même recadrage transparent que la visite 360 classique.
-    const trimmed=iconSrc&&project().barIconTrim!==false?await trimIcon(iconSrc):iconSrc;
+    const trimmed=iconSrc&&project().barIconTrim===true?await trimIcon(iconSrc):iconSrc;
     const img=trimmed?await loadImage(trimmed):null;
     return canvasTexture(320,320,c=>{
       const cx=160,cy=160,r=151;
