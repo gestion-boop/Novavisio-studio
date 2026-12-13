@@ -4,6 +4,7 @@ import {
   INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
   chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin, looksLikeUrlOrDomain, segmentDomainName,
   defaultBarButtons, defaultSkinActionKeys, searchPictograms,
+  autoSkinForCategory, automationChecks, automationProgress,
 } from '../src/creationFlow';
 
 describe('flux de création en 8 étapes', () => {
@@ -117,5 +118,23 @@ describe('nom du client : jamais une URL (cas Grill Lounge)', () => {
     expect(cleanTrackingUrl(grillUrl)).toBe('https://grilllounge.fr/fr/');
     expect(cleanTrackingUrl('https://bookings.zenchef.com/results?rid=356111&pid=1001&utm_medium=x'))
       .toBe('https://bookings.zenchef.com/results?rid=356111&pid=1001');
+  });
+});
+
+describe('prototype tout-automatique en 1 clic', () => {
+  it('choisit le skin automatiquement depuis la catégorie', () => {
+    expect(autoSkinForCategory('immobilier')).toBe('immosphera');
+    expect(autoSkinForCategory('camping')).toBe('camping');
+    expect(autoSkinForCategory('restaurant')).toBe('restaurant');
+    expect(autoSkinForCategory('autre')).toBe('restaurant');
+  });
+
+  it('coches calculées sur les vraies données', () => {
+    const checks = automationChecks({analyzed: true, languages: 2, logo: true, colors: false, menus: true});
+    expect(checks.map(c => c.done)).toEqual([true, true, false, true]);
+    expect(automationProgress(checks, false, 0)).toBe(75);
+    expect(automationProgress(checks, true, 2)).toBe(55);
+    const full = automationChecks({analyzed: true, languages: 1, logo: true, colors: true, menus: true});
+    expect(automationProgress(full, true, 0)).toBe(100);
   });
 });

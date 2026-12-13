@@ -344,3 +344,39 @@ export function chooseBarPictogram(buttons: CreationBarButton[], index: number, 
 export function chooseBarIconSet(buttons: CreationBarButton[], index: number, iconSet: string): CreationBarButton[] {
   return buttons.map((b, i) => i === index ? {...b, iconSet} : b);
 }
+
+// ---------------------------------------------------------------------------
+// Prototype « tout-automatique en 1 clic » (validé par Sylvain, 2026-12-13) :
+// un seul champ, un bouton, l'assistant enchaîne les étapes sans saisie
+// manuelle quand les données sont déjà là. Logique pure des coches affichées
+// et du choix automatique du skin depuis la catégorie détectée.
+// ---------------------------------------------------------------------------
+
+/** Skin choisi automatiquement depuis la catégorie détectée (skins disponibles seulement). */
+export function autoSkinForCategory(category: string): CreationSkinId {
+  if (category === 'immobilier') return 'immosphera';
+  if (category === 'camping') return 'camping';
+  return 'restaurant';
+}
+
+export type AutomationCheck = {key: string; label: string; done: boolean};
+
+/** Coches de progression de l'automatisation, calculées sur les vraies données. */
+export function automationChecks(input: {
+  analyzed: boolean; languages: number; logo: boolean; colors: boolean; menus: boolean;
+}): AutomationCheck[] {
+  return [
+    {key: 'site', label: 'Site analysé', done: input.analyzed},
+    {key: 'langues', label: 'Langues détectées et activées', done: input.languages > 0},
+    {key: 'logo', label: 'Logo et couleurs extraits', done: input.logo && input.colors},
+    {key: 'menus', label: 'Menus et contenu générés', done: input.menus},
+  ];
+}
+
+/** Pourcentage de progression affiché pendant l'automatisation. */
+export function automationProgress(checks: AutomationCheck[], analyzing: boolean, stage: number): number {
+  if (checks.length && checks.every(check => check.done)) return 100;
+  if (analyzing) return Math.min(85, 15 + stage * 20);
+  const done = checks.filter(check => check.done).length;
+  return checks.length ? Math.round((done / checks.length) * 100) : 0;
+}

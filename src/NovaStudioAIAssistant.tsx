@@ -98,12 +98,17 @@ import { GENERAL_ICONS } from './generalIconCatalog';
 import { renderGeneralIcon } from './generalIconDesign';
 import {
   BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_FILE_ACCEPT, CREATION_MUSIC_VOLUME, CREATION_SKINS,
+  autoSkinForCategory, automationChecks, automationProgress,
   CREATION_STEPS, INTRO_SIGNATURE, INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
   buttonAction, chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin,
   defaultBarButtons, immospheraPropertyPreset, isImmospheraClientName, searchPictograms,
   type CreationBarButton, type CreationSkinId, type CreationStep, type IntroVersion, type SkinColors,
 } from './creationFlow';
 import {cloudConfigured, listCloudProjects, readCloudClientProfile, type CloudProject} from './cloud';
+import {
+  giraffeImportConfigured, importGiraffeProject, parseGiraffeLink,
+  type GiraffeProjectRef,
+} from './giraffeImport';
 
 export type NovaStudioAIProps = {
   onApply: (visit: StudioProject) => Promise<void>;
@@ -157,6 +162,7 @@ type ExpressDraft = {
   introVersion?: IntroVersion; introBackground?: string; introPrompt?: string; introCreated?: boolean;
   barButtons?: CreationBarButton[]; selectedPhotoUrls?: string[] | null; photoNames?: Record<string, string>;
   immospheraProperty?: boolean;
+  giraffeLink?: string;
 };
 function loadExpressDraft(): ExpressDraft | null {
   try {
@@ -178,6 +184,9 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   // Skin/intro -> Panoramas -> Photos -> Plans -> Musique -> Récapitulatif (création en dernier).
   const [flowStep, setFlowStep] = useState<CreationStep>(initialClient ? 2 : initialDraft?.step && initialDraft.step > 1 ? initialDraft.step : draftRestored ? 2 : 1);
   const [showAnalysis, setShowAnalysis] = useState(false);
+  // Prototype tout-automatique : enchaîne les étapes sans saisie manuelle
+  // quand les données sont déjà là (analyse -> skin/intro -> panoramas).
+  const [autoPilot, setAutoPilot] = useState(false);
   const [openSection, setOpenSection] = useState<'brand' | 'icons' | 'intro' | 'menu' | null>(null);
   const [creating, setCreating] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState('');
@@ -360,6 +369,14 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   // Bien Immosphera raccroché au parcours depuis l'étape Départ, sans recherche.
   const [immospheraProperty, setImmospheraProperty] = useState(!!initialDraft?.immospheraProperty || !!initialClient?.immosphera);
   const [propertyName, setPropertyName] = useState('');
+  // Import Giraffe360 en 1 clic depuis l'étape Départ : lien collé, projet
+  // reconnu, import API quand le token Giraffe sera configuré, sinon repli
+  // manuel honnête (dépôt des panoramas à l'étape 4).
+  const [giraffeLink, setGiraffeLink] = useState(initialDraft?.giraffeLink || '');
+  const [giraffeBusy, setGiraffeBusy] = useState(false);
+  const [giraffeNotice, setGiraffeNotice] = useState('');
+  const [giraffeImported, setGiraffeImported] = useState(false);
+  const giraffeParsed = giraffeLink.trim() ? parseGiraffeLink(giraffeLink) : null;
   const [skinColors, setSkinColors] = useState<SkinColors>(initialDraft?.skinColors || creationSkin(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant')).colors);
   const [introVersion, setIntroVersion] = useState<IntroVersion>(initialDraft?.introVersion || 2);
   const [introBackground, setIntroBackground] = useState(initialDraft?.introBackground || '');
@@ -586,7 +603,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
 
   // Brouillon auto-sauvegardé : reprise à la réouverture, effacé après création.
   useEffect(() => {
-    if (!clientName.trim() && !sourceUrl.trim() && !projectName.trim()) return;
+    if (!clientName.trim() && !sourceUrl.trim() && !projectName.trim() && !giraffeLink.trim()) return;
     const draft: ExpressDraft = {
       sourceUrl, clientName, projectName, activityCategory, categoryManual, visitType, selectedLanguages,
       website, address, city, phone, email, bookingUrl, facebook, instagram,
@@ -595,7 +612,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       barLayout, iconShape, iconFinish,
       step: flowStep, skinId, skinColors, introVersion,
       introBackground: introBackground.startsWith('http') || introBackground.length < 200000 ? introBackground : '',
-      introPrompt, introCreated, barButtons, selectedPhotoUrls, photoNames, immospheraProperty,
+      introPrompt, introCreated, barButtons, selectedPhotoUrls, photoNames, immospheraProperty, giraffeLink,
     };
     try {
       localStorage.setItem(EXPRESS_DRAFT_KEY, JSON.stringify(draft));
@@ -606,7 +623,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     website, address, city, phone, email, bookingUrl, facebook, instagram, logoUrl,
     styleId, seedColor, colors, introTitle, introSubtitle, introButtonLabel, barLayout, iconShape, iconFinish,
     flowStep, skinId, skinColors, introVersion, introBackground, introPrompt, introCreated, barButtons,
-    selectedPhotoUrls, photoNames, immospheraProperty]);
+    selectedPhotoUrls, photoNames, immospheraProperty, giraffeLink]);
 
   const resetExpress = () => {
     clearExpressDraft();
@@ -618,6 +635,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     setIntroTitle(''); setOpenSection(null); setQuickEntry(false); setFlowStep(1); setShowAnalysis(false);
     setSkinId('restaurant'); setSkinColors(creationSkin('restaurant').colors);
     setImmospheraProperty(false); setPropertyName('');
+    setGiraffeLink(''); setGiraffeNotice(''); setGiraffeImported(false);
     setIntroVersion(2); setIntroBackground(''); setIntroPrompt(''); setIntroCreated(false);
     setBarButtons(defaultBarButtons('restaurant', false)); setBarEdited(false); setLibraryIndex(null);
     setImportedPanoramas([]); setImportedPhotos([]); setImportedPlans([]); setImportedMusic([]);
@@ -699,8 +717,76 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     setFlowStep(2);
   };
 
+  // Import Giraffe360 en 1 clic : le lien collé est reconnu, puis l'API
+  // Giraffe pré-remplit panoramas (dans l'ordre), photos et plans. Sans
+  // token configuré, rien n'est simulé : on le dit et on propose de
+  // continuer le parcours avec le dépôt manuel à l'étape 4.
+  const applyGiraffeRef = (ref: GiraffeProjectRef) => {
+    const preset = immospheraPropertyPreset(propertyName || projectName);
+    setImmospheraProperty(true);
+    if (!clientName.trim()) setClientName(preset.clientName);
+    setCategoryManual(true);
+    setActivityCategory(preset.category);
+    setVisitType(preset.visitType);
+    setSkinId(preset.skinId);
+    setSkinColors(creationSkin(preset.skinId).colors);
+    setBarEdited(false);
+    setBarButtons(defaultBarButtons(preset.skinId, false));
+    setLibraryIndex(null);
+    setAnalysisError('');
+    if (ref.tourUrl && !website) setWebsite(ref.tourUrl);
+  };
+  const startGiraffeImport = async () => {
+    if (giraffeBusy) return;
+    const parsed = parseGiraffeLink(giraffeLink);
+    if (!parsed.ok) { setGiraffeNotice(parsed.error); return; }
+    setGiraffeBusy(true);
+    setGiraffeNotice('');
+    try {
+      const outcome = await importGiraffeProject(parsed.ref);
+      if (outcome.status === 'token-manquant') {
+        applyGiraffeRef(parsed.ref);
+        setGiraffeNotice(
+          `${parsed.ref.label} reconnu (identifiant ${parsed.ref.id}). `
+          + "L'import automatique attend le token API Giraffe, pas encore configuré : aucun panorama n'a été importé pour l'instant. "
+          + 'Tu peux continuer le parcours tout de suite et déposer les panoramas Giraffe, dans leur ordre, à l’étape 4. '
+          + 'Le jour où le token est branché, ce même bouton importera panoramas, pièces, photos, plans et surfaces en un clic.');
+        return;
+      }
+      if (outcome.status === 'erreur') { setGiraffeNotice(outcome.message); return; }
+      const project = outcome.project;
+      applyGiraffeRef(parsed.ref);
+      if (project.title) { setProjectName(project.title); setIntroTitle(project.title); }
+      if (project.tourUrl) setWebsite(project.tourUrl);
+      setImportedPanoramas(project.panoramas.map(pano => ({
+        id: `giraffe-pano-${pano.id}`, name: pano.floor ? `${pano.name} · ${pano.floor}` : pano.name, dataUrl: pano.url,
+      })));
+      setImportedPhotos(project.photos.map(photo => ({
+        id: `giraffe-photo-${photo.id}`, name: photo.name, dataUrl: photo.url, selected: true,
+      })));
+      setImportedPlans(project.plans.map(plan => ({
+        id: `giraffe-plan-${plan.id}`, name: plan.surfaceM2 ? `${plan.name} · ${plan.surfaceM2} m²` : plan.name, dataUrl: plan.url,
+      })));
+      setGiraffeImported(true);
+      setGiraffeNotice(
+        `Projet Giraffe importé : ${project.panoramas.length} panorama(s) dans l'ordre, `
+        + `${project.photos.length} photo(s), ${project.plans.length} plan(s)`
+        + `${project.totalSurfaceM2 ? `, ${project.totalSurfaceM2} m²` : ''}. `
+        + 'Vérifie la fiche, puis laisse l’assistant enchaîner les étapes.');
+      setFlowStep(2);
+    } finally {
+      setGiraffeBusy(false);
+    }
+  };
+  const continueWithoutGiraffeImport = () => {
+    const parsed = parseGiraffeLink(giraffeLink);
+    if (parsed.ok) applyGiraffeRef(parsed.ref);
+    setFlowStep(2);
+  };
+
   const startAnalysis = async () => {
     if (analyzing || (!sourceUrl.trim() && !htmlFile)) return;
+    setAutoPilot(true);
     // Le lien collé sert aussi de site du client si l'analyse ne trouve rien de mieux.
     const raw = sourceUrl.trim();
     if (raw && !website && !facebook && !instagram) {
@@ -790,6 +876,26 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       setApplyingClientId('');
     }
   };
+
+  // Enchaînement automatique : analyse terminée et fiche remplie -> skin
+  // choisi depuis la catégorie, intro iris créée, puis panoramas (l'import
+  // des fichiers reste le seul geste manuel, impossible à automatiser).
+  useEffect(() => {
+    if (!autoPilot || analyzing || analysisError) return;
+    if (flowStep === 2 && detected && clientName.trim()) {
+      const timer = window.setTimeout(() => {
+        if (!immospheraProperty) selectSkin(autoSkinForCategory(activityCategory));
+        createIrisIntro();
+        setShowAnalysis(false);
+        setFlowStep(3);
+      }, 1400);
+      return () => window.clearTimeout(timer);
+    }
+    if (flowStep === 3 && introCreated) {
+      const timer = window.setTimeout(() => { setOpenSection(null); setFlowStep(4); }, 1600);
+      return () => window.clearTimeout(timer);
+    }
+  }, [autoPilot, analyzing, analysisError, flowStep, detected, clientName, activityCategory, immospheraProperty, introCreated]);
 
   const clientLabel = (item: CloudProject) => item.clientName?.trim() || item.name;
   const visibleCloudClients = useMemo(() => {
@@ -1292,14 +1398,14 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
         <div className="nv-ai-body">
           {(() => {
             const headings: Record<number, [string, string]> = {
-              1: ['Le site du client', "Collez le lien du client et choisissez les langues dès le départ : l'analyse pré-remplit la fiche, le logo, les couleurs et les menus."],
-              2: ['Fiche du client', "Vérifiez ce que l'analyse a trouvé et corrigez seulement ce qui manque. Rien n'est créé à cette étape."],
-              3: ['Introduction et skin de la visite', "L'iris NovaTour est la signature : il s'ouvre en tournant, puis révèle l'univers du client. Choisissez la version d'introduction, puis le skin et ses boutons."],
-              4: ['Panoramas 360°', 'Ajoutez les panoramas de la visite, renommez-les si besoin. Cette étape peut être passée et complétée plus tard dans l’éditeur.'],
-              5: ['Photos de la visite', 'Choisissez les photos détectées sur le site, renommez-les éventuellement, ou importez les vôtres.'],
-              6: ['Plans', 'Ajoutez le ou les plans du lieu. Cette étape peut être passée.'],
-              7: ['Musique', "Importez une musique sans droits d'auteur : le volume est toujours réglé à 50 %."],
-              8: ['Récapitulatif final', 'Tout est prêt : vérifiez la fiche, le skin, l’introduction et les médias, puis créez la visite.'],
+              1: ['Génération ultra-rapide', "Colle le lien du client et lance l'automatisation complète : analyse, fiche, logo, couleurs, langues et menus se remplissent tout seuls."],
+              2: ['Analyse automatique', "Tout est pré-rempli depuis le site. Corrige seulement ce qui manque, sinon l'assistant continue tout seul."],
+              3: ['Skin et introduction automatiques', "Le skin est choisi depuis l'activité du client et l'intro iris est créée automatiquement. Tu peux ajuster, ou laisser continuer."],
+              4: ['Panoramas 360°', 'Dépose tes panoramas : ils sont nommés automatiquement. Tu peux aussi passer cette étape et la compléter plus tard dans l’éditeur.'],
+              5: ['Photos de la visite', 'Les photos détectées sur le site sont déjà cochées. Décoche ou renomme si besoin, ou ajoute les tiennes.'],
+              6: ['Plans', 'Ajoute le ou les plans du lieu, ou passe cette étape.'],
+              7: ['Musique', "Ajoute une musique sans droits d'auteur : le volume est toujours réglé à 50 %. Étape passable."],
+              8: ['Récapitulatif final', 'Tout est prêt : vérifie les coches, puis publie. Tu pourras encore tout retoucher dans l’éditeur.'],
             };
             const [title, text] = headings[flowStep];
             return (
@@ -1339,12 +1445,38 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   onClick={() => void startAnalysis()}
                 >
                   <Sparkles size={16} />
-                  <span>Analyser et préparer la visite</span>
+                  <span>Lancer l'automatisation complète</span>
                 </button>
               </div>
 
+              {(analyzing || detected) && (() => {
+                const checks = automationChecks({
+                  analyzed: !!detected, languages: selectedLanguages.length,
+                  logo: !!logoUrl, colors: !!logoColors || !!detected,
+                  menus: !!detected,
+                });
+                const percent = automationProgress(checks, analyzing, analysisStage);
+                return (
+                  <div className="nv-ai-auto-panel" role="status" aria-live="polite">
+                    <div className="nv-ai-auto-head">
+                      <strong>{analyzing ? 'Automatisation en cours…' : 'Automatisation terminée'}</strong>
+                      <span>{percent} %</span>
+                    </div>
+                    <div className="nv-ai-auto-bar" aria-hidden="true"><span style={{width: `${percent}%`}} /></div>
+                    <ul className="nv-ai-auto-checks">
+                      {checks.map(check => (
+                        <li key={check.key} className={check.done ? 'is-done' : ''}>
+                          {check.done ? <CheckCircle2 size={15} /> : <span className="nv-ai-analysis-dot" />}
+                          {check.label}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
+
               <div className="nv-ai-field is-full nv-ai-start-languages">
-                <label>Langues de la visite <small>(choisies dès le départ, avant l'analyse)</small></label>
+                <label>Langues de la visite <small>(détectées et activées automatiquement, tu peux ajuster)</small></label>
                 <div className="nv-ai-languages-selector">
                   {STUDIO_LANGUAGES.map((lang) => (
                     <button key={lang.code} type="button" className={`nv-ai-lang-chip ${selectedLanguages.includes(lang.code) ? 'is-selected' : ''}`} onClick={() => toggleLanguage(lang.code)}>
@@ -1389,6 +1521,54 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   <button type="button" className="nv-ai-link-btn" onClick={() => { setLogoUrl(''); setLogoColors(null); }}>Retirer le logo</button>
                 </div>
               )}
+
+              <div className="nv-ai-express-block nv-ai-giraffe-block">
+                <label className="nv-ai-express-label" htmlFor="nv-ai-giraffe-link">Importer depuis Giraffe360</label>
+                <p className="nv-ai-express-hint">Colle le lien public de la visite Giraffe, le lien du projet dans le tableau de bord, ou l'identifiant du projet. NovaStudio reconnaît le projet et prépare l'import en un clic : panoramas dans l'ordre Giraffe, noms des pièces, photos, plans et surfaces.</p>
+                <div className="nv-ai-express-row">
+                  <input
+                    id="nv-ai-giraffe-link"
+                    type="text"
+                    className="nv-ai-input nv-ai-express-input"
+                    placeholder="https://tour.giraffe360.com/… ou https://dashboard.giraffe360.com/…/projects/…"
+                    value={giraffeLink}
+                    onChange={(e) => { setGiraffeLink(e.target.value); setGiraffeNotice(''); setGiraffeImported(false); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void startGiraffeImport(); } }}
+                  />
+                  <button
+                    type="button"
+                    className="nv-ai-btn-primary nv-ai-express-cta"
+                    disabled={giraffeBusy || !giraffeParsed?.ok}
+                    onClick={() => void startGiraffeImport()}
+                  >
+                    <FolderDown size={16} />
+                    <span>{giraffeBusy ? 'Import Giraffe en cours…' : 'Importer depuis Giraffe'}</span>
+                  </button>
+                </div>
+                {giraffeParsed && (giraffeParsed.ok ? (
+                  <p className="nv-ai-express-note" role="status">
+                    <CheckCircle2 size={15} /> {giraffeParsed.ref.label} reconnu — identifiant <strong>{giraffeParsed.ref.id}</strong>
+                    {giraffeParsed.ref.workspace ? <> · espace <strong>{giraffeParsed.ref.workspace}</strong></> : null}
+                    {giraffeImportConfigured() ? ' · import API prêt.' : " · import automatique en attente du token API Giraffe."}
+                  </p>
+                ) : (
+                  <p className="nv-ai-express-note" role="alert">
+                    <AlertTriangle size={15} /> {giraffeParsed.error}
+                  </p>
+                ))}
+                {giraffeNotice && (
+                  <div className={`nv-ai-alert ${giraffeImported ? 'nv-ai-alert-success' : 'nv-ai-alert-info'}`} role="status">
+                    {giraffeImported ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+                    <span>{giraffeNotice}</span>
+                  </div>
+                )}
+                {giraffeParsed?.ok && !giraffeImported && (
+                  <button type="button" className="nv-ai-btn-ghost" onClick={continueWithoutGiraffeImport}>
+                    <span>Continuer sans import automatique — je déposerai les panoramas à l'étape 4</span>
+                    <ArrowRight size={16} />
+                  </button>
+                )}
+              </div>
 
               <div className="nv-ai-express-block nv-ai-immosphera-block">
                 <span className="nv-ai-express-label">Ajouter un bien Immosphera</span>
@@ -1499,6 +1679,27 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   </li>
                 ))}
               </ol>
+              {(() => {
+                const checks = automationChecks({
+                  analyzed: !!detected, languages: selectedLanguages.length,
+                  logo: !!logoUrl, colors: !!logoColors || !!detected, menus: !!detected,
+                });
+                const percent = automationProgress(checks, analyzing, analysisStage);
+                return (
+                  <div className="nv-ai-auto-panel" role="status" aria-live="polite">
+                    <div className="nv-ai-auto-head"><strong>Automatisation en cours…</strong><span>{percent} %</span></div>
+                    <div className="nv-ai-auto-bar" aria-hidden="true"><span style={{width: `${percent}%`}} /></div>
+                    <ul className="nv-ai-auto-checks">
+                      {checks.map(check => (
+                        <li key={check.key} className={check.done ? 'is-done' : ''}>
+                          {check.done ? <CheckCircle2 size={15} /> : <span className="nv-ai-analysis-dot" />}{check.label}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="nv-ai-express-note">Dès que l'analyse est terminée, l'assistant enchaîne tout seul : skin, introduction, puis panoramas. Zéro saisie manuelle.</p>
+                  </div>
+                );
+              })()}
               <div className="nv-ai-grid">
                 <div className="nv-ai-field">
                   <label htmlFor="nv-ai-analyzing-name">Nom commercial du client</label>
@@ -1722,7 +1923,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   </button>
                   {introCreated && <span className="nv-ai-flow-ok">Intro créée par Muse · {INTRO_VERSIONS.find(v => v.id === introVersion)?.label}</span>}
                 </div>
-                <p className="nv-ai-choose-intro">Choisissez l'introduction :</p>
+                <p className="nv-ai-choose-intro">Choisis l'introduction :</p>
                 <div className="nv-ai-flow-versions" role="group" aria-label="Version de l'introduction">
                   {INTRO_VERSIONS.map(version => (
                     <button key={version.id} type="button" aria-pressed={introVersion === version.id}
@@ -1756,7 +1957,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                 {introVersion === 2 && (
                   <div className="nv-ai-flow-bg nv-ai-bg-card">
                     <h4>Photo de fond — version 2 plein écran</h4>
-                    <p className="nv-ai-express-hint">Choisissez la photo du lieu qui s'affichera en plein écran après l'ouverture de l'iris, ou prenez-en une parmi les photos détectées sur le site.</p>
+                    <p className="nv-ai-express-hint">Choisis la photo du lieu qui s'affichera en plein écran après l'ouverture de l'iris, ou prenez-en une parmi les photos détectées sur le site.</p>
                     <label className="nv-ai-btn-ghost nv-ai-file-label">
                       Choisir la photo de fond
                       <input type="file" accept={CREATION_FILE_ACCEPT.introBackground} className="nv-ai-file-input"
@@ -1942,6 +2143,18 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
             <div className="nv-ai-flow-step">
               <h3>Panoramas 360°</h3>
               <p className="nv-ai-express-hint">Ajoute les panoramas de la visite depuis ton ordinateur (40 Mo par fichier). Tu peux aussi les ajouter plus tard dans l’éditeur.</p>
+              {giraffeParsed?.ok && !giraffeImported && (
+                <div className="nv-ai-alert nv-ai-alert-info" role="status">
+                  <FolderDown size={16} />
+                  <span>Projet Giraffe reconnu ({giraffeParsed.ref.id}) : dépose ici les panoramas téléchargés depuis Giraffe, dans leur ordre, ils seront renommés automatiquement. L'import direct en un clic s'activera dès que le token API Giraffe sera branché.</span>
+                </div>
+              )}
+              {giraffeImported && (
+                <div className="nv-ai-alert nv-ai-alert-success" role="status">
+                  <CheckCircle2 size={16} />
+                  <span>Panoramas importés depuis Giraffe, dans l'ordre du projet. Tu peux renommer ou retirer, puis continuer.</span>
+                </div>
+              )}
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter un panorama</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.panorama} className="nv-ai-file-input"
@@ -2074,6 +2287,20 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
             <div className="nv-ai-flow-step">
               <h3>Récapitulatif final</h3>
               {analysisError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{analysisError}</span></div>}
+              <ul className="nv-ai-auto-checks nv-ai-final-checks" aria-label="Contrôles automatiques">
+                {[
+                  ['Fiche client remplie', !!clientName.trim()],
+                  ['Skin et introduction prêts', introCreated],
+                  ['Panoramas ajoutés', importedPanoramas.length > 0],
+                  ['Photos retenues', chosenPhotoCount > 0],
+                  ['Langues activées', selectedLanguages.length > 0],
+                ].map(([label, done]) => (
+                  <li key={label as string} className={done ? 'is-done' : ''}>
+                    {done ? <CheckCircle2 size={15} /> : <span className="nv-ai-analysis-dot" />}
+                    {label}{done ? '' : ' — à compléter dans l’éditeur'}
+                  </li>
+                ))}
+              </ul>
               <div className="nv-ai-recap-cards">
                 <section className="nv-ai-recap-card" aria-label="Fiche client">
                   <h4>{clientName || 'Client à compléter'}{!clientName.trim() && <span className="nv-ai-missing">À compléter</span>}</h4>
@@ -2104,7 +2331,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {flowStep === 2 && openSection === 'brand' && (
             <div className="nv-ai-brand-section">
               <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '0.5rem'}}>
-                Sélectionnez un style prédéfini adapté au client :
+                Choisis un style prédéfini adapté au client :
               </label>
               <div className="nv-ai-styles-grid">
                 {STYLES.map((st) => (
@@ -2127,7 +2354,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
               </div>
 
               <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1', display: 'block', marginTop: '1.25rem', marginBottom: '0.5rem'}}>
-                Palette personnalisée des 10 couleurs (cliquez pour ajuster) :
+                Palette personnalisée des 10 couleurs (clique pour ajuster) :
               </label>
               <div className="nv-ai-colors-grid">
                 {(Object.keys(BRAND_COLOR_LABELS) as (keyof BrandColors)[]).map((key) => (
@@ -2166,7 +2393,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
               >
                 <div className="nv-ai-preview-head">
                   <div>
-                    <h3 style={{color: colors.text}}>{clientName || 'Nom de votre établissement'}</h3>
+                    <h3 style={{color: colors.text}}>{clientName || 'Nom de l’établissement'}</h3>
                     <small style={{color: colors.text, opacity: 0.75}}>
                       {address || 'Visite immersive 360°'} · Style {STYLES.find((s) => s.id === styleId)?.label}
                     </small>
@@ -2352,7 +2579,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                     <span>Générateur d'icône IA personnalisée</span>
                   </h4>
                   <small style={{color: '#94a3b8', fontSize: '0.75rem'}}>
-                    Générez une icône vectorielle sur mesure avec ses 3 états coordonnés
+                    Génère une icône vectorielle sur mesure avec ses 3 états coordonnés
                   </small>
                 </div>
                 <div className="nv-ai-custom-row">
@@ -2608,7 +2835,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                           type="text"
                           className="nv-ai-input"
                           maxLength={80}
-                          placeholder={clientName || 'Nom de votre établissement'}
+                          placeholder={clientName || 'Nom de l’établissement'}
                           value={introTitle}
                           onChange={(e) => setIntroTitle(e.target.value)}
                         />
@@ -2620,7 +2847,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                           type="text"
                           className="nv-ai-input"
                           maxLength={160}
-                          placeholder="Bienvenue dans votre visite immersive 360°"
+                          placeholder="Bienvenue dans ta visite immersive 360°"
                           value={introSubtitle}
                           onChange={(e) => setIntroSubtitle(e.target.value)}
                         />
@@ -2730,7 +2957,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
               {/* Aperçu en direct de la barre de navigation */}
               <div>
                 <label style={{fontSize: '0.85rem', fontWeight: 600, color: '#cbd5e1', display: 'block', marginBottom: '0.5rem'}}>
-                  Aperçu en direct de votre barre de visite immersive :
+                  Aperçu en direct de ta barre de visite immersive :
                 </label>
                 <div className="nv-ai-live-bar-preview">
                   <div
@@ -2770,7 +2997,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
 
               <div>
                 <div className="nv-ai-five-heading">
-                  <strong>Vos cinq boutons</strong>
+                  <strong>Tes cinq boutons</strong>
                   <button type="button" className="nv-ai-pill-btn" onClick={()=>{setCustomMenuSlots(null);setMenuCustomTitles({});}}>
                     Réinitialiser les cinq boutons
                   </button>
@@ -2844,7 +3071,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                 disabled={flowStep === 2 && !clientName.trim()}
                 title={flowStep === 2 && !clientName.trim() ? 'Renseigne le nom commercial du client pour continuer' : undefined}
                 onClick={() => { setShowAnalysis(false); setOpenSection(null); setFlowStep((flowStep + 1) as CreationStep); }}>
-                <span>Suivant</span><ArrowRight size={16} />
+                <span>Continuer automatiquement</span><ArrowRight size={16} />
               </button>
             )}
             {flowStep === 8 && (
@@ -2852,7 +3079,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                 disabled={creating || !clientName.trim()}
                 title={!clientName.trim() ? 'Renseigne le nom commercial du client pour créer la visite' : undefined}>
                 <Sparkles size={16} />
-                <span>{creating ? 'Création en cours…' : 'Créer la visite'}</span>
+                <span>{creating ? 'Publication en cours…' : 'Publier maintenant'}</span>
               </button>
             )}
           </div>

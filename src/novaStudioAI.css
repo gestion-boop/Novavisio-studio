@@ -1909,3 +1909,23 @@
    Cases alignées à gauche, comme demandé pour les panneaux de partage. */
 .nv-ai-modal .toggle-row{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;text-align:left;cursor:pointer}
 .nv-ai-modal input[type=checkbox],.nv-ai-modal input[type=radio]{accent-color:#0e9aa7;width:20px;height:20px;flex:none}
+
+/* Prototype tout-automatique (2026-12-13) : titre jamais tronqué, coches. */
+.nv-ai-header{grid-template-columns:minmax(0,1fr) auto auto}
+.nv-ai-draft-saved{grid-column:2}
+.nv-ai-close-btn{grid-column:3}
+.nv-ai-header h2{white-space:normal;overflow:visible;text-overflow:clip}
+@media (max-width:640px){.nv-ai-header h2{font-size:.92rem}.nv-ai-draft-saved{display:none}}
+.nv-ai-auto-panel{display:flex;flex-direction:column;gap:.6rem;padding:1rem;border:1px solid rgba(14,154,167,.35);border-radius:14px;background:rgba(14,154,167,.07)}
+.nv-ai-auto-head{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.nv-ai-auto-bar{height:10px;border-radius:999px;background:rgba(20,39,44,.12);overflow:hidden}
+.nv-ai-auto-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0e9aa7,#0b7f8a);transition:width .6s ease}
+.nv-ai-auto-checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.45rem}
+.nv-ai-auto-checks li{display:flex;align-items:center;gap:.5rem;font-size:.88rem;font-weight:600;color:#5d7076}
+.nv-ai-auto-checks li.is-done{color:#0b7f5a}
+.nv-ai-final-checks{margin-bottom:1rem}
+
+/* Import Giraffe360 en 1 clic à l'étape Départ (2026-12-13) : liseré turquoise. */
+.nv-ai-modal .nv-ai-giraffe-block{border-left:5px solid #0e9aa7}
+.nv-ai-giraffe-block .nv-ai-express-row{margin-top:10px}
+.nv-ai-giraffe-block .nv-ai-express-note{display:flex;align-items:center;gap:.45rem}
