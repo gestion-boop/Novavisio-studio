@@ -1905,6 +1905,15 @@
 .nv-ai-modal .nv-ai-immosphera-block{border-left:5px solid #c99645}
 .nv-ai-immosphera-block .nv-ai-express-row{margin-top:10px}
 
+/* Onglets du panneau 1 : Site du client / Agence immobilière (Giraffe360). */
+.nv-ai-start-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.nv-ai-start-tab{border:1px solid #d8e2e4;background:#fff;color:#0d2a33;border-radius:999px;padding:9px 18px;font-weight:700;cursor:pointer}
+.nv-ai-start-tab.is-active{background:linear-gradient(120deg,#0a2e37,#0e7d8c);color:#fff;border-color:transparent}
+.nv-ai-giraffe-block{margin-bottom:18px}
+.nv-ai-giraffe-thumb{width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin:8px 0}
+.nv-ai-giraffe-drops{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.nv-ai-giraffe-recap{margin-bottom:16px}
+
 /* Création en blanc/bleu validé, design de référence partout (novastudioWhiteBlue.css).
    Cases alignées à gauche, comme demandé pour les panneaux de partage. */
 .nv-ai-modal .toggle-row{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;text-align:left;cursor:pointer}

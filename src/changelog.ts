@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-13',items:[
+    'Création Immosphera Giraffe360 : au panneau 1, l’onglet « Agence immobilière » permet de cliquer Immosphera et de coller le lien public Giraffe360. Muse prépare la visite (skin Immosphera, français + anglais, intro iris) et arrive directement au récapitulatif, où les panoramas, photos et plans exportés de Giraffe360 se déposent ; les sphères jaunes respirantes sont posées automatiquement entre les panoramas, avec le nom de la destination sous chaque sphère.',
+  ]},
   {date:'2026-12-12',items:[
     'Vitrines Immosphera (Christophe, Isabelle, Karine, Laetitia, Pauline) mises en ligne sur novavisio-studio.vercel.app, avec un lien par agent.',
     'Design Novastudio : l’interface blanche et bleue de l’assistant de création (fenêtre blanche, en-tête dégradé pétrole, cartes claires, boutons pilule) s’applique partout — création en 8 étapes, Mes projets Cloud, Lien public, Lien privé, Clients, Mes skins, Outils, réglages et fenêtres. Les skins visiteur et l’intro iris gardent leurs couleurs.',

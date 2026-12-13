@@ -104,6 +104,7 @@ import {
   type CreationBarButton, type CreationSkinId, type CreationStep, type IntroVersion, type SkinColors,
 } from './creationFlow';
 import {cloudConfigured, listCloudProjects, readCloudClientProfile, type CloudProject} from './cloud';
+import {analyzeGiraffeLink, parseGiraffeLink, giraffeSphereHotspots, type GiraffeImportResult} from './giraffe';
 
 export type NovaStudioAIProps = {
   onApply: (visit: StudioProject) => Promise<void>;
@@ -360,6 +361,13 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   // Bien Immosphera raccroché au parcours depuis l'étape Départ, sans recherche.
   const [immospheraProperty, setImmospheraProperty] = useState(!!initialDraft?.immospheraProperty || !!initialClient?.immosphera);
   const [propertyName, setPropertyName] = useState('');
+  // Raccourci Giraffe360 (Agence immobilière → Immosphera) : lien collé au
+  // panneau 1, visite préparée automatiquement, arrivée au récapitulatif.
+  const [startTab, setStartTab] = useState<'client' | 'agence'>('client');
+  const [giraffeUrl, setGiraffeUrl] = useState('');
+  const [giraffeBusy, setGiraffeBusy] = useState(false);
+  const [giraffeResult, setGiraffeResult] = useState<GiraffeImportResult | null>(null);
+  const [giraffeShortcut, setGiraffeShortcut] = useState(false);
   const [skinColors, setSkinColors] = useState<SkinColors>(initialDraft?.skinColors || creationSkin(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant')).colors);
   const [introVersion, setIntroVersion] = useState<IntroVersion>(initialDraft?.introVersion || 2);
   const [introBackground, setIntroBackground] = useState(initialDraft?.introBackground || '');
@@ -697,6 +705,58 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     setBarButtons(defaultBarButtons(preset.skinId, false));
     setLibraryIndex(null);
     setFlowStep(2);
+  };
+
+  // Raccourci Giraffe360 : onglet Agence immobilière → Immosphera → lien collé.
+  // Muse prépare la visite (client Immosphera, skin Immosphera, français +
+  // anglais, intro iris) et arrive directement au récapitulatif : les autres
+  // panneaux deviennent facultatifs. Les panoramas/photos/plans pleine
+  // résolution s'exportent depuis le tableau de bord Giraffe connecté et se
+  // déposent au récapitulatif ; les sphères jaunes respirantes, avec le nom
+  // de la destination dessous, sont alors posées automatiquement.
+  const startGiraffeShortcut = async () => {
+    const raw = giraffeUrl.trim();
+    if (!raw || giraffeBusy) return;
+    if (!parseGiraffeLink(raw)) {
+      setAnalysisError('Colle un lien Giraffe360 : le lien public de la visite (tour.giraffe360.com/…) ou celui du tableau de bord.');
+      return;
+    }
+    setGiraffeBusy(true);
+    setAnalysisError('');
+    try {
+      const result = await analyzeGiraffeLink(raw, AbortSignal.timeout(30000));
+      setGiraffeResult(result);
+      if (result.kind === 'dashboard') {
+        setAnalysisError(result.message || 'Colle aussi le lien public de la visite Giraffe360 (tour.giraffe360.com/…).');
+        return;
+      }
+      const preset = immospheraPropertyPreset(result.title || propertyName);
+      setImmospheraProperty(true);
+      setGiraffeShortcut(true);
+      setClientName(preset.clientName);
+      setProjectName(preset.projectName);
+      setPropertyName(preset.projectName);
+      setCategoryManual(true);
+      setActivityCategory(preset.category);
+      setVisitType(preset.visitType);
+      setSelectedLanguages(['fr', 'en']);
+      setDetected(null);
+      setIntroTitle(preset.projectName);
+      setIntroEnabled(true);
+      setIntroAnimation('iris');
+      setIntroCreated(true);
+      if (result.thumbnailUrl) { setIntroBackground(result.thumbnailUrl); setIntroVersion(2); }
+      setSkinId(preset.skinId);
+      setSkinColors(creationSkin(preset.skinId).colors);
+      setBarEdited(false);
+      setBarButtons(defaultBarButtons(preset.skinId, false));
+      setLibraryIndex(null);
+      setFlowStep(8);
+    } catch (err) {
+      setAnalysisError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setGiraffeBusy(false);
+    }
   };
 
   const startAnalysis = async () => {
@@ -1220,8 +1280,11 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       dataUrl: track.dataUrl.replace('data:audio/x-m4a;', 'data:audio/mp4;'),
       volume: CREATION_MUSIC_VOLUME, loop: true,
     }));
-    const scenes = importedPanoramas.map(pano => ({
-      id: pano.id, name: pano.name.slice(0, 120) || 'Panorama', dataUrl: pano.dataUrl, hotspots: [],
+    const sceneNames = importedPanoramas.map(pano => ({id: pano.id, name: pano.name.slice(0, 120) || 'Panorama'}));
+    const sphereLinks = giraffeShortcut ? giraffeSphereHotspots(sceneNames) : sceneNames.map(() => []);
+    const scenes = importedPanoramas.map((pano, index) => ({
+      id: pano.id, name: sceneNames[index].name, dataUrl: pano.dataUrl,
+      hotspots: sphereLinks[index] ?? [],
       ...(audioTracks[0] ? {musicTrackId: audioTracks[0].id, audioVolume: CREATION_MUSIC_VOLUME} : {}),
     }));
     const floorPlans = importedPlans.map(plan => ({id: plan.id, name: plan.name.slice(0, 120) || 'Plan', imageDataUrl: plan.dataUrl, points: []}));
@@ -1235,6 +1298,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       defaultMusicTrackId: audioTracks[0]?.id,
       mediaLibrary,
       preparationComplete: true,
+      ...(giraffeShortcut ? {sphereLabels: true} : {}),
       name: cleanClientName(projectName, website) || cleanClientName(clientName, website) || 'Visite 360°',
       clientProfile,
       brandKit,
@@ -1317,6 +1381,39 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                 <div className="nv-ai-alert nv-ai-alert-success">
                   <CheckCircle2 size={16} />
                   <span>Brouillon repris là où tu t'étais arrêté. <button type="button" className="nv-ai-link-btn" onClick={() => setFlowStep(2)}>Aller à la fiche client</button> ou <button type="button" className="nv-ai-link-btn" onClick={resetExpress}>recommencer à zéro</button>.</span>
+                </div>
+              )}
+              <div className="nv-ai-start-tabs" role="tablist" aria-label="Type de départ">
+                <button type="button" role="tab" aria-selected={startTab === 'client'}
+                  className={'nv-ai-start-tab' + (startTab === 'client' ? ' is-active' : '')}
+                  onClick={() => setStartTab('client')}>Site du client</button>
+                <button type="button" role="tab" aria-selected={startTab === 'agence'}
+                  className={'nv-ai-start-tab' + (startTab === 'agence' ? ' is-active' : '')}
+                  onClick={() => setStartTab('agence')}>Agence immobilière</button>
+              </div>
+              {startTab === 'agence' && (
+                <div className="nv-ai-express-block nv-ai-immosphera-block nv-ai-giraffe-block">
+                  <span className="nv-ai-express-label">Immosphera · lien Giraffe360</span>
+                  <p className="nv-ai-express-hint">Colle le lien public de la visite Giraffe360 : Muse prépare la visite immersive Immosphera de A à Z (skin Immosphera, français + anglais, intro iris, sphères jaunes respirantes avec le nom de la destination dessous) et t’amène directement au récapitulatif. Les autres panneaux deviennent facultatifs.</p>
+                  <div className="nv-ai-express-row">
+                    <input
+                      id="nv-ai-giraffe-url"
+                      type="url"
+                      className="nv-ai-input nv-ai-express-input"
+                      aria-label="Lien Giraffe360"
+                      placeholder="https://tour.giraffe360.com/…"
+                      value={giraffeUrl}
+                      onChange={(e) => setGiraffeUrl(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void startGiraffeShortcut(); } }}
+                    />
+                    <button type="button" className="nv-ai-btn-primary nv-ai-express-cta"
+                      disabled={giraffeBusy || !giraffeUrl.trim()}
+                      onClick={() => void startGiraffeShortcut()}>
+                      <Sparkles size={16} />
+                      <span>{giraffeBusy ? 'Lecture du lien Giraffe…' : 'Créer la visite Immosphera'}</span>
+                    </button>
+                  </div>
+                  <p className="nv-ai-express-note">Panoramas, photos et plans pleine résolution : exporte-les depuis ton tableau de bord Giraffe360 connecté, tu les déposeras au récapitulatif, les sphères et liaisons seront posées automatiquement.</p>
                 </div>
               )}
               <label className="nv-ai-express-label" htmlFor="nv-ai-source-url">Colle le site du client</label>
@@ -2074,6 +2171,47 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
             <div className="nv-ai-flow-step">
               <h3>Récapitulatif final</h3>
               {analysisError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{analysisError}</span></div>}
+              {giraffeShortcut && giraffeResult && (
+                <section className="nv-ai-recap-card nv-ai-giraffe-recap" aria-label="Visite Giraffe360 Immosphera">
+                  <h4>Immosphera · {giraffeResult.title || projectName}</h4>
+                  {giraffeResult.thumbnailUrl && <img className="nv-ai-giraffe-thumb" src={giraffeResult.thumbnailUrl} alt="" />}
+                  <p className="nv-ai-recap-empty">Raccourci Giraffe360 : skin Immosphera, français + anglais et intro iris déjà préparés. Dépose ici les panoramas, photos et plans exportés de ton tableau de bord Giraffe360 connecté : à la création, les sphères jaunes respirantes sont posées automatiquement entre les panoramas, avec le nom de la destination sous chaque sphère. Renomme ensuite les pièces sur le plan dans l’éditeur, les noms suivront sous les sphères et en haut de la visite.</p>
+                  <div className="nv-ai-giraffe-drops">
+                    <label className="nv-ai-btn-ghost nv-ai-file-label">
+                      <Upload size={16} /><span>Panoramas Giraffe ({importedPanoramas.length})</span>
+                      <input type="file" multiple accept={CREATION_FILE_ACCEPT.panorama} className="nv-ai-file-input"
+                        onClick={e => { e.currentTarget.value = ''; }}
+                        onChange={e => void importMediaFiles(e.target.files, 'panorama')} />
+                    </label>
+                    <label className="nv-ai-btn-ghost nv-ai-file-label">
+                      <Upload size={16} /><span>Photos Giraffe ({importedPhotos.length})</span>
+                      <input type="file" multiple accept={CREATION_FILE_ACCEPT.photo} className="nv-ai-file-input"
+                        onClick={e => { e.currentTarget.value = ''; }}
+                        onChange={e => void importMediaFiles(e.target.files, 'photo')} />
+                    </label>
+                    <label className="nv-ai-btn-ghost nv-ai-file-label">
+                      <Upload size={16} /><span>Plans Giraffe ({importedPlans.length})</span>
+                      <input type="file" multiple accept={CREATION_FILE_ACCEPT.plan} className="nv-ai-file-input"
+                        onClick={e => { e.currentTarget.value = ''; }}
+                        onChange={e => void importMediaFiles(e.target.files, 'plan')} />
+                    </label>
+                  </div>
+                  {mediaError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{mediaError}</span></div>}
+                  {importedPanoramas.length > 0 && (
+                    <ul className="nv-ai-media-list">
+                      {importedPanoramas.map(item => (
+                        <li key={item.id}>
+                          <label className="nv-ai-media-name"><span>Nom de la pièce</span>
+                            <input type="text" className="nv-ai-input" aria-label="Nom de la pièce" value={item.name}
+                              onChange={e => setImportedPanoramas(prev => prev.map(p => p.id === item.id ? {...p, name: e.target.value} : p))} />
+                          </label>
+                          <button type="button" className="nv-ai-link-btn" onClick={() => setImportedPanoramas(prev => prev.filter(p => p.id !== item.id))}>Retirer</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
               <div className="nv-ai-recap-cards">
                 <section className="nv-ai-recap-card" aria-label="Fiche client">
                   <h4>{clientName || 'Client à compléter'}{!clientName.trim() && <span className="nv-ai-missing">À compléter</span>}</h4>
