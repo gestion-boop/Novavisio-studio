@@ -245,7 +245,7 @@ export const CREATION_SKINS: ReadonlyArray<CreationSkin> = [
   {
     id: 'immosphera', name: 'Immosphera', available: true, fixedColors: true,
     colors: {background: '#f8f2e4', outline: '#d9c69c', button: '#171717', icon: '#e9b558'},
-    description: 'Barre pilule crème, boutons ronds noirs glossy, icônes dorées. Couleurs fixes, jamais adaptées.',
+    description: 'Barre pilule crème, 4 boutons ronds noirs glossy : Photos · Espaces · Appeler · Informations (vitrine agent). Couleurs fixes, jamais adaptées.',
   },
   {
     id: 'camping', name: 'Camping', available: true, fixedColors: false,
@@ -310,13 +310,28 @@ export function immospheraPropertyPreset(propertyName?: string): {
     skinId: 'immosphera',
   };
 }
+/** Agents Immosphera et leur vitrine : choisir le prénom au récapitulatif
+ * remplit le bouton Appeler et le point Information (vitrine agent). */
+export type ImmospheraAgent = {key: string; firstName: string; name: string; phone: string; vitrineUrl: string};
+export const IMMOSPHERA_AGENTS: ReadonlyArray<ImmospheraAgent> = [
+  {key: 'christophe', firstName: 'Christophe', name: 'Christophe Hirsch', phone: '06 13 91 22 66', vitrineUrl: 'https://novavisio-studio.vercel.app/immosphera-vitrine-christophe'},
+  {key: 'isabelle', firstName: 'Isabelle', name: 'Isabelle Gensonnie', phone: '06 07 19 46 09', vitrineUrl: 'https://novavisio-studio.vercel.app/immosphera-vitrine-isabelle'},
+  {key: 'karine', firstName: 'Karine', name: 'Karine Brebion', phone: '06 24 63 26 46', vitrineUrl: 'https://novavisio-studio.vercel.app/immosphera-vitrine-karine'},
+  {key: 'laetitia', firstName: 'Laetitia', name: 'Laetitia Pioche', phone: '07 88 37 73 92', vitrineUrl: 'https://novavisio-studio.vercel.app/immosphera-vitrine-laetitia'},
+  {key: 'pauline', firstName: 'Pauline', name: 'Pauline Segura', phone: '07 62 34 10 78', vitrineUrl: 'https://novavisio-studio.vercel.app/immosphera-vitrine-pauline'},
+];
+export const immospheraAgent = (key?: string | null): ImmospheraAgent | null =>
+  IMMOSPHERA_AGENTS.find(a => a.key === key) ?? null;
+
 /** Vrai si ce nom désigne le client Immosphera (accents/casse ignorés). */
 export const isImmospheraClientName = (value?: string | null): boolean =>
   String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes('immosphera');
 
-/** Boutons par défaut d'un skin : 5 positions, Espaces/Plan au centre selon le skin. */
+/** Boutons par défaut d'un skin. Immosphera : 4 boutons (consigne Sylvain
+ * 2026-12-13) galerie photos à gauche, grille panoramas, appel, « i »
+ * vitrine agent. Autres skins : 5 positions, centre selon le skin. */
 export function defaultSkinActionKeys(skinId: CreationSkinId, hasBooking: boolean): string[] {
-  if (skinId === 'immosphera') return ['plan', 'photos', 'espaces', 'appeler', 'informations'];
+  if (skinId === 'immosphera') return ['photos', 'espaces', 'appeler', 'informations'];
   if (skinId === 'camping') return ['reserver', 'photos', 'plan', 'appeler', 'informations'];
   return ['carte', 'photos', 'espaces', hasBooking ? 'reserver' : 'appeler', 'informations'];
 }

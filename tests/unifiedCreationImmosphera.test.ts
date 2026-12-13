@@ -18,7 +18,7 @@ describe('bien Immosphera raccroché au parcours unifié', () => {
     expect(immospheraPropertyPreset('  ').projectName).toBe('Mandat XXX');
     expect(creationSkin('immosphera').fixedColors).toBe(true);
     expect(defaultBarButtons('immosphera', false).map(b => b.actionKey))
-      .toEqual(['plan', 'photos', 'espaces', 'appeler', 'informations']);
+      .toEqual(['photos', 'espaces', 'appeler', 'informations']);
   });
 
   it('reconnaît le client Immosphera existant, accents ignorés', () => {

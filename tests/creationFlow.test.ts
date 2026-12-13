@@ -34,7 +34,7 @@ describe('flux de création en 8 étapes', () => {
   it('barre Restaurant : Espaces au centre, Réserver si lien sinon Appeler', () => {
     expect(defaultSkinActionKeys('restaurant', true)).toEqual(['carte', 'photos', 'espaces', 'reserver', 'informations']);
     expect(defaultSkinActionKeys('restaurant', false)).toEqual(['carte', 'photos', 'espaces', 'appeler', 'informations']);
-    expect(defaultSkinActionKeys('immosphera', false)).toEqual(['plan', 'photos', 'espaces', 'appeler', 'informations']);
+    expect(defaultSkinActionKeys('immosphera', false)).toEqual(['photos', 'espaces', 'appeler', 'informations']);
     expect(defaultSkinActionKeys('camping', false)).toEqual(['reserver', 'photos', 'plan', 'appeler', 'informations']);
   });
 });

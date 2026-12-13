@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-13',items:[
+    'Interface création plus claire : la barre Immosphera sort directement à 4 boutons (Photos, Espaces, Appeler, Informations) tous de même grosseur, marges transparentes rognées par défaut. Au récapitulatif, choisir l’agent Immosphera (Christophe, Isabelle, Karine, Laetitia, Pauline) remplit son numéro sur Appeler et sa vitrine sur le bouton « i ». Textes secondaires plus contrastés et champs de traduction repliés par défaut.',
     'Import Giraffe360 plus rapide : les 3 archives .zip (panoramas, photos, plans) se déposent d’un coup au récapitulatif, par bouton ou glisser-déposer, avec tri automatique. La décompression et la conversion se font en parallèle, et re-déposer la même archive ne crée aucun doublon : ce qui est déjà importé est sauté.',
     'Import Giraffe360 : les archives .zip exportées de Giraffe360 (panoramas, photos, plans) se déposent telles quelles au récapitulatif et aux étapes Panoramas / Photos / Plans — plus besoin de les décompresser sur l’ordinateur. La décompression se fait dans le navigateur avec l’avancement affiché, les images sont triées, et pour les plans le fichier combiné tous étages est écarté automatiquement au profit des plans par étage.',
     'Immosphera : le nom du projet est toujours « Mandat » + numéro, extrait du titre Giraffe (« 251 quarante » devient « Mandat 251 40 ») ; sans numéro, « Mandat XXX ». Le nom reste modifiable au récapitulatif avant création.',

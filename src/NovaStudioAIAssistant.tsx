@@ -100,7 +100,7 @@ import {
   BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_FILE_ACCEPT, CREATION_MUSIC_VOLUME, CREATION_SKINS,
   CREATION_STEPS, INTRO_SIGNATURE, INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
   buttonAction, chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin,
-  defaultBarButtons, immospheraPropertyPreset, isImmospheraClientName, isZipFile, searchPictograms, selectZipImagePaths,
+  defaultBarButtons, IMMOSPHERA_AGENTS, immospheraAgent, immospheraPropertyPreset, isImmospheraClientName, isZipFile, searchPictograms, selectZipImagePaths,
   classifyGiraffeMedia, mapWithConcurrency, mediaSourceKey, type GiraffeMediaKind,
   type CreationBarButton, type CreationSkinId, type CreationStep, type IntroVersion, type SkinColors,
 } from './creationFlow';
@@ -369,6 +369,9 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   const [giraffeBusy, setGiraffeBusy] = useState(false);
   const [giraffeResult, setGiraffeResult] = useState<GiraffeImportResult | null>(null);
   const [giraffeShortcut, setGiraffeShortcut] = useState(false);
+  // Agent Immosphera choisi au récapitulatif : remplit Appeler + vitrine.
+  const [agentKey, setAgentKey] = useState('');
+  const agent = immospheraAgent(agentKey);
   const [skinColors, setSkinColors] = useState<SkinColors>(initialDraft?.skinColors || creationSkin(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant')).colors);
   const [introVersion, setIntroVersion] = useState<IntroVersion>(initialDraft?.introVersion || 2);
   const [introBackground, setIntroBackground] = useState(initialDraft?.introBackground || '');
@@ -376,7 +379,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   const [introCreated, setIntroCreated] = useState(!!initialDraft?.introCreated);
   const [irisReplay, setIrisReplay] = useState(0);
   const [barButtons, setBarButtons] = useState<CreationBarButton[]>(
-    initialDraft?.barButtons?.length === 5 ? initialDraft.barButtons : defaultBarButtons(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant'), false));
+    (initialDraft?.barButtons?.length === 4 || initialDraft?.barButtons?.length === 5) ? initialDraft.barButtons : defaultBarButtons(initialDraft?.skinId || (initialClient?.immosphera ? 'immosphera' : 'restaurant'), false));
   const [barEdited, setBarEdited] = useState(!!initialDraft?.barButtons?.length);
   const [libraryIndex, setLibraryIndex] = useState<number | null>(null);
   const [libraryTab, setLibraryTab] = useState<'action' | 'pictogramme' | 'jeu'>('action');
@@ -1314,7 +1317,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       })),
     ];
 
-    // Icônes des 5 boutons du skin, générées en 3 états depuis la bibliothèque propre
+    // Icônes des boutons du skin (4 pour Immosphera, 5 sinon), générées en 3 états depuis la bibliothèque propre
     // (action · pictogramme · jeu d'icônes choisis à l'étape Skin).
     const barIconIds: Array<{normal: string; hover: string; pressed: string}> = [];
     for (const btn of barButtons) {
@@ -1338,7 +1341,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     }
 
     // Barre du bas du skin choisi, boutons paramétrés dans la bibliothèque.
-    const infoText = [detected?.description, [address, city].filter(Boolean).join(', '),
+    const infoText = [agent && agent.name + ' · Immosphera', detected?.description, [address, city].filter(Boolean).join(', '),
       phone && 'Téléphone : ' + phone, email && 'E-mail : ' + email,
       detected?.openingHours && 'Horaires : ' + detected.openingHours].filter(Boolean).join('\n\n').slice(0, 3500);
     const cleanPhone = phone.replace(/[\s().-]/g, '');
@@ -1351,6 +1354,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
         case 'siteweb': return website.trim();
         case 'facebook': return facebook.trim();
         case 'instagram': return instagram.trim();
+        case 'informations': return agent?.vitrineUrl ?? '';
         case 'itineraire': return [address, city].filter(Boolean).length
           ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([clientName, address, city].filter(Boolean).join(', ')) : '';
         default: return '';
@@ -1359,7 +1363,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     const newBottomBar: BottomBarItem[] = barButtons.map((btn, index) => {
       const item = buttonAction(btn.actionKey);
       const url = actionUrl(btn.actionKey);
-      const type = btn.actionKey === 'carte' && url ? 'lien' as const : item.type;
+      const type = (btn.actionKey === 'carte' || btn.actionKey === 'informations') && url ? 'lien' as const : item.type;
       return {
         id: crypto.randomUUID(),
         title: (menuCustomTitles[btn.actionKey]?.trim() || item.title).slice(0, 120),
@@ -1433,6 +1437,8 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       introEnabled: appliedIntro.enabled,
       introDuration,
       bottomBar: newBottomBar,
+      // Boutons tous de même grosseur : marges transparentes rognées par défaut.
+      barIconTrim: true,
       barStyle: appliedBarStyle,
       languages: selectedLanguages,
       vrEnabled: visitType === 'vr' || visitType === 'hybrid' || /immosphera/i.test((clientName + ' ' + projectName).normalize('NFD').replace(/[\u0300-\u036f]/g, '')),
@@ -1822,6 +1828,24 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                 </div>
               </div>
 
+              {(immospheraProperty || giraffeShortcut || skinId === 'immosphera') && (
+                <section className="nv-ai-recap-card nv-ai-agent-card" aria-label="Agent Immosphera">
+                  <h4>Agent du bien</h4>
+                  <p className="nv-ai-recap-empty">Choisis l’agent : son numéro remplit le bouton Appeler et le bouton « i » ouvre sa vitrine. Rien d’autre à compléter.</p>
+                  <div className="nv-ai-agent-chips" role="group" aria-label="Choisir l’agent">
+                    {IMMOSPHERA_AGENTS.map(a => (
+                      <button key={a.key} type="button" aria-pressed={agentKey === a.key}
+                        className={'nv-ai-lang-chip' + (agentKey === a.key ? ' is-selected' : '')}
+                        onClick={() => { setAgentKey(a.key); setPhone(a.phone); }}>
+                        {a.firstName}
+                      </button>
+                    ))}
+                  </div>
+                  {agent
+                    ? <p className="nv-ai-recap-empty">{agent.name} · {agent.phone} · vitrine agent sur le bouton « i »</p>
+                    : <p className="nv-ai-recap-empty">Aucun agent choisi pour l’instant.</p>}
+                </section>
+              )}
               <div className="nv-ai-recap-cards">
                 <section className="nv-ai-recap-card" aria-label="Logo et palette">
                   <h4>Logo et palette</h4>
@@ -2040,7 +2064,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   ))}
                 </div>
 
-                <p className="nv-ai-express-hint">Barre du bas visiteur, icônes seules, 5 boutons identiques. Touche un bouton pour ouvrir la bibliothèque et le paramétrer.</p>
+                <p className="nv-ai-express-hint">Barre du bas visiteur, icônes seules, boutons tous de même grosseur (4 pour Immosphera, 5 sinon). Touche un bouton pour ouvrir la bibliothèque et le paramétrer.</p>
                 <div className="nv-ai-bar-preview" style={{background: skinColors.background, borderColor: skinColors.outline}} role="group" aria-label="Barre du bas du skin, boutons modifiables">
                   {barButtons.map((btn, index) => {
                     const Glyph = glyphFor(btn.pictogram);
@@ -2362,8 +2386,8 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
               <div className="nv-ai-recap-cards">
                 <section className="nv-ai-recap-card" aria-label="Fiche client">
                   <h4>{clientName || 'Client à compléter'}{!clientName.trim() && <span className="nv-ai-missing">À compléter</span>}</h4>
-                  <p className="nv-ai-recap-empty">{[address, city].filter(Boolean).join(', ') || 'Adresse à compléter'}</p>
-                  <p className="nv-ai-recap-empty">{phone || 'Téléphone à compléter'}{email ? ` · ${email}` : ''}</p>
+                  <p className="nv-ai-recap-empty">{[address, city].filter(Boolean).join(', ') || (skinId === 'immosphera' ? 'Adresse du bien non renseignée (facultatif)' : 'Adresse à compléter')}</p>
+                  <p className="nv-ai-recap-empty">{phone ? 'Téléphone : ' + phone : 'Téléphone : choisis l’agent ci-dessus'}{email ? ` · ${email}` : ''}</p>
                   <p className="nv-ai-recap-empty">Langues : {selectedLanguages.map(code => STUDIO_LANGUAGES.find(l => l.code === code)?.name ?? code).join(', ')}</p>
                 </section>
                 <section className="nv-ai-recap-card" aria-label="Skin et introduction">
