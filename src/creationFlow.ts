@@ -22,14 +22,60 @@ export type CreationStep = typeof CREATION_STEPS[number]['n'];
 /** Volume de la musique de visite : toujours 50 %, non réglable (règle Sylvain). */
 export const CREATION_MUSIC_VOLUME = 50;
 
-/** Sélecteurs de fichier natifs : types acceptés par étape. */
+/**
+ * Sélecteurs de fichier natifs : types acceptés par étape.
+ * Panoramas / photos / plans acceptent aussi les archives .zip telles
+ * qu'exportées de Giraffe360 : elles sont décompressées dans le navigateur,
+ * sans que l'utilisateur ait à les ouvrir sur son ordinateur.
+ */
+const CREATION_IMAGE_OR_ZIP_ACCEPT = 'image/jpeg,image/png,image/webp,.zip,application/zip,application/x-zip-compressed';
 export const CREATION_FILE_ACCEPT = {
-  panorama: 'image/jpeg,image/png,image/webp',
-  photo: 'image/jpeg,image/png,image/webp',
-  plan: 'image/jpeg,image/png,image/webp',
+  panorama: CREATION_IMAGE_OR_ZIP_ACCEPT,
+  photo: CREATION_IMAGE_OR_ZIP_ACCEPT,
+  plan: CREATION_IMAGE_OR_ZIP_ACCEPT,
   music: 'audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/webm,audio/mp4,.mp3,.ogg,.wav,.m4a',
   introBackground: 'image/jpeg,image/png,image/webp',
 } as const;
+
+/** Vrai si le fichier déposé est une archive .zip (export Giraffe360). */
+export function isZipFile(fileName: string, fileType = ''): boolean {
+  return /\.zip$/i.test(fileName.trim())
+    || fileType === 'application/zip'
+    || fileType === 'application/x-zip-compressed';
+}
+
+const ZIP_IMAGE_EXT = /\.(?:jpe?g|png|webp)$/i;
+
+/**
+ * Images à garder dans une archive .zip, triées par nom (ordre naturel :
+ * PAN002 avant PAN010). Dossiers, __MACOSX et fichiers cachés écartés.
+ * Plans Giraffe : quand des plans par étage existent (…-FLOOR00.png,
+ * …-FLOOR01.png…), le fichier combiné qui réunit tous les étages sur une
+ * même image (…-BUILD01.png, préfixe des plans par étage) est écarté.
+ */
+export function selectZipImagePaths(paths: string[], kind: 'panorama' | 'photo' | 'plan'): string[] {
+  const images = paths.filter(path => {
+    const base = path.split('/').pop() ?? '';
+    return base !== '' && !base.startsWith('.')
+      && !path.split('/').includes('__MACOSX')
+      && ZIP_IMAGE_EXT.test(base);
+  });
+  let kept = images;
+  if (kind === 'plan') {
+    const stem = (path: string) => (path.split('/').pop() ?? '').replace(/\.[^.]+$/, '');
+    const floorStems = images.map(stem).filter(name => /FLOOR\d+/i.test(name));
+    if (floorStems.length) {
+      kept = images.filter(path => {
+        const name = stem(path);
+        if (/FLOOR\d+/i.test(name)) return true;
+        // Combiné : son nom est le préfixe d'un plan par étage
+        // (BUILD01 face à BUILD01-FLOOR00) ; un autre plan est gardé.
+        return !floorStems.some(floor => floor.startsWith(name) && floor.length > name.length);
+      });
+    }
+  }
+  return [...kept].sort((a, b) => a.localeCompare(b, 'fr', {numeric: true, sensitivity: 'base'}));
+}
 
 /** Nom lisible d'un fichier importé : sans extension, tirets/underscores en espaces. */
 export function creationFileLabel(fileName: string): string {

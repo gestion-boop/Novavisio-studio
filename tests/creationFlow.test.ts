@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {
-  BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_MUSIC_VOLUME, CREATION_SKINS, CREATION_STEPS,
+  BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_FILE_ACCEPT, CREATION_MUSIC_VOLUME, CREATION_SKINS, CREATION_STEPS,
   INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
   chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin, looksLikeUrlOrDomain, segmentDomainName,
-  defaultBarButtons, defaultSkinActionKeys, searchPictograms,
+  defaultBarButtons, defaultSkinActionKeys, isZipFile, searchPictograms, selectZipImagePaths,
 } from '../src/creationFlow';
 
 describe('flux de création en 8 étapes', () => {
@@ -89,6 +89,34 @@ describe('imports du flux', () => {
   it('nom lisible depuis le fichier', () => {
     expect(creationFileLabel('salon_principal-360.jpg')).toBe('salon principal 360');
     expect(creationFileLabel('plan-rdc.png')).toBe('plan rdc');
+  });
+
+  it('archives .zip Giraffe acceptées sur panoramas, photos et plans', () => {
+    for (const kind of ['panorama', 'photo', 'plan'] as const) {
+      expect(CREATION_FILE_ACCEPT[kind]).toContain('.zip');
+      expect(CREATION_FILE_ACCEPT[kind]).toContain('image/jpeg');
+    }
+    expect(isZipFile('mandat-251-40_panorama.zip')).toBe(true);
+    expect(isZipFile('export', 'application/zip')).toBe(true);
+    expect(isZipFile('PAN001.jpg', 'image/jpeg')).toBe(false);
+  });
+
+  it('zip : images triées, dossiers et fichiers cachés ignorés', () => {
+    expect(selectZipImagePaths([
+      'panoramas/PAN010.jpg', 'panoramas/PAN002.jpg', '__MACOSX/._PAN002.jpg',
+      'panoramas/.DS_Store', 'lisez-moi.txt', 'panoramas/', 'PAN001.JPG',
+    ], 'panorama')).toEqual(['PAN001.JPG', 'panoramas/PAN002.jpg', 'panoramas/PAN010.jpg']);
+  });
+
+  it('zip plans : le combiné tous étages est écarté, les étages gardés', () => {
+    const prefix = 'CAM02972G0-PR0219-BUILD01';
+    expect(selectZipImagePaths([
+      prefix + '.png', prefix + '-FLOOR02.png', prefix + '-FLOOR00.png', prefix + '-FLOOR01.png',
+    ], 'plan')).toEqual([prefix + '-FLOOR00.png', prefix + '-FLOOR01.png', prefix + '-FLOOR02.png']);
+    // Sans plan par étage, rien n'est écarté ; un autre plan reste gardé.
+    expect(selectZipImagePaths([prefix + '.png'], 'plan')).toEqual([prefix + '.png']);
+    expect(selectZipImagePaths([prefix + '-FLOOR00.png', 'jardin.png'], 'plan'))
+      .toEqual([prefix + '-FLOOR00.png', 'jardin.png']);
   });
 });
 

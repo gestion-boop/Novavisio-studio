@@ -100,7 +100,7 @@ import {
   BUTTON_ACTIONS, BUTTON_ICON_SETS, CREATION_FILE_ACCEPT, CREATION_MUSIC_VOLUME, CREATION_SKINS,
   CREATION_STEPS, INTRO_SIGNATURE, INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
   buttonAction, chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin,
-  defaultBarButtons, immospheraPropertyPreset, isImmospheraClientName, searchPictograms,
+  defaultBarButtons, immospheraPropertyPreset, isImmospheraClientName, isZipFile, searchPictograms, selectZipImagePaths,
   type CreationBarButton, type CreationSkinId, type CreationStep, type IntroVersion, type SkinColors,
 } from './creationFlow';
 import {cloudConfigured, listCloudProjects, readCloudClientProfile, type CloudProject} from './cloud';
@@ -389,6 +389,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   const [selectedPhotoUrls, setSelectedPhotoUrls] = useState<string[] | null>(initialDraft?.selectedPhotoUrls ?? null);
   const [photoNames, setPhotoNames] = useState<Record<string, string>>(initialDraft?.photoNames || {});
   const [mediaError, setMediaError] = useState('');
+  const [mediaImportStatus, setMediaImportStatus] = useState('');
 
   const detectedPhotos = (detected?.photoUrls ?? []).filter(isSafeMediaUrl);
   const chosenDetectedPhotos = selectedPhotoUrls === null ? detectedPhotos : detectedPhotos.filter(url => selectedPhotoUrls.includes(url));
@@ -426,13 +427,52 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     if (!introTitle.trim()) setIntroTitle(clientName.trim());
   };
 
+  // Archives .zip Giraffe360 : décompression dans le navigateur, image par
+  // image, pour alimenter exactement le même état qu'un dépôt d'images.
+  const expandZipFiles = async (list: File[], kind: 'panorama' | 'photo' | 'plan'): Promise<File[]> => {
+    const expanded: File[] = [];
+    const mimeByExt: Record<string, string> = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp'};
+    for (const file of list) {
+      if (!isZipFile(file.name, file.type)) { expanded.push(file); continue; }
+      setMediaImportStatus('Décompression de « ' + file.name + ' »…');
+      let zip;
+      try {
+        const JSZipModule = await import('jszip');
+        const JSZip = JSZipModule.default || JSZipModule;
+        zip = await JSZip.loadAsync(file);
+      } catch {
+        throw new Error('« ' + file.name + ' » n’a pas pu être décompressé. Vérifie que c’est bien l’archive .zip exportée de Giraffe360, puis réessaie.');
+      }
+      const paths = selectZipImagePaths(
+        Object.values(zip.files).filter(entry => !entry.dir).map(entry => entry.name), kind);
+      if (!paths.length) {
+        throw new Error('Aucune image (jpg, png, webp) trouvée dans « ' + file.name + ' ».');
+      }
+      for (let index = 0; index < paths.length; index++) {
+        const path = paths[index];
+        setMediaImportStatus('Décompression de « ' + file.name + ' » : image ' + (index + 1) + ' sur ' + paths.length + '…');
+        const blob = await zip.files[path].async('blob');
+        const base = path.split('/').pop() ?? path;
+        const ext = (base.split('.').pop() ?? '').toLowerCase();
+        expanded.push(new File([blob], base, {type: mimeByExt[ext] || blob.type || 'image/jpeg'}));
+      }
+    }
+    return expanded;
+  };
+
   const importMediaFiles = async (files: FileList | null, kind: 'panorama' | 'photo' | 'plan' | 'music' | 'introBackground') => {
     const list = Array.from(files ?? []);
     if (!list.length) return;
     setMediaError('');
     try {
+      const expanded = kind === 'panorama' || kind === 'photo' || kind === 'plan'
+        ? await expandZipFiles(list, kind) : list;
       const items: ImportedMedia[] = [];
-      for (const file of list) {
+      for (let index = 0; index < expanded.length; index++) {
+        const file = expanded[index];
+        if (expanded.length > 1) {
+          setMediaImportStatus('Import en cours : ' + (index + 1) + ' sur ' + expanded.length + ' (« ' + file.name + ' »)…');
+        }
         const maxFileMo = kind === 'panorama' ? 40 : kind === 'music' ? 25 : 30;
         if (file.size > maxFileMo * 1024 * 1024) throw new Error('« ' + file.name + ' » dépasse ' + maxFileMo + ' Mo.');
         let dataUrl = kind === 'panorama' ? await readPanorama(file) : await readImage(file);
@@ -465,6 +505,8 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       else if (items[0]) { setIntroBackground(items[0].dataUrl); setIntroVersion(2); setIrisReplay(n => n + 1); }
     } catch (err) {
       setMediaError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setMediaImportStatus('');
     }
   };
 
@@ -2038,7 +2080,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {flowStep === 4 && (
             <div className="nv-ai-flow-step">
               <h3>Panoramas 360°</h3>
-              <p className="nv-ai-express-hint">Ajoute les panoramas de la visite depuis ton ordinateur (40 Mo par fichier). Tu peux aussi les ajouter plus tard dans l’éditeur.</p>
+              <p className="nv-ai-express-hint">Ajoute les panoramas de la visite depuis ton ordinateur (40 Mo par fichier), ou dépose directement l’archive .zip exportée de Giraffe360 : elle est décompressée ici, sans l’ouvrir sur ton ordinateur. Tu peux aussi les ajouter plus tard dans l’éditeur.</p>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter un panorama</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.panorama} className="nv-ai-file-input"
@@ -2046,6 +2088,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   onChange={e => void importMediaFiles(e.target.files, 'panorama')} />
               </label>
               {mediaError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{mediaError}</span></div>}
+              {mediaImportStatus && <div className="nv-ai-alert nv-ai-alert-info" role="status"><span>{mediaImportStatus}</span></div>}
               <ul className="nv-ai-media-list">
                 {importedPanoramas.map(item => (
                   <li key={item.id}>
@@ -2066,7 +2109,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {flowStep === 5 && (
             <div className="nv-ai-flow-step">
               <h3>Photos</h3>
-              <p className="nv-ai-express-hint">Coche les photos à garder, renomme-les si besoin, ou ajoute les tiennes. Étape passable.</p>
+              <p className="nv-ai-express-hint">Coche les photos à garder, renomme-les si besoin, ou ajoute les tiennes — archive .zip Giraffe360 acceptée telle quelle. Étape passable.</p>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter des photos</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.photo} className="nv-ai-file-input"
@@ -2074,6 +2117,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   onChange={e => void importMediaFiles(e.target.files, 'photo')} />
               </label>
               {mediaError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{mediaError}</span></div>}
+              {mediaImportStatus && <div className="nv-ai-alert nv-ai-alert-info" role="status"><span>{mediaImportStatus}</span></div>}
               <ul className="nv-ai-media-list">
                 {detectedPhotos.map((url, index) => {
                   const checked = selectedPhotoUrls === null || selectedPhotoUrls.includes(url);
@@ -2114,7 +2158,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {flowStep === 6 && (
             <div className="nv-ai-flow-step">
               <h3>Plans</h3>
-              <p className="nv-ai-express-hint">Ajoute le ou les plans du lieu depuis ton ordinateur. Les points des panoramas se placeront dans l'éditeur. Étape passable.</p>
+              <p className="nv-ai-express-hint">Ajoute le ou les plans du lieu depuis ton ordinateur, ou l’archive .zip Giraffe360 telle quelle (le plan combiné tous étages est écarté automatiquement). Les points des panoramas se placeront dans l'éditeur. Étape passable.</p>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter un plan</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.plan} className="nv-ai-file-input"
@@ -2122,6 +2166,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   onChange={e => void importMediaFiles(e.target.files, 'plan')} />
               </label>
               {mediaError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{mediaError}</span></div>}
+              {mediaImportStatus && <div className="nv-ai-alert nv-ai-alert-info" role="status"><span>{mediaImportStatus}</span></div>}
               <ul className="nv-ai-media-list">
                 {importedPlans.map(item => (
                   <li key={item.id}>
@@ -2150,6 +2195,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   onChange={e => void importMediaFiles(e.target.files, 'music')} />
               </label>
               {mediaError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{mediaError}</span></div>}
+              {mediaImportStatus && <div className="nv-ai-alert nv-ai-alert-info" role="status"><span>{mediaImportStatus}</span></div>}
               <ul className="nv-ai-media-list">
                 {importedMusic.map(item => (
                   <li key={item.id}>
@@ -2180,7 +2226,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                       onChange={e => { setProjectName(e.target.value); setPropertyName(e.target.value); setIntroTitle(e.target.value); }} />
                   </label>
                   {giraffeResult.thumbnailUrl && <img className="nv-ai-giraffe-thumb" src={giraffeResult.thumbnailUrl} alt="" />}
-                  <p className="nv-ai-recap-empty">Raccourci Giraffe360 : skin Immosphera, français + anglais et intro iris déjà préparés. Dépose ici les panoramas, photos et plans exportés de ton tableau de bord Giraffe360 connecté : à la création, les sphères jaunes respirantes sont posées automatiquement entre les panoramas, avec le nom de la destination sous chaque sphère. Renomme ensuite les pièces sur le plan dans l’éditeur, les noms suivront sous les sphères et en haut de la visite.</p>
+                  <p className="nv-ai-recap-empty">Raccourci Giraffe360 : skin Immosphera, français + anglais et intro iris déjà préparés. Dépose ici les archives .zip exportées de ton tableau de bord Giraffe360 connecté, telles quelles, sans les décompresser sur ton ordinateur (les images seules marchent aussi) : à la création, les sphères jaunes respirantes sont posées automatiquement entre les panoramas, avec le nom de la destination sous chaque sphère. Renomme ensuite les pièces sur le plan dans l’éditeur, les noms suivront sous les sphères et en haut de la visite.</p>
                   <div className="nv-ai-giraffe-drops">
                     <label className="nv-ai-btn-ghost nv-ai-file-label">
                       <Upload size={16} /><span>Panoramas Giraffe ({importedPanoramas.length})</span>
@@ -2202,6 +2248,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                     </label>
                   </div>
                   {mediaError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{mediaError}</span></div>}
+              {mediaImportStatus && <div className="nv-ai-alert nv-ai-alert-info" role="status"><span>{mediaImportStatus}</span></div>}
                   {importedPanoramas.length > 0 && (
                     <ul className="nv-ai-media-list">
                       {importedPanoramas.map(item => (
