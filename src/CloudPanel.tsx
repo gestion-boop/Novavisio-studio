@@ -2,7 +2,7 @@ import './publicationState.css';
 import './cloudCards.css';
 import {Cloud,Grid2X2,UserRound,Users,Link2,Clock3,List,PanelsTopLeft,Settings2,Search,Plus,ChevronDown,MoreHorizontal,BriefcaseBusiness,KeyRound,LogOut,RotateCw} from 'lucide-react';
 import {confirmAsk} from './confirmDialog';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {overlayClose} from './overlayClose';
 import {cloudConfigured,supabase,signOut,listCloudProjects,listOwnedProjectRecipients,saveToCloud,replaceCloudPanoramaImages,openCloudProject,openCloudRevision,listCloudRevisions,listCloudSpaces,listActivePublicationIds,sameProjectName,deleteCloudProject,readLink,writeLink,type CloudProject,type CloudLink,type CloudRevision,type CloudSpace} from './cloud';
 import type {StudioProject} from './storage';
@@ -26,6 +26,24 @@ type Props={
   localDraftOn?:boolean;onLocalDraftChange?:(on:boolean)=>void;
   manualMode?:boolean;
 };
+/** Cache local de la dernière liste affichée (métadonnées légères uniquement,
+ * rattaché au compte) : à l'ouverture du panneau, les cartes de la dernière
+ * fois s'affichent tout de suite, puis la liste fraîche les remplace. */
+const PROJECTS_CACHE_KEY='nvstudio-cloud-projects-cache-v1';
+function readProjectsCache(email:string):CloudProject[]{
+  try{
+    const parsed=JSON.parse(localStorage.getItem(PROJECTS_CACHE_KEY)||'null') as {email?:string;items?:CloudProject[]}|null;
+    if(!parsed||parsed.email!==email||!Array.isArray(parsed.items))return [];
+    return parsed.items;
+  }catch{return [];}
+}
+function writeProjectsCache(email:string,items:CloudProject[]){
+  try{localStorage.setItem(PROJECTS_CACHE_KEY,JSON.stringify({email,at:Date.now(),items}));}catch{/* stockage plein ou indisponible : le cache est facultatif */}
+}
+function clearProjectsCache(){
+  try{localStorage.removeItem(PROJECTS_CACHE_KEY);}catch{/* idem */}
+}
+
 export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOpen,onStatus,autoEnabled,onAutoChange,autoLabel,manualMode=false,localDraftOn=true,onLocalDraftChange}:Props){
   const [userEmail,setUserEmail]=useState<string|null>(null);
   const [showPw,setShowPw]=useState(false);
@@ -60,15 +78,36 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [actionMenu,setActionMenu]=useState<string|null>(null);
   const [brokenLogos,setBrokenLogos]=useState<Set<string>>(new Set());
 
+  // Utilisateur de la session courante (pour éviter un aller-retour Auth de
+  // plus et pour rattacher le cache au bon compte) et garde anti-doublon :
+  // à l'ouverture, getSession ET onAuthStateChange (événement INITIAL_SESSION
+  // de supabase-js) déclenchaient chacun un chargement complet, en parallèle.
+  const authUserRef=useRef<{id:string;email?:string|null}|null>(null);
+  const refreshState=useRef({running:false,queued:false});
+  const bootstrappedFor=useRef<string|null>(null);
+
   async function refresh(){
+    if(refreshState.current.running){refreshState.current.queued=true;return;}
+    refreshState.current.running=true;
     try{
       // Espaces et liens publics ne dépendent pas de la liste des projets :
       // ils partent en même temps qu'elle, pas après. Les cartes s'affichent
-      // dès que la liste arrive (déjà triée, plus récentes d'abord).
+      // dès que la liste légère arrive (déjà triée, plus récentes d'abord) ;
+      // les compteurs panoramas/espaces, le poste le plus lent côté Cloud,
+      // sont fusionnés quand ils arrivent (onStats), sans bloquer l'affichage.
       const spacesPromise=listCloudSpaces().catch(()=>[] as CloudSpace[]);
       const publishedPromise=listActivePublicationIds().catch(()=>new Set<string>());
-      const projects=await listCloudProjects();
+      const mergeStats=(withStats:CloudProject[])=>setItems(current=>{
+        const byId=new Map(withStats.map(p=>[p.id,p]));
+        return current.map(p=>{const s=byId.get(p.id);if(!s)return p;
+          return {...p,
+            ...(typeof s.scenes==='number'?{scenes:s.scenes}:{}),
+            ...(typeof s.spaces==='number'?{spaces:s.spaces}:{})};});
+      });
+      const projects=await listCloudProjects({user:authUserRef.current??undefined,onStats:mergeStats});
       setItems(projects);
+      const email=authUserRef.current?.email;
+      if(email)writeProjectsCache(email,projects);
       const ownedIds=projects.filter(item=>!item.shared).map(item=>item.id);
       const [nextRecipients,nextSpaces,nextPublished]=await Promise.all([
         listOwnedProjectRecipients(ownedIds).catch(()=>({})),
@@ -78,18 +117,28 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       setError('');setRecipients(nextRecipients);setSpaces(nextSpaces);setPublished(nextPublished);
     }
     catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{
+      refreshState.current.running=false;
+      if(refreshState.current.queued){refreshState.current.queued=false;void refresh();}
+    }
   }
   useEffect(()=>{
     if(!cloudConfigured)return;
     const db=supabase();
-    void db.auth.getSession().then(({data})=>{
-      setUserEmail(data.session?.user.email??null);
-      if(data.session)void refresh();
-    });
-    const {data:sub}=db.auth.onAuthStateChange((_e,session)=>{
+    const boot=(session:{user:{id:string;email?:string|null}}|null)=>{
       setUserEmail(session?.user.email??null);
-      if(session)void refresh();else setItems([]);
-    });
+      authUserRef.current=session?.user??null;
+      if(!session){bootstrappedFor.current=null;clearProjectsCache();setItems([]);return;}
+      if(bootstrappedFor.current===session.user.id)return;
+      bootstrappedFor.current=session.user.id;
+      // Premier affichage immédiat : la liste de la dernière ouverture du
+      // panneau (même compte), pendant que la liste fraîche se charge.
+      const cached=readProjectsCache(session.user.email??'');
+      if(cached.length)setItems(cached);
+      void refresh();
+    };
+    void db.auth.getSession().then(({data})=>boot(data.session));
+    const {data:sub}=db.auth.onAuthStateChange((_e,session)=>boot(session));
     return ()=>sub.subscription.unsubscribe();
   },[]);
 

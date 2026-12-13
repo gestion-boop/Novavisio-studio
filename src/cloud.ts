@@ -166,10 +166,23 @@ export type CloudProject={id:string;name:string;created_at:string;revision:numbe
 export function safeCloudLogoUrl(value:unknown):string|undefined{
   return isValidClientLogoUrl(value)?value.trim():undefined;
 }
-export async function listCloudProjects():Promise<CloudProject[]>{
+export type CloudProjectsOptions={
+  /** Utilisateur déjà connu (session lue localement par l'appelant) : évite
+   * l'aller-retour réseau `auth.getUser()` avant la première requête. */
+  user?:{id:string;email?:string|null};
+  /** Si fourni, la liste est renvoyée SANS attendre les statistiques
+   * (compteurs panoramas/espaces, le poste le plus lent côté Cloud) ; le
+   * callback reçoit la même liste complétée quand le RPC a répondu. */
+  onStats?:(projects:CloudProject[])=>void;
+};
+export async function listCloudProjects(opts?:CloudProjectsOptions):Promise<CloudProject[]>{
   const db=supabase();
-  const {data:{user},error:authError}=await db.auth.getUser();
-  if(authError||!user)throw new Error('Session Cloud expirée : reconnecte-toi.');
+  let user=opts?.user??null;
+  if(!user){
+    const {data,error:authError}=await db.auth.getUser();
+    if(authError||!data.user)throw new Error('Session Cloud expirée : reconnecte-toi.');
+    user=data.user;
+  }
   // Les projets auxquels un membre est invité sont lus explicitement depuis
   // nvstudio_members. Cela évite de dépendre exclusivement d'une projection
   // JSON ou de l'historique des révisions (réservé au propriétaire).
@@ -188,25 +201,44 @@ export async function listCloudProjects():Promise<CloudProject[]>{
   if(ownRes.error)throw new Error('Lecture des projets personnels impossible : '+ownRes.error.message);
   const invitedIds=[...new Set((membership.data??[]).map(m=>m.project_id).filter(Boolean))];
   const knownIds=[...new Set([...(ownRes.data??[]).map(p=>p.id),...invitedIds])];
-  // Projets partagés, dernières révisions et statistiques sont indépendants :
-  // lus en parallèle. La requête révisions est bornée aux projets affichés
-  // (avant, elle ramenait toutes les révisions de tous les projets).
-  const [sharedRes,revisionRes,stats]=await Promise.all([
+  // Nombre de panoramas et d'espaces : calculé côté Cloud (fonction
+  // nvstudio_project_stats). C'est le poste le plus lent de la liste : la
+  // fonction relit le snapshot complet de la dernière révision de chaque
+  // projet. Il part en arrière-plan et n'est attendu que si l'appelant n'a
+  // pas fourni `onStats` (voir CloudProjectsOptions).
+  const statsPromise=(async()=>{try{
+    const st=await db.rpc('nvstudio_project_stats');
+    const map=new Map<string,{scenes:number|null;spaces:number|null}>();
+    if(!st.error)for(const row of (st.data??[]) as {project_id:string;scenes:number|null;spaces:number|null}[])map.set(row.project_id,{scenes:row.scenes,spaces:row.spaces});
+    return map;
+  }catch{return new Map<string,{scenes:number|null;spaces:number|null}>();}})();
+  // Projets partagés et dernières révisions sont indépendants : lus en
+  // parallèle. La requête révisions ne lit que des colonnes fines
+  // (project_id, revision, created_at) : AVANT, elle projetait le nom et le
+  // logo depuis le snapshot JSONB de CHAQUE révision, ce qui obligeait
+  // Postgres à décompresser l'historique complet de tous les projets avant
+  // le premier affichage (le gros des ~12 s constatées). Paginée par 1000
+  // pour ne jamais être tronquée par le plafond de lignes de PostgREST.
+  const [sharedRes,revRows]=await Promise.all([
     invitedIds.length
       ?db.from('nvstudio_projects').select(fields).in('id',invitedIds)
       :Promise.resolve({data:[],error:null} as unknown as typeof ownRes),
-    knownIds.length
-      ?db.from('nvstudio_revisions').select('project_id,revision,created_at,client_name:snapshot->clientProfile->>name,logo_url:snapshot->clientProfile->>logoUrl')
-        .in('project_id',knownIds)
-        .order('revision',{ascending:false})
-      :Promise.resolve({data:[],error:null}),
-    // Nombre de panoramas et d'espaces : calculé côté Cloud (fonction nvstudio_project_stats), sans télécharger les visites. Facultatif.
-    (async()=>{try{
-      const st=await db.rpc('nvstudio_project_stats');
-      const map=new Map<string,{scenes:number|null;spaces:number|null}>();
-      if(!st.error)for(const row of (st.data??[]) as {project_id:string;scenes:number|null;spaces:number|null}[])map.set(row.project_id,{scenes:row.scenes,spaces:row.spaces});
-      return map;
-    }catch{return new Map<string,{scenes:number|null;spaces:number|null}>();}})(),
+    (async()=>{
+      const rows:{project_id:string;revision:number;created_at:string}[]=[];
+      if(!knownIds.length)return rows;
+      const PAGE=1000;
+      for(let from=0;from<PAGE*10;from+=PAGE){
+        const {data,error}=await db.from('nvstudio_revisions')
+          .select('project_id,revision,created_at')
+          .in('project_id',knownIds)
+          .order('revision',{ascending:false})
+          .range(from,from+PAGE-1);
+        if(error||!data)break;
+        rows.push(...data);
+        if(data.length<PAGE)break;
+      }
+      return rows;
+    })(),
   ]);
   if(sharedRes.error)throw new Error('Lecture des projets partagés impossible : '+sharedRes.error.message);
   const sharedRows=sharedRes.data??[];
@@ -214,22 +246,47 @@ export async function listCloudProjects():Promise<CloudProject[]>{
   for(const row of [...(ownRes.data??[]),...(sharedRows??[])])all.set(row.id,row);
   // Les anciennes révisions ne sont pas indispensables à l'affichage :
   // leur politique RLS peut en interdire la lecture aux collaborateurs.
-  const latest=new Map<string,{revision:number;created_at:string;client_name?:string|null;logo_url?:string|null}>();
-  if(!revisionRes.error)for(const row of revisionRes.data??[])
+  const latest=new Map<string,{revision:number;created_at:string}>();
+  for(const row of revRows)
     if(!latest.has(row.project_id))latest.set(row.project_id,row);
-  return [...all.values()].map(p=>{
+  // Nom et logo de repli (fiche absente de la copie de travail) : lus sur la
+  // SEULE dernière révision des projets concernés, un aller-retour léger par
+  // projet (l'index unique (project_id, revision) donne directement la
+  // bonne ligne, un seul snapshot décompressé par projet au lieu de tous).
+  const needFallback=[...all.values()]
+    .filter(p=>(!(p.client_name??'').trim()||!safeCloudLogoUrl(p.logo_url))&&latest.has(p.id))
+    .map(p=>p.id);
+  const fallback=new Map<string,{client_name?:string|null;logo_url?:string|null}>();
+  for(let i=0;i<needFallback.length;i+=10){
+    await Promise.all(needFallback.slice(i,i+10).map(async id=>{
+      const {data}=await db.from('nvstudio_revisions')
+        .select('client_name:snapshot->clientProfile->>name,logo_url:snapshot->clientProfile->>logoUrl')
+        .eq('project_id',id).order('revision',{ascending:false}).limit(1);
+      if(data?.[0])fallback.set(id,data[0] as {client_name?:string|null;logo_url?:string|null});
+    }));
+  }
+  const base=[...all.values()].map(p=>{
     const last=latest.get(p.id);
-    const stat=stats.get(p.id);
+    const fb=fallback.get(p.id);
     const workingVersion=Number(p.working_version??0);
     const updated=[workingVersion>0?p.working_updated_at:null,last?.created_at,p.created_at]
       .filter((date):date is string=>typeof date==='string'&&!!date).sort().reverse()[0];
     return {id:p.id,name:p.name||'Visite',created_at:p.created_at,
       revision:last?.revision??0,updated_at:updated,autosave:workingVersion>0,
       shared:p.owner_id!==user.id,
-      ...(((p.client_name||last?.client_name)||'').trim()?{clientName:((p.client_name||last?.client_name) as string).trim()}:{}),
-      ...(safeCloudLogoUrl(p.logo_url)??safeCloudLogoUrl(last?.logo_url)?{logoUrl:(safeCloudLogoUrl(p.logo_url)??safeCloudLogoUrl(last?.logo_url)) as string}:{}),
-      ...(typeof stat?.scenes==='number'?{scenes:stat.scenes}:{}),...(typeof stat?.spaces==='number'?{spaces:stat.spaces}:{})};
+      ...(((p.client_name||fb?.client_name)||'').trim()?{clientName:((p.client_name||fb?.client_name) as string).trim()}:{}),
+      ...(safeCloudLogoUrl(p.logo_url)??safeCloudLogoUrl(fb?.logo_url)?{logoUrl:(safeCloudLogoUrl(p.logo_url)??safeCloudLogoUrl(fb?.logo_url)) as string}:{})};
   }).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)||a.name.localeCompare(b.name,'fr'));
+  const applyStats=(list:CloudProject[],stats:Map<string,{scenes:number|null;spaces:number|null}>)=>
+    list.map(p=>{const stat=stats.get(p.id);return {...p,
+      ...(typeof stat?.scenes==='number'?{scenes:stat.scenes}:{}),
+      ...(typeof stat?.spaces==='number'?{spaces:stat.spaces}:{})};});
+  if(opts?.onStats){
+    const onStats=opts.onStats;
+    void statsPromise.then(stats=>{if(stats.size)onStats(applyStats(base,stats));});
+    return base;
+  }
+  return applyStats(base,await statsPromise);
 }
 
 /** Membres invités, visibles uniquement sur les visites dont l'utilisateur est propriétaire.
