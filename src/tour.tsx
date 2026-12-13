@@ -33,7 +33,7 @@ import {frameWorldCorners,haloMarkers,straightenFrames,frameIdsOf,visibleVideoFr
 import {syncMarkers,resetMarkers} from './markerSync';
 import {attachSphereLayer} from './sphereLayer';
 import {setSphereNames,sphereLabelHtml,sphereNamesFor,createSphereNamesMemo} from './sphereLabel';
-import {cleanNavigationTitle} from './sceneDisplayName';
+import {cleanNavigationTitle,displaySceneName} from './sceneDisplayName';
 import {startPosterBounce} from './posterBounce';
 import {PanoramaGallery,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
@@ -538,7 +538,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   };
   return <main className={'tour-app'+(popupCloseIcon?' nv-custom-close':'')+(window.parent!==window?' nv-tour-embedded':'')} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id} lang={lang}>
     {!showIntro&&firstPanoramaReady&&roomNameVisible(project,current,'visit')&&<div className="nv-tour-room-heading" aria-label={ui('currentArea',lang)}>
-      <strong title={visitLabel(current.name,current.nameTranslations,lang)}>{visitLabel(current.name,current.nameTranslations,lang)}</strong>
+      <strong title={displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}>{displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}</strong>
       {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString(lang,{maximumFractionDigits:2})} m²</span>}
     </div>}
     {panoScene?<Pano lang={lang} sphereNames={sphereNames} sphereImage={id=>project.scenes.find(x=>x.id===id)?.dataUrl} scene={panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">{ui('loadingPanorama',lang)}</div>}

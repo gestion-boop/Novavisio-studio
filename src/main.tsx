@@ -21,7 +21,7 @@ import {closeIconCssVars} from './closeIconVars';
 import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
 import {barUsesIconImage, barButtonColorVars, BAR_BUTTON_COLORS, isRestaurantMenuButton} from './storage';
 import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
-import {cleanNavigationTitle,navigationTitleFor,visitorSceneName} from './sceneDisplayName';
+import {cleanNavigationTitle,displaySceneName,navigationTitleFor,visitorSceneName} from './sceneDisplayName';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
 import {phaseOf} from './phase';
@@ -4618,7 +4618,7 @@ function App(){
             <input type="checkbox" checked={currentSpace.sceneIds.includes(scene.id)}
               onChange={e=>setSceneInSpace(currentSpace.id,scene.id,e.target.checked)}/>
             {sceneThumbs[scene.id]?<img src={sceneThumbs[scene.id]} alt="" draggable={false}/>:<span className="nv-space-no-thumb">◎</span>}{todoPin(scene.id)}
-            <span>{scene.name}</span>
+            <span>{displaySceneName(scene.name)}</span>
           </label>)}
         </div>
         {(project.spaces??[]).length>1&&<div className="nv-space-select-actions nv-space-transfer">
@@ -4856,7 +4856,7 @@ function App(){
             {active&&<aside className="nv-classic-destination-source" aria-label="Panorama de départ">
               <small>PANORAMA DE DÉPART</small>
               <div className="nv-classic-destination-source-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]}/></div>
-              <strong>{active.name}</strong>
+              <strong>{displaySceneName(active.name)}</strong>
               <span>Scène {Math.max(1,project.scenes.findIndex(sc=>sc.id===active.id)+1)} / {project.scenes.length} · la flèche à régler est ici. Glisse pour regarder autour.</span>
             </aside>}
           </div>
@@ -4880,7 +4880,7 @@ function App(){
           </div>}
           {devicePreviewData&&previewDevice!=='desktop'?<DevicePreviewFrame device={previewDevice} data={devicePreviewData}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
-          {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {active.name}</span></div>}
+          {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {displaySceneName(active.name)}</span></div>}
           {active?<Panorama flightDraw={editingFlightZones&&flightDraw?.sceneId===active.id&&(!tourActive||tourActive.id===active.id)?flightDraw.kind:undefined} onFlightDraw={finishFlightZone} showZones={editingFlightZones} photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation&&!preview} night={nightActive} nightTexture={nightTexture} stagingTexture={preview&&staging?.sceneId===active.id?active.stagingViews?.[staging.id]:undefined} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
             onWorldFrameChange={(id,corners,center)=>patchScene(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.id===id?
               {...h,frameSphericalCorners:corners,yaw:center?.yaw??h.yaw,pitch:center?.pitch??h.pitch}:h)}))}
@@ -4952,7 +4952,7 @@ function App(){
               <div className="nv-split-controls">
                 <button type="button" onClick={()=>cycleSplitTarget(-1)} title="Panorama précédent" aria-label="Panorama précédent">‹</button>
                 <select aria-label="Panorama de destination" value={splitTarget.id} onChange={e=>setSplitTargetId(e.target.value)}>
-                  {visibleScenes.filter(sc=>sc.id!==active.id).map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}
+                  {visibleScenes.filter(sc=>sc.id!==active.id).map(sc=><option key={sc.id} value={sc.id}>{displaySceneName(sc.name)}</option>)}
                 </select>
                 <button type="button" onClick={()=>cycleSplitTarget(1)} title="Panorama suivant" aria-label="Panorama suivant">›</button>
                 <button type="button" className={'nv-split-return'+(autoReturn?' is-on':'')} aria-pressed={autoReturn}
@@ -4998,7 +4998,7 @@ function App(){
           {active && creationFullscreen && !desktopPreview && fullscreenCommandDrawerOpen && !fullscreenToolsOpen && <div id="nv-fullscreen-command-drawer" className="nv-command-drawer" aria-label="Commandes de création">
             <div className="nv-command-drawer-heading"><strong>{fullscreenGalleryOpen?'Galerie':'Commandes'}</strong><button type="button" onClick={()=>setFullscreenCommandDrawerOpen(false)} aria-label="Fermer le tiroir"><XMark/></button></div>
             {fullscreenGalleryOpen?null:<><div className="nv-creation-fullscreen-controls" role="toolbar" aria-label="Commandes du plein écran de création">
-            <span className="nv-fullscreen-scene-name" title={active.name}>{active.name}</span>
+            <span className="nv-fullscreen-scene-name" title={displaySceneName(active.name)}>{displaySceneName(active.name)}</span>
             <button type="button" className={'nv-fullscreen-gallery-toggle'+(fullscreenGalleryOpen?' is-active':'')}
               aria-expanded={fullscreenGalleryOpen} aria-controls="nv-fullscreen-gallery"
               onClick={()=>{setDestinationEditId(null);setFullscreenSelectedDestinationId(null);setFullscreenGalleryOpen(true);setHoveredGallerySceneId(null);setMode(null);setFullscreenToolsOpen(false);}}
@@ -5087,7 +5087,7 @@ function App(){
                 {sceneThumbs[scene.id]?<img alt="" draggable={false} src={sceneThumbs[scene.id]} decoding="async"/>:
                   <span className="nv-fullscreen-gallery-placeholder">◎</span>}{todoPin(scene.id)}
                 <span className="nv-fullscreen-gallery-scene-details">
-                  <strong>{scene.name}</strong>
+                  <strong>{displaySceneName(scene.name)}</strong>
                   <small>Panorama {index+1}{scene.id===activeId?' · En cours':''}</small>
                   {scene.id===fullscreenSelectedDestinationId?<em>✓ Destination sélectionnée</em>:scene.id!==activeId?<em>⊕ Orienter la destination</em>:null}
                   {scene.arrivalYaw!==undefined&&<em>✓ Vue d'arrivée définie</em>}
@@ -5464,7 +5464,7 @@ function App(){
               {visibleScenes.filter(scene=>scene.id===(fullscreenSelectedDestinationId||hoveredGallerySceneId)).map(scene=>
                 <div className="nv-hover-preview-content" key={scene.id}>
                   <div className="nv-hover-preview-title">
-                    <div><small>ORIENTATION DE DESTINATION</small><strong title={scene.name}>{scene.name}</strong></div>
+                    <div><small>ORIENTATION DE DESTINATION</small><strong title={displaySceneName(scene.name)}>{displaySceneName(scene.name)}</strong></div>
                   </div>
                   <div className="nv-targeted-preview nv-fullscreen-destination-viewer">
                     <FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[scene.id]}
@@ -5693,7 +5693,7 @@ function App(){
             }}>
             {sceneThumbs[s.id]?<img src={sceneThumbs[s.id]} alt="Miniature du panorama" draggable={false} decoding="async"/>:<span className="scene-thumb-ph" aria-hidden="true"/>}{todoPin(s.id)}
             <span className="nv-scene-description">
-              <strong title={s.name}>{s.name}</strong>
+              <strong title={displaySceneName(s.name)}>{displaySceneName(s.name)}</strong>
               <small>Scène {visibleScenes.findIndex(scene=>scene.id===s.id)+1}
                 {s.id===visibleScenes[0]?.id?' · Accueil':''} · {s.hotspots.length} point{s.hotspots.length>1?'s':''}</small>
             </span>
@@ -6411,7 +6411,7 @@ function App(){
           <button className="import" type="button" onClick={()=>iconInput.current?.click()}>＋ Importer une icône PNG</button>
           </details></>}
           ]}/>
-          {pointSection===null&&<div className="nv-points-summary"><strong>Points du panorama</strong>{active.hotspots.slice(0,5).map(h=><button type="button" className="point-item-btn" key={h.id} onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||'Sans titre'}</strong><small>{h.type==='navigation'&&h.sphere?'Sphère de navigation':h.type}</small></span><ChevronRight size={16}/></button>)}{active.hotspots.length>5&&<button type="button" className="tool" onClick={()=>setPointSection('existing')}>Voir tous les points</button>}</div>}
+          {pointSection===null&&<div className="nv-points-summary"><strong>Points du panorama</strong>{active.hotspots.slice(0,5).map(h=><button type="button" className="point-item-btn" key={h.id} onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?displaySceneName(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||'Sans titre'}</strong><small>{h.type==='navigation'&&h.sphere?'Sphère de navigation':h.type}</small></span><ChevronRight size={16}/></button>)}{active.hotspots.length>5&&<button type="button" className="tool" onClick={()=>setPointSection('existing')}>Voir tous les points</button>}</div>}
           </>}
         </div>}
         {panel==='intro' && <div className="properties nv-intro-premium">
@@ -6992,8 +6992,8 @@ function App(){
         </div>}
         </div>
         {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade showZones={editingFlightZones} liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}<small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}</section>}
-        {wideNow&&panel==='tool'&&active&&<section className="nv-unified-live nv-pano-live-preview"><strong>APERÇU 360° · {active.name}</strong><div className="nv-unified-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div><small>Glisse pour tourner · molette pour zoomer</small><button type="button" className="primary" onClick={()=>{setMode(toolSettings);setRightHidden(false);}}>＋ Placer un point dans le panorama principal</button></section>}
-        {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {active?.name??'Visite'}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{active.name}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview">{closeColorControls()}</div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
+        {wideNow&&panel==='tool'&&active&&<section className="nv-unified-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active.name)}</strong><div className="nv-unified-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div><small>Glisse pour tourner · molette pour zoomer</small><button type="button" className="primary" onClick={()=>{setMode(toolSettings);setRightHidden(false);}}>＋ Placer un point dans le panorama principal</button></section>}
+        {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active?.name??'Visite')}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{displaySceneName(active.name)}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview">{closeColorControls()}</div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
         {wideNow&&panel!=='panoramas'&&panel!=='tool'&&panel!=='settings'&&panel!=='agencies'&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined} onSelectBar={panel==='bar'?id=>{setSelectedBarId(id);setHubOpen(h=>({...h,bar:'buttons'}));}:panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
       </aside>
     </div>

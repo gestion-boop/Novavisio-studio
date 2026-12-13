@@ -23,9 +23,45 @@ export function isTechnicalSceneName(raw:string|undefined|null):boolean{
   return false;
 }
 
+/**
+ * Retire un suffixe technique final entre parenthèses du nom d'un panorama :
+ * « Chambre 19,9 m² (PAN024) » → « Chambre 19,9 m² ». Certains projets portent
+ * ce suffixe dans le nom stocké lui-même (référence du fichier source Giraffe,
+ * ajoutée lors d'un renommage) ; Sylvain ne veut voir que le nom de la pièce
+ * (2026-12-13 : « ne mets pas les noms comme pano… que le nom »). On ne touche
+ * jamais aux données : le retrait se fait uniquement à l'affichage.
+ *
+ * Le suffixe n'est retiré que s'il a la forme d'un code technique : un seul
+ * jeton lettres/chiffres/tirets contenant un chiffre et au moins une lettre,
+ * soit mentionnant PAN (« PAN024 », « PAN 024 », « PR0220-PAN032 »), soit tout
+ * en majuscules (« IMG_4021 », « DSC_0102 »). Un vrai complément de nom entre
+ * parenthèses est conservé : « Chambre (rez-de-chaussée) », « Salon (360) »,
+ * « Pièce (19,9 m²) ». Si le nom n'est que le suffixe, il est conservé tel quel
+ * (le contrôle `isTechnicalSceneName` prend ensuite le relais côté visiteur).
+ */
+export function stripTechnicalNameSuffix(raw:string|undefined|null):string{
+  const name=(raw??'').trim();
+  const match=/^(.*\S)\s*\(([^()]*)\)\s*$/.exec(name);
+  if(!match)return name;
+  const code=match[2].replace(/\s+/g,'');
+  const isCode=/^[A-Za-z0-9_.-]+$/.test(code)&&/\d/.test(code)&&/[A-Za-z]/.test(code)
+    &&(/pan/i.test(code)||code===code.toUpperCase());
+  return isCode?match[1].trim():name;
+}
+
+/**
+ * Nom de panorama prêt à afficher : nom stocké sans son éventuel suffixe
+ * technique « (PAN…) ». Contrairement à `visitorSceneName`, aucun libellé de
+ * repli n'est substitué : c'est la forme à utiliser dans l'éditeur (listes,
+ * titres de scène), où le nom reste celui du projet, suffixe en moins.
+ */
+export function displaySceneName(raw:string|undefined|null):string{
+  return stripTechnicalNameSuffix(raw);
+}
+
 /** Nom propre à montrer au visiteur, ou le libellé de repli si le nom est technique. */
 export function visitorSceneName(raw:string|undefined|null,fallback='Panorama'):string{
-  const name=(raw??'').trim();
+  const name=stripTechnicalNameSuffix(raw);
   return isTechnicalSceneName(name)?fallback:name;
 }
 
@@ -35,7 +71,7 @@ export function visitorSceneName(raw:string|undefined|null,fallback='Panorama'):
  * « Retour vers Terrasse » si la destination a un vrai nom), jamais le fichier.
  */
 export function cleanNavigationTitle(title:string|undefined|null,destinationName?:string):string{
-  const raw=(title??'').trim();
+  const raw=stripTechnicalNameSuffix(title);
   const match=/^(Aller|Retour) vers\s+(.+)$/i.exec(raw);
   if(match){
     const verb=/^retour$/i.test(match[1])?'Retour':'Aller';

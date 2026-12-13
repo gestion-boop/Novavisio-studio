@@ -1,6 +1,7 @@
 import {BackSide, CanvasTexture, Color, CylinderGeometry, LinearFilter, DoubleSide, Group, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, ShaderMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene as ThreeScene, SphereGeometry, SRGBColorSpace, Vector3, VideoTexture, WebGLRenderer, RepeatWrapping, type Object3D, type Texture, LinearMipmapLinearFilter} from 'three';
 import {getFloorPlans,plansByLevel,planLevelLabel,roomNameVisible,type StudioProject,type Scene,type Hotspot,type BottomBarItem} from './storage';
 import {galleryEntries} from './gallery';
+import {displaySceneName} from './sceneDisplayName';
 import {trimIcon} from './iconFit';
 import {resolveLink} from './mediaLinks';
 import {frameWorldCorners} from './sphericalFrame';
@@ -1299,7 +1300,9 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
         .map(scene=>({sceneId:scene.id,label:scene.name,custom:'',sceneName:scene.name}));
     const entries=baseEntries.filter(e=>!sceneOf(e.sceneId)?.excluded).map(e=>{
       const scene=sceneOf(e.sceneId);
-      return scene&&scene.name===e.label?{...e,label:pick(scene.name,scene.nameTranslations,vlang())}:e;
+      const label=scene&&scene.name===e.label?pick(scene.name,scene.nameTranslations,vlang()):e.label;
+      // Jamais de suffixe technique « (PAN024) » dans la galerie du casque.
+      return {...e,label:displaySceneName(label)};
     });
     // Deux colonnes plus larges : dans le casque les vignettes restent lisibles
     // et ne se chevauchent pas avec les flèches de navigation.

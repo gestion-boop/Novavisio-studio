@@ -1,4 +1,4 @@
-import {visitorSceneName} from './sceneDisplayName';
+import {stripTechnicalNameSuffix,visitorSceneName} from './sceneDisplayName';
 /**
  * Libellé sous les sphères de navigation : option du projet (onglet Panoramas, `sphereLabels`).
  * Quand elle est active, le nom du panorama de destination s'affiche sous chaque sphère, dans l'éditeur comme dans la visite.
@@ -38,7 +38,9 @@ export function sphereNamesFor<T extends {id:string;name:string}>(enabled:boolea
  * (nom = superficie seule), le nom d'origine est conservé.
  */
 export function sphereLabelText(raw:string|undefined|null):string{
-  const name=(raw??'').trim();
+  // Suffixe technique « (PAN024) » éventuellement présent dans le nom stocké :
+  // jamais sous la sphère, seul le nom de la pièce (voir sceneDisplayName).
+  const name=stripTechnicalNameSuffix(raw);
   if(!name)return name;
   let light=name
     // Mention « N m² » suivie d'un séparateur et d'un suffixe : on ne retire que la mention.

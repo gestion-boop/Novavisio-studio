@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {describe,expect,it} from 'vitest';
-import {cleanNavigationTitle,isTechnicalSceneName,navigationTitleFor,visitorSceneName} from '../src/sceneDisplayName';
+import {cleanNavigationTitle,displaySceneName,isTechnicalSceneName,navigationTitleFor,stripTechnicalNameSuffix,visitorSceneName} from '../src/sceneDisplayName';
 
 const readSrc=(rel:string)=>readFileSync(resolve(process.cwd(),'src',rel),'utf8');
 
@@ -46,6 +46,42 @@ describe('infobulle du point de liaison',()=>{
     expect(readSrc('EditorPanorama.tsx')).toContain('cleanNavigationTitle(h.title)');
     expect(readSrc('sphereLabel.ts')).toContain('visitorSceneName(nameOf(scene)');
     expect(readSrc('gallery.tsx')).toContain('visitorSceneName(scene.name');
+  });
+});
+
+describe('suffixe technique « (PAN…) » dans le nom stocké (Sylvain, 2026-12-13)',()=>{
+  it('retire la référence du fichier source à l’affichage, sans toucher aux données',()=>{
+    expect(stripTechnicalNameSuffix('Chambre 19,9 m² (PAN024)')).toBe('Chambre 19,9 m²');
+    expect(stripTechnicalNameSuffix('Séjour – entrée 58,3 m² (PAN 006)')).toBe('Séjour – entrée 58,3 m²');
+    expect(stripTechnicalNameSuffix('Garage 16,2 m² (PR0220-PAN013)')).toBe('Garage 16,2 m²');
+    expect(stripTechnicalNameSuffix('Terrasse (IMG_4021)')).toBe('Terrasse');
+    expect(displaySceneName('Chambre 19,9 m² (PAN024)')).toBe('Chambre 19,9 m²');
+    expect(visitorSceneName('Chambre 19,9 m² (PAN024)')).toBe('Chambre 19,9 m²');
+  });
+  it('garde les vrais compléments entre parenthèses et les noms normaux',()=>{
+    expect(stripTechnicalNameSuffix('Chambre (rez-de-chaussée)')).toBe('Chambre (rez-de-chaussée)');
+    expect(stripTechnicalNameSuffix('Salon (360)')).toBe('Salon (360)');
+    expect(stripTechnicalNameSuffix('Pièce (19,9 m²)')).toBe('Pièce (19,9 m²)');
+    expect(stripTechnicalNameSuffix('Chambre 19,9 m²')).toBe('Chambre 19,9 m²');
+    expect(stripTechnicalNameSuffix('Entrée')).toBe('Entrée');
+    // Nom réduit au seul suffixe : conservé tel quel, le repli visiteur prend le relais.
+    expect(stripTechnicalNameSuffix('(PAN024)')).toBe('(PAN024)');
+    expect(visitorSceneName('(PAN024)')).toBe('Panorama');
+  });
+  it('les doublons restent distinguables en interne mais s’affichent sans suffixe',()=>{
+    const a=displaySceneName('Chambre 19,9 m² (PAN024)');
+    const b=displaySceneName('Chambre 19,9 m² (PAN021)');
+    expect(a).toBe('Chambre 19,9 m²');
+    expect(b).toBe('Chambre 19,9 m²');
+  });
+  it('infobulle de liaison : jamais de « (PAN…) »',()=>{
+    expect(cleanNavigationTitle('Aller vers Chambre 19,9 m² (PAN024)')).toBe('Aller vers Chambre 19,9 m²');
+    expect(cleanNavigationTitle('Retour vers Chambre (PAN024)','Chambre (PAN024)')).toBe('Retour vers Chambre');
+  });
+  it('titre visiteur et galerie du casque passent par le nom nettoyé',()=>{
+    expect(readSrc('tour.tsx')).toContain('displaySceneName(visitLabel(current.name');
+    expect(readSrc('vr.ts')).toContain('displaySceneName(label)');
+    expect(readSrc('main.tsx')).toContain('displaySceneName(s.name)');
   });
 });
 

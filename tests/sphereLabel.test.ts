@@ -58,6 +58,18 @@ describe('libellé de sphère sans la superficie (Sylvain, 2026-12-13)',()=>{
     expect(sphereLabelText('')).toBe('');
     expect(sphereLabelText(undefined)).toBe('');
   });
+  it('retire le suffixe technique « (PAN…) » du nom stocké avant l’allègement',()=>{
+    expect(sphereLabelText('Chambre 19,9 m² (PAN024)')).toBe('Chambre');
+    expect(sphereLabelText('Chambre 19,5 m² – mezzanine (PAN019)')).toBe('Chambre – mezzanine');
+    expect(sphereLabelText('Terrasse 32,4 m² (PAN005)')).toBe('Terrasse');
+  });
+  it('doublons : même libellé affiché, distinction par les identifiants',()=>{
+    const dup=[{id:'pan024',name:'Chambre 19,9 m² (PAN024)'},{id:'pan021',name:'Chambre 19,9 m² (PAN021)'}];
+    expect(sphereNamesFor(true,dup)).toEqual({pan024:'Chambre',pan021:'Chambre'});
+    // Les noms stockés ne sont pas modifiés.
+    expect(dup[0].name).toBe('Chambre 19,9 m² (PAN024)');
+    expect(dup[1].name).toBe('Chambre 19,9 m² (PAN021)');
+  });
   it('la table des sphères est allégée, le nom complet reste pour l’en-tête et les listes',()=>{
     const named=[{id:'a',name:'Chambre 19,9 m²'},{id:'b',name:'Séjour – entrée 58,3 m²'},{id:'c',name:'Entrée'}];
     expect(sphereNamesFor(true,named)).toEqual({a:'Chambre',b:'Séjour – entrée',c:'Entrée'});
