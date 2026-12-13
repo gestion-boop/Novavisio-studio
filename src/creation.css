@@ -58,22 +58,27 @@
 .nv-right-tabs button:disabled{opacity:.42;cursor:not-allowed}
 .nv-right-tabs button small{font-size:10px;padding:1px 5px;border-radius:999px;background:#ffffff24;color:inherit;font-weight:700}
 
-.nv-qe{display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:11px;background:#112c38;border:1px solid #2e5968}
-.nv-qe-head{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid #254a57}
-.nv-qe-symbol{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:#183e4d;color:#9cf2e3;font-size:15px;flex:none;overflow:hidden}
+/* Inspecteur de point : suit le thème jour/nuit de l'éditeur (variables
+   --nv-editor-*), comme le reste du panneau latéral. Avant, ces fonds bleu
+   nuit codés en dur restaient bleus en mode jour. */
+.nv-qe{display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:11px;background:var(--nv-editor-card,#f4f7f7);border:1px solid var(--nv-editor-line,#d8e2e4)}
+.nv-qe-head{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--nv-editor-line,#d8e2e4)}
+.nv-qe-symbol{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--nv-editor-hover,#e6f6f7);color:var(--nv-editor-accent,#0b7f8a);font-size:15px;flex:none;overflow:hidden}
 .nv-qe-symbol img{width:22px;height:22px;object-fit:contain}
-.nv-qe-head strong{flex:1;min-width:0;font-size:13px;color:#e8fbfc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nv-qe-switch{flex:1;min-width:0;height:30px;padding:0 8px;border-radius:7px;border:1px solid #356373;background:#0e2631;color:#e5f9fa;font-size:12px;font-weight:600}
+.nv-qe-head strong{flex:1;min-width:0;font-size:13px;color:var(--nv-editor-heading,#0a2e37);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-qe-switch{flex:1;min-width:0;height:30px;padding:0 8px;border-radius:7px;border:1px solid var(--nv-editor-line,#d8e2e4);background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c);font-size:12px;font-weight:600}
 .nv-qe-tools{display:flex;align-items:center;gap:4px;flex:none}
-.nv-qe-tools button{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid #356373;background:#163a47;color:#cdeff2;cursor:pointer}
-.nv-qe-tools button:hover{background:#1f4f60}
-.nv-qe-tools button.is-danger{border-color:#6d3540;background:#441c24;color:#ffb4be}
-.nv-qe-tools button.is-danger:hover{background:#5f2330}
+.nv-qe-tools button{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid var(--nv-editor-line,#d8e2e4);background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c);cursor:pointer}
+.nv-qe-tools button:hover{background:var(--nv-editor-hover,#e6f6f7)}
+.nv-qe-tools button.is-danger{border-color:#e0483d;background:#fbe9e7;color:#b01e14}
+.nv-qe-tools button.is-danger:hover{background:#f6d7d3}
+[data-nv-editor-theme="night"] .nv-qe-tools button.is-danger{border-color:#6d3540;background:#441c24;color:#ffb4be}
+[data-nv-editor-theme="night"] .nv-qe-tools button.is-danger:hover{background:#5f2330}
 .nv-qe-row{display:flex;gap:6px;flex-wrap:wrap}
 .nv-qe-row>*{flex:1;min-width:110px}
 .nv-qe-inline{display:flex;align-items:flex-end;gap:6px}
 .nv-qe-inline>label{flex:1;min-width:0}
-.nv-qe-label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8cb7c4;margin-top:2px}
+.nv-qe-label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--nv-editor-secondary,#5d7076);margin-top:2px}
 
 .nv-more{border:1px solid #2a5362;border-radius:9px;background:#0e2530;overflow:hidden}
 .nv-more>summary{display:flex;align-items:center;justify-content:space-between;padding:9px 11px;font-size:12px;font-weight:600;color:#bce3ea;cursor:pointer;list-style:none}

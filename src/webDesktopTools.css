@@ -76,14 +76,14 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
 .nv-studio-pro .right.panel.nv-pilot-point .nv-right-tabs .nv-tool-tab{min-width:0;width:100%;margin:0;min-height:44px;padding:4px 1px;display:flex;flex-direction:column;justify-content:center;gap:3px;white-space:nowrap;font-size:10px}
 .nv-studio-pro .right.panel.nv-pilot-point .nv-tool-tab .nv-tool-tab-icon{width:23px;height:23px;min-width:0}
 .nv-studio-pro .right.panel.nv-pilot-point .nv-tool-tab-icon svg{width:15px;height:15px}
-.nv-point-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:4px;border-bottom:1px solid #2a4354;margin:8px 0 12px}
-.nv-point-tabs button{min-width:0;min-height:36px;border:0;border-bottom:2px solid transparent;background:transparent;color:#b9d1da;font:700 12px system-ui;cursor:pointer}
-.nv-point-tabs button:hover{color:#f3fbff;background:#183743}
-.nv-point-tabs button[aria-pressed="true"]{color:#ffd166;border-bottom-color:#ffd166}
-.nv-point-tabs button:focus-visible{outline:2px solid #91e4d7;outline-offset:-2px}
+.nv-point-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:4px;border-bottom:1px solid var(--nv-editor-line,#d8e2e4);margin:8px 0 12px}
+.nv-point-tabs button{min-width:0;min-height:36px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--nv-editor-secondary,#5d7076);font:700 12px system-ui;cursor:pointer}
+.nv-point-tabs button:hover{color:var(--nv-editor-heading,#0a2e37);background:var(--nv-editor-hover,#e6f6f7)}
+.nv-point-tabs button[aria-pressed="true"]{color:var(--nv-editor-accent,#0b7f8a);border-bottom-color:var(--nv-editor-accent,#0b7f8a)}
+.nv-point-tabs button:focus-visible{outline:2px solid var(--nv-editor-accent,#0b7f8a);outline-offset:-2px}
 .nv-point-pane:not([hidden]){display:contents}
 .nv-point-pane[hidden]{display:none!important}
-.nv-point-kicker{display:block;color:#93e5db;letter-spacing:.11em;text-transform:uppercase;font:800 10px system-ui}
+.nv-point-kicker{display:block;color:var(--nv-editor-accent,#0b7f8a);letter-spacing:.11em;text-transform:uppercase;font:800 10px system-ui}
 .nv-pilot-point .nv-qe-head{min-width:0}
 .nv-pilot-point .nv-qe-head .nv-qe-switch{min-width:0;text-overflow:ellipsis;line-height:normal;padding-block:4px}
 .nv-pilot-point .nv-point-footer{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
