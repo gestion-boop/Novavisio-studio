@@ -218,3 +218,17 @@
 ) :is(button,input,select,textarea,a):focus-visible{
   outline:2px solid var(--nv-day-focus);outline-offset:2px;
 }
+:root[data-nv-editor-theme="day"] .nv-studio-pro .mode-active-pill{
+  background:var(--nv-editor-surface);border-color:var(--nv-day-edge);
+  color:var(--nv-editor-heading);box-shadow:var(--nv-day-shadow);
+}
+:root[data-nv-editor-theme="day"] .nv-studio-pro .mode-active-dot{
+  background:var(--nv-day-focus);box-shadow:none;
+}
+:root[data-nv-editor-theme="day"] .nv-studio-pro .mode-active-pill .nv-cancel-placement{
+  background:var(--nv-day-wash)!important;border-color:var(--nv-day-edge)!important;
+  color:var(--nv-editor-heading)!important;
+}
+:root[data-nv-editor-theme="day"] .nv-studio-pro .mode-active-pill .nv-cancel-placement:hover{
+  background:var(--nv-day-select)!important;border-color:var(--nv-day-focus)!important;
+}
