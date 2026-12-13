@@ -44,20 +44,20 @@
 .visitor-bar-button.has-custom-png,.tour-bar-button.has-custom-png{background:transparent!important;border:0!important;box-shadow:none!important;}
 .visitor-bar-button.has-custom-png:hover,.tour-bar-button.has-custom-png:hover{background:transparent!important;border:0!important;box-shadow:none!important;transform:none!important}
 .nv-bar-png{display:block;flex:none;max-width:56px;max-height:56px;}
-.photo-upload-dropzone{position:relative!important;display:flex!important;align-items:center;justify-content:center;min-height:125px;flex-direction:column!important;gap:8px!important;border:2px dashed #44b9ae;border-radius:12px;background:#16404a;color:#d5f8f3!important;padding:14px 12px;cursor:pointer;text-align:center}
-.photo-upload-dropzone:hover,.photo-upload-dropzone.drag-hover{background:#205b63;border-color:#90f9e9}
+.photo-upload-dropzone{position:relative!important;display:flex!important;align-items:center;justify-content:center;min-height:125px;flex-direction:column!important;gap:8px!important;border:2px dashed #7fc6cf;border-radius:12px;background:#0e7d8c;color:#eafffb!important;padding:14px 12px;cursor:pointer;text-align:center}
+.photo-upload-dropzone:hover,.photo-upload-dropzone.drag-hover{background:#1299ad;border-color:#a8e8fd}
 .photo-upload-dropzone strong{font-size:13px}
 .photo-upload-dropzone span:not(.photo-upload-icon){color:#a2ccd1;font-size:11px}
 .photo-upload-icon{font-size:32px;color:#8dede4;font-weight:400}
 .photo-upload-dropzone input[type="file"]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0}
-.photo-feedback{border:1px solid #4b8890;border-radius:8px;padding:10px 12px;color:#aef2ea;background:#16414a;font-size:12px;line-height:1.6}
+.photo-feedback{border:1px solid #7fc6cf;border-radius:8px;padding:10px 12px;color:#eafffb;background:#0e7d8c;font-size:12px;line-height:1.6}
 .photo-preview-uploaded{display:block;width:100%;max-height:230px;object-fit:contain;border:1px solid #345869;background:#0e1f2e;border-radius:8px}
 .nv-frame-video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:fill;display:block;transform-origin:top left;background:#050505;pointer-events:none}
 .nv-tv-marker{cursor:pointer;overflow:visible}
 .nv-tv-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:44px;height:44px;background:#13191bbc;border:1px solid #ffffff88;color:white;border-radius:50%;font:18px sans-serif;pointer-events:none;opacity:.55;transition:opacity .2s}
 .nv-tv-marker:hover .nv-tv-play{opacity:1}
 .editor-video-preview{width:100%;max-height:225px;border-radius:8px;background:black}
-.scene-audio-settings{display:flex;flex-direction:column;gap:9px;background:#1a3140;padding:12px;border:1px solid #305366;border-radius:12px}
+.scene-audio-settings{display:flex;flex-direction:column;gap:9px;background:linear-gradient(135deg,#0d4a57,#0e7d8c);color:#fff;padding:12px;border:1px solid #7fc6cf;border-radius:12px}
 .nv-video-overlay{position:absolute;inset:0;z-index:135;display:flex;align-items:center;justify-content:center;padding:20px;background:#03080be8;backdrop-filter:blur(6px);animation:nvMediaFade .35s ease both}
 .nv-video-dialog{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(95vw,1280px);max-height:96vh;background:#070b0d;border:1px solid #334650;border-radius:14px;overflow:hidden;box-shadow:0 19px 85px #000a;padding:18px}
 .nv-video-dialog video{display:block;max-height:calc(100vh - 115px);max-width:100%;width:100%;background:black}
@@ -255,7 +255,7 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
   box-shadow:0 3px 14px #0004;
 }
 .nv-audio-toggle .nv-sound-glyph{width:42px;height:42px}
-.nv-audio-warning{font-size:10px;color:#fff;background:#173b48;border-radius:6px;padding:5px}
+.nv-audio-warning{font-size:10px;color:#fff;background:#0d4a57;border-radius:6px;padding:5px}
 @media(max-width:460px){
   .nv-sound-choice-dialog{padding:22px 14px}
   .nv-sound-choice-button{min-width:0;flex:1}
