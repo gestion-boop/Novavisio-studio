@@ -1615,9 +1615,9 @@ function App(){
           <section className="nv-tools-family"><h3>Fichier et équipe</h3><div className="nv-tiles">
 
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className={'nv-app-tile nv-tile-save'+(project!==savedRef.current?' is-dirty':'')}
-                disabled={!ready||savingManually||!!lock} onClick={()=>{setToolsMenuOpen(false);void manualSave();}} title="Enregistrer (⌘S / Ctrl+S)"
-                style={{'--tile-tone':'#e8873a'} as CSSProperties}>
-                <span className="nv-app-tile-icon"><Save size={22}/></span><span className="nv-app-tile-label">{savingManually?'Enregistrement…':'Enregistrer'}</span>
+                disabled={!ready||savingManually||!!lock} onClick={()=>{setToolsMenuOpen(false);void manualSave();}} title={savingManually?'Enregistrement en cours…':project!==savedRef.current?'Des modifications ne sont pas enregistrées : enregistrer (⌘S / Ctrl+S)':'Tout est enregistré — enregistrer quand même (⌘S / Ctrl+S)'}
+                style={{'--tile-tone':savingManually?'#1d6f8c':project!==savedRef.current?'#d6281f':'#1f8f4e'} as CSSProperties}>
+                <span className="nv-app-tile-icon"><Save size={22}/></span><span className="nv-app-tile-label">{savingManually?'Enregistrement…':project!==savedRef.current?'Enregistrer':'Enregistré ✓'}</span>
                 {!savingManually&&project!==savedRef.current&&<i aria-hidden="true" className="nv-unsaved-dot"/>}
               </button></div>
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-app-tile" disabled={savingManually||!ready||!!lock||!project.scenes.length}
