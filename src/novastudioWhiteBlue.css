@@ -416,6 +416,21 @@
 .nv-studio-pro .topbar .mode-btn[aria-pressed="true"]{
   background:#0a2e37!important;border-color:#0a2e37!important;color:#ffffff!important;box-shadow:none!important}
 .nv-studio-pro .topbar .nv-v3-icon-btn:disabled{color:var(--nv-editor-placeholder, #93a7ad)!important;background:var(--nv-editor-card, #f4f7f7)!important}
+/* Disquette d'enregistrement : les couleurs d'état priment sur le chrome
+   blanc/bleu générique ci-dessus — sélecteurs volontairement plus
+   spécifiques, sinon le fond blanc de .nv-v3-icon-btn écrase les états
+   définis dans style.css (constat de Sylvain, 2026-12-13 : pastille rouge
+   visible mais disquette restée neutre). Vert = tout est enregistré,
+   rouge = modifications à enregistrer (rouge foncé dès 5 modifications),
+   bleu pétrole = enregistrement en cours (bouton alors désactivé). */
+.nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-icon-btn.nv-v3-save.is-clean{
+  background:#1f8f4e!important;border-color:#7ddca0!important;color:#ffffff!important}
+.nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-icon-btn.nv-v3-save.is-dirty{
+  background:#d6281f!important;border-color:#ff9a92!important;color:#ffffff!important}
+.nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-icon-btn.nv-v3-save.is-urgent{
+  background:#b01e14!important;border-color:#ff9a92!important;color:#ffffff!important;box-shadow:0 0 0 2px #ff9a92!important}
+.nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-icon-btn.nv-v3-save.is-saving{
+  background:#1d6f8c!important;border-color:#7ad6ee!important;color:#ffffff!important}
 .nv-studio-pro .topbar .nv-v3-name,
 .nv-studio-pro .topbar .project-name{
   background:var(--nv-editor-surface, #ffffff)!important;border:1.5px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #14272c)!important;border-radius:999px!important}
