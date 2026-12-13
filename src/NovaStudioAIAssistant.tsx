@@ -101,6 +101,7 @@ import {
   CREATION_STEPS, INTRO_SIGNATURE, INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
   buttonAction, chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin,
   defaultBarButtons, immospheraPropertyPreset, isImmospheraClientName, isZipFile, searchPictograms, selectZipImagePaths,
+  classifyGiraffeMedia, mapWithConcurrency, mediaSourceKey, type GiraffeMediaKind,
   type CreationBarButton, type CreationSkinId, type CreationStep, type IntroVersion, type SkinColors,
 } from './creationFlow';
 import {cloudConfigured, listCloudProjects, readCloudClientProfile, type CloudProject} from './cloud';
@@ -381,7 +382,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
   const [libraryTab, setLibraryTab] = useState<'action' | 'pictogramme' | 'jeu'>('action');
   const [pictoSearch, setPictoSearch] = useState('');
   const [pictoFamily, setPictoFamily] = useState('');
-  type ImportedMedia = {id: string; name: string; dataUrl: string};
+  type ImportedMedia = {id: string; name: string; dataUrl: string; sourceKey?: string};
   const [importedPanoramas, setImportedPanoramas] = useState<ImportedMedia[]>([]);
   const [importedPhotos, setImportedPhotos] = useState<Array<ImportedMedia & {selected: boolean}>>([]);
   const [importedPlans, setImportedPlans] = useState<ImportedMedia[]>([]);
@@ -429,7 +430,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
 
   // Archives .zip Giraffe360 : décompression dans le navigateur, image par
   // image, pour alimenter exactement le même état qu'un dépôt d'images.
-  const expandZipFiles = async (list: File[], kind: 'panorama' | 'photo' | 'plan'): Promise<File[]> => {
+  const expandZipFiles = async (list: File[], kind: GiraffeMediaKind): Promise<File[]> => {
     const expanded: File[] = [];
     const mimeByExt: Record<string, string> = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp'};
     for (const file of list) {
@@ -448,16 +449,114 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       if (!paths.length) {
         throw new Error('Aucune image (jpg, png, webp) trouvée dans « ' + file.name + ' ».');
       }
-      for (let index = 0; index < paths.length; index++) {
-        const path = paths[index];
-        setMediaImportStatus('Décompression de « ' + file.name + ' » : image ' + (index + 1) + ' sur ' + paths.length + '…');
+      // Décompression parallèle bornée, ordre PAN001… conservé.
+      const files = await mapWithConcurrency(paths, 4, async (path) => {
         const blob = await zip.files[path].async('blob');
         const base = path.split('/').pop() ?? path;
         const ext = (base.split('.').pop() ?? '').toLowerCase();
-        expanded.push(new File([blob], base, {type: mimeByExt[ext] || blob.type || 'image/jpeg'}));
-      }
+        return new File([blob], base, {type: mimeByExt[ext] || blob.type || 'image/jpeg'});
+      }, (done, total) => setMediaImportStatus(
+        'Décompression de « ' + file.name + ' » : ' + done + ' sur ' + total + '…'));
+      expanded.push(...files);
     }
     return expanded;
+  };
+
+  // Dépôt unique Giraffe : les 3 zip (ou un zip unique, ou les images
+  // en vrac) déposés d'un coup, triés automatiquement par nom de
+  // fichier (PAN = panorama, STILL = photo, FLOOR/BUILD = plan).
+  const expandGiraffeBundle = async (list: File[]): Promise<Record<GiraffeMediaKind, File[]>> => {
+    const groups: Record<GiraffeMediaKind, File[]> = {panorama: [], photo: [], plan: []};
+    const mimeByExt: Record<string, string> = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp'};
+    for (const file of list) {
+      const zipKind = classifyGiraffeMedia(file.name);
+      if (!isZipFile(file.name, file.type)) {
+        if (zipKind) groups[zipKind].push(file);
+        continue;
+      }
+      if (zipKind) { groups[zipKind].push(...await expandZipFiles([file], zipKind)); continue; }
+      // Zip unique non nommé : trier chaque image, écarter le plan combiné.
+      setMediaImportStatus('Décompression de « ' + file.name + ' »…');
+      const JSZipModule = await import('jszip');
+      const JSZip = JSZipModule.default || JSZipModule;
+      let zip;
+      try { zip = await JSZip.loadAsync(file); }
+      catch { throw new Error('« ' + file.name + ' » n’a pas pu être décompressé. Vérifie que c’est bien l’archive .zip exportée de Giraffe360, puis réessaie.'); }
+      const all = selectZipImagePaths(
+        Object.values(zip.files).filter(entry => !entry.dir).map(entry => entry.name), 'panorama');
+      const planPaths = new Set(selectZipImagePaths(all, 'plan'));
+      const kept = all.filter(path => classifyGiraffeMedia(path) !== 'plan' || planPaths.has(path));
+      const files = await mapWithConcurrency(kept, 4, async (path) => {
+        const blob = await zip.files[path].async('blob');
+        const base = path.split('/').pop() ?? path;
+        const ext = (base.split('.').pop() ?? '').toLowerCase();
+        return new File([blob], base, {type: mimeByExt[ext] || blob.type || 'image/jpeg'});
+      }, (done, total) => setMediaImportStatus(
+        'Décompression de « ' + file.name + ' » : ' + done + ' sur ' + total + '…'));
+      for (const f of files) { const k = classifyGiraffeMedia(f.name); if (k) groups[k].push(f); }
+    }
+    for (const k of Object.keys(groups) as GiraffeMediaKind[]) {
+      groups[k].sort((a, b) => a.name.localeCompare(b.name, 'fr', {numeric: true, sensitivity: 'base'}));
+    }
+    return groups;
+  };
+
+  const processMediaFiles = async (expanded: File[], kind: 'panorama' | 'photo' | 'plan' | 'music' | 'introBackground'): Promise<ImportedMedia[]> => {
+    // Reprise sans doublon : re-déposer la même archive saute ce qui
+    // est déjà importé (même nom + même taille).
+    const existing = kind === 'panorama' ? importedPanoramas
+      : kind === 'photo' ? importedPhotos
+      : kind === 'plan' ? importedPlans : [];
+    const seen = new Set(existing.map(item => item.sourceKey).filter(Boolean));
+    const fresh = expanded.filter(file => {
+      const key = mediaSourceKey(file.name, file.size);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const skipped = expanded.length - fresh.length;
+    if (skipped > 0) {
+      setMediaImportStatus(skipped + ' fichier(s) déjà importé(s), sauté(s) — reprise sans doublon.');
+    }
+    // Conversion parallèle bornée : 3 panoramas à la fois (mémoire),
+    // 4 pour le reste. Ordre d'origine conservé.
+    const items = await mapWithConcurrency(fresh, kind === 'panorama' ? 3 : 4, async (file) => {
+      const maxFileMo = kind === 'panorama' ? 40 : kind === 'music' ? 25 : 30;
+      if (file.size > maxFileMo * 1024 * 1024) throw new Error('« ' + file.name + ' » dépasse ' + maxFileMo + ' Mo.');
+      let dataUrl = kind === 'panorama' ? await readPanorama(file) : await readImage(file);
+      if (kind === 'introBackground' || kind === 'photo' || kind === 'plan') {
+        const maxWidth = kind === 'introBackground' ? 1600 : kind === 'plan' ? 3000 : 2048;
+        dataUrl = await new Promise<string>((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const ratio = Math.min(1, maxWidth / img.naturalWidth);
+            if (ratio >= 1 && dataUrl.length < 1_400_000) { resolve(dataUrl); return; }
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+            canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+            const ctx = canvas.getContext('2d');
+            if (!ctx) { resolve(dataUrl); return; }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.82));
+          };
+          img.onerror = () => resolve(dataUrl);
+          img.src = dataUrl;
+        });
+      }
+      return {id: crypto.randomUUID(), name: creationFileLabel(file.name), dataUrl,
+        sourceKey: mediaSourceKey(file.name, file.size)};
+    }, (done, total) => {
+      if (total > 1) setMediaImportStatus('Import en cours : ' + done + ' sur ' + total + '…');
+    });
+    return items;
+  };
+
+  const applyImported = (kind: 'panorama' | 'photo' | 'plan' | 'music' | 'introBackground', items: ImportedMedia[]) => {
+    if (kind === 'panorama') setImportedPanoramas(prev => [...prev, ...items]);
+    else if (kind === 'photo') setImportedPhotos(prev => [...prev, ...items.map(item => ({...item, selected: true}))]);
+    else if (kind === 'plan') setImportedPlans(prev => [...prev, ...items]);
+    else if (kind === 'music') setImportedMusic(prev => [...prev, ...items]);
+    else if (items[0]) { setIntroBackground(items[0].dataUrl); setIntroVersion(2); setIrisReplay(n => n + 1); }
   };
 
   const importMediaFiles = async (files: FileList | null, kind: 'panorama' | 'photo' | 'plan' | 'music' | 'introBackground') => {
@@ -467,46 +566,31 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     try {
       const expanded = kind === 'panorama' || kind === 'photo' || kind === 'plan'
         ? await expandZipFiles(list, kind) : list;
-      const items: ImportedMedia[] = [];
-      for (let index = 0; index < expanded.length; index++) {
-        const file = expanded[index];
-        if (expanded.length > 1) {
-          setMediaImportStatus('Import en cours : ' + (index + 1) + ' sur ' + expanded.length + ' (« ' + file.name + ' »)…');
-        }
-        const maxFileMo = kind === 'panorama' ? 40 : kind === 'music' ? 25 : 30;
-        if (file.size > maxFileMo * 1024 * 1024) throw new Error('« ' + file.name + ' » dépasse ' + maxFileMo + ' Mo.');
-        let dataUrl = kind === 'panorama' ? await readPanorama(file) : await readImage(file);
-        if (kind === 'introBackground' || kind === 'photo' || kind === 'plan') {
-          // Réduction douce pour rester dans les limites du projet (photo de fond ≤ 1 Mo).
-          const maxWidth = kind === 'introBackground' ? 1600 : kind === 'plan' ? 3000 : 2048;
-          dataUrl = await new Promise<string>((resolve) => {
-            const img = new Image();
-            img.onload = () => {
-              const ratio = Math.min(1, maxWidth / img.naturalWidth);
-              if (ratio >= 1 && dataUrl.length < 1_400_000) { resolve(dataUrl); return; }
-              const canvas = document.createElement('canvas');
-              canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
-              canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
-              const ctx = canvas.getContext('2d');
-              if (!ctx) { resolve(dataUrl); return; }
-              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-              resolve(canvas.toDataURL('image/jpeg', 0.82));
-            };
-            img.onerror = () => resolve(dataUrl);
-            img.src = dataUrl;
-          });
-        }
-        items.push({id: crypto.randomUUID(), name: creationFileLabel(file.name), dataUrl});
-      }
-      if (kind === 'panorama') setImportedPanoramas(prev => [...prev, ...items]);
-      else if (kind === 'photo') setImportedPhotos(prev => [...prev, ...items.map(item => ({...item, selected: true}))]);
-      else if (kind === 'plan') setImportedPlans(prev => [...prev, ...items]);
-      else if (kind === 'music') setImportedMusic(prev => [...prev, ...items]);
-      else if (items[0]) { setIntroBackground(items[0].dataUrl); setIntroVersion(2); setIrisReplay(n => n + 1); }
+      applyImported(kind, await processMediaFiles(expanded, kind));
     } catch (err) {
       setMediaError(err instanceof Error ? err.message : String(err));
     } finally {
       setMediaImportStatus('');
+    }
+  };
+
+  // Les 3 zip Giraffe d'un coup : tri automatique, import des trois
+  // familles en une seule fois, reprise sans doublon si on re-dépose.
+  const importGiraffeBundle = async (files: FileList | File[] | null) => {
+    const list = Array.from(files ?? []);
+    if (!list.length) return;
+    setMediaError('');
+    try {
+      const groups = await expandGiraffeBundle(list);
+      const total = groups.panorama.length + groups.photo.length + groups.plan.length;
+      if (!total) throw new Error('Aucun fichier Giraffe reconnu (PAN…, STILL…, FLOOR…). Dépose les archives .zip exportées de Giraffe360, ou utilise les boutons séparés ci-dessous.');
+      for (const kind of ['panorama', 'photo', 'plan'] as const) {
+        if (groups[kind].length) applyImported(kind, await processMediaFiles(groups[kind], kind));
+      }
+      setMediaImportStatus('Import Giraffe terminé : ' + groups.panorama.length + ' panorama(s), '
+        + groups.photo.length + ' photo(s), ' + groups.plan.length + ' plan(s).');
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -2218,7 +2302,9 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
               <h3>Récapitulatif final</h3>
               {analysisError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{analysisError}</span></div>}
               {giraffeShortcut && giraffeResult && (
-                <section className="nv-ai-recap-card nv-ai-giraffe-recap" aria-label="Visite Giraffe360 Immosphera">
+                <section className="nv-ai-recap-card nv-ai-giraffe-recap" aria-label="Visite Giraffe360 Immosphera"
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={e => { e.preventDefault(); void importGiraffeBundle(e.dataTransfer.files); }}>
                   <h4>Immosphera · {projectName}</h4>
                   <label className="nv-ai-media-name"><span>Nom du projet (modifiable)</span>
                     <input type="text" className="nv-ai-input" aria-label="Nom du projet" placeholder="Mandat XXX"
@@ -2227,6 +2313,15 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   </label>
                   {giraffeResult.thumbnailUrl && <img className="nv-ai-giraffe-thumb" src={giraffeResult.thumbnailUrl} alt="" />}
                   <p className="nv-ai-recap-empty">Raccourci Giraffe360 : skin Immosphera, français + anglais et intro iris déjà préparés. Dépose ici les archives .zip exportées de ton tableau de bord Giraffe360 connecté, telles quelles, sans les décompresser sur ton ordinateur (les images seules marchent aussi) : à la création, les sphères jaunes respirantes sont posées automatiquement entre les panoramas, avec le nom de la destination sous chaque sphère. Renomme ensuite les pièces sur le plan dans l’éditeur, les noms suivront sous les sphères et en haut de la visite.</p>
+                  <div className="nv-ai-giraffe-drops">
+                    <label className="nv-ai-btn-ghost nv-ai-file-label nv-ai-giraffe-bundle">
+                      <Upload size={16} /><span>Déposer les 3 zip Giraffe d’un coup (panoramas + photos + plans)</span>
+                      <input type="file" multiple accept={CREATION_FILE_ACCEPT.panorama} className="nv-ai-file-input"
+                        onClick={e => { e.currentTarget.value = ''; }}
+                        onChange={e => void importGiraffeBundle(e.target.files)} />
+                    </label>
+                    <p className="nv-ai-recap-empty">Ou glisse-dépose les archives ici : tri automatique, import en parallèle, et si tu re-déposes la même archive, ce qui est déjà importé est sauté sans doublon.</p>
+                  </div>
                   <div className="nv-ai-giraffe-drops">
                     <label className="nv-ai-btn-ghost nv-ai-file-label">
                       <Upload size={16} /><span>Panoramas Giraffe ({importedPanoramas.length})</span>

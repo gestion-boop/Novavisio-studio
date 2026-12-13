@@ -78,6 +78,53 @@ export function selectZipImagePaths(paths: string[], kind: 'panorama' | 'photo' 
 }
 
 /** Nom lisible d'un fichier importé : sans extension, tirets/underscores en espaces. */
+export type GiraffeMediaKind = 'panorama' | 'photo' | 'plan';
+
+/**
+ * Tri automatique d'un export Giraffe360 déposé en une seule fois
+ * (les 3 zip panoramas + photos + plans, ou un zip unique) :
+ * …-PAN001.jpg = panorama, …-STILL001.jpg = photo,
+ * …-FLOOR00.png / …-BUILD01.png = plan. Les noms d'archives
+ * Giraffe (…_panoramas.zip, …_photos.zip, …_floor_plans_png.zip)
+ * sont reconnus aussi. null = non reconnu, à déposer dans le
+ * bouton dédié.
+ */
+export function classifyGiraffeMedia(fileName: string): GiraffeMediaKind | null {
+  const base = (fileName.split('/').pop() ?? '').toLowerCase();
+  if (/[-_]pan\d+\./.test(base) || /panorama/.test(base)) return 'panorama';
+  if (/[-_]still\d+\./.test(base) || /photos?\.zip$/.test(base) || /[-_]photos?[-_.]/.test(base)) return 'photo';
+  if (/floor\d+/.test(base) || /[-_]build\d+\./.test(base) || /floor[_-]?plans?/.test(base) || /[-_]plans?[-_.]/.test(base)) return 'plan';
+  return null;
+}
+
+/** Clé de reprise : même nom + même taille = déjà importé, on saute. */
+export const mediaSourceKey = (name: string, size: number): string =>
+  name.toLowerCase() + ':' + size;
+
+/**
+ * Traitement parallèle borné, ordre d'origine conservé : la
+ * décompression et la conversion des panoramas Giraffe (15-30 Mo
+ * pièce) se font à plusieurs en même temps au lieu d'une par une,
+ * sans saturer la mémoire du navigateur.
+ */
+export async function mapWithConcurrency<T, R>(
+  items: T[], limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+  onDone?: (done: number, total: number) => void,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0, done = 0;
+  const workers = Array.from({length: Math.max(1, Math.min(limit, items.length))}, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index], index);
+      onDone?.(++done, items.length);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 export function creationFileLabel(fileName: string): string {
   const base = fileName.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[-_]+/g, ' ').trim();
   return (base || 'Sans nom').slice(0, 80);

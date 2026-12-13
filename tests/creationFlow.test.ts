@@ -4,6 +4,7 @@ import {
   INTRO_VERSIONS, PICTOGRAMS, PICTOGRAM_FAMILIES, SKIN_ICON_SET,
   chooseBarAction, chooseBarIconSet, chooseBarPictogram, cleanClientName, cleanTrackingUrl, creationFileLabel, creationSkin, looksLikeUrlOrDomain, segmentDomainName,
   defaultBarButtons, defaultSkinActionKeys, isZipFile, searchPictograms, selectZipImagePaths,
+  classifyGiraffeMedia, mapWithConcurrency, mediaSourceKey,
 } from '../src/creationFlow';
 
 describe('flux de création en 8 étapes', () => {
@@ -106,6 +107,28 @@ describe('imports du flux', () => {
       'panoramas/PAN010.jpg', 'panoramas/PAN002.jpg', '__MACOSX/._PAN002.jpg',
       'panoramas/.DS_Store', 'lisez-moi.txt', 'panoramas/', 'PAN001.JPG',
     ], 'panorama')).toEqual(['PAN001.JPG', 'panoramas/PAN002.jpg', 'panoramas/PAN010.jpg']);
+  });
+
+  it('dépôt unique Giraffe : tri automatique PAN / STILL / FLOOR', () => {
+    expect(classifyGiraffeMedia('CAM02972G0-PR0205-PAN001.jpg')).toBe('panorama');
+    expect(classifyGiraffeMedia('CAM02972G0-PR0205-STILL003.jpg')).toBe('photo');
+    expect(classifyGiraffeMedia('CAM02972G0-PR0205-BUILD01-FLOOR00.png')).toBe('plan');
+    expect(classifyGiraffeMedia('mandat-213_panoramas.zip')).toBe('panorama');
+    expect(classifyGiraffeMedia('mandat-213_photos.zip')).toBe('photo');
+    expect(classifyGiraffeMedia('mandat-213_floor_plans_png.zip')).toBe('plan');
+    expect(classifyGiraffeMedia('inconnu.jpg')).toBeNull();
+    expect(mediaSourceKey('PAN001.JPG', 123)).toBe(mediaSourceKey('pan001.jpg', 123));
+  });
+
+  it('traitement parallèle borné, ordre conservé', async () => {
+    let active = 0, peak = 0;
+    const out = await mapWithConcurrency([30, 10, 20, 0], 2, async (ms) => {
+      active++; peak = Math.max(peak, active);
+      await new Promise(r => setTimeout(r, ms));
+      active--; return ms;
+    });
+    expect(out).toEqual([30, 10, 20, 0]);
+    expect(peak).toBe(2);
   });
 
   it('zip plans : le combiné tous étages est écarté, les étages gardés', () => {

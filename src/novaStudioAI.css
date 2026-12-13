@@ -1913,6 +1913,7 @@
 .nv-ai-giraffe-thumb{width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin:8px 0}
 .nv-ai-giraffe-drops{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 .nv-ai-giraffe-recap{margin-bottom:16px}
+.nv-ai-giraffe-bundle{font-weight:800}
 
 /* Création en blanc/bleu validé, design de référence partout (novastudioWhiteBlue.css).
    Cases alignées à gauche, comme demandé pour les panneaux de partage. */
