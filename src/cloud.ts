@@ -601,48 +601,95 @@ async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,ti
   }
   throw new Error('Impossible de récupérer un média du cloud après '+attempts+' essais : '+last+' ('+path.slice(-24)+'). Vérifie ta connexion puis rouvre la visite.');
 }
-/** Remplace les références `nvmedia:` d'un instantané par les vrais médias téléchargés. */
-async function hydrateSnapshot(snapshot:StudioProject,onProgress:ProgressHandler):Promise<StudioProject>{
-  // Deduplicate the references first; download large 360 panoramas in a small
-  // bounded pool instead of blocking the whole recovery on serial requests.
-  const slots=mediaSlots(snapshot).filter(s=>s.get()?.startsWith(MEDIA_PREFIX));
-  const refs=[...new Set(slots.map(s=>s.get()!))];
+/** Média du Cloud resté introuvable pendant l'ouverture d'un projet : son emplacement garde la référence d'origine. */
+export type MissingCloudMedia={ref:string;fileName:string;kind:MediaKind};
+/** Nom du fichier d'une référence `nvmedia:` (dernier segment du chemin de stockage). */
+const mediaFileName=(ref:string)=>{const path=ref.slice(MEDIA_PREFIX.length);return path.split('/').pop()||path;};
+/**
+ * Télécharge les médias référencés d'un instantané, en petit pool borné.
+ * Un média qui échoue ne fait plus échouer l'ensemble : il est absent de
+ * `downloaded` et listé dans `missing` (dans l'ordre des références), pour que
+ * l'ouverture se poursuive avec tous les autres médias.
+ */
+export async function downloadSnapshotMedia(
+  refs:readonly string[],
+  fetchOne:(ref:string,onRetry:()=>void)=>Promise<string>,
+  onProgress:ProgressHandler,
+):Promise<{downloaded:Map<string,string>;missing:string[]}>{
   const downloaded=new Map<string,string>();
+  const failed=new Set<string>();
   let next=0,completed=0;
   onProgress('Préparation de '+refs.length+' médias du cloud…',{done:0,total:refs.length});
   const worker=async()=>{
     while(next<refs.length){
       const ref=refs[next++];
-      const cached=mediaByRef.get(ref);
-      if(cached){downloaded.set(ref,cached);completed++;onProgress('Chargement des médias '+completed+'/'+refs.length+'…',{done:completed,total:refs.length});continue;}
-      const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),()=>onProgress('Chargement des médias '+completed+'/'+refs.length+'… (nouvel essai)',{done:completed,total:refs.length}));
-      const dataUrl=await blobToDataUrl(blob);
-      downloaded.set(ref,dataUrl);
-      mediaByRef.set(ref,dataUrl);
+      try{downloaded.set(ref,await fetchOne(ref,()=>onProgress('Chargement des médias '+completed+'/'+refs.length+'… (nouvel essai)',{done:completed,total:refs.length})));}
+      catch{failed.add(ref);}
       completed++;
       onProgress('Chargement des médias '+completed+'/'+refs.length+'…',{done:completed,total:refs.length});
     }
   };
   await Promise.all(Array.from({length:Math.min(3,refs.length)},()=>worker()));
+  return {downloaded,missing:refs.filter(ref=>failed.has(ref))};
+}
+/**
+ * Remplace les références `nvmedia:` d'un instantané par les vrais médias téléchargés.
+ * Tolérance aux fichiers morts : un média irrécupérable après les essais prévus
+ * ne bloque plus l'ouverture — son emplacement CONSERVE la référence `nvmedia:`
+ * d'origine (l'élément reste présent et réparable dans l'éditeur, et
+ * l'enregistrement ne tente pas de le ré-envoyer : seuls les médias `data:` sont
+ * envoyés). Les fichiers concernés sont renvoyés dans `missingMedia`.
+ */
+async function hydrateSnapshot(snapshot:StudioProject,onProgress:ProgressHandler):Promise<{project:StudioProject;missingMedia:MissingCloudMedia[]}>{
+  const slots=mediaSlots(snapshot).filter(s=>s.get()?.startsWith(MEDIA_PREFIX));
+  const refs=[...new Set(slots.map(s=>s.get()!))];
+  const kindByRef=new Map<string,MediaKind>();
+  for(const slot of slots)if(!kindByRef.has(slot.get()!))kindByRef.set(slot.get()!,slot.kind);
+  const {downloaded,missing}=await downloadSnapshotMedia(refs,async(ref,onRetry)=>{
+    const cached=mediaByRef.get(ref);
+    if(cached)return cached;
+    const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),onRetry);
+    const dataUrl=await blobToDataUrl(blob);
+    mediaByRef.set(ref,dataUrl);
+    return dataUrl;
+  },onProgress);
   for(const slot of slots){
     const value=downloaded.get(slot.get()!);
     if(value)slot.set(value);
   }
+  const missingMedia=missing.map(ref=>({ref,fileName:mediaFileName(ref),kind:kindByRef.get(ref)??'frame'}));
+  if(missingMedia.length)
+    onProgress('Visite ouverte, mais '+missingMedia.length+' média(s) introuvable(s) dans le Cloud : '+missingMedia.map(m=>m.fileName).join(', '),{done:refs.length,total:refs.length});
   onProgress('Vérification de la visite…');
-  return validateProject(snapshot);
+  return {project:validateProject(snapshot),missingMedia};
+}
+/**
+ * Médias Cloud dont l'emplacement, dans le projet affiché, garde encore la
+ * référence `nvmedia:` d'origine : ce sont les fichiers introuvables au
+ * chargement. Sert à l'alerte durable de l'éditeur et au marquage des éléments
+ * concernés ; dès que l'utilisateur remplace le média, l'entrée disparaît.
+ */
+export function missingCloudMedia(project:StudioProject):MissingCloudMedia[]{
+  const seen=new Map<string,MissingCloudMedia>();
+  for(const slot of mediaSlots(project)){
+    const value=slot.get();
+    if(value?.startsWith(MEDIA_PREFIX)&&!seen.has(value))
+      seen.set(value,{ref:value,fileName:mediaFileName(value),kind:slot.kind});
+  }
+  return [...seen.values()];
 }
 /** Ouvre la version la plus récente d'une visite : la copie de travail si elle existe, sinon la dernière révision. */
-export async function openCloudProject(projectId:string,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink}>{
+export async function openCloudProject(projectId:string,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink;missingMedia:MissingCloudMedia[]}>{
   const db=supabase();
   let working:{working:unknown;working_version:number}|null=null;
   const w=await db.from('nvstudio_projects').select('working,working_version').eq('id',projectId).maybeSingle();
   if(!w.error&&w.data&&(w.data.working_version as number)>0&&w.data.working)working={working:w.data.working,working_version:w.data.working_version as number};
   if(working){
-    const project=await hydrateSnapshot(working.working as StudioProject,onProgress);
-    return {project,link:{projectId,revision:await latestRevision(projectId),version:working.working_version}};
+    const {project,missingMedia}=await hydrateSnapshot(working.working as StudioProject,onProgress);
+    return {project,missingMedia,link:{projectId,revision:await latestRevision(projectId),version:working.working_version}};
   }
   const loaded=await loadFromCloud(projectId,onProgress);
-  return {project:loaded.project,link:{...loaded.link,version:0}};
+  return {project:loaded.project,missingMedia:loaded.missingMedia,link:{...loaded.link,version:0}};
 }
 
 export type CloudRevision={revision:number;created_at:string;name:string;scenes?:number;spaces?:number};
@@ -660,24 +707,24 @@ export async function listCloudRevisions(projectId:string):Promise<CloudRevision
   return rows;
 }
 /** Restaure en lecture seule une révision immuable, sans modifier le cloud. */
-export async function openCloudRevision(projectId:string,revision:number,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink}>{
+export async function openCloudRevision(projectId:string,revision:number,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink;missingMedia:MissingCloudMedia[]}>{
   const {data,error}=await supabase().from('nvstudio_revisions')
     .select('snapshot').eq('project_id',projectId).eq('revision',revision).maybeSingle();
   if(error)throw new Error('Lecture de la sauvegarde impossible : '+error.message);
   if(!data)throw new Error('Cette sauvegarde n’existe pas.');
-  const project=await hydrateSnapshot(data.snapshot as StudioProject,onProgress);
-  return {project,link:{projectId,revision,version:0}};
+  const {project,missingMedia}=await hydrateSnapshot(data.snapshot as StudioProject,onProgress);
+  return {project,missingMedia,link:{projectId,revision,version:0}};
 }
 
-export async function loadFromCloud(projectId:string,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink}>{
+export async function loadFromCloud(projectId:string,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink;missingMedia:MissingCloudMedia[]}>{
   const db=supabase();
   const {data,error}=await db.from('nvstudio_revisions').select('revision,snapshot').eq('project_id',projectId).order('revision',{ascending:false}).limit(1);
   if(error)throw new Error(error.message);
   const row=data?.[0];
   if(!row)throw new Error('Aucune révision pour cette visite.');
   const snapshot=row.snapshot as StudioProject;
-  const project=await hydrateSnapshot(snapshot,onProgress);
-  return {project,link:{projectId,revision:row.revision}};
+  const {project,missingMedia}=await hydrateSnapshot(snapshot,onProgress);
+  return {project,missingMedia,link:{projectId,revision:row.revision}};
 }
 
 /* ---------- Travail à plusieurs (« lien privé ») ---------- */

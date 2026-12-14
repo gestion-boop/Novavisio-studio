@@ -121,7 +121,7 @@ import {useRecoveryDraft} from './useRecoveryDraft';
 import {PasswordBox} from './PasswordBox';
 import {ClientColorProposals} from './ClientSetupSteps';
 import {BarUniformPanel} from './BarUniformPanel';
-import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,type CloudLink} from './cloud';
+import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl,wrapperHtml} from './share';
 import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
 import {SharePanel} from './SharePanel';
@@ -151,7 +151,7 @@ import {NotesPanel} from './NotesPanel';
 import {pngFromSvg} from './svgIcons';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
-import {updateBarStyle,refusesEmbedding,getFloorPlans,loadProject,newProject,readImage,readPanorama,saveProject,projectJsonParts,readProjectFile,SaveConflictError,WINDOW_ANIMATIONS,type WindowAnimation,barIconSize,barHeightFor,withBarSize,uid,validateProject,defaultBar,isSafeIconDataUrl,type Hotspot,type CustomIcon,type BottomBarItem,type Scene,type StudioProject,type ProjectComment,type StudioLanguage,STUDIO_LANGUAGES,type BarStyle,defaultBarStyle,defaultFrameCorners,isSafeFrameImage,isSafeVideoData,isSafeAudioData,isSafeMediaUrl,VIDEO_MAX_BYTES} from './storage';
+import {updateBarStyle,refusesEmbedding,getFloorPlans,loadProject,newProject,readImage,readPanorama,saveProject,projectJsonParts,readProjectFile,SaveConflictError,WINDOW_ANIMATIONS,type WindowAnimation,barIconSize,barHeightFor,withBarSize,uid,validateProject,defaultBar,isSafeIconDataUrl,isCloudMediaRef,type Hotspot,type CustomIcon,type BottomBarItem,type Scene,type StudioProject,type ProjectComment,type StudioLanguage,STUDIO_LANGUAGES,type BarStyle,defaultBarStyle,defaultFrameCorners,isSafeFrameImage,isSafeVideoData,isSafeAudioData,isSafeMediaUrl,VIDEO_MAX_BYTES} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto,readReplacementPhoto,panoramaReplacementName} from './panoramaReplacement';
 import './style.css';
 import './windowAnim.css';
@@ -196,6 +196,10 @@ function mediaAspect(h:Hotspot):Promise<number|null>{
 }
 const sphereNamesMemo=createSphereNamesMemo();
 const webPointInspector=true;
+/** Un point dont le média propre (photo, vidéo, PDF, fond) est un fichier du Cloud introuvable. */
+const hotspotHasMissingMedia=(h:Hotspot)=>[h.imageDataUrl,h.videoDataUrl,h.pdf?.data,h.galleryBackgroundImage].some(v=>isCloudMediaRef(v));
+/** Un panorama (ou l'un de ses médias propres, ou l'un de ses points) pointe encore vers un fichier du Cloud introuvable : il est marqué « Média manquant » dans l'éditeur. */
+const sceneHasMissingMedia=(s:Scene)=>[s.dataUrl,s.nightDataUrl,s.video360DataUrl,s.audioDataUrl,...Object.values(s.stagingViews??{})].some(v=>isCloudMediaRef(v))||s.hotspots.some(hotspotHasMissingMedia);
 function App(){
   const [editorNight,setEditorNight]=useState(()=>{
     try{return localStorage.getItem('nvstudio-editor-theme')==='night';}catch{return false;}
@@ -582,6 +586,8 @@ function App(){
   const [cloudOpen,setCloudOpen]=useState(false);
   const [saveWarning,setSaveWarning]=useState<string|null>(null);
   const [authNotice,setAuthNotice]=useState<string|null>(null);
+  /** Alerte « médias Cloud introuvables » masquée par l'utilisateur (signature = liste des références manquantes ; elle réapparaît si la liste change ou à la prochaine ouverture). */
+  const [missingDismissed,setMissingDismissed]=useState('');
   const [recoveryPw,setRecoveryPw]=useState(false);
   useEffect(()=>{
     if(!cloudConfigured)return;
@@ -964,6 +970,9 @@ function App(){
   // Contrôle avant publication
   const [checkOpen,setCheckOpen]=useState(false);
   const allProjectIssues=useMemo(()=>ready?checkProject(project):[],[project,ready]);
+  /** Fichiers du Cloud introuvables à l'ouverture : leurs emplacements gardent la référence d'origine (voir cloud.ts). */
+  const cloudMissing=useMemo(()=>missingCloudMedia(project),[project]);
+  const missingSignature=cloudMissing.map(m=>m.ref).join('|');
   const autoFixChanges=useMemo(()=>ready?autoFixProject(project).changes:[],[project,ready]);
   const ignoredIds=useMemo(()=>new Set(project.ignoredChecks??[]),[project.ignoredChecks]);
   const projectIssues=useMemo(()=>allProjectIssues.filter(issue=>!ignoredIds.has(issue.id)),[allProjectIssues,ignoredIds]);
@@ -4814,6 +4823,14 @@ function App(){
         </div>
       </>}
     </div>}
+    {cloudMissing.length>0&&missingDismissed!==missingSignature&&<div className="nv-banner nv-missing-banner" role="alert">
+      <p><b>⚠ {cloudMissing.length} média{cloudMissing.length>1?'s':''} du Cloud introuvable{cloudMissing.length>1?'s':''} — la visite s’est ouverte sans {cloudMissing.length>1?'eux':'lui'}, rien d’autre n’est bloqué.</b><br/>
+        Fichier{cloudMissing.length>1?'s':''} manquant{cloudMissing.length>1?'s':''} : <span className="nv-missing-files">{cloudMissing.map(m=>m.fileName).join(', ')}</span><br/>
+        L’élément qui utilise chaque fichier (panorama, point vidéo, photo…) est conservé dans le projet et marqué « Média manquant » : ouvre-le pour remplacer le fichier, ou supprime l’élément. Enregistrer ne réessaiera pas d’envoyer le fichier absent et conservera sa référence d’origine.</p>
+      <div className="nv-banner-actions">
+        <button type="button" className="quiet" onClick={()=>setMissingDismissed(missingSignature)}>Masquer (réapparaîtra à la prochaine ouverture)</button>
+      </div>
+    </div>}
     <div className="workspace" style={{"--nv-inspector-width":inspectorVw+"vw"} as CSSProperties}>
       {classicDestinationOpen&&!creationFullscreen&&!preview&&active&&(selected?.type==='navigation'||(autoNavigation&&autoPending))&&
         <section id="nv-classic-destination-picker" className="nv-classic-destination-overlay"
@@ -5712,6 +5729,7 @@ function App(){
               <strong title={displaySceneName(s.name)}>{displaySceneName(s.name)}</strong>
               <small>Scène {visibleScenes.findIndex(scene=>scene.id===s.id)+1}
                 {s.id===visibleScenes[0]?.id?' · Accueil':''} · {s.hotspots.length} point{s.hotspots.length>1?'s':''}</small>
+              {sceneHasMissingMedia(s)&&<span className="nv-missing-badge">⚠ Média manquant</span>}
             </span>
           </button>
           <button type="button" className={'nv-scene-include'+(s.excluded?'':' is-on')} role="checkbox" aria-checked={!s.excluded}
@@ -6386,7 +6404,7 @@ function App(){
             <div className="points-list">{active.hotspots.filter(h=>(pointFilter==='all'||pointFilter===h.type)&&(h.title||'').toLocaleLowerCase().includes(pointSearch.trim().toLocaleLowerCase())).map(h=><div key={h.id} className="nv-point-row">
               <button type="button" className="point-item-btn"  onClick={()=>selectPointForEditing(h.id)}>
                 <span className="point-item-glyph">{project.icons.find(i=>i.id===h.iconId)?<img className="point-icon-small" src={project.icons.find(i=>i.id===h.iconId)!.dataUrl} alt=""/>:h.type==='navigation'?'➜':h.type==='lien'?'↗':h.type==='image'?'▣':h.type==='video'?'▶':'ⓘ'}</span>
-                <span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title||'Sans titre'):(h.title||'Sans titre')}</strong><small>{h.type==='navigation'?'Navigation':h.type==='information'?'Information':h.type==='lien'?'Lien web':h.type==='image'?'Photo / cadre':'Vidéo'} · {phaseOf(h)==='night'?'Nuit':phaseOf(h)==='both'?'Jour / nuit':'Jour'}</small></span>
+                <span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title||'Sans titre'):(h.title||'Sans titre')}</strong><small>{h.type==='navigation'?'Navigation':h.type==='information'?'Information':h.type==='lien'?'Lien web':h.type==='image'?'Photo / cadre':'Vidéo'} · {phaseOf(h)==='night'?'Nuit':phaseOf(h)==='both'?'Jour / nuit':'Jour'}</small>{hotspotHasMissingMedia(h)&&<span className="nv-missing-badge">⚠ Média manquant</span>}</span>
               </button>
               <button type="button" title="Centrer la vue" aria-label={'Centrer '+h.title} onClick={()=>setTurnRequest({n:Date.now(),yaw:h.yaw,pitch:h.pitch})}><PinIcon size={16}/></button>
               <button type="button" title="Dupliquer" aria-label={'Dupliquer '+h.title} disabled={preview} onClick={()=>duplicateInteractivePoint(h)}><Layers size={16}/></button>
@@ -6428,7 +6446,7 @@ function App(){
           <button className="import" type="button" onClick={()=>iconInput.current?.click()}>＋ Importer une icône PNG</button>
           </details></>}
           ]}/>
-          {pointSection===null&&<div className="nv-points-summary"><strong>Points du panorama</strong>{active.hotspots.slice(0,5).map(h=><button type="button" className="point-item-btn" key={h.id} onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?displaySceneName(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||'Sans titre'}</strong><small>{h.type==='navigation'&&h.sphere?'Sphère de navigation':h.type}</small></span><ChevronRight size={16}/></button>)}{active.hotspots.length>5&&<button type="button" className="tool" onClick={()=>setPointSection('existing')}>Voir tous les points</button>}</div>}
+          {pointSection===null&&<div className="nv-points-summary"><strong>Points du panorama</strong>{active.hotspots.slice(0,5).map(h=><button type="button" className="point-item-btn" key={h.id} onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?displaySceneName(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||'Sans titre'}</strong><small>{h.type==='navigation'&&h.sphere?'Sphère de navigation':h.type}</small>{hotspotHasMissingMedia(h)&&<span className="nv-missing-badge">⚠ Média manquant</span>}</span><ChevronRight size={16}/></button>)}{active.hotspots.length>5&&<button type="button" className="tool" onClick={()=>setPointSection('existing')}>Voir tous les points</button>}</div>}
           </>}
         </div>}
         {panel==='intro' && <div className="properties nv-intro-premium">
@@ -6844,7 +6862,7 @@ function App(){
             <div className="section-title"><span>POINTS DE CE TYPE DANS CE PANORAMA ({list.length})</span></div>
             {!list.length&&<p className="hint">Aucun point de ce type ici. Clique l’outil « {names[t]} » puis dans le panorama pour en poser un.</p>}
             <label>Rechercher<input type="search" value={pointSearch} onChange={e=>setPointSearch(e.target.value)} placeholder="Nom du point…"/></label>
-            <div className="nv-points-module"><div className="points-list">{list.map(h=><div className="nv-point-row" key={h.id}><button type="button" className="point-item-btn" onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||names[t]}</strong><small>Réglages ›</small></span></button><button type="button" title="Centrer" aria-label="Centrer le point" onClick={()=>{setRightHidden(true);setMode(null);setTurnRequest({n:Date.now(),yaw:h.yaw,pitch:h.pitch});}}><PinIcon size={16}/></button><button type="button" title="Dupliquer" aria-label="Dupliquer le point" onClick={()=>duplicateInteractivePoint(h)}><Layers size={16}/></button><button type="button" className="is-danger" title="Supprimer" aria-label="Supprimer le point" onClick={()=>void deleteInteractivePoint(h)}><Trash2 size={16}/></button></div>)}</div></div>
+            <div className="nv-points-module"><div className="points-list">{list.map(h=><div className="nv-point-row" key={h.id}><button type="button" className="point-item-btn" onClick={()=>selectPointForEditing(h.id)}><span className="point-item-info"><strong>{h.type==='navigation'?(project.scenes.find(sc=>sc.id===h.target)?.name||h.title):h.title||names[t]}</strong><small>Réglages ›</small>{hotspotHasMissingMedia(h)&&<span className="nv-missing-badge">⚠ Média manquant</span>}</span></button><button type="button" title="Centrer" aria-label="Centrer le point" onClick={()=>{setRightHidden(true);setMode(null);setTurnRequest({n:Date.now(),yaw:h.yaw,pitch:h.pitch});}}><PinIcon size={16}/></button><button type="button" title="Dupliquer" aria-label="Dupliquer le point" onClick={()=>duplicateInteractivePoint(h)}><Layers size={16}/></button><button type="button" className="is-danger" title="Supprimer" aria-label="Supprimer le point" onClick={()=>void deleteInteractivePoint(h)}><Trash2 size={16}/></button></div>)}</div></div>
             <button type="button" className="tool" onClick={()=>{setPointSection('library');setPanel('elements');}}>Icônes à glisser dans le panorama</button>
           </div>;
         })()}

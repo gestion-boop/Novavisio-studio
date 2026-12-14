@@ -223,10 +223,24 @@ export const defaultBar = ():BottomBarItem[] => [
   {id:crypto.randomUUID(),title:'Appeler',type:'lien',target:'',text:'',url:'',builtinIcon:'phone'},
   {id:crypto.randomUUID(),title:'Informations',type:'information',target:'',text:'',url:'',builtinIcon:'info'},
 ];
+/**
+ * Référence interne à un média du Cloud (« nvmedia:<chemin du bucket> », préfixe
+ * défini par MEDIA_PREFIX dans cloud.ts). Ce n'est ni une URL ni un média
+ * intégré : c'est le pointeur qu'un instantané Cloud met à la place des octets.
+ * Elle est acceptée là où un média intégré est attendu pour qu'un projet dont
+ * un fichier Cloud est devenu introuvable reste ouvrable et réparable : la
+ * référence est conservée telle quelle dans les données (à l'enregistrement,
+ * seuls les médias `data:` sont envoyés), au lieu de faire échouer toute
+ * l'ouverture ou de remplacer silencieusement le média par un substitut.
+ * Forme stricte : segments d'un chemin de bucket uniquement (uid/projet/fichier),
+ * aucun caractère d'URL (pas de schéma, pas d'espace, pas de requête).
+ */
+export const isCloudMediaRef=(value:unknown):value is string=>
+  typeof value==='string'&&value.length<=320&&/^nvmedia:[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value);
 export const isSafeIconDataUrl = (value: unknown): value is string =>
-  typeof value === 'string' && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value);
+  typeof value === 'string' && (isCloudMediaRef(value) || /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value));
 export const isSafeFrameImage = (value:unknown):value is string =>
-  typeof value === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
+  typeof value === 'string' && (isCloudMediaRef(value) || /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value));
 export const validateFrameCorners = (corners:unknown):corners is FrameCorners => {
   if (!corners || typeof corners !== 'object') return false;
   return (['tl','tr','br','bl'] as const).every(key=>{
@@ -267,12 +281,12 @@ export type Scene = {
   excluded?:boolean;
 };
 export const isSafeVideoData = (s:unknown):s is string =>
-  typeof s==='string' && /^data:video\/(?:mp4|webm);base64,[A-Za-z0-9+/=]+$/.test(s);
+  typeof s==='string' && (isCloudMediaRef(s) || /^data:video\/(?:mp4|webm);base64,[A-Za-z0-9+/=]+$/.test(s));
 export const isSafeAudioData = (s:unknown):s is string =>
-  typeof s==='string' && /^data:audio\/(?:mpeg|mp3|ogg|wav|webm|mp4|x-wav);base64,[A-Za-z0-9+/=]+$/.test(s);
+  typeof s==='string' && (isCloudMediaRef(s) || /^data:audio\/(?:mpeg|mp3|ogg|wav|webm|mp4|x-wav);base64,[A-Za-z0-9+/=]+$/.test(s));
 export const isSafeMediaLinkItem=(m:MediaLinkItem):boolean=>!!m&&typeof m.id==='string'&&['photo','video','pdf'].includes(m.kind)&&typeof m.name==='string'&&m.name.length<=200&&['local','gdrive','kdrive','web'].includes(m.provider)&&
   (m.categoryId===undefined||(typeof m.categoryId==='string'&&m.categoryId.length<=80))&&
-  (m.provider==='local'?(m.kind==='photo'?isSafeFrameImage(m.data)&&m.data.length<=12_000_000:m.kind==='pdf'?isSafePdfData(m.data):isSafeVideoData(m.data)&&m.data.length<=Math.ceil(VIDEO_MAX_BYTES/3)*4+64):isSafeMediaUrl(m.url));
+  (m.provider==='local'?(m.kind==='photo'?isSafeFrameImage(m.data)&&m.data.length<=12_000_000:m.kind==='pdf'?isCloudMediaRef(m.data)||isSafePdfData(m.data):isSafeVideoData(m.data)&&m.data.length<=Math.ceil(VIDEO_MAX_BYTES/3)*4+64):isSafeMediaUrl(m.url));
 export const isSafeMediaUrl = (s:unknown):s is string =>
   typeof s==='string' && s.length<=2048 && /^https:\/\/[^\s]+$/i.test(s);
 export type ClientProfile = {novagenId:string;name:string;category:string;address:string;city:string;phone:string;email:string;website:string;facebook:string;instagram:string;otherLinks:string;description:string; bookingUrl?:string; openingHours?:string; services?:string; logoUrl?:string; photoUrls?:string[]; sourceNotes?:string[];preferredSkinId?:string;/** Agent immobilier : prénom, nom et téléphone direct (reporté sur le bouton Appeler) ; lien d'intro propre au client. */agentId?:string;agentFirstName?:string;agentLastName?:string;agentPhone?:string;/** Lien du bouton « i » (information) de la barre. */agentInfoUrl?:string;introUrl?:string;activityCategory?:string;stylePreference?:string;visitType?:'classic'|'premium'|'vr'|'hybrid';brandLibraryId?:string};
@@ -564,7 +578,7 @@ export function validateProject(value:unknown):StudioProject {
     ) throw new Error('Bouton de la barre non valide');
   }
   for (const scene of p.scenes) {
-    if (!scene || typeof scene.id !== 'string' || typeof scene.name !== 'string' || typeof scene.dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(scene.dataUrl) || !Array.isArray(scene.hotspots)) throw new Error('Scène non valide');
+    if (!scene || typeof scene.id !== 'string' || typeof scene.name !== 'string' || typeof scene.dataUrl !== 'string' || (!/^data:image\/(jpeg|png|webp);base64,/.test(scene.dataUrl) && !isCloudMediaRef(scene.dataUrl)) || !Array.isArray(scene.hotspots)) throw new Error('Scène non valide');
     if(scene.kind!==undefined&&scene.kind!=='video360')throw Error('Type de scène invalide');
     if(scene.kind==='video360'&&(!isSafeVideoData(scene.video360DataUrl)||scene.video360DataUrl.length>Math.ceil(VIDEO360_MAX_BYTES/3)*4+64))throw Error('Vidéo immersive invalide ou supérieure à 250 Mo');
     if(scene.video360Url!==undefined||scene.video360DataUrl!==undefined&&scene.kind!=='video360'||scene.video360Autoplay!==undefined&&typeof scene.video360Autoplay!=='boolean'||scene.video360Loop!==undefined&&typeof scene.video360Loop!=='boolean'||scene.video360Muted!==undefined&&typeof scene.video360Muted!=='boolean'||scene.video360Volume!==undefined&&(!Number.isFinite(scene.video360Volume)||scene.video360Volume<0||scene.video360Volume>100))throw Error('Réglage vidéo immersive invalide');
@@ -573,8 +587,8 @@ export function validateProject(value:unknown):StudioProject {
     if((scene.showRoomName!==undefined && typeof scene.showRoomName!=='boolean')||(scene.showRoomNameVr!==undefined && typeof scene.showRoomNameVr!=='boolean'))throw new Error('Réglage du nom de la pièce invalide');
     if(scene.stagingViews!==undefined && (!scene.stagingViews || typeof scene.stagingViews!=='object' || Array.isArray(scene.stagingViews) ||
       !Object.entries(scene.stagingViews).every(([style,url])=>['scandinavian','modern','industrial','japandi','mediterranean'].includes(style) &&
-        typeof url==='string' && url.length<=56_000_000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url)))) throw Error('Panorama d’ambiance invalide');
-    if(scene.nightDataUrl!==undefined && (!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(scene.nightDataUrl) || scene.nightDataUrl.length>85_000_000)) throw new Error('Panorama de nuit invalide');
+        typeof url==='string' && url.length<=56_000_000 && (isCloudMediaRef(url) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url))))) throw Error('Panorama d’ambiance invalide');
+    if(scene.nightDataUrl!==undefined && ((!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(scene.nightDataUrl) && !isCloudMediaRef(scene.nightDataUrl)) || scene.nightDataUrl.length>85_000_000)) throw new Error('Panorama de nuit invalide');
     if(scene.nightSourceSceneId!==undefined && (typeof scene.nightSourceSceneId!=='string'||scene.nightSourceSceneId===scene.id||!p.scenes.some(other=>other.id===scene.nightSourceSceneId))) throw new Error('Panorama de nuit sélectionné introuvable');
     if(scene.musicTrackId!==undefined && (typeof scene.musicTrackId!=='string'||!ids.has(scene.musicTrackId)))
       throw new Error('Musique du panorama introuvable');
@@ -618,7 +632,7 @@ export function validateProject(value:unknown):StudioProject {
         (h.url !== undefined && (typeof h.url !== 'string' || h.url.length > 2048)) ||
         (h.imageDataUrl !== undefined && (h.imageDataUrl.length > 12_000_000 || !isSafeFrameImage(h.imageDataUrl))) ||
         (h.pdf !== undefined && (h.type!=='image'||!h.pdf||typeof h.pdf!=='object'||
-          typeof h.pdf.name!=='string'||!h.pdf.name.trim()||h.pdf.name.length>120||!isSafePdfData(h.pdf.data))) ||
+          typeof h.pdf.name!=='string'||!h.pdf.name.trim()||h.pdf.name.length>120||(!isSafePdfData(h.pdf.data)&&!isCloudMediaRef(h.pdf.data)))) ||
         (h.fontFamily!==undefined&&(typeof h.fontFamily!=='string'||h.fontFamily.length>50)) ||
         (h.phase!==undefined&&!['day','night','both'].includes(h.phase)) ||
         !validLinkPlayback(h) ||
