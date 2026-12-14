@@ -31,3 +31,18 @@
 .nv-progress-zone .nv-progress-label{font-size:13.5px;font-weight:600;color:var(--nv-editor-ink,#14272c)}
 .nv-progress-zone .warning{margin:0}
 .nv-progress-inline{margin-top:8px}
+
+/* Chargement à la réouverture dans la barre principale, à la place du toast. */
+.nv-top-media-progress{
+  flex:0 1 232px;min-width:118px;max-width:232px;display:grid;gap:4px;
+  padding:5px 10px 6px;border:1px solid var(--nv-editor-line,#d8e2e4);
+  border-radius:12px;background:var(--nv-editor-card,#f4f7f7);
+  color:var(--nv-editor-ink,#14272c);pointer-events:none;
+}
+.nv-top-media-caption{font:650 11px/1.1 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-top-media-progress .nv-progress{min-width:0;gap:7px}
+.nv-top-media-progress .nv-progress-track{min-width:24px;height:7px}
+.nv-top-media-progress .nv-progress-text{font-size:11px;line-height:1}
+@media(max-width:1100px){
+  .nv-topbar-v3 .nv-top-media-progress{position:absolute;inset:auto 12px -34px auto;width:min(232px,calc(100vw - 24px));z-index:5}
+}
