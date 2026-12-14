@@ -120,8 +120,13 @@
 /* Fenêtre Partager : centrage « sûr » (audit visuel 2026-12-14 : la fenêtre
    s'ouvrait avec l'en-tête hors écran et la croix inaccessible quand elle
    dépassait la hauteur visible). Le fond défile et la fenêtre garde des
-   marges automatiques : le haut reste toujours atteignable. */
-.overlay.nv-share-overlay{overflow-y:auto}
+   marges automatiques : le haut reste toujours atteignable.
+   Z-index (retour Sylvain 2026-12-14 au soir, projet Inaya.b) : la barre du
+   haut de l'éditeur est à z-index 200 et le fond générique .overlay à 100 —
+   la fenêtre, centrée et haute, glissait donc SOUS la barre et son bandeau
+   (titre + croix) était rogné. Même niveau que les autres fenêtres de
+   l'éditeur (notes, partage en direct : 100010), au-dessus de la barre. */
+.overlay.nv-share-overlay{overflow-y:auto;z-index:100010}
 .overlay.nv-share-overlay>.modal{margin:auto;flex:none}
 
 /* Panneau « Lien public » : même design que « Mes projets Cloud »

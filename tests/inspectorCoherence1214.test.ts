@@ -72,7 +72,9 @@ describe('cohérence 2026-12-14 : fenêtre Partager toujours atteignable',()=>{
   });
   it('le fond de la fenêtre Partager défile et la fenêtre se centre avec marges automatiques',()=>{
     const css=read('cloudCards.css');
-    expect(css).toMatch(/\.overlay\.nv-share-overlay\{overflow-y:auto\}/);
+    // z-index relevé le 2026-12-14 au soir (lot « panneaux ») : la fenêtre ne
+    // glisse plus sous la barre du haut de l'éditeur (z-index 200).
+    expect(css).toMatch(/\.overlay\.nv-share-overlay\{overflow-y:auto;z-index:100010\}/);
     expect(css).toMatch(/\.overlay\.nv-share-overlay>\.modal\{margin:auto/);
   });
 });

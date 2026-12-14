@@ -528,3 +528,38 @@
   .nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .visitor-bottom-bar{bottom:108px}
   .nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .mode-active-pill{bottom:108px}
 }
+
+/* Blocs de réglages de l'inspecteur latéral — retour Sylvain 2026-12-14 au
+   soir (projet Inaya.b) : plusieurs cartes de l'inspecteur de point gardaient
+   un fond bleu pétrole codé en dur (.nv-more, .nv-navigation-edit-card,
+   .icon-state, .icon-set-picker, en-tête d'inspecteur) alors que le panneau
+   est en mode jour : fond foncé et textes clairs en pleine interface claire.
+   En mode jour, ces blocs suivent les variables du thème de l'éditeur
+   (carte claire, textes lisibles) ; en mode nuit, rien ne change — les
+   règles d'origine s'appliquent telles quelles. */
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-more{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-more>summary{color:var(--nv-editor-ink,#14272c)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-more>summary small{color:var(--nv-editor-secondary,#5d7076)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-more[open]>summary{background:var(--nv-editor-hover,#e6f6f7);border-bottom-color:var(--nv-editor-line,#d8e2e4)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-more .nv-media-display-control legend{color:var(--nv-editor-accent,#0b7f8a)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-more .nv-media-display-control small{color:var(--nv-editor-secondary,#5d7076)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-more .nv-media-display-control button{background:var(--nv-editor-surface,#fff);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-more .nv-media-display-control button[aria-pressed="true"]{background:#0e7d8c;border-color:#0e7d8c;color:#fff}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-navigation-edit-card{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-navigation-edit-card small{color:var(--nv-editor-secondary,#5d7076)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .icon-state{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .icon-state-label{color:var(--nv-editor-ink,#14272c)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .icon-state-preview{border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-secondary,#5d7076);background:repeating-conic-gradient(#eef3f4 0 25%,#dce6e9 0 50%) 0 0/14px 14px}
+:root:not([data-nv-editor-theme="night"]) .right.panel .icon-set-picker{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .icon-set{background:var(--nv-editor-surface,#fff);border-color:var(--nv-editor-line,#d8e2e4)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .icon-set:hover{border-color:var(--nv-editor-accent,#0b7f8a)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .icon-set-cell small{color:var(--nv-editor-secondary,#5d7076)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .icon-set-size{color:var(--nv-editor-accent,#0b7f8a)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .element-inspector-header{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4);box-shadow:none}
+:root:not([data-nv-editor-theme="night"]) .right.panel .element-inspector-badge strong{color:var(--nv-editor-heading,#0a2e37)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .element-inspector-badge small{color:var(--nv-editor-secondary,#5d7076)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .element-close-btn{background:var(--nv-editor-surface,#fff);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-context-rename{background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-context-rename>span{color:var(--nv-editor-ink,#14272c)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-context-rename>small{color:var(--nv-editor-secondary,#5d7076)}
+:root:not([data-nv-editor-theme="night"]) .right.panel .nv-context-rename>input{border-color:var(--nv-editor-line,#d8e2e4)}
