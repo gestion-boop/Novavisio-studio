@@ -1,3 +1,5 @@
+import {ProgressBar} from './ProgressBar';
+import type {ProgressCounts} from './progress';
 import type {FlightKind,FlightZone} from './flightZone';
 import {PointPdfDialog} from './PointPdfDialog';
 import {PointPdfSettings,PointPdfInput} from './PointPdfSettings';
@@ -563,6 +565,7 @@ function App(){
     if(mode!=='video'||preview||clientVideoPlacement?.sceneId!==activeId)setClientVideoPlacement(null);
   },[mode,preview,activeId,clientVideoPlacement?.sceneId]);
   const [status,setStatus]=useState('Initialisation…');
+  const [mediaRestore,setMediaRestore]=useState<{label:string;counts?:ProgressCounts}|null>(null);
   // Notification visible : chaque message d'état s'affiche quelques secondes (les messages importants gardent leur bandeau).
   const [toast,setToast]=useState<{text:string;error:boolean}|null>(null);
   useEffect(()=>{
@@ -1846,7 +1849,7 @@ function App(){
       // IndexedDB project; otherwise refreshing reopens an unrelated customer.
       const link=readLink();
       if(link){
-        setStatus('Réouverture du dernier projet Cloud…');
+        setMediaRestore({label:'Ouverture de la visite'});
         try{
           const {supabase,openCloudProject,cloudConfigured}=await import('./cloud');
           if(!cloudConfigured)throw new Error('Cloud non configuré');
@@ -1863,8 +1866,13 @@ function App(){
           // Juste après une mise à jour le réseau / la session peut mettre un instant : on réessaie seul avant d'afficher une erreur.
           let loaded:Awaited<ReturnType<typeof openCloudProject>>|null=null,lastError:unknown=null;
           for(let attempt=0;attempt<3&&!loaded;attempt++){
-            if(attempt>0){setStatus('Réouverture du projet Cloud… nouvel essai '+(attempt+1)+'/3');await new Promise(r=>window.setTimeout(r,1500*attempt));if(superseded())return;}
-            try{loaded=await openCloudProject(link.projectId,message=>{if(!superseded())setStatus(message);});}catch(err){lastError=err;}
+            if(attempt>0){setMediaRestore({label:'Nouvel essai de connexion'});await new Promise(r=>window.setTimeout(r,1500*attempt));if(superseded())return;}
+            try{
+              loaded=await openCloudProject(link.projectId,(message,counts)=>{
+                if(superseded())return;
+                setMediaRestore({label:counts&&counts.total>0?'Chargement des médias':message.startsWith('Vérification')?'Vérification de la visite':'Préparation de la visite',counts});
+              });
+            }catch(err){lastError=err;}
           }
           if(!loaded)throw lastError??new Error('Réouverture impossible');
           if(superseded())return;
@@ -1879,6 +1887,8 @@ function App(){
           setStatus('Impossible de rouvrir le dernier projet Cloud : '+(e instanceof Error?e.message:String(e))+' · Ouvre Cloud pour choisir une sauvegarde.');
           setReady(true);
           return;
+        }finally{
+          if(!superseded())setMediaRestore(null);
         }
       }
       try{
@@ -1990,7 +2000,7 @@ function App(){
       const recovered=ensureFrameReferences(validateProject(draft.project),viewAreaRef.current?.clientHeight||550);
       // On garde l'identifiant du brouillon repris : l'enregistrement automatique le remplace au lieu d'en créer un nouveau à chaque « Reprendre ».
       const documentId=draft.id as ReturnType<typeof crypto.randomUUID>;
-      cloudStartup.current++;setReady(true);
+      cloudStartup.current++;setMediaRestore(null);setReady(true);
       recoveryOwner.current=draft.owner;
       cloud.unlink();writeLink(draft.link);
       baseRef.current=draft.base;
@@ -4433,7 +4443,10 @@ function App(){
         <input aria-label="Nom du projet" value={project.name}
           onChange={event=>setProject(current=>({...current,name:event.target.value}))}/>
       </label>
-      {toast&&<button type="button" className={'nv-top-status'+(toast.error?' is-error':'')} role="status" aria-live="polite" title={toast.text+' (cliquer pour masquer)'} onClick={()=>setToast(null)}>{toast.text}</button>}
+      {mediaRestore?<div className="nv-top-media-progress">
+        <span className="nv-top-media-caption">{mediaRestore.label}</span>
+        <ProgressBar done={mediaRestore.counts?.done} total={mediaRestore.counts?.total} label={mediaRestore.label}/>
+      </div>:toast&&<button type="button" className={'nv-top-status'+(toast.error?' is-error':'')} role="status" aria-live="polite" title={toast.text+' (cliquer pour masquer)'} onClick={()=>setToast(null)}>{toast.text}</button>}
       </div>
       <div className="nv-v3-center" ref={toolsMenuRef}>
         {!creationFullscreen&&modeSwitch(false)}
