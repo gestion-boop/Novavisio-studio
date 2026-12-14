@@ -602,7 +602,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     {photosId&&(()=>{
       const item=project.bottomBar?.find(b=>b.id===photosId&&b.type==='photos');
       const items=item?.photos?.length?item.photos:(resolveVrPhotosItem(project)?.photos??[]);
-      return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,lang)||ui('photos',lang)} items={items} onClose={()=>setPhotosId(null)}/>:null;
+      return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,lang)||ui('photos',lang)} items={items} categories={project.photoCategories} onClose={()=>setPhotosId(null)}/>:null;
     })()}
     {galleryId&&(()=>{
       const raw=project.bottomBar?.find(b=>b.id===galleryId&&b.type==='gallery');

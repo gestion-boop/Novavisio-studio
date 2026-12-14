@@ -1,6 +1,6 @@
 import {PhotoGalleryPicker} from './PhotoGalleryPicker';
 import {useEffect,useRef} from 'react';
-import type {BottomBarItem,MediaLinkItem} from './storage';
+import type {BottomBarItem,MediaLinkItem,PhotoCategory} from './storage';
 import {resolveLink} from './mediaLinks';
 
 export {barKind} from './barKind';
@@ -17,7 +17,7 @@ function toTel(raw:string):string{
 }
 
 /** Carte de réglage rapide : selon le bouton, on demande directement ce qu'il faut (numéro, lien, adresse, PDF…). */
-export function BarSmartCard({item,onPatch,onChooseGallery,library=[],onOpenLibrary}:{item:BottomBarItem;onPatch:(patch:Partial<BottomBarItem>)=>void;onChooseGallery:()=>void;library?:MediaLinkItem[];onOpenLibrary?:()=>void}){
+export function BarSmartCard({item,onPatch,onChooseGallery,library=[],onOpenLibrary,categories=[]}:{item:BottomBarItem;onPatch:(patch:Partial<BottomBarItem>)=>void;onChooseGallery:()=>void;library?:MediaLinkItem[];onOpenLibrary?:()=>void;categories?:PhotoCategory[]}){
   const kind=barKind(item);
   const ref=useRef<HTMLInputElement>(null);
   useEffect(()=>{const t=window.setTimeout(()=>ref.current?.focus(),350);return ()=>window.clearTimeout(t);},[item.id]);
@@ -30,7 +30,7 @@ export function BarSmartCard({item,onPatch,onChooseGallery,library=[],onOpenLibr
       const all=library.length>0&&library.every(m=>chosen.has(m.id));
       const set=(ids:Set<string>)=>onPatch({type:'photos',photos:library.filter(m=>ids.has(m.id))});
       return <>
-        <PhotoGalleryPicker library={library} selected={item.photos??[]} onChange={photos=>onPatch({type:'photos',photos})}/>
+        <PhotoGalleryPicker library={library} selected={item.photos??[]} categories={categories} onChange={photos=>onPatch({type:'photos',photos})}/>
         {item.url.trim()&&<p className="hint-inline">Ce bouton utilise actuellement une galerie externe. Pour afficher les médias sélectionnés ici, efface le lien dans le champ ci-dessus.</p>}
         <p>Ce bouton ouvre une <b>galerie</b> : choisis les photos, vidéos et PDF à afficher. Seuls les PDF cochés seront visibles dans la visite.</p>
         {library.length===0
@@ -41,11 +41,11 @@ export function BarSmartCard({item,onPatch,onChooseGallery,library=[],onOpenLibr
               <button type="button" className="nv-smart-go" onClick={()=>set(all?new Set():new Set(library.map(m=>m.id)))}>{all?'Tout désélectionner':'☑ Tout sélectionner ('+library.length+')'}</button>
               <small>{chosen.size} média{chosen.size>1?'s':''}</small>
             </div>
-            <ul className="nv-smart-photos">{library.map(m=>{const r=resolveLink(m);const on=chosen.has(m.id);
+            <ul className="nv-smart-photos">{library.map(m=>{const r=resolveLink(m);const on=chosen.has(m.id);const catName=m.categoryId?categories.find(c=>c.id===m.categoryId)?.name:undefined;
               return <li key={m.id}><label className={on?'is-on':''}>
                 <input type="checkbox" checked={on} onChange={()=>{const next=new Set(chosen);if(on)next.delete(m.id);else next.add(m.id);set(next);}}/>
                 {m.kind==='photo'&&r.thumb?<img src={r.thumb} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>{m.kind==='pdf'?'PDF':'▶'}</span>}
-                <em>{m.name}</em></label></li>;})}</ul>
+                <em>{catName?m.name+' · '+catName:m.name}</em></label></li>;})}</ul>
             {onOpenLibrary&&<button type="button" className="tool" onClick={onOpenLibrary}>＋ Ajouter des photos, vidéos ou PDF</button>}
           </>}
         {item.type!=='photos'&&chosen.size>0&&<button type="button" className="nv-smart-go" onClick={()=>onPatch({type:'photos'})}>▣ Activer la galerie de photos</button>}

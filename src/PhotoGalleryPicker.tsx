@@ -1,12 +1,12 @@
 import {useState} from 'react';
 import {Images,FileText} from 'lucide-react';
 import {PlanModal} from './FloorPlan';
-import type {MediaLinkItem} from './storage';
+import type {MediaLinkItem,PhotoCategory} from './storage';
 import {PdfAttachment} from './PdfAttachment';
 import {resolveLink} from './mediaLinks';
 
 /** Large preview alongside the selectable photo/video library. */
-export function PhotoGalleryPicker({library,selected,onChange}:{library:MediaLinkItem[];selected:MediaLinkItem[];onChange:(items:MediaLinkItem[])=>void}){
+export function PhotoGalleryPicker({library,selected,onChange,categories=[]}:{library:MediaLinkItem[];selected:MediaLinkItem[];onChange:(items:MediaLinkItem[])=>void;categories?:PhotoCategory[]}){
   const [open,setOpen]=useState(false),[activeId,setActiveId]=useState('');
   const active=library.find(item=>item.id===activeId)??library[0];
   const media=active?resolveLink(active):null;
@@ -21,10 +21,10 @@ export function PhotoGalleryPicker({library,selected,onChange}:{library:MediaLin
         </section>
         <div className="nv-media-picker-list nv-photo-picker-list" role="group" aria-label="Médias de la galerie">
           <strong>{chosen.size} média(s) sélectionné(s)</strong>
-          {library.map(item=>{const resolved=resolveLink(item);return <div className="nv-photo-picker-row" key={item.id}>
+          {library.map(item=>{const resolved=resolveLink(item);const catName=item.categoryId?categories.find(c=>c.id===item.categoryId)?.name:undefined;return <div className="nv-photo-picker-row" key={item.id}>
             <input type="checkbox" aria-label={'Inclure '+item.name} checked={chosen.has(item.id)} onChange={e=>{const ids=new Set(chosen);if(e.target.checked)ids.add(item.id);else ids.delete(item.id);onChange(library.filter(item=>ids.has(item.id)));}}/>
             <button type="button" aria-pressed={active?.id===item.id} onClick={()=>setActiveId(item.id)}>
-              {resolved.thumb?<img src={resolved.thumb} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>{item.kind==='pdf'?<FileText aria-label="PDF" size={20}/>: '▶'}</span>}<strong>{item.name}</strong>
+              {resolved.thumb?<img src={resolved.thumb} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span>{item.kind==='pdf'?<FileText aria-label="PDF" size={20}/>: '▶'}</span>}<strong>{item.name}</strong>{catName&&<small className="nv-photo-picker-cat">{catName}</small>}
             </button>
           </div>;})}
         </div>

@@ -98,6 +98,7 @@ import {glossyBarPacks,glyphPng} from './barGlossy';
 import {glossyIconStates} from './glossyIcon';
 import {autoIconZoom} from './iconFit';
 import {MediaLibraryPanel} from './MediaLibraryPanel';
+import {syncBarPhotoCategories} from './photoCategories';
 import {PhotoGallery} from './PhotoGallery';
 import {resolveLink} from './mediaLinks';
 import {settingsAtTopLeft,settingsBurgerAppearance,settingsButtonBarStyle,settingsFollowBar,settingsPanelStyle,settingsSize,topLeftSettingsStyle} from './settingsButton';
@@ -5535,7 +5536,7 @@ function App(){
           {preview&&photoGalleryId&&(()=>{
             const item=project.bottomBar.find(b=>b.id===photoGalleryId&&b.type==='photos');
             const items=item?.photos?.length?item.photos:(resolveVrPhotosItem(project)?.photos??[]);
-            return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,visitorLang)||ui('photos',visitorLang)} items={items} onClose={()=>setPhotoGalleryId(null)}/>:null;
+            return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,visitorLang)||ui('photos',visitorLang)} items={items} categories={project.photoCategories} onClose={()=>setPhotoGalleryId(null)}/>:null;
           })()}
           {preview&&galleryOpen&&(()=>{
             const raw=project.bottomBar.find(b=>b.id===galleryOpen&&b.type==='gallery');
@@ -6295,7 +6296,7 @@ function App(){
               <label>Ou page web intégrée<input type="text" value={barUrlHere(selectedBar)??''} placeholder="https://… (remplace le texte)" onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/></label></>
             :<label>Lien<input type="text" value={barUrlHere(selectedBar)??''} placeholder={selectedBar.type==='photos'?'Facultatif : https://… galerie en ligne':'https://… ou tel:+33…'} onChange={e=>setBarUrlHere(selectedBar,e.target.value)}/>{barUrlHere(selectedBar) && !safeLink(barUrlHere(selectedBar))&&<small className="warning-inline">Adresse invalide : https://, mailto: ou tel: requis</small>}</label>}
             {agentContactControls(selectedBar)}
-            {selectedBar.type!=='plan'&&<BarSmartCard item={selectedBar} onPatch={patchBar} onChooseGallery={()=>chooseBarAction('gallery','panoramas')} library={project.mediaLibrary??[]} onOpenLibrary={()=>{setPanel('medialib');setRightHidden(false);}}/>}
+            {selectedBar.type!=='plan'&&<BarSmartCard item={selectedBar} onPatch={patchBar} onChooseGallery={()=>chooseBarAction('gallery','panoramas')} library={project.mediaLibrary??[]} categories={project.photoCategories??[]} onOpenLibrary={()=>{setPanel('medialib');setRightHidden(false);}}/>}
             {(selectedBar.type==='lien'||selectedBar.type==='information'||selectedBar.type==='photos')&&!!selectedBar.url&&<label>Ouverture
               <select value={selectedBar.linkMode??'embed'} onChange={e=>patchBar({linkMode:e.target.value as 'embed'|'tab'})}><option value="embed">Dans la visite</option><option value="tab">Nouvel onglet</option></select>
               {refusesEmbedding(selectedBar.url)&&<small className="hint-inline">Ce site refuse l’affichage intégré : ouverture dans un nouvel onglet.</small>}</label>}
@@ -6356,7 +6357,8 @@ function App(){
         </div>}
         {panel==='medialib' && <div className="properties">
           <InspectorSection title="Photos, vidéos et PDF de cette visite" initiallyOpen>
-            <MediaLibraryPanel items={project.mediaLibrary??[]} onChange={items=>setProject(p=>({...p,mediaLibrary:items}))} selected={selected}
+            <MediaLibraryPanel items={project.mediaLibrary??[]} onChange={items=>setProject(p=>syncBarPhotoCategories({...p,mediaLibrary:items}))} selected={selected}
+              categories={project.photoCategories??[]} onCategoriesChange={photoCategories=>setProject(p=>({...p,photoCategories}))}
               onApply={item=>{
                 if(item.kind==='pdf'){
                   if(selected?.type==='image'&&item.provider==='local'&&item.data)applyPointPdf({name:item.name.slice(0,120),data:item.data},activeId,selected.id);

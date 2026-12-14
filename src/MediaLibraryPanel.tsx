@@ -1,7 +1,8 @@
 import {confirmAsk} from './confirmDialog';
 import {useRef,useState} from 'react';
-import {ExternalLink,FileText,Trash2,Copy,Images,Image,Video,Upload,Link2,Search} from 'lucide-react';
-import {uid,readImage,VIDEO_MAX_BYTES,type Hotspot,type MediaLinkItem} from './storage';
+import {ExternalLink,FileText,Trash2,Copy,Images,Image,Video,Upload,Link2,Search,Tags,Plus,Check} from 'lucide-react';
+import {uid,readImage,VIDEO_MAX_BYTES,type Hotspot,type MediaLinkItem,type PhotoCategory} from './storage';
+import {addPhotoCategory,assignPhotoCategory,detachPhotoCategory,removePhotoCategory,renamePhotoCategory} from './photoCategories';
 import {detectProvider,providerLabel,resolveLink} from './mediaLinks';
 import {assertPdfFile} from './pdfMedia';
 import {PdfAttachment} from './PdfAttachment';
@@ -17,9 +18,10 @@ async function shrinkPhoto(file:File):Promise<string>{
   const x=c.getContext('2d')!;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);bmp.close();
   return c.toDataURL('image/jpeg',0.88);
 }
-export function MediaLibraryPanel({items,onChange,selected,onApply}:{
+export function MediaLibraryPanel({items,onChange,selected,onApply,categories,onCategoriesChange}:{
   items:MediaLinkItem[];onChange:(items:MediaLinkItem[])=>void;
   selected:Hotspot|null;onApply:(item:MediaLinkItem)=>void;
+  categories?:PhotoCategory[];onCategoriesChange?:(categories:PhotoCategory[])=>void;
 }){
   const [kind,setKind]=useState<MediaLinkItem['kind']>('photo');
   const [name,setName]=useState('');
@@ -32,6 +34,31 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
   const [previewId,setPreviewId]=useState<string|null>(null);
   const preview=items.find(item=>item.id===previewId&&item.kind==='pdf');
   const [busy,setBusy]=useState('');
+  const canCategorize=!!onCategoriesChange;
+  const cats=categories??[];
+  const [newCatName,setNewCatName]=useState('');
+  const [catError,setCatError]=useState('');
+  const [renaming,setRenaming]=useState<Record<string,string>>({});
+  const [checked,setChecked]=useState<ReadonlySet<string>>(new Set());
+  const [bulkCat,setBulkCat]=useState('');
+  const addCategory=()=>{
+    const made=addPhotoCategory(cats,newCatName);
+    if(!made){setCatError(newCatName.trim()?'Nom déjà utilisé ou limite de 50 catégories atteinte.':'Donne un nom à la catégorie.');return;}
+    onCategoriesChange?.([...made.categories]);setNewCatName('');setCatError('');
+  };
+  const deleteCategory=async(cat:PhotoCategory)=>{
+    if(!await confirmAsk('Supprimer la catégorie « '+cat.name+' » ? Les médias qui la portent restent dans la bibliothèque, sans catégorie.'))return;
+    onCategoriesChange?.(removePhotoCategory(cats,cat.id));
+    onChange(detachPhotoCategory(items,cat.id));
+  };
+  const commitRename=(cat:PhotoCategory)=>{
+    const draft=renaming[cat.id];
+    if(draft===undefined)return;
+    onCategoriesChange?.(renamePhotoCategory(cats,cat.id,draft));
+    setRenaming(r=>{const next={...r};delete next[cat.id];return next;});
+  };
+  const toggleChecked=(id:string,on:boolean)=>setChecked(prev=>{const next=new Set(prev);if(on)next.add(id);else next.delete(id);return next;});
+  const applyBulk=()=>{onChange(assignPhotoCategory(items,checked,bulkCat||undefined));setChecked(new Set());};
   const mediaSort=useGripSort('nv-medialib',items.map(i=>i.id),(from,to)=>onChange(reorderItems(items,from,to,i=>i.id)));
   const targetKind=selected&&(selected.type==='image'||selected.type==='video')?(selected.type==='image'?'photo':'video'):null;
   const add=()=>{
@@ -98,16 +125,42 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
       <button type="button" className="import" disabled={!url.trim()} onClick={add}>＋ Ajouter à la bibliothèque</button>
     </div></details>
     {error&&<p role="alert" className="warning-inline">{error}</p>}
+    {canCategorize&&<details className="nv-medialib-link nv-medialib-cats"><summary><Tags size={17}/> Catégories de la galerie ({cats.length})</summary>
+      <p className="hint">Range les photos et vidéos de cette visite par catégorie (ex. Sacs, Bijoux, Vêtements) : la galerie publiée affichera un onglet par catégorie utilisée, en plus de « Toutes ».</p>
+      <div className="nv-medialib-cat-add">
+        <input placeholder="Nouvelle catégorie (ex. Sacs)" value={newCatName} maxLength={60} onChange={e=>{setNewCatName(e.target.value);setCatError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addCategory();}}}/>
+        <button type="button" className="import" onClick={addCategory}><Plus size={15}/> Ajouter</button>
+      </div>
+      {catError&&<p role="alert" className="warning-inline">{catError}</p>}
+      {cats.length>0&&<ul className="nv-medialib-cat-list">{cats.map(cat=>{const count=items.filter(i=>i.categoryId===cat.id).length;return <li key={cat.id}>
+        <input value={renaming[cat.id]??cat.name} maxLength={60} aria-label={'Nom de la catégorie '+cat.name}
+          onChange={e=>setRenaming(r=>({...r,[cat.id]:e.target.value}))}
+          onBlur={()=>commitRename(cat)}
+          onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();commitRename(cat);}if(e.key==='Escape')setRenaming(r=>{const next={...r};delete next[cat.id];return next;});}}/>
+        <small>{count} média{count>1?'s':''}</small>
+        <button type="button" aria-label={'Supprimer la catégorie '+cat.name} title="Supprimer la catégorie" onClick={()=>void deleteCategory(cat)}><Trash2 size={15}/></button>
+      </li>;})}</ul>}
+    </details>}
     <label className="nv-media-search"><Search size={17}/><input type="search" placeholder="Rechercher un média…" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <div className="nv-vs-row nv-medialib-filter" role="group" aria-label="Filtrer">
       {(['all','photo','video','pdf'] as const).map(f=><button key={f} type="button" aria-pressed={filter===f} className={filter===f?'is-on':''} onClick={()=>setFilter(f)}>{f==='all'?'Tout ('+items.length+')':(f==='photo'?'Photos':f==='video'?'Vidéos':'PDF')+' ('+items.filter(i=>i.kind===f).length+')'}</button>)}
     </div>
+    {canCategorize&&checked.size>0&&<div className="nv-medialib-bulk" role="group" aria-label="Affecter une catégorie à la sélection">
+      <span>{checked.size} média{checked.size>1?'s':''} sélectionné{checked.size>1?'s':''}</span>
+      <select aria-label="Catégorie à affecter" value={bulkCat} onChange={e=>setBulkCat(e.target.value)}>
+        <option value="">Sans catégorie</option>
+        {cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      <button type="button" className="is-primary" onClick={applyBulk}><Check size={15}/> Affecter</button>
+      <button type="button" onClick={()=>setChecked(new Set())}>Tout décocher</button>
+    </div>}
     {shown.length===0&&<p className="hint-inline">{items.length?'Aucun média correspondant.':'Aucun élément pour le moment.'}</p>}
     <ul className="nv-medialib-list" data-sort-scope="nv-medialib">
       {shown.map(item=>{
         const r=resolveLink(item);
         const canApply=(targetKind===item.kind||(targetKind==='photo'&&item.kind==='pdf'&&item.provider==='local'))&&!r.problem;
         return <li key={item.id} {...(sortable?mediaSort.itemProps(item.id):{})}>
+          {canCategorize&&<input type="checkbox" className="nv-medialib-check" aria-label={'Sélectionner '+item.name} checked={checked.has(item.id)} onChange={e=>toggleChecked(item.id,e.target.checked)}/>}
           {sortable&&mediaSort.grip(item.id,item.name)}
           <div className="nv-medialib-thumb" draggable={item.kind!=='pdf'&&!r.problem}
             title={item.kind==='pdf'?'Document à sélectionner dans la galerie Photos':'Glisser sur le panorama 360° pour placer ce média directement'}
@@ -116,6 +169,11 @@ export function MediaLibraryPanel({items,onChange,selected,onApply}:{
           </div>
           <div className="nv-medialib-info">
             <input value={item.name} aria-label="Nom" onChange={e=>onChange(items.map(i=>i.id===item.id?{...i,name:e.target.value.slice(0,200)}:i))}/>
+            {canCategorize&&<select className="nv-medialib-cat" aria-label={'Catégorie de '+item.name} value={item.categoryId??''} onChange={e=>onChange(assignPhotoCategory(items,[item.id],e.target.value||undefined))}>
+              <option value="">Sans catégorie</option>
+              {cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+              {item.categoryId&&!cats.some(c=>c.id===item.categoryId)&&<option value={item.categoryId}>Catégorie supprimée</option>}
+            </select>}
             <small>{providerLabel[item.provider]} · {kindLabels[item.kind]}{r.embed?' · lecteur intégré':''}</small>
             {r.problem&&<small className="warning-inline">{r.problem}</small>}
           </div>

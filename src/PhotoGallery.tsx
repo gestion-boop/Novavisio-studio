@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,FileText} from 'lucide-react';
-import type {MediaLinkItem} from './storage';
+import type {MediaLinkItem,PhotoCategory} from './storage';
+import {filterPhotoGalleryItems,photoGalleryTabs} from './photoCategories';
 import {resolveLink} from './mediaLinks';
 import {PdfAttachment} from './PdfAttachment';
 import {XMark} from './XMark';
@@ -17,11 +18,16 @@ const pad=(n:number)=>String(n).padStart(2,'0');
 
 /** Galerie de photos / vidéos ouverte par un bouton de la barre : mosaïque éditoriale aux couleurs du skin,
  *  puis visionneuse plein écran (flèches, clavier, balayage, bandeau de vignettes). */
-export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLinkItem[];onClose:()=>void}){
+export function PhotoGallery({title,items,categories,onClose}:{title:string;items:MediaLinkItem[];categories?:PhotoCategory[];onClose:()=>void}){
   const [index,setIndex]=useState<number|null>(null);
+  const [tab,setTab]=useState<string|null>(null);
   const touch=useRef<number|null>(null);
   const strip=useRef<HTMLDivElement>(null);
-  const resolved=useMemo(()=>items.map(item=>({item,r:resolveLink(item),label:displayName(item.name)})),[items]);
+  // Onglets de catégories : aucun tant qu'aucun média n'a de catégorie (galerie inchangée).
+  const tabs=useMemo(()=>photoGalleryTabs(categories,items),[categories,items]);
+  const activeTab=tabs.some(t=>t.id===tab)?tab:null;
+  const visible=useMemo(()=>filterPhotoGalleryItems(items,activeTab),[items,activeTab]);
+  const resolved=useMemo(()=>visible.map(item=>({item,r:resolveLink(item),label:displayName(item.name)})),[visible]);
   const count=resolved.length;
   const photosOnly=resolved.every(({item})=>item.kind==='photo');
   const mediaLabel=(item:MediaLinkItem)=>item.kind==='pdf'?'Document PDF':item.kind==='video'?'Vidéo':'Photo';
@@ -50,6 +56,7 @@ export function PhotoGallery({title,items,onClose}:{title:string;items:MediaLink
       <span className="nv-pg-count">{pad(count)} {photosOnly?(count>1?'photos':'photo'):(count>1?'médias':'média')}</span>
       <button type="button" className="nv-pg-exit" onClick={onClose} aria-label="Fermer la galerie"><XMark/></button>
     </header>
+    {tabs.length>0&&<nav className="nv-pg-tabs" aria-label="Catégories de la galerie">{tabs.map(t=><button key={t.id??'toutes'} type="button" className={'nv-pg-tab'+(activeTab===t.id?' is-on':'')} aria-pressed={activeTab===t.id} onClick={()=>{setTab(t.id);setIndex(null);}}>{t.name}</button>)}</nav>}
     {count===0?<p className="nv-pg-empty">Aucune photo dans cette galerie.</p>:
       <div className="nv-pg-grid">{resolved.map(({item,r,label},i)=>{
         const src=r.thumb??r.image;
