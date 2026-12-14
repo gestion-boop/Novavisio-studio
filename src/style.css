@@ -4580,7 +4580,7 @@ body.nv-is-sorting{cursor:grabbing;user-select:none}
 .nv-topbar-v3 .nv-v3-left>.nv-top-left{flex:0 0 auto;width:auto}
 .nv-topbar-v3 .nv-v3-center{justify-self:center}
 .nv-topbar-v3 .nv-v3-right{display:flex;align-items:center;gap:8px;justify-self:end}
-.nv-topbar-v3 .nv-v3-name{display:flex;align-items:center;gap:8px;flex:1 1 380px;min-width:180px;max-width:min(560px,100%);height:40px;padding:0 12px;
+.nv-topbar-v3 .nv-v3-name{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:180px;max-width:min(560px,100%);height:40px;padding:0 12px;
   border:1px solid #2c4a58;border-radius:10px;background:#0b1b24;color:#9db4bb;box-sizing:border-box}
 .nv-topbar-v3 .nv-v3-name input{flex:1;min-width:0;width:100%;background:transparent;border:0;outline:0;color:#e6f6f8;font:700 16px/1 system-ui,sans-serif;letter-spacing:.01em;text-overflow:ellipsis}
 .nv-topbar-v3 .nv-v3-name:focus-within{border-color:#4bebde}

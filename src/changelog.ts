@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-14',items:[
+    'Nom du projet dans la barre du haut : le champ s’équilibre tout seul selon la longueur du nom. Un nom court (« Inaya.b ») n’a plus un grand champ presque vide, un nom long a la place qu’il lui faut, et si le nom est vraiment long, le texte se réduit juste assez pour rester affiché en entier, jamais coupé. Pendant la saisie, le champ s’élargit pour rester confortable à modifier.',
+  ]},
   {date:'2026-12-13',items:[
     'Fenêtres de réglages en turquoise : les derniers blocs restés noir ou bleu pétrole passent au bleu turquoise de Novastudio, en mode jour comme en mode nuit — l’annuaire « Agence immobilière » (l’agence et ses agents, enfin lisibles), les lignes de l’annuaire des agences, le bloc « Plus d’options » des points et des médias, les réglages audio d’une scène, la zone de dépôt des photos, le panneau « Appliquer à toute la barre », la liste et les réglages de « Mes projets Cloud », les sections repliables des réglages, les vidéos NovaGen, la carte d’édition de la navigation et les vignettes de la fenêtre des plans. Le rendu des visites et les couleurs des clients ne changent pas.',
     'Noms des panoramas : un suffixe technique entre parenthèses (par exemple « (PAN024) », la référence du fichier source) ne s’affiche plus nulle part — ni sous les sphères, ni en haut de la visite, ni dans les listes, les plans et la galerie du casque, ni dans les infobulles. Seul le nom de la pièce est visible, partout ; le nom enregistré dans le projet n’est pas modifié.',

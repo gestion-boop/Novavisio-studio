@@ -1,5 +1,6 @@
 import type {FlightKind,FlightZone} from './flightZone';
 import {PointPdfDialog} from './PointPdfDialog';
+import ProjectNameField from './ProjectNameField';
 import {PointPdfSettings,PointPdfInput} from './PointPdfSettings';
 import {readPointPdf,type PointPdf} from './pdfMedia';
 import {canRememberPointMedia,indexLegacyPointPdfs,rememberPointMedia} from './pointMediaMemory';
@@ -4428,11 +4429,8 @@ function App(){
           </div>
         </nav>
       </div>
-      <label className="nv-v3-name" title="Nom du projet">
-        <Edit3 size={14} aria-hidden="true"/>
-        <input aria-label="Nom du projet" value={project.name}
-          onChange={event=>setProject(current=>({...current,name:event.target.value}))}/>
-      </label>
+      <ProjectNameField name={project.name}
+        onChange={value=>setProject(current=>({...current,name:value}))}/>
       {toast&&<button type="button" className={'nv-top-status'+(toast.error?' is-error':'')} role="status" aria-live="polite" title={toast.text+' (cliquer pour masquer)'} onClick={()=>setToast(null)}>{toast.text}</button>}
       </div>
       <div className="nv-v3-center" ref={toolsMenuRef}>
