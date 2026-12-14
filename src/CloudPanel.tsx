@@ -11,6 +11,8 @@ import {PasswordBox} from './PasswordBox';
 import {XMark} from './XMark';
 import {alwaysOverwrite,setAlwaysOverwrite} from './cloudSync';
 import {checkMigrations,migrationSql,type MigrationItem} from './migrationCheck';
+import {ProgressBar} from './ProgressBar';
+import type {ProgressCounts} from './progress';
 
 type Props={
   project:StudioProject;
@@ -55,6 +57,10 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [publishedReady,setPublishedReady]=useState(false);
   const [showPw,setShowPw]=useState(false);
   const [busy,setBusy]=useState('');
+  // Compteur X/Y du chargement en cours (médias, fichiers envoyés…) : il
+  // pilote la barre de progression. En cas d'échec, il RESTE affiché, figé,
+  // à côté du message d'erreur — jamais un faux 100 %.
+  const [loadCounts,setLoadCounts]=useState<ProgressCounts|null>(null);
   const [error,setError]=useState('');
   const [replaced,setReplaced]=useState('');
   const [items,setItems]=useState<CloudProject[]>([]);
@@ -158,20 +164,22 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     return ()=>document.removeEventListener('keydown',onKey);
   },[actionMenu,spaceMenu]);
 
+  /** Reçoit le message d'avancement et, quand l'opération est comptée, le X/Y qui pilote la barre. */
+  const reportProgress=(msg:string,c?:ProgressCounts)=>{setBusy(msg);if(c)setLoadCounts(c);};
   async function run(label:string,task:()=>Promise<void>){
-    setBusy(label);setError('');
-    try{await task();}catch(e){setError(e instanceof Error?e.message:String(e));}
+    setBusy(label);setError('');setLoadCounts(null);
+    try{await task();setLoadCounts(null);}catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy('');}
   }
   const send=(asNew:boolean)=>run('Envoi…',async()=>{
-    const next=await saveToCloud(project,asNew?null:link,setBusy);
+    const next=await saveToCloud(project,asNew?null:link,reportProgress);
     writeLink(next);setLink(next);
     onStatus('Visite enregistrée dans le cloud (révision '+next.revision+')');
     await refresh();
   });
   const open=(item:CloudProject,spaceId?:string,intent?:'share'|'export')=>run('Ouverture…',async()=>{
     if(hasUnsavedChanges&&!await confirmAsk('Des modifications du projet actuel ne sont pas encore enregistrées. Ouvrir « '+item.name+' » sans sauvegarder ces modifications ?\n\nClique sur Annuler pour utiliser la disquette avant de changer de projet.'))return;
-    const loaded=await openCloudProject(item.id,setBusy);
+    const loaded=await openCloudProject(item.id,reportProgress);
     writeLink(loaded.link);setLink(loaded.link);
     onOpen(loaded.project,loaded.link,spaceId,intent);
     onStatus('Visite cloud ouverte (révision '+loaded.link.revision+')');
@@ -184,7 +192,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     const count=await replaceCloudPanoramaImages(item.id,files,names=>confirmAsk(
       'Remplacer uniquement l’image de ces panoramas dans « '+item.name+' » ?\n\n'+names.join('\n')+
       '\n\nLes points, zones et réglages restent en place. La visite publique ne change pas.'
-    ),setBusy);
+    ),reportProgress);
     if(!count)return;
     const message=count+' image(s) remplacée(s) dans « '+item.name+' ». Points et réglages conservés.';
     setReplaced(message);onStatus(message);await refresh();
@@ -203,7 +211,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const verifyInstall=()=>run('Vérification de l’installation Supabase…',async()=>{setMigrations(await checkMigrations());});
   const copySql=async(file:string)=>{
     try{await navigator.clipboard.writeText(await migrationSql(file));setCopiedSql(file);setTimeout(()=>setCopiedSql(''),2500);}
-    catch(e){setError('Copie impossible : '+(e instanceof Error?e.message:String(e)));}
+    catch(e){setLoadCounts(null);setError('Copie impossible : '+(e instanceof Error?e.message:String(e)));}
   };
   const showHistory=(item:CloudProject)=>run('Chargement des sauvegardes…',async()=>{
     if(historyFor===item.id){setHistoryFor(null);setRevisions([]);return;}
@@ -211,7 +219,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   });
   const openRevision=(item:CloudProject,revision:number)=>run('Récupération de la sauvegarde…',async()=>{
     if(hasUnsavedChanges&&!await confirmAsk('Les modifications non enregistrées du projet affiché seront perdues. Ouvrir la révision '+revision+' de « '+item.name+' » ?'))return;
-    const loaded=await openCloudRevision(item.id,revision,setBusy);
+    const loaded=await openCloudRevision(item.id,revision,reportProgress);
     writeLink(loaded.link);setLink(loaded.link);
     onOpen(loaded.project,loaded.link);
     onStatus('Sauvegarde historique ouverte : révision '+revision+'. Pour conserver des changements, crée une nouvelle visite cloud.');
@@ -221,8 +229,8 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   /** Copie une ancienne révision dans une NOUVELLE visite cloud, sans toucher au projet affiché dans l'éditeur ni à l'ancienne visite. */
   const copyRevision=(item:CloudProject,revision:number)=>run('Copie de la révision '+revision+'…',async()=>{
     if(!await confirmAsk('Créer une nouvelle visite cloud à partir de la révision '+revision+' de « '+item.name+' » ?\n\nL’ancienne visite et le projet affiché dans l’éditeur ne sont pas modifiés.'))return;
-    const loaded=await openCloudRevision(item.id,revision,setBusy);
-    const next=await saveToCloud(loaded.project,null,setBusy);
+    const loaded=await openCloudRevision(item.id,revision,reportProgress);
+    const next=await saveToCloud(loaded.project,null,reportProgress);
     onStatus('Nouvelle visite cloud créée : « '+loaded.project.name+' » ('+loaded.project.scenes.length+' panoramas, '+(loaded.project.spaces?.length??0)+' espaces)');
     setHistoryFor(null);setRevisions([]);
     await refresh();
@@ -422,8 +430,17 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
         </div>
       </section>
     </div>}
-    {busy&&<p className="status-adding">{busy}</p>}
-    {error&&<p className="warning">{error}</p>}
+    {busy&&<div className="nv-progress-zone" role="status">
+      <span className="nv-progress-label">{busy}</span>
+      <ProgressBar done={loadCounts?.done} total={loadCounts?.total} label={busy}/>
+    </div>}
+    {error&&<div className="nv-progress-zone is-failed">
+      {loadCounts&&<>
+        <span className="nv-progress-label">Opération interrompue à {loadCounts.done}/{loadCounts.total}</span>
+        <ProgressBar done={loadCounts.done} total={loadCounts.total} tone="warning" label="Opération interrompue"/>
+      </>}
+      <p className="warning">{error}</p>
+    </div>}
     {replaced&&<p role="status">{replaced}</p>}
   </div></div>;
 }

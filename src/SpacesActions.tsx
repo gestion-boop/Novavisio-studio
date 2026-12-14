@@ -6,6 +6,8 @@ import {loadParticipants,type Person} from './LiveShareDialog';
 import {readSpaceCloudLink,writeSpaceCloudLink,projectForSpaceExport,stripExcluded,type StudioSpace} from './spaces';
 import {exportSpacesProject,mergeImportedSpaces} from './spaceTransfer';
 import {projectJsonParts,type StudioProject} from './storage';
+import {ProgressBar} from './ProgressBar';
+import type {ProgressCounts} from './progress';
 
 /**
  * Actions sur plusieurs espaces à la fois :
@@ -20,6 +22,10 @@ export function SpacesActions({mode,project,spaces,onClose,onStatus,onMoved}:{
   const [chosen,setChosen]=useState<Set<string>>(new Set());
   const [extra,setExtra]=useState('');
   const [busy,setBusy]=useState('');
+  // Compteur X/Y de l'opération Cloud en cours : pilote la barre de
+  // progression, et reste figé à côté de l'erreur si l'opération échoue.
+  const [counts,setCounts]=useState<ProgressCounts|null>(null);
+  const reportProgress=(msg:string,c?:ProgressCounts)=>{setBusy(msg);if(c)setCounts(c);};
   const [done,setDone]=useState('');
   const [move,setMove]=useState(false);
   // Envoi direct vers un autre projet du Cloud (sans fichier)
@@ -47,15 +53,16 @@ export function SpacesActions({mode,project,spaces,onClose,onStatus,onMoved}:{
     const typed=extra.trim().toLowerCase();
     if(typed){if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)){setError('Adresse e-mail non valide.');return;}emails.add(typed);}
     if(!emails.size){setError('Choisis au moins une personne.');return;}
-    setError('');setDone('');
+    setError('');setDone('');setCounts(null);
     try{
       let count=0;
       for(const space of spaces){
         setBusy('Envoi de l’espace « '+space.name+' » dans le Cloud…');
-        const saved=await saveToCloud(projectForSpaceExport(stripExcluded(project),space),readSpaceCloudLink(space.id,'private'),setBusy);
+        const saved=await saveToCloud(projectForSpaceExport(stripExcluded(project),space),readSpaceCloudLink(space.id,'private'),reportProgress);
         writeSpaceCloudLink(space.id,'private',saved);
         for(const email of emails){setBusy('Accès de '+email+' à « '+space.name+' »…');await addMember(saved.projectId,email,true);count++;}
       }
+      setCounts(null);
       setDone(spaces.length+' espace'+(spaces.length>1?'s':'')+' partagé'+(spaces.length>1?'s':'')+' avec '+emails.size+' personne'+(emails.size>1?'s':'')+' ('+count+' accès). Elle'+(emails.size>1?'s':'')+' les retrouve dans « Visites dans le cloud ».');
       onStatus('Espaces partagés : '+names);
     }catch(e){setError(e instanceof Error?e.message:String(e));}
@@ -64,14 +71,15 @@ export function SpacesActions({mode,project,spaces,onClose,onStatus,onMoved}:{
   async function sendDirect(){
     const target=targets?.find(t=>t.id===targetId);
     if(!target){setError('Choisis le projet de destination.');return;}
-    setError('');setDone('');
+    setError('');setDone('');setCounts(null);
     try{
       const pack=exportSpacesProject(project,spaces);
       setBusy('Ouverture du projet « '+target.name+' »…');
-      const opened=await openCloudProject(target.id,setBusy);
+      const opened=await openCloudProject(target.id,reportProgress);
       const merged=mergeImportedSpaces(opened.project,pack);
       setBusy('Envoi des espaces dans « '+target.name+' »…');
-      await saveWorking(merged.project,opened.link,setBusy);
+      await saveWorking(merged.project,opened.link,reportProgress);
+      setCounts(null);
       setDone(spaces.length+' espace'+(spaces.length>1?'s':'')+' ajouté'+(spaces.length>1?'s':'')+' au projet « '+target.name+' » ('+merged.scenes+' panorama'+(merged.scenes>1?'s':'')+' copié'+(merged.scenes>1?'s':'')+'). Ouvre ce projet pour les retrouver.');
       onStatus('Espaces envoyés dans « '+target.name+' » : '+names);
       if(move&&await confirmAsk('Retirer ces '+spaces.length+' espace(s) de ce projet ? Les panoramas restent dans le projet complet.'))onMoved(spaces.map(space=>space.id));
@@ -79,7 +87,7 @@ export function SpacesActions({mode,project,spaces,onClose,onStatus,onMoved}:{
     finally{setBusy('');}
   }
   async function transfer(){
-    setError('');
+    setError('');setCounts(null);
     try{
       const pack=exportSpacesProject(project,spaces);
       const blob=new Blob(projectJsonParts(pack),{type:'application/json'});
@@ -118,7 +126,8 @@ export function SpacesActions({mode,project,spaces,onClose,onStatus,onMoved}:{
         <p className="nv-spacesact-info small">Pour les envoyer vers un projet d’un autre compte ou hors ligne, tu peux aussi télécharger un fichier (limité aux espaces de moins de 450 Mo).</p>
       </>}
       {error&&<p className="nv-spacesact-error" role="alert">{error}</p>}
-      {busy&&<p className="nv-spacesact-info" role="status">⏳ {busy}</p>}
+      {!busy&&error&&counts&&<ProgressBar done={counts.done} total={counts.total} tone="warning" label="Opération interrompue"/>}
+      {busy&&<><p className="nv-spacesact-info" role="status">⏳ {busy}</p><ProgressBar done={counts?.done} total={counts?.total} label={busy}/></>}
       {done&&<p className="nv-spacesact-ok" role="status">✓ {done}</p>}
       <div className="nv-spacesact-actions">
         <button type="button" onClick={onClose}>Fermer</button>

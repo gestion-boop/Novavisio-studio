@@ -1,5 +1,6 @@
 import {supabase,saveToCloud,cloudLatestRevision,writeLink,type CloudLink} from './cloud';
 import type {StudioProject} from './storage';
+import type {ProgressHandler} from './progress';
 
 /**
  * Liens publics à durée limitée. L'expiration est calculée et vérifiée par la base de données
@@ -41,7 +42,7 @@ const friendly=(message:string)=>
  * l'action explicite « Publier » / « Créer un lien » ajoute simplement la révision suivante : les révisions existantes restent
  * dans l'historique, rien n'est écrasé ni supprimé.
  */
-async function saveRebased(project:StudioProject,link:CloudLink|null,onProgress:(msg:string)=>void):Promise<CloudLink>{
+async function saveRebased(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler):Promise<CloudLink>{
   let current=link;
   // Plusieurs enregistrements simultanés (publication + actualisation auto, double clic, autre appareil) peuvent viser le même
   // numéro de révision : on relit le dernier numéro et on ajoute la suivante, sans rien écraser.
@@ -59,7 +60,7 @@ async function saveRebased(project:StudioProject,link:CloudLink|null,onProgress:
   }
 }
 
-export async function createShareLink(project:StudioProject,link:CloudLink|null,days:ShareDays,onProgress:(msg:string)=>void,storeMasterLink=true):Promise<{link:CloudLink;token:string;expires_at:string}>{
+export async function createShareLink(project:StudioProject,link:CloudLink|null,days:ShareDays,onProgress:ProgressHandler,storeMasterLink=true):Promise<{link:CloudLink;token:string;expires_at:string}>{
   // 1) La visite telle qu'elle est maintenant est enregistrée dans le cloud (nouvelle révision, rien n'est écrasé).
   const saved=await saveRebased(project,link,onProgress);
   // On mémorise tout de suite le lien local ↔ cloud : si la création du lien échoue (ex. fonctions SQL pas encore installées),
@@ -93,7 +94,7 @@ export async function getPublication(projectId:string):Promise<Publication|null>
   return (data as Publication|null)??null;
 }
 /** Enregistre la visite telle qu'elle est maintenant (nouvelle révision) puis fait pointer l'adresse permanente dessus. */
-export async function publishPermanent(project:StudioProject,link:CloudLink|null,onProgress:(msg:string)=>void,storeMasterLink=true):Promise<{link:CloudLink;publication:Publication}>{
+export async function publishPermanent(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler,storeMasterLink=true):Promise<{link:CloudLink;publication:Publication}>{
   const saved=await saveRebased(project,link,onProgress);
   if(storeMasterLink)writeLink(saved);
   onProgress('Publication…');
@@ -114,7 +115,7 @@ export async function publishPermanent(project:StudioProject,link:CloudLink|null
  * ne crée aucun nouveau lien et ne touche pas aux liens temporaires.
  */
 export async function refreshActivePublication(
-  project:StudioProject,link:CloudLink|null,onProgress:(msg:string)=>void
+  project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler
 ):Promise<{link:CloudLink;publication:Publication}|null>{
   if(!link)return null;
   const existing=await getPublication(link.projectId);

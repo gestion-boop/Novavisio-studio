@@ -7,6 +7,8 @@ import {mergeScrapes,applyScrapeToProfile,describeScrape} from './aspirateMerge'
 import {cloudConfigured,supabase} from './cloud';
 import {NovaGenVideos} from './NovaGenVideos';
 import type {ImportedClientVideo} from './novagenVideos';
+import {ProgressBar} from './ProgressBar';
+import type {ProgressCounts} from './progress';
 
 type Field='name'|'category'|'address'|'city'|'phone'|'email'|'website'|'facebook'|'instagram'|'otherLinks'|'description'|'bookingUrl'|'openingHours'|'services'|'agentFirstName'|'agentLastName'|'agentPhone'|'agentInfoUrl'|'introUrl';
 const fields:Array<{key:Field;label:string;placeholder?:string}>=[
@@ -117,6 +119,7 @@ export function ClientPanel({value,onChange,onAddLink,onPlaceVideo,canPlaceVideo
   const [candidate,setCandidate]=useState<ScrapeResult|null>(null);
   const [replaceExisting,setReplaceExisting]=useState(false);
   const [importing,setImporting]=useState('');
+  const [importCounts,setImportCounts]=useState<ProgressCounts|null>(null);
   const [siteLog,setSiteLog]=useState<string[]>([]);
   const requestId=useRef(0);
   const patch=(field:Field,v:string)=>{onChange({...p,[field]:v.slice(0,4000)});setNotice('');};
@@ -183,10 +186,10 @@ export function ClientPanel({value,onChange,onAddLink,onPlaceVideo,canPlaceVideo
   /** Télécharge les photos repérées dans la bibliothèque Photos & Vidéos de la visite (réduites à 2000 px). */
   const importPhotos=async()=>{
     if(!onImportPhotos||!p.photoUrls?.length)return;
-    setError('');setImporting('Téléchargement des photos… 0 / '+p.photoUrls.length);
+    setError('');setImporting('Téléchargement des photos… 0 / '+p.photoUrls.length);setImportCounts({done:0,total:p.photoUrls.length});
     try{
       const result=await importPhotosAsMedia(p.photoUrls,{existingNames:libraryNames,room:libraryRoom,
-        onProgress:(done,total)=>setImporting('Téléchargement des photos… '+done+' / '+total)});
+        onProgress:(done,total)=>{setImporting('Téléchargement des photos… '+done+' / '+total);setImportCounts({done,total});}});
       if(result.items.length)onImportPhotos(result.items);
       const parts=[result.items.length+' photo'+(result.items.length>1?'s':'')+' ajoutée'+(result.items.length>1?'s':'')+' à la bibliothèque Photos & Vidéos'];
       if(result.skipped)parts.push(result.skipped+' déjà présente'+(result.skipped>1?'s':'')+' ou ignorée'+(result.skipped>1?'s':''));
@@ -194,7 +197,7 @@ export function ClientPanel({value,onChange,onAddLink,onPlaceVideo,canPlaceVideo
       if(result.failed)parts.push(result.failed+' inaccessible'+(result.failed>1?'s':''));
       setNotice(parts.join(' · ')+'. Clique sur la disquette pour enregistrer.');
     }catch(e){setError(e instanceof Error?e.message:String(e));}
-    finally{setImporting('');}
+    finally{setImporting('');setImportCounts(null);}
   };
 
   const importNovaGen=async(file?:File)=>{
@@ -316,6 +319,7 @@ export function ClientPanel({value,onChange,onAddLink,onPlaceVideo,canPlaceVideo
           <ImageIcon size={15}/> Télécharger ces {p.photoUrls.length} photos dans la visite
         </button>
         {importing&&<small role="status">{importing}</small>}
+        {importing&&<div className="nv-progress-inline"><ProgressBar done={importCounts?.done} total={importCounts?.total} label={importing}/></div>}
         <small>Les photos sont copiées dans la bibliothèque Photos &amp; Vidéos (réduites à 2000 px) : elles ne dépendent plus du site d’origine.</small>
       </>:<small>Références externes uniquement, pas encore importées dans le stockage média NovaStudio.</small>}
     </div>}

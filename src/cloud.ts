@@ -1,6 +1,7 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
+import type {ProgressHandler} from './progress';
 
 /**
  * Cloud sync — ADDITIVE ONLY.
@@ -364,7 +365,7 @@ async function withNetworkRetry<T>(run:()=>Promise<T>,attempts=3):Promise<T>{
     }
   }
 }
-async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,onProgress:(msg:string)=>void){
+async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,onProgress:ProgressHandler){
   const db=supabase();
   const cache=uploadedMedia.get(projectId)??new Map<string,string>();
   uploadedMedia.set(projectId,cache);
@@ -379,7 +380,7 @@ async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,on
     const known=cache.get(dataUrl);
     if(known){slot.set(known);continue;}
     n++;
-    onProgress('Envoi des fichiers utiles '+n+'/'+todo+'…');
+    onProgress('Envoi des fichiers utiles '+n+'/'+todo+'…',{done:n,total:todo});
     const blob=await (await fetch(dataUrl)).blob();
     const path=uid+'/'+projectId+'/'+await sha256(blob)+'.'+(EXT[blob.type]??'bin');
     const {error}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,blob,{upsert:false,contentType:blob.type}));
@@ -420,7 +421,7 @@ const setupMissing=(m:string)=>/Could not find the function|schema cache|working
 const SETUP_HELP='La sauvegarde automatique n’est pas encore installée dans Supabase : exécute le fichier SQL « 20261110020000_nvstudio_autosave » (et « 20261110000000_nvstudio_init » si ce n’est pas déjà fait).';
 
 /** Inserts a NEW immutable revision. `link` null => brand-new cloud project with a fresh UUID. */
-export async function saveToCloud(project:StudioProject,link:CloudLink|null,onProgress:(msg:string)=>void):Promise<CloudLink>{
+export async function saveToCloud(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler):Promise<CloudLink>{
   const db=supabase();
   const uid=await currentUserId();
   let projectId=link?.projectId;
@@ -474,7 +475,7 @@ export async function fetchWorkingMeta(projectId:string):Promise<{version:number
  * Refuse (CloudConflictError) si une autre version a été enregistrée ailleurs depuis la dernière synchronisation de cet appareil.
  */
 export type SaveResult=CloudLink&{updatedBy?:string};
-export async function saveWorking(project:StudioProject,link:CloudLink|null,onProgress:(msg:string)=>void,takeover=false):Promise<SaveResult>{
+export async function saveWorking(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler,takeover=false):Promise<SaveResult>{
   const db=supabase();
   const uid=await currentUserId();
   let projectId=link?.projectId;
@@ -522,7 +523,7 @@ export async function saveWorking(project:StudioProject,link:CloudLink|null,onPr
 
 /** Works without opening the WebGL editor. Saves only the matched daytime media references. */
 export async function replaceCloudPanoramaImages(
-  projectId:string, files:readonly File[], approve:(names:string[])=>Promise<boolean>, onProgress:(message:string)=>void
+  projectId:string, files:readonly File[], approve:(names:string[])=>Promise<boolean>, onProgress:ProgressHandler
 ):Promise<number>{
   const db=supabase();
   const uid=await currentUserId();
@@ -541,7 +542,7 @@ export async function replaceCloudPanoramaImages(
   const urls=new Map<string,string>();
   for(let i=0;i<files.length;i++){
     const file=files[i];
-    onProgress('Envoi des panoramas '+(i+1)+'/'+files.length+'…');
+    onProgress('Envoi des panoramas '+(i+1)+'/'+files.length+'…',{done:i+1,total:files.length});
     const path=uid+'/'+projectId+'/'+await sha256(file)+'.'+EXT[file.type];
     const {error:uploadError}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type}));
     if(uploadError&&!/already exists|duplicate|409/i.test(uploadError.message+' '+((uploadError as {statusCode?:string}).statusCode??'')))
@@ -577,25 +578,25 @@ async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,ti
   throw new Error('Impossible de récupérer un média du cloud après '+attempts+' essais : '+last+' ('+path.slice(-24)+'). Vérifie ta connexion puis rouvre la visite.');
 }
 /** Remplace les références `nvmedia:` d'un instantané par les vrais médias téléchargés. */
-async function hydrateSnapshot(snapshot:StudioProject,onProgress:(msg:string)=>void):Promise<StudioProject>{
+async function hydrateSnapshot(snapshot:StudioProject,onProgress:ProgressHandler):Promise<StudioProject>{
   // Deduplicate the references first; download large 360 panoramas in a small
   // bounded pool instead of blocking the whole recovery on serial requests.
   const slots=mediaSlots(snapshot).filter(s=>s.get()?.startsWith(MEDIA_PREFIX));
   const refs=[...new Set(slots.map(s=>s.get()!))];
   const downloaded=new Map<string,string>();
   let next=0,completed=0;
-  onProgress('Préparation de '+refs.length+' médias du cloud…');
+  onProgress('Préparation de '+refs.length+' médias du cloud…',{done:0,total:refs.length});
   const worker=async()=>{
     while(next<refs.length){
       const ref=refs[next++];
       const cached=mediaByRef.get(ref);
-      if(cached){downloaded.set(ref,cached);completed++;onProgress('Chargement des médias '+completed+'/'+refs.length+'…');continue;}
-      const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),()=>onProgress('Chargement des médias '+completed+'/'+refs.length+'… (nouvel essai)'));
+      if(cached){downloaded.set(ref,cached);completed++;onProgress('Chargement des médias '+completed+'/'+refs.length+'…',{done:completed,total:refs.length});continue;}
+      const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),()=>onProgress('Chargement des médias '+completed+'/'+refs.length+'… (nouvel essai)',{done:completed,total:refs.length}));
       const dataUrl=await blobToDataUrl(blob);
       downloaded.set(ref,dataUrl);
       mediaByRef.set(ref,dataUrl);
       completed++;
-      onProgress('Chargement des médias '+completed+'/'+refs.length+'…');
+      onProgress('Chargement des médias '+completed+'/'+refs.length+'…',{done:completed,total:refs.length});
     }
   };
   await Promise.all(Array.from({length:Math.min(3,refs.length)},()=>worker()));
@@ -607,7 +608,7 @@ async function hydrateSnapshot(snapshot:StudioProject,onProgress:(msg:string)=>v
   return validateProject(snapshot);
 }
 /** Ouvre la version la plus récente d'une visite : la copie de travail si elle existe, sinon la dernière révision. */
-export async function openCloudProject(projectId:string,onProgress:(msg:string)=>void):Promise<{project:StudioProject;link:CloudLink}>{
+export async function openCloudProject(projectId:string,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink}>{
   const db=supabase();
   let working:{working:unknown;working_version:number}|null=null;
   const w=await db.from('nvstudio_projects').select('working,working_version').eq('id',projectId).maybeSingle();
@@ -635,7 +636,7 @@ export async function listCloudRevisions(projectId:string):Promise<CloudRevision
   return rows;
 }
 /** Restaure en lecture seule une révision immuable, sans modifier le cloud. */
-export async function openCloudRevision(projectId:string,revision:number,onProgress:(msg:string)=>void):Promise<{project:StudioProject;link:CloudLink}>{
+export async function openCloudRevision(projectId:string,revision:number,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink}>{
   const {data,error}=await supabase().from('nvstudio_revisions')
     .select('snapshot').eq('project_id',projectId).eq('revision',revision).maybeSingle();
   if(error)throw new Error('Lecture de la sauvegarde impossible : '+error.message);
@@ -644,7 +645,7 @@ export async function openCloudRevision(projectId:string,revision:number,onProgr
   return {project,link:{projectId,revision,version:0}};
 }
 
-export async function loadFromCloud(projectId:string,onProgress:(msg:string)=>void):Promise<{project:StudioProject;link:CloudLink}>{
+export async function loadFromCloud(projectId:string,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink}>{
   const db=supabase();
   const {data,error}=await db.from('nvstudio_revisions').select('revision,snapshot').eq('project_id',projectId).order('revision',{ascending:false}).limit(1);
   if(error)throw new Error(error.message);

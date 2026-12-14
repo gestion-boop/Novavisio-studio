@@ -1,0 +1,33 @@
+/* Barre de progression des chargements (demandée par Sylvain le 2026-12-14).
+   Design blanc/bleu de l'interface : piste claire en jour, adaptée en nuit
+   via les variables de l'éditeur ; remplissage en dégradé pétrole → turquoise
+   de la charte (en-tête #0a2e37 → #0d4a57 → #0e7d8c). */
+.nv-progress{display:flex;align-items:center;gap:10px;min-width:180px}
+.nv-progress-track{flex:1;height:10px;border-radius:999px;overflow:hidden;
+  background:var(--nv-editor-card,#f4f7f7);border:1px solid var(--nv-editor-line,#d8e2e4);
+  box-shadow:inset 0 1px 2px rgba(10,46,55,.14)}
+.nv-progress-fill{height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#0a2e37,#0d4a57,#0e7d8c);
+  transition:width .25s ease}
+.nv-progress-fill.is-indeterminate{width:40%;animation:nv-progress-slide 1.3s ease-in-out infinite alternate}
+.nv-progress-fill.is-frozen{width:40%;opacity:.55}
+.nv-progress.is-warning .nv-progress-fill{background:linear-gradient(90deg,#b45309,#f59e0b)}
+.nv-progress-text{font-size:12.5px;font-weight:600;white-space:nowrap;
+  color:var(--nv-editor-secondary,#5d7076);font-variant-numeric:tabular-nums}
+@keyframes nv-progress-slide{from{transform:translateX(-110%)}to{transform:translateX(270%)}}
+:root[data-nv-editor-theme="night"] .nv-progress-fill{background:linear-gradient(90deg,#0d4a57,#0e7d8c,#35b6c9)}
+:root[data-nv-editor-theme="night"] .nv-progress.is-warning .nv-progress-fill{background:linear-gradient(90deg,#b45309,#f59e0b)}
+@media (prefers-reduced-motion:reduce){
+  .nv-progress-fill{transition:none}
+  .nv-progress-fill.is-indeterminate{animation:none;transform:none;opacity:.6}
+}
+
+/* Zone de progression en pied de panneau (Cloud, Partager…) : un cartouche
+   bien visible, pas un micro-texte relégué en bas. Le message d'erreur reste
+   affiché à côté de la barre, qui se fige en ambre là où elle s'est arrêtée. */
+.nv-progress-zone{display:flex;flex-direction:column;gap:6px;margin:10px 18px 14px;padding:10px 14px;
+  border:1px solid var(--nv-editor-line,#d8e2e4);border-radius:12px;
+  background:var(--nv-editor-card,#f4f7f7)}
+.nv-progress-zone .nv-progress-label{font-size:13.5px;font-weight:600;color:var(--nv-editor-ink,#14272c)}
+.nv-progress-zone .warning{margin:0}
+.nv-progress-inline{margin-top:8px}

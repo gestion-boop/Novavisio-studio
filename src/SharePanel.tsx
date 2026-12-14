@@ -9,6 +9,8 @@ import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import {readSpaceCloudLink,writeSpaceCloudLink,type StudioSpace} from './spaces';
 import {XMark} from './XMark';
+import {ProgressBar} from './ProgressBar';
+import type {ProgressCounts} from './progress';
 
 const fmt=(iso:string)=>new Date(iso).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'long',hour:'2-digit',minute:'2-digit'});
 
@@ -28,6 +30,9 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
   const [userEmail,setUserEmail]=useState<string|null>(null);
   const [days,setDays]=useState<ShareDays>(7);
   const [busy,setBusy]=useState('');
+  // Compteur X/Y de l'envoi en cours : pilote la barre de progression, et
+  // reste figé à côté de l'erreur si la publication échoue en route.
+  const [counts,setCounts]=useState<ProgressCounts|null>(null);
   const [error,setError]=useState('');
   const [link,setLink]=useState<CloudLink|null>(space?readSpaceCloudLink(space.id,'public'):readLink());
   const [shares,setShares]=useState<ShareRow[]>([]);
@@ -69,14 +74,16 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
       }catch{return false;}
     }
   }
+  /** Reçoit le message d'avancement et, quand l'envoi est compté, le X/Y qui pilote la barre. */
+  const reportProgress=(msg:string,c?:ProgressCounts)=>{setBusy(msg);if(c)setCounts(c);};
   async function run(label:string,task:()=>Promise<void>){
-    setBusy(label);setError('');
-    try{await task();}catch(e){setError(e instanceof Error?e.message:String(e));}
+    setBusy(label);setError('');setCounts(null);
+    try{await task();setCounts(null);}catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy('');}
   }
   const create=()=>run('Préparation…',async()=>{
     let res;
-    try{res=await createShareLink(project,link,days,setBusy,!space);}
+    try{res=await createShareLink(project,link,days,reportProgress,!space);}
     finally{setLink(space?readSpaceCloudLink(space.id,'public'):readLink());}
     if(space)writeSpaceCloudLink(space.id,'public',res.link);else writeLink(res.link);
     setLink(res.link);
@@ -87,7 +94,7 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
     await refresh(res.link.projectId);
   });
   const publish=()=>run('Préparation…',async()=>{
-    const res=await publishPermanent(project,link,setBusy,!space);
+    const res=await publishPermanent(project,link,reportProgress,!space);
     if(space)writeSpaceCloudLink(space.id,'public',res.link);else writeLink(res.link);
     setLink(res.link);setPub(res.publication);setPubNote('');
     onStatus('Visite publiée : l’adresse permanente est à jour');
@@ -202,7 +209,16 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
         })}</ul>
       </>}
     </>}
-    {busy&&<p className="status-adding">{busy}</p>}
-    {error&&<p className="warning">{error}</p>}
+    {busy&&<div className="nv-progress-zone" role="status">
+      <span className="nv-progress-label">{busy}</span>
+      <ProgressBar done={counts?.done} total={counts?.total} label={busy}/>
+    </div>}
+    {error&&<div className="nv-progress-zone is-failed">
+      {counts&&<>
+        <span className="nv-progress-label">Opération interrompue à {counts.done}/{counts.total}</span>
+        <ProgressBar done={counts.done} total={counts.total} tone="warning" label="Opération interrompue"/>
+      </>}
+      <p className="warning">{error}</p>
+    </div>}
   </div></div>;
 }
