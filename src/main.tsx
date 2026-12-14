@@ -11,7 +11,7 @@ import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,with
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
 import {LinkPlaybackSettings} from './LinkPlaybackSettings';
 import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
-import {frameSignalFor} from './storage';
+import {frameSignalFor, roomNameGlobalPatch, roomNameGlobalState} from './storage';
 import {ImmersiveZoom,ImmersiveZoomSettingsPanel} from './immersiveZoom';
 import {SettingsHub} from './SettingsHub';
 import {InteractiveEffectsPanel} from './interactiveEffects';
@@ -5400,7 +5400,7 @@ function App(){
                       onChange={e=>{const v=e.target.value,n=v===''?undefined:Number(v);if(n===undefined||(Number.isFinite(n)&&n>0&&n<=100000))patchScene(sc=>({...sc,surfaceM2:n}));}}/>
                   </label>
                   </div>
-                  <SceneRoomNameOptions scene={active} onChange={v=>patchScene(sc=>({...sc,...v}))}/>
+                  <SceneRoomNameOptions scene={active} onChange={v=>patchScene(sc=>({...sc,...v}))} globalState={roomNameGlobalState(project)} onGlobalToggle={()=>setProject(p=>({...p,...roomNameGlobalPatch(p)}))}/>
                   <TranslationInputs label="Nom traduit" values={active.nameTranslations} onChange={t=>patchScene(sc=>({...sc,nameTranslations:t}))}/>
                   {nightSceneControls(active)}
                   {stagingControls(active)}
@@ -6131,7 +6131,7 @@ function App(){
                       onChange={e=>{const v=e.target.value,n=v===''?undefined:Number(v);if(n===undefined||(Number.isFinite(n)&&n>0&&n<=100000))patchScene(sc=>({...sc,surfaceM2:n}));}}/>
                   </label>
               </div>
-              <SceneRoomNameOptions scene={active} onChange={v=>patchScene(sc=>({...sc,...v}))}/>
+              <SceneRoomNameOptions scene={active} onChange={v=>patchScene(sc=>({...sc,...v}))} globalState={roomNameGlobalState(project)} onGlobalToggle={()=>setProject(p=>({...p,...roomNameGlobalPatch(p)}))}/>
                   <TranslationInputs label="Nom traduit" values={active.nameTranslations} onChange={t=>patchScene(sc=>({...sc,nameTranslations:t}))}/>
                   </>},
                   {key:'arrival',title:'Vue d’arrivée',hint:arrivalSaving?'Enregistrement…':active.arrivalYaw!==undefined?'✓ Définie · cliquer pour actualiser':'Enregistrer le cadrage actuel',icon:<Eye size={26}/>,tone:'#2fbf8f',disabled:arrivalSaving||savingManually||!!lock,onClick:()=>{void saveArrivalImmediately();},content:<>{panel==='panoramas'?<><p>Oriente l’aperçu à droite puis enregistre le cadrage.</p><button type="button" className="primary" onClick={()=>{const v=panoViewRef.current;if(!v||v.id!==active.id){setStatus('Attends le chargement de la vue 360°');return;}patchScene(sc=>({...sc,arrivalYaw:v.yaw,arrivalPitch:v.pitch,arrivalZoom:v.zoom,arrivalZoomModel:'wide'}));setStatus('Vue d’arrivée définie · enregistre le projet.');}}>Enregistrer la vue de l’aperçu</button></>:arrivalTiles()}</>},

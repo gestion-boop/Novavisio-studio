@@ -23,7 +23,7 @@
 :root:not(#nv-x) .overlay:not(.info-in-view)>.modal small{color:var(--nv-editor-secondary, #5d7076)}
 :root:not(#nv-x) .overlay:not(.info-in-view)>.modal label{color:var(--nv-editor-ink, #14272c)}
 :root:not(#nv-x) .overlay:not(.info-in-view)>.modal a{color:var(--nv-editor-accent, #0b7f8a)}
-:root:not(#nv-x) .overlay:not(.info-in-view)>.modal :is(input[type=text],input[type=email],input[type=url],input[type=tel],input[type=search],input[type=password],input[type=number],select,textarea){
+:root:not(#nv-x) .overlay:not(.info-in-view)>.modal :is(input:not([type]),input[type=text],input[type=email],input[type=url],input[type=tel],input[type=search],input[type=password],input[type=number],select,textarea){
   background:var(--nv-editor-surface, #ffffff)!important;border:1.5px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #14272c)!important;border-radius:12px}
 :root:not(#nv-x) .overlay:not(.info-in-view)>.modal :is(input,textarea)::placeholder{color:var(--nv-editor-placeholder, #93a7ad)}
 :root:not(#nv-x) .overlay:not(.info-in-view)>.modal input[type=checkbox],
@@ -253,7 +253,7 @@
 .nv-directory-foot{background:var(--nv-editor-surface, #ffffff)!important;border-top:1px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-secondary, #5d7076)!important}
 .nv-directory-status{background:#fdf1e3!important;color:#7c3f16!important;border-top:1px solid #ecc9a3!important}
 .nv-directory-shell :is(button,input,select,textarea,a):focus-visible{outline:3px solid rgba(47,212,196,.7);outline-offset:2px}
-.nv-directory-shell :is(input[type=text],input[type=email],input[type=url],input[type=search],select,textarea){
+.nv-directory-shell :is(input:not([type]),input[type=text],input[type=email],input[type=url],input[type=search],select,textarea){
   background:var(--nv-editor-surface, #ffffff)!important;border:1.5px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #14272c)!important;border-radius:12px!important}
 .nv-directory-shell label{color:var(--nv-editor-ink, #14272c)}
 .nv-directory-shell a{color:var(--nv-editor-accent, #0b7f8a)!important}
@@ -315,7 +315,7 @@
 .right.panel .nv-right-tabs button.is-active{
   background:rgba(14,154,167,.09)!important;border-color:#0e9aa7!important;color:var(--nv-editor-ink, #14272c)!important}
 .right.panel .properties label{color:var(--nv-editor-ink, #14272c)!important}
-.right.panel .properties :is(input[type=text],input[type=email],input[type=url],input[type=search],input[type=number],select,textarea){
+.right.panel .properties :is(input:not([type]),input[type=text],input[type=email],input[type=url],input[type=search],input[type=number],select,textarea){
   background:var(--nv-editor-surface, #ffffff)!important;border:1.5px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #14272c)!important;border-radius:12px!important}
 .right.panel .properties :is(input,textarea)::placeholder{color:var(--nv-editor-placeholder, #93a7ad)}
 .right.panel .properties input[type=checkbox],

@@ -872,6 +872,22 @@ export function roomNameVisible(project:Pick<StudioProject,'spaces'|'hideRoomNam
   return (mode==='vr'?space.showRoomNameVr:space.showRoomName)!==false;
 }
 
+/** État du masquage global du nom des pièces, porté par les deux drapeaux projet : aucun, les deux contextes, ou un seul (réglé depuis les réglages de la visite). */
+export type RoomNameGlobalState='off'|'on'|'partial';
+export function roomNameGlobalState(project:Pick<StudioProject,'hideRoomNames'|'hideRoomNamesVr'>):RoomNameGlobalState{
+  const visit=!!project.hideRoomNames,vr=!!project.hideRoomNamesVr;
+  return visit&&vr?'on':visit||vr?'partial':'off';
+}
+/**
+ * Patch projet appliqué quand on bascule le contrôle « Tout masquer » de la section du nom de la pièce :
+ * pas (ou partiellement) masqué → masque les deux contextes ; déjà tout masqué → réaffiche, c'est-à-dire
+ * retire les deux drapeaux. Non destructif : les réglages des dossiers et des panoramas ne sont jamais
+ * touchés, ils reprennent simplement effet quand le masquage global est retiré.
+ */
+export function roomNameGlobalPatch(project:Pick<StudioProject,'hideRoomNames'|'hideRoomNamesVr'>):Pick<StudioProject,'hideRoomNames'|'hideRoomNamesVr'>{
+  return roomNameGlobalState(project)==='on'?{hideRoomNames:undefined,hideRoomNamesVr:undefined}:{hideRoomNames:true,hideRoomNamesVr:true};
+}
+
 /** Sites qui interdisent d'être affichés dans une page intégrée (iframe) : leurs liens s'ouvrent toujours dans un nouvel onglet. */
 export const refusesEmbedding = (url: string): boolean => {
   try { return /(^|\.)(instagram|facebook|fb|linkedin|x|twitter|tiktok|pinterest)\.com$/i.test(new URL(url).hostname); } catch { return false; }
