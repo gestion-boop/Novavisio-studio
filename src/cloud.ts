@@ -585,6 +585,144 @@ export async function replaceCloudPanoramaImages(
   return files.length;
 }
 
+/** Chemins complets des objets d'un dossier du bucket (paginé, jamais tronqué). */
+async function listStorageDirPaths(db:ReturnType<typeof supabase>,dir:string):Promise<Set<string>>{
+  const out=new Set<string>();
+  const PAGE=1000;
+  for(let offset=0;;offset+=PAGE){
+    const {data,error}=await db.storage.from(BUCKET).list(dir,{limit:PAGE,offset,sortBy:{column:'name',order:'asc'}});
+    if(error)throw new Error(error.message);
+    for(const item of data??[])if(item.name)out.add(dir+'/'+item.name);
+    if(!data||data.length<PAGE)break;
+  }
+  return out;
+}
+
+export type PanoramaVariantRegenOps={
+  /** Chemins complets des objets présents dans un dossier du bucket. */
+  listExisting:(dir:string)=>Promise<ReadonlySet<string>>;
+  /** Télécharge le maître (il n'est jamais ré-envoyé ni modifié). */
+  downloadMaster:(path:string)=>Promise<Blob>;
+  /** Envoie une variante à son chemin déduit (« déjà présent » est résolu par l'implémentation réelle). */
+  uploadVariant:(path:string,blob:Blob)=>Promise<void>;
+};
+export type PanoramaVariantRegenFailure={fileName:string;message:string};
+export type PanoramaVariantRegenResult={
+  /** Maîtres distincts concernés. */
+  total:number;
+  /** Variantes effectivement créées. */
+  created:number;
+  /** Panoramas dont les deux variantes existaient déjà (rien téléchargé, rien envoyé). */
+  alreadyComplete:number;
+  /** Panoramas sans variante utile : maître déjà léger, non-image, ou chemin non déductible. */
+  skipped:number;
+  /** Échecs par panorama : l'opération continue avec les autres. */
+  failures:PanoramaVariantRegenFailure[];
+};
+
+/**
+ * Fabrique les variantes légères (web 4096 + aperçu 2048) de panoramas déjà
+ * stockés, à partir de leurs maîtres. Même dérivation de chemins et mêmes
+ * réglages que l'envoi (`panoramaVariantOf`, `makePanoramaVariant`) : le
+ * viewer public les retrouve sans aucun champ ajouté aux projets.
+ *
+ * Idempotence : l'inventaire du bucket est lu d'abord ; une variante déjà
+ * présente n'est ni retéléchargée ni ré-envoyée (le maître d'un panorama
+ * complet n'est même pas téléchargé). Un second passage ne crée donc rien
+ * et ne casse rien. Le maître n'est jamais envoyé : seuls les chemins de
+ * variantes passent dans `uploadVariant`.
+ */
+export async function regeneratePanoramaVariantsForRefs(
+  refs:readonly string[],
+  ops:PanoramaVariantRegenOps,
+  onProgress:ProgressHandler,
+):Promise<PanoramaVariantRegenResult>{
+  const paths=[...new Set(refs.filter(r=>r.startsWith(MEDIA_PREFIX)).map(r=>r.slice(MEDIA_PREFIX.length)))];
+  const result:PanoramaVariantRegenResult={total:paths.length,created:0,alreadyComplete:0,skipped:0,failures:[]};
+  if(!paths.length){onProgress('Aucun panorama du Cloud à régénérer.',{done:0,total:0});return result;}
+  const existing=new Set<string>();
+  const dirs=[...new Set(paths.map(p=>p.slice(0,p.lastIndexOf('/'))).filter(Boolean))];
+  for(const dir of dirs){
+    try{for(const p of await ops.listExisting(dir))existing.add(p);}
+    catch{/* listage impossible : l'envoi en upsert:false tranchera (« déjà présent » = succès) */}
+  }
+  let done=0;
+  onProgress('Régénération des versions légères 0/'+paths.length+'…',{done:0,total:paths.length});
+  for(const masterPath of paths){
+    try{
+      const targets=([
+        {width:PANORAMA_WEB_WIDTH,quality:PANORAMA_WEB_QUALITY,path:panoramaVariantOf(masterPath,'web')},
+        {width:PANORAMA_STORED_PREVIEW_WIDTH,quality:PANORAMA_STORED_PREVIEW_QUALITY,path:panoramaVariantOf(masterPath,'preview')},
+      ]).filter((t):t is {width:number;quality:number;path:string}=>!!t.path);
+      if(!targets.length){result.skipped++;continue;}
+      const missing=targets.filter(t=>!existing.has(t.path));
+      if(!missing.length){result.alreadyComplete++;continue;}
+      const blob=await ops.downloadMaster(masterPath);
+      if(!blob.type.startsWith('image/')){result.skipped++;continue;}
+      let made=0;
+      for(const target of missing){
+        const variant=await makePanoramaVariant(blob,target.width,target.quality);
+        if(!variant)continue;
+        await ops.uploadVariant(target.path,variant);
+        existing.add(target.path);
+        made++;
+      }
+      if(made)result.created+=made;else result.skipped++;
+    }catch(error){
+      result.failures.push({fileName:masterPath.split('/').pop()||masterPath,message:error instanceof Error?error.message:String(error)});
+    }finally{
+      done++;
+      onProgress('Régénération des versions légères '+done+'/'+paths.length+'…',{done,total:paths.length});
+    }
+  }
+  return result;
+}
+
+/**
+ * Régénère les versions légères des panoramas d'une visite DÉJÀ dans le Cloud
+ * (envoyée avant le correctif de vitesse : seul le maître 8192 existe), sans
+ * ouvrir l'éditeur WebGL. L'instantané n'est lu que pour ses références ; rien
+ * n'est ré-enregistré : aucune révision créée, aucune copie de travail touchée,
+ * le projet affiché dans l'éditeur n'est ni modifié ni marqué à enregistrer.
+ * Seuls des fichiers variantes sont écrits dans le bucket, aux chemins déduits.
+ */
+export async function regenerateCloudPanoramaVariants(
+  projectId:string,
+  approve:(count:number)=>Promise<boolean>,
+  onProgress:ProgressHandler,
+):Promise<PanoramaVariantRegenResult|null>{
+  const db=supabase();
+  await currentUserId();
+  let snapshot:StudioProject|null=null;
+  const w=await db.from('nvstudio_projects').select('working,working_version').eq('id',projectId).maybeSingle();
+  if(!w.error&&w.data&&(w.data.working_version as number)>0&&w.data.working)snapshot=w.data.working as StudioProject;
+  if(!snapshot){
+    const {data,error}=await db.from('nvstudio_revisions').select('snapshot').eq('project_id',projectId).order('revision',{ascending:false}).limit(1);
+    if(error)throw new Error('Lecture de la visite impossible : '+error.message);
+    snapshot=(data?.[0]?.snapshot as StudioProject|undefined)??null;
+  }
+  if(!snapshot||!Array.isArray(snapshot.scenes))throw new Error('La liste des panoramas est introuvable.');
+  const refs=[...new Set(mediaSlots(snapshot).filter(s=>s.kind==='panorama').map(s=>s.get()).filter((v):v is string=>!!v&&v.startsWith(MEDIA_PREFIX)))];
+  if(!refs.length)return {total:0,created:0,alreadyComplete:0,skipped:0,failures:[]};
+  if(!await approve(refs.length))return null;
+  const result=await regeneratePanoramaVariantsForRefs(refs,{
+    listExisting:dir=>listStorageDirPaths(db,dir),
+    downloadMaster:path=>downloadMediaWithRetry(path,()=>onProgress('Téléchargement d’un panorama… (nouvel essai)')),
+    uploadVariant:async(path,blob)=>{
+      const {error}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,blob,{upsert:false,contentType:'image/jpeg'}));
+      // Un objet identique déjà présent (même chemin déduit) est un succès : on ne le réécrit jamais.
+      if(error&&!/already exists|duplicate|409/i.test(error.message+' '+((error as {statusCode?:string}).statusCode??'')))
+        throw new Error(error.message);
+    },
+  },onProgress);
+  if(result.failures.length){
+    throw new Error('Versions légères : '+result.created+' variante(s) créée(s), mais '+result.failures.length+' panorama(s) en échec — '
+      +result.failures.map(f=>f.fileName+' ('+f.message+')').join(' · ')
+      +'. Les autres panoramas sont traités ; relance l’action pour ne reprendre que les manquants.');
+  }
+  return result;
+}
+
 /** Télécharge un média du cloud avec délai maximal et nouveaux essais : une requête bloquée ne doit jamais figer toute l'ouverture. */
 async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,timeoutMs=60_000):Promise<Blob>{
   let last='';

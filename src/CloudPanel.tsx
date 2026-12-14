@@ -4,7 +4,7 @@ import {Cloud,Grid2X2,UserRound,Users,Link2,Clock3,List,PanelsTopLeft,Settings2,
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useRef,useState} from 'react';
 import {overlayClose} from './overlayClose';
-import {cloudConfigured,supabase,signOut,listCloudProjects,listOwnedProjectRecipients,saveToCloud,replaceCloudPanoramaImages,openCloudProject,openCloudRevision,listCloudRevisions,listCloudSpaces,listActivePublicationIds,sameProjectName,deleteCloudProject,readLink,writeLink,type CloudProject,type CloudLink,type CloudRevision,type CloudSpace} from './cloud';
+import {cloudConfigured,supabase,signOut,listCloudProjects,listOwnedProjectRecipients,saveToCloud,replaceCloudPanoramaImages,regenerateCloudPanoramaVariants,openCloudProject,openCloudRevision,listCloudRevisions,listCloudSpaces,listActivePublicationIds,sameProjectName,deleteCloudProject,readLink,writeLink,type CloudProject,type CloudLink,type CloudRevision,type CloudSpace} from './cloud';
 import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import {PasswordBox} from './PasswordBox';
@@ -197,6 +197,17 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     const message=count+' image(s) remplacée(s) dans « '+item.name+' ». Points et réglages conservés.';
     setReplaced(message);onStatus(message);await refresh();
   });
+  const regenVariants=(item:CloudProject)=>run('Régénération des versions légères…',async()=>{
+    setReplaced('');
+    const result=await regenerateCloudPanoramaVariants(item.id,count=>confirmAsk(
+      'Régénérer les versions légères des '+count+' panoramas de « '+item.name+' » ?\n\nLes panoramas pleine qualité déjà dans le Cloud servent à fabriquer les versions web et aperçu qui rendent la visite publique rapide. La visite elle-même n’est pas modifiée, rien n’est republié, et les versions déjà présentes sont laissées telles quelles.'
+    ),reportProgress);
+    if(!result)return;
+    const message=!result.total
+      ?'Aucun panorama du Cloud à régénérer dans « '+item.name+' ».'
+      :'Versions légères de « '+item.name+' » : '+result.created+' créée(s), '+result.alreadyComplete+' panorama(s) déjà complet(s)'+(result.skipped?', '+result.skipped+' sans variante utile (déjà léger ou non-image)':'')+'.';
+    setReplaced(message);onStatus(message);
+  });
   const confirmDelete=()=>{
     const item=toDelete;
     if(!item||deleteWord.trim().toLowerCase()!=='supprimer')return;
@@ -269,9 +280,10 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const thumbTone=(name:string)=>' tone-'+(Array.from(name).reduce((n,c)=>n+c.charCodeAt(0),0)%4);
   const projectRow=(item:CloudProject,child:boolean)=>{
     const canReplace=!!item.autosave&&!item.shared&&link?.projectId!==item.id;
+    const canRegen=!item.shared&&(!!item.autosave||item.revision>0);
     const canHistory=item.revision>0;
     const canDelete=!item.shared;
-    const hasMenu=canReplace||canHistory||canDelete;
+    const hasMenu=canReplace||canRegen||canHistory||canDelete;
     const menuOpen=actionMenu===item.id;
     return <div key={item.id} className={'nv-cloud2-item'+(child?' is-child':'')+(link?.projectId===item.id?' is-current':'')}>
     <div className="nv-cloud2-row">
@@ -309,6 +321,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
               <input aria-label={'Remplacer les images : '+item.name} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={!!busy}
                 onChange={event=>{const files=Array.from(event.currentTarget.files??[]);event.currentTarget.value='';setActionMenu(null);if(files.length)void replacePhotos(item,files);}}/>
             </label>}
+            {canRegen&&<button type="button" role="menuitem" className="nv-cloud2-menu-item" disabled={!!busy} title="Fabrique les versions web et aperçu des panoramas déjà dans le Cloud, pour une visite publique rapide" onClick={()=>{setActionMenu(null);void regenVariants(item);}}>Régénérer les versions légères</button>}
             {canHistory&&<button type="button" role="menuitem" className="nv-cloud2-menu-item" disabled={!!busy} onClick={()=>{setActionMenu(null);void showHistory(item);}}>{historyFor===item.id?'Masquer les sauvegardes':'Sauvegardes'}</button>}
             {canDelete&&<button type="button" role="menuitem" className="nv-cloud2-menu-item is-danger" disabled={!!busy} onClick={()=>{setActionMenu(null);setDeleteWord('');setToDelete(item);}}>Supprimer…</button>}
           </span>}
