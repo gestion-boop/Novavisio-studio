@@ -284,9 +284,10 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
       dayView.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
       if(scene.nightYaw!==undefined&&scene.nightPitch!==undefined){position={yaw:scene.nightYaw,pitch:scene.nightPitch};if(scene.nightZoom!==undefined)zoom=scene.nightZoom;}
     }else if(dayView.current){position={yaw:dayView.current.yaw,pitch:dayView.current.pitch};zoom=dayView.current.zoom;dayView.current=null;}
-    void instance.setPanorama(texture,{showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom})
+    const upgradingResolution=!night&&!stagingTexture&&!!scene.dayPreviewDataUrl&&currentTexture.current===scene.dayPreviewDataUrl;
+    void instance.setPanorama(texture,{showLoader:false,transition:upgradingResolution||window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},...(upgradingResolution?{}:{position,zoom})})
       .then(success=>{if(success&&!disposed)currentTexture.current=texture;})
-      .catch(()=>{/* Conserve la version précédente si la photo de nuit ne charge pas. */});
+      .catch(()=>{if(!disposed&&upgradingResolution)instance.hideError();});
     return ()=>{disposed=true;};
   },[scene.id,night,nightTexture,stagingTexture,scene.dataUrl]);
   useEffect(()=>{
@@ -308,7 +309,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
+export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,onScenePainted,initialSceneId,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void;onScenePainted?:(id:string)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -541,7 +542,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       <strong title={displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}>{displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}</strong>
       {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString(lang,{maximumFractionDigits:2})} m²</span>}
     </div>}
-    {panoScene?<Pano lang={lang} sphereNames={sphereNames} sphereImage={id=>project.scenes.find(x=>x.id===id)?.dataUrl} scene={panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">{ui('loadingPanorama',lang)}</div>}
+    {panoScene?<Pano lang={lang} sphereNames={sphereNames} sphereImage={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?.dayPreviewDataUrl||sc?.dataUrl;}} scene={panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={id=>{setDisplayedSceneId(id);onScenePainted?.(id);}} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">{ui('loadingPanorama',lang)}</div>}
     {!showIntro&&!vrActive&&current.kind!=='video360'&&<StagingPicker key={current.id} views={current.stagingViews} current={stagingId} night={nightActive} belowNight={!!nightTexture} lang={lang} choose={chooseStaging}/>}
     {nightTexture&&<div className="nv-daynight-switch" role="group" aria-label={ui('dayNight',lang)}>
       <button type="button" className={!nightActive?'is-active':''} aria-pressed={!nightActive} onClick={()=>setNightSceneId(null)}>☀ <span>{ui('day',lang)}</span></button>

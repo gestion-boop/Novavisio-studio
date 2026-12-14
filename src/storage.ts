@@ -257,7 +257,7 @@ export type Scene = {
   flightZones?:FlightZones;
   /** Nom du panorama dans les autres langues de la visite (le français reste dans « name »). */
   nameTranslations?:Partial<Record<'en'|'es'|'de'|'nl',string>>;
-  dataUrl:string;stagingViews?:import('./staging').StagingViews;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). */nightYaw?:number;nightPitch?:number;nightZoom?:number;hotspots:Hotspot[];
+  dataUrl:string;dayPreviewDataUrl?:string;stagingViews?:import('./staging').StagingViews;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). */nightYaw?:number;nightPitch?:number;nightZoom?:number;hotspots:Hotspot[];
   arrivalYaw?:number;arrivalPitch?:number;arrivalZoom?:number;arrivalZoomModel?:'wide';
   /** Retouche de la photo du panorama (−100 à +100) : exposition, contraste, saturation, vibrance, température, points forts. Les incrustations (logos, photos, télés) ne sont pas touchées. */
   grade?:{exposure:number;contrast:number;saturation:number;vibrance:number;temperature:number;highlights:number};
@@ -574,6 +574,7 @@ export function validateProject(value:unknown):StudioProject {
     if(scene.stagingViews!==undefined && (!scene.stagingViews || typeof scene.stagingViews!=='object' || Array.isArray(scene.stagingViews) ||
       !Object.entries(scene.stagingViews).every(([style,url])=>['scandinavian','modern','industrial','japandi','mediterranean'].includes(style) &&
         typeof url==='string' && url.length<=56_000_000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url)))) throw Error('Panorama d’ambiance invalide');
+    if(scene.dayPreviewDataUrl!==undefined && (typeof scene.dayPreviewDataUrl!=='string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(scene.dayPreviewDataUrl) || scene.dayPreviewDataUrl.length>1_010_000)) throw Error('Aperçu du panorama invalide');
     if(scene.nightDataUrl!==undefined && (!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(scene.nightDataUrl) || scene.nightDataUrl.length>85_000_000)) throw new Error('Panorama de nuit invalide');
     if(scene.nightSourceSceneId!==undefined && (typeof scene.nightSourceSceneId!=='string'||scene.nightSourceSceneId===scene.id||!p.scenes.some(other=>other.id===scene.nightSourceSceneId))) throw new Error('Panorama de nuit sélectionné introuvable');
     if(scene.musicTrackId!==undefined && (typeof scene.musicTrackId!=='string'||!ids.has(scene.musicTrackId)))

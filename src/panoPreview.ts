@@ -51,37 +51,63 @@ export function getCachedPanoramaPreview(sourceUrl: string): string | undefined 
   return hit;
 }
 
+/** Reduce a 360° panorama only when the derivative actually weighs less. */
+export async function makePanoramaPreview(blob: Blob): Promise<Blob | undefined> {
+  if (blob.size < MIN_BYTES_FOR_PREVIEW) return;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(blob, { resizeWidth: PANORAMA_PREVIEW_WIDTH, resizeQuality: 'high' });
+  } catch {
+    bitmap = await createImageBitmap(blob);
+  }
+  try {
+    // When Chromium resizes at decode time, bitmap.width is already 2048.
+    // That is the successful path, not a reason to discard the preview.
+    if(bitmap.width<PANORAMA_PREVIEW_WIDTH || Math.abs(bitmap.width/bitmap.height-2)>.03)return;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.min(bitmap.width, PANORAMA_PREVIEW_WIDTH);
+    canvas.height = Math.max(1, Math.round(canvas.width * bitmap.height / bitmap.width));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.82, 0.72]) {
+      const out = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (out && out.size <= 750_000 && out.size < blob.size / 2) return out;
+    }
+  } finally { bitmap.close(); }
+}
+
 async function generate(sourceUrl: string): Promise<string | undefined> {
   const key = keyOf(sourceUrl);
   try {
     const response = await fetch(sourceUrl);
-    if (!response.ok) { noPreview.add(key); return undefined; }
-    const blob = await response.blob();
-    if (blob.size < MIN_BYTES_FOR_PREVIEW) { noPreview.add(key); return undefined; }
-    let bitmap: ImageBitmap;
-    try {
-      bitmap = await createImageBitmap(blob, { resizeWidth: PANORAMA_PREVIEW_WIDTH, resizeHeight: PANORAMA_PREVIEW_WIDTH / 2, resizeQuality: 'high' });
-    } catch {
-      bitmap = await createImageBitmap(blob);
-    }
-    try {
-      if (bitmap.width <= PANORAMA_PREVIEW_WIDTH) { noPreview.add(key); return undefined; }
-      const canvas = document.createElement('canvas');
-      canvas.width = PANORAMA_PREVIEW_WIDTH;
-      canvas.height = Math.max(1, Math.round(PANORAMA_PREVIEW_WIDTH * bitmap.height / bitmap.width));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) { noPreview.add(key); return undefined; }
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const out = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-      if (!out) { noPreview.add(key); return undefined; }
+    const out = response.ok ? await makePanoramaPreview(await response.blob()) : undefined;
+    if (out) {
       const previewUrl = URL.createObjectURL(out);
       cachePanoramaPreview(sourceUrl, previewUrl);
       return previewUrl;
-    } finally { bitmap.close(); }
-  } catch {
-    noPreview.add(key);
-    return undefined;
+    }
+  } catch { /* An unsupported image keeps the original fallback. */ }
+  noPreview.add(key);
+}
+
+/** Prepare persisted previews for a public revision, never in the working draft. */
+export async function withPublishedPanoramaPreviews<T extends {scenes: {dataUrl:string;dayPreviewDataUrl?:string;kind?:string}[]}>(project:T, progress:(status:string)=>void):Promise<T> {
+  const scenes:T['scenes']=[];
+  for (const [i,scene] of project.scenes.entries()) {
+    const {dayPreviewDataUrl: _obsolete,...next}=scene;
+    if(scene.kind!=='video360' && /^data:image\/(jpeg|png|webp);base64,/.test(scene.dataUrl) && scene.dataUrl.length>=MIN_BYTES_FOR_PREVIEW*4/3){
+      progress('Préparation des aperçus 360° '+(i+1)+'/'+project.scenes.length+'…');
+      try{
+        const out=await makePanoramaPreview(await (await fetch(scene.dataUrl)).blob());
+        if(out)scenes.push({...next,dayPreviewDataUrl:await new Promise<string>((resolve,reject)=>{
+          const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(out);
+        })});
+        else scenes.push(next);
+      }catch{ scenes.push(next); } // Publishing remains possible if a derivative cannot be made.
+    }else scenes.push(next);
   }
+  return {...project,scenes};
 }
 
 /**

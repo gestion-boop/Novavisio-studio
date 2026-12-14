@@ -34,8 +34,8 @@ function panoramaOrder(project:StudioProject,scene:StudioProject['scenes'][numbe
     project.scenes[index+1]?.id,project.scenes[index-1]?.id,
   ]);
   ids.delete(scene.id);
-  const byId=new Map(project.scenes.map(candidate=>[candidate.id,candidate.dataUrl]));
-  return [...new Set([...ids].map(id=>id?byId.get(id):undefined).filter(isRef))].slice(0,4);
+  const byId=new Map(project.scenes.map(candidate=>[candidate.id,candidate.dayPreviewDataUrl||candidate.dataUrl]));
+  return [...new Set([...ids].map(id=>id?byId.get(id):undefined).filter(isRef))].slice(0,2);
 }
 
 function visibleMediaOrder(project:StudioProject,scene:StudioProject['scenes'][number]):string[]{
@@ -79,7 +79,8 @@ function hydrate(snapshot:StudioProject,loaded:Map<string,string>):StudioProject
   });
   p.scenes.forEach(scene=>{
     // A 360° scene no longer waits for big framed images, videos or audio.
-    scene.dataUrl=swap(scene.dataUrl)??'';
+    scene.dayPreviewDataUrl=swap(scene.dayPreviewDataUrl);
+    scene.dataUrl=swap(scene.dataUrl)??scene.dayPreviewDataUrl??'';
     // Photo de nuit : sans ce téléchargement, le bouton Nuit affichait « The panorama cannot be loaded » (référence non résolue).
     scene.nightDataUrl=swap(scene.nightDataUrl);
     if(scene.stagingViews)for(const style of stagingStyles(scene.stagingViews))scene.stagingViews[style]=swap(scene.stagingViews[style])??'';
@@ -100,6 +101,7 @@ function Share(){
   const loaded=useRef(new Map<string,string>());
   const pending=useRef(new Map<string,Promise<boolean>>());
   const panoramaRefs=useRef(new Set<string>());
+  const previewMedia=useRef(new Set<string>());
   const panoramaBytes=useRef(0);
   const panoramaSizes=useRef(new Map<string,number>());
   const sharedRefs=useRef(new Set<string>());
@@ -140,7 +142,7 @@ function Share(){
           const token=new URLSearchParams(window.location.search).get('t')?.trim()??'';
           const controller=new AbortController();
           requests.current.add(controller);
-          const timeout=window.setTimeout(()=>controller.abort(),120000);
+          const timeout=window.setTimeout(()=>controller.abort(),previewMedia.current.has(ref)?6500:120000);
           try{
             const response=await fetch(endpoint.url.replace(/\/$/,'')+'/functions/v1/nvstudio-share-media',{
               method:'POST',headers:{'Content-Type':'application/json',apikey:endpoint.key},
@@ -196,7 +198,7 @@ function Share(){
     // Gallery backgrounds can refer to any panorama or the first panorama of a space.
     for(const item of project.bottomBar){const bg=item.galleryBackground;if(bg?.startsWith('scene:'))ids.add(bg.slice(6));else if(bg?.startsWith('space:')){const space=project.spaces?.find(s=>s.id===bg.slice(6));if(space)ids.add(project.scenes.find(s=>space.sceneIds.includes(s.id))?.id);}}
     const protectedRefs=new Set([...sharedRefs.current,...panoramaOrder(project,scene),...previewRefs.current,...pending.current.keys()]);
-    for(const s of project.scenes)if(ids.has(s.id)){if(isRef(s.dataUrl))protectedRefs.add(s.dataUrl);if(isRef(s.nightDataUrl))protectedRefs.add(s.nightDataUrl);if(s.id===id)for(const ref of Object.values(s.stagingViews??{}))if(isRef(ref))protectedRefs.add(ref);}
+    for(const s of project.scenes)if(ids.has(s.id)){if(isRef(s.dataUrl))protectedRefs.add(s.dataUrl);if(isRef(s.dayPreviewDataUrl))protectedRefs.add(s.dayPreviewDataUrl!);if(isRef(s.nightDataUrl))protectedRefs.add(s.nightDataUrl);if(s.id===id)for(const ref of Object.values(s.stagingViews??{}))if(isRef(ref))protectedRefs.add(ref);}
     const removed=coldPanoramas(panoramaSizes.current,protectedRefs,Math.max(24*1024*1024,budget.current));
     for(const ref of removed){const url=loaded.current.get(ref);if(!url)continue;
       panoramaBytes.current-=panoramaSizes.current.get(ref)??0;panoramaSizes.current.delete(ref);loaded.current.delete(ref);panoramaLane.current.attempted.delete(ref);mediaLane.current.attempted.delete(ref);
@@ -209,7 +211,7 @@ function Share(){
   const previewScenes=useCallback((ids:string[])=>{
     const project=snapshotRef.current;
     if(!project||!alive.current)return;
-    const byId=new Map(project.scenes.map(scene=>[scene.id,scene.dataUrl]));
+    const byId=new Map(project.scenes.map(scene=>[scene.id,scene.dayPreviewDataUrl||scene.dataUrl]));
     const refs=ids.map(id=>byId.get(id)).filter(isRef);
     const lane=panoramaLane.current;
     previewRefs.current=new Set(refs);
@@ -246,7 +248,16 @@ function Share(){
     const request=++requestNumber.current;
     loadingSelected.current=true;
     const panorama=scene.dataUrl;
-    let ready=!isRef(panorama);
+    const derivative=scene.dayPreviewDataUrl;
+    // A cached original wins. Otherwise only the derivative is on the critical path.
+    let ready=!isRef(panorama)||loaded.current.has(panorama);
+    if(!ready&&isRef(derivative)){
+      let deadline=0;
+      try{
+        ready=await Promise.race([fetchRef(derivative!),new Promise<false>(resolve=>{deadline=window.setTimeout(()=>resolve(false),6500);})]);
+      }finally{window.clearTimeout(deadline);}
+      if(!alive.current||request!==requestNumber.current)return;
+    }
     for(let attempt=0;!ready&&attempt<3&&alive.current&&request===requestNumber.current;attempt++){
       if(attempt>0)await new Promise(resolve=>setTimeout(resolve,500*attempt));
       if(!alive.current||request!==requestNumber.current)return;
@@ -259,7 +270,7 @@ function Share(){
       const download=fetchRef(panorama);
       // Les logos, pictogrammes de la barre et photos visibles sont petits : on les télécharge EN MÊME TEMPS que le premier panorama
       // (avant, ils attendaient la fin du panorama, plusieurs Mo, puis arrivaient un par un).
-      if(attempt===0)warmVisible(project,scene);
+      if(attempt===0&&!isRef(derivative))warmVisible(project,scene);
       ready=await download;
     }
     if(!alive.current||request!==requestNumber.current)return;
@@ -269,6 +280,7 @@ function Share(){
       return;
     }
     // Keep fixed photos and visible icons independent of videos and galleries.
+    if(ready&&isRef(derivative))warmVisible(project,scene);
     panoramaLane.current.queue=panoramaOrder(project,scene);
     visibleLane.current.attempted.clear();
     visibleLane.current.queue=visibleMediaOrder(project,scene);
@@ -278,6 +290,12 @@ function Share(){
     void drain(visibleLane.current);
     void drain(mediaLane.current);
   },[drain,fetchRef,warmVisible]);
+
+  const promoteScene=useCallback((id:string)=>{
+    const scene=snapshotRef.current?.scenes.find(candidate=>candidate.id===id);
+    if(desiredScene.current!==id||!scene||!isRef(scene.dataUrl)||!isRef(scene.dayPreviewDataUrl)||!loaded.current.has(scene.dayPreviewDataUrl!))return;
+    if(!loaded.current.has(scene.dataUrl))void fetchRef(scene.dataUrl);
+  },[fetchRef]);
 
   useEffect(()=>{
     alive.current=true;
@@ -296,7 +314,8 @@ function Share(){
         validateProject(probe);
         const snap=res.snapshot;
         snapshotRef.current=snap;
-        panoramaRefs.current=new Set(snap.scenes.flatMap(scene=>[scene.dataUrl,scene.nightDataUrl,...Object.values(scene.stagingViews??{})]).filter(isRef));
+        previewMedia.current=new Set(snap.scenes.map(scene=>scene.dayPreviewDataUrl).filter(isRef) as string[]);
+        panoramaRefs.current=new Set(snap.scenes.flatMap(scene=>[scene.dataUrl,scene.dayPreviewDataUrl,scene.nightDataUrl,...Object.values(scene.stagingViews??{})]).filter(isRef));
         sharedRefs.current=new Set(mediaSlots(snap).filter(s=>s.kind!=='panorama').map(s=>s.get()).filter(isRef));
         // Show the intro NOW, before downloading the first panorama or its icons.
         // The viewer is preloaded under the intro; no intermediate loading screen.
@@ -366,7 +385,7 @@ function Share(){
   if(phase.kind==='expired')return <Message title="Ce lien a expiré" text="La durée d’accès à cette visite est terminée. Demande un nouveau lien à la personne qui te l’a envoyé."/>;
   if(phase.kind==='invalid')return <Message title="Lien invalide" text="Ce lien n’existe pas ou est incomplet. Vérifie l’adresse reçue."/>;
   if(phase.kind==='error')return <Message title="Visite indisponible" text={phase.message+'. Réessaie dans un instant.'}/>;
-  return <Tour project={project??undefined} onNeedScene={ensureScene} onNeedStaging={ensureStaging} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas}/>;
+  return <Tour project={project??undefined} onNeedScene={ensureScene} onNeedStaging={ensureStaging} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas} onScenePainted={promoteScene}/>;
 }
 installErrorLog();
 createRoot(document.getElementById('share-root')!).render(<ErrorBoundary label="visite publique"><Share/></ErrorBoundary>);

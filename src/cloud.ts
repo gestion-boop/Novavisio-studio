@@ -74,7 +74,7 @@ export function mediaSlots(p:StudioProject):Slot[]{
   p.bottomBar?.forEach(b=>(b.photos??[]).forEach(m=>{if(m.data)add(m,'data',m.kind==='photo'?'frame':m.kind);}));
   p.scenes.forEach(s=>{
     if(s.stagingViews)for(const key of Object.keys(s.stagingViews))add(s.stagingViews,key as keyof typeof s.stagingViews,'panorama');
-    add(s,'dataUrl','panorama');add(s,'nightDataUrl','panorama');add(s,'audioDataUrl','audio');add(s,'video360DataUrl','video');
+    add(s,'dataUrl','panorama');if(s.dayPreviewDataUrl)add(s,'dayPreviewDataUrl','panorama');add(s,'nightDataUrl','panorama');add(s,'audioDataUrl','audio');add(s,'video360DataUrl','video');
     s.hotspots.forEach(h=>{add(h,'imageDataUrl','frame');add(h,'videoDataUrl','video');if(h.type==='image'&&h.pdf)add(h.pdf,'data','pdf');if(h.galleryBackgroundImage)add(h,'galleryBackgroundImage','frame');});
   });
   return slots;
@@ -581,6 +581,8 @@ async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,ti
 async function hydrateSnapshot(snapshot:StudioProject,onProgress:ProgressHandler):Promise<StudioProject>{
   // Deduplicate the references first; download large 360 panoramas in a small
   // bounded pool instead of blocking the whole recovery on serial requests.
+  // The editor only needs originals; derivatives belong to immutable public revisions.
+  for(const scene of snapshot.scenes)delete scene.dayPreviewDataUrl;
   const slots=mediaSlots(snapshot).filter(s=>s.get()?.startsWith(MEDIA_PREFIX));
   const refs=[...new Set(slots.map(s=>s.get()!))];
   const downloaded=new Map<string,string>();

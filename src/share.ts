@@ -1,3 +1,4 @@
+import {withPublishedPanoramaPreviews} from './panoPreview';
 import {supabase,saveToCloud,cloudLatestRevision,writeLink,type CloudLink} from './cloud';
 import type {StudioProject} from './storage';
 import type {ProgressHandler} from './progress';
@@ -43,11 +44,12 @@ const friendly=(message:string)=>
  * dans l'historique, rien n'est écrasé ni supprimé.
  */
 async function saveRebased(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler):Promise<CloudLink>{
+  const prepared=await withPublishedPanoramaPreviews(project,onProgress);
   let current=link;
   // Plusieurs enregistrements simultanés (publication + actualisation auto, double clic, autre appareil) peuvent viser le même
   // numéro de révision : on relit le dernier numéro et on ajoute la suivante, sans rien écraser.
   for(let attempt=0;;attempt++){
-    try{return await saveToCloud(project,current,onProgress);}
+    try{return await saveToCloud(prepared,current,onProgress);}
     catch(err){
       const msg=err instanceof Error?err.message:'';
       const m=/révision (\d+) alors que cette copie/.exec(msg);

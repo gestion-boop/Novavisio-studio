@@ -1085,3 +1085,64 @@ test('la grille publique des panoramas aligne les vignettes et titres courts ou 
     await expect(page.locator('.nv-gallery-card')).toHaveCount(0);
   }
 });
+
+test('lecteur progressif : ouvre et navigue sur les aperçus même si les originaux attendent',async({page,context})=>{
+  await page.goto('/visitor.html');
+  const body=Buffer.from((await panorama(page)).split(',')[1],'base64');
+  const headers={'access-control-allow-origin':'*'};
+  const calls:string[]=[];
+  let releaseHD=()=>{};
+  const gate=new Promise<void>(resolve=>{releaseHD=resolve;});
+  const scenes:StudioProject['scenes']=[
+    {id:'a',name:'Accueil léger',dataUrl:'nvmedia:a-full.jpg',dayPreviewDataUrl:'nvmedia:a-preview.jpg',hotspots:[
+      {id:'go',type:'navigation',yaw:0,pitch:0,text:'',title:'Vers le salon',target:'b',sphere:true}
+    ]},
+    {id:'b',name:'Salon léger',dataUrl:'nvmedia:b-full.jpg',dayPreviewDataUrl:'nvmedia:b-preview.jpg',hotspots:[
+      {id:'back',type:'navigation',yaw:0,pitch:0,text:'',title:'Retour',target:'a',sphere:true}
+    ]},
+    {id:'c',name:'Petit voisin',dataUrl:'nvmedia:c-full.jpg',dayPreviewDataUrl:'nvmedia:c-preview.jpg',hotspots:[]},
+    {id:'d',name:'Pièce éloignée',dataUrl:'nvmedia:d-full.jpg',dayPreviewDataUrl:'nvmedia:d-preview.jpg',hotspots:[]},
+  ];
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',r=>r.fulfill({headers,json:{status:'ok',permanent:true,snapshot:{...newProject(),name:'Test progressif',scenes,transitionMs:0}}}));
+  await context.route(supabase+'/storage/v1/object/**',async r=>{
+    const f=new URL(r.request().url()).pathname.split('/').at(-1)!;
+    calls.push(f);
+    if(f.endsWith('-full.jpg'))await gate;
+    // The first stale full download is corrupt: it must not disturb another displayed destination.
+    await r.fulfill({headers,contentType:'image/jpeg',body:f==='a-full.jpg'?Buffer.from('bad'):body});
+  });
+  try {
+    await page.goto('/share.html?t='+shareToken);
+    const go=page.locator('#psv-marker-go');
+    await expect(go).toBeVisible();
+    await expect.poll(()=>calls.includes('a-full.jpg')&&calls.includes('b-preview.jpg')).toBe(true);
+    expect(calls[0]).toBe('a-preview.jpg');
+    expect(calls).not.toContain('b-full.jpg');
+    expect(calls).not.toContain('c-full.jpg');
+    expect(calls).not.toContain('c-preview.jpg'); // no relationship to A and not adjacent in its ordering
+    await go.click();
+    await expect(page.locator('#psv-marker-back')).toBeVisible();
+    await expect.poll(()=>calls.includes('b-full.jpg')&&calls.includes('c-preview.jpg')).toBe(true);
+    expect(calls).not.toContain('d-preview.jpg');
+    releaseHD();
+    await expect(page.locator('#psv-marker-back')).toBeVisible();
+    await expect(page.getByText('The panorama cannot be loaded')).toHaveCount(0);
+  }finally{releaseHD();}
+});
+
+test('lecteur progressif : l’original reste accessible lorsque l’aperçu manque',async({page,context})=>{
+  await page.goto('/visitor.html');
+  const body=Buffer.from((await panorama(page)).split(',')[1],'base64');
+  const headers={'access-control-allow-origin':'*'};
+  const calls:string[]=[];
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',r=>r.fulfill({headers,json:{status:'ok',permanent:true,snapshot:{...newProject(),scenes:[
+    {id:'a',name:'Original de secours',dataUrl:'nvmedia:real.jpg',dayPreviewDataUrl:'nvmedia:missing.jpg',hotspots:[]}
+  ]}}}));
+  await context.route(supabase+'/storage/v1/object/**',r=>{
+    const f=new URL(r.request().url()).pathname.split('/').at(-1)!;calls.push(f);
+    return f==='missing.jpg'?r.fulfill({headers,status:404,json:{message:'not found'}}):r.fulfill({headers,contentType:'image/jpeg',body});
+  });
+  await page.goto('/share.html?t='+shareToken);
+  await expect(page.getByText('Original de secours',{exact:true})).toBeVisible();
+  expect(calls.slice(0,2)).toEqual(['missing.jpg','real.jpg']);
+});

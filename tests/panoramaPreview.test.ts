@@ -41,6 +41,12 @@ describe('panorama preview (apparition rapide)', ()=>{
     expect(vi.mocked(fetch).mock.calls.length).toBe(1);
   });
 
+  it('conserve les 2048 pixels déjà redimensionnés au décodage par Chromium',async()=>{
+    stubBrowser({width:2048});
+    const {ensurePanoramaPreview}=await import('../src/panoPreview');
+    expect(await ensurePanoramaPreview(BIG)).toBe('blob:preview-1');
+  });
+
   it('ne génère rien pour un panorama déjà léger ou déjà pas trop grand', async ()=>{
     stubBrowser({ blobSize: 500_000 });
     const light = await import('../src/panoPreview');
