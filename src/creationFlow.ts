@@ -245,7 +245,7 @@ export const CREATION_SKINS: ReadonlyArray<CreationSkin> = [
   {
     id: 'immosphera', name: 'Immosphera', available: true, fixedColors: true,
     colors: {background: '#f8f2e4', outline: '#d9c69c', button: '#171717', icon: '#e9b558'},
-    description: 'Barre pilule crème, 4 boutons ronds noirs glossy : Photos · Espaces · Appeler · Informations (vitrine agent). Couleurs fixes, jamais adaptées.',
+    description: 'Photos · Espaces · Appeler · Informations (la vitrine de l’agent). Les couleurs d’Immosphera restent toujours les mêmes.',
   },
   {
     id: 'camping', name: 'Camping', available: true, fixedColors: false,

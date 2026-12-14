@@ -115,6 +115,14 @@
 
 /* The editor welcome note must not cover the Cloud dialog controls. */
 :root:has(.nv-cloud-cards) .nv-welcome{visibility:hidden}
+:root:has(.nv-share-cloud) .nv-welcome{visibility:hidden}
+
+/* Fenêtre Partager : centrage « sûr » (audit visuel 2026-12-14 : la fenêtre
+   s'ouvrait avec l'en-tête hors écran et la croix inaccessible quand elle
+   dépassait la hauteur visible). Le fond défile et la fenêtre garde des
+   marges automatiques : le haut reste toujours atteignable. */
+.overlay.nv-share-overlay{overflow-y:auto}
+.overlay.nv-share-overlay>.modal{margin:auto;flex:none}
 
 /* Panneau « Lien public » : même design que « Mes projets Cloud »
    (demande Sylvain 2026-12-12). Fonctionnalités inchangées. */

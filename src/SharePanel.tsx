@@ -14,6 +14,17 @@ const fmt=(iso:string)=>new Date(iso).toLocaleString('fr-FR',{weekday:'short',da
 
 type Props={project:StudioProject;space?:StudioSpace|null;onClose:()=>void;onStatus:(message:string)=>void};
 export function SharePanel({project,space,onClose,onStatus}:Props){
+  // Échap ferme la fenêtre (audit visuel 2026-12-14 : Échap ne la fermait pas),
+  // sauf si une boîte native (confirmation, annuaire…) est ouverte au-dessus.
+  useEffect(()=>{
+    const onKey=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape'||e.defaultPrevented)return;
+      if(document.querySelector('dialog[open]'))return;
+      e.preventDefault();onClose();
+    };
+    document.addEventListener('keydown',onKey);
+    return ()=>document.removeEventListener('keydown',onKey);
+  },[onClose]);
   const [userEmail,setUserEmail]=useState<string|null>(null);
   const [days,setDays]=useState<ShareDays>(7);
   const [busy,setBusy]=useState('');
@@ -119,7 +130,7 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
     void run('Désactivation…',async()=>{await revokeShare(row.id);onStatus('Lien désactivé');await refresh(link?.projectId);});
   };
 
-  return <div className="overlay" {...overlayClose(onClose)}><div className="modal cloud-panel share-panel nv-share-cloud" onClick={e=>e.stopPropagation()}>
+  return <div className="overlay nv-share-overlay" {...overlayClose(onClose)}><div className="modal cloud-panel share-panel nv-share-cloud" onClick={e=>e.stopPropagation()}>
     <button className="close" onClick={onClose}><XMark/></button>
     <h2>Lien public · {space?space.name:'Projet complet'}</h2>
     {space?

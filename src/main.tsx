@@ -1300,7 +1300,7 @@ function App(){
           aria-haspopup="dialog" aria-expanded={toolsMenuOpen} aria-controls={fs?'nv-fs-tools-options':'nv-header-tools-options'}
           onClick={()=>setToolsMenuOpen(open=>!open)}>
           <LayoutGrid size={20}/><span>Outils</span>
-          {project!==savedRef.current&&<i aria-hidden="true" className="nv-unsaved-dot"/>}
+          {hasUnsavedWork&&<i aria-hidden="true" className="nv-unsaved-dot"/>}
         </button>
         <button type="button" className={'mode-btn '+(preview?'is-active':'')}
           aria-pressed={preview}
@@ -1614,11 +1614,11 @@ function App(){
           {!customToolsOrder&&groups.map(group=><section key={group.title} className="nv-tools-family"><h3>{group.title}</h3>{renderTiles(group.keys)}</section>)}
           <section className="nv-tools-family"><h3>Fichier et équipe</h3><div className="nv-tiles">
 
-              <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className={'nv-app-tile nv-tile-save'+(project!==savedRef.current?' is-dirty':'')}
-                disabled={!ready||savingManually||!!lock} onClick={()=>{setToolsMenuOpen(false);void manualSave();}} title={savingManually?'Enregistrement en cours…':project!==savedRef.current?'Des modifications ne sont pas enregistrées : enregistrer (⌘S / Ctrl+S)':'Tout est enregistré — enregistrer quand même (⌘S / Ctrl+S)'}
-                style={{'--tile-tone':savingManually?'#1d6f8c':project!==savedRef.current?'#d6281f':'#1f8f4e'} as CSSProperties}>
-                <span className="nv-app-tile-icon"><Save size={22}/></span><span className="nv-app-tile-label">{savingManually?'Enregistrement…':project!==savedRef.current?'Enregistrer':'Enregistré ✓'}</span>
-                {!savingManually&&project!==savedRef.current&&<i aria-hidden="true" className="nv-unsaved-dot"/>}
+              <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className={'nv-app-tile nv-tile-save'+(hasUnsavedWork?' is-dirty':'')}
+                disabled={!ready||savingManually||!!lock} onClick={()=>{setToolsMenuOpen(false);void manualSave();}} title={savingManually?'Enregistrement en cours…':hasUnsavedWork?'Des modifications ne sont pas enregistrées : enregistrer (⌘S / Ctrl+S)':'Tout est enregistré — enregistrer quand même (⌘S / Ctrl+S)'}
+                style={{'--tile-tone':savingManually?'#1d6f8c':hasUnsavedWork?'#d6281f':'#1f8f4e'} as CSSProperties}>
+                <span className="nv-app-tile-icon"><Save size={22}/></span><span className="nv-app-tile-label">{savingManually?'Enregistrement…':hasUnsavedWork?'Enregistrer':'Enregistré ✓'}</span>
+                {!savingManually&&hasUnsavedWork&&<i aria-hidden="true" className="nv-unsaved-dot"/>}
               </button></div>
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-app-tile" disabled={savingManually||!ready||!!lock||!project.scenes.length}
                 onClick={()=>{setToolsMenuOpen(false);setPublishConfirm(true);}} style={{'--tile-tone':'#e05d44'} as CSSProperties}>
@@ -1940,6 +1940,11 @@ function App(){
   const sessionOwner=cloud.userId??(!ready?recoveryBootOwner:null);
   const draftOwner=draftLink&&recoveryOwner.current===sessionOwner?sessionOwner:null;
   const draftScope=lock?.kind==='unreadable'||(!ready&&!draftOwner)?null:recoveryScope(draftOwner,draftLink);
+  // Source UNIQUE de l'état « modifications non enregistrées » : la disquette,
+  // la tuile Enregistrer des Outils et l'avertissement du panneau Cloud lisent
+  // tous cette valeur (audit 2026-12-14 : le panneau Cloud recevait avant la
+  // comparaison brute projectRef!==savedRef, qui contredisait la disquette
+  // verte sur un brouillon vide jamais enregistré).
   const hasUnsavedWork=ready&&project!==savedRef.current&&(!!savedRef.current||project.scenes.length>0||histRef.current.ops>0||!!project.preparationComplete);
   // « Cloud seulement » : pour un projet relié au Cloud, aucune copie de secours n'est écrite dans le navigateur.
   const [localDraftOn,setLocalDraftOn]=useState(localDraftAllowed);
@@ -7159,7 +7164,7 @@ function App(){
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
     {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);backFrom();}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
     {shareOpen&&<SharePanel project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} onClose={()=>{setShareOpen(false);backFrom();}} onStatus={setStatus}/>}
-    {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={projectRef.current!==savedRef.current} onStatus={setStatus}
+    {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={hasUnsavedWork} onStatus={setStatus}
       autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} localDraftOn={localDraftOn} onLocalDraftChange={changeLocalDraft} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
       onOpen={(p:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export')=>{
         if(spaceId&&intent)setPendingSpaceIntent({spaceId,intent});

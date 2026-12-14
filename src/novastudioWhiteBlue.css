@@ -330,7 +330,7 @@
   background:var(--nv-editor-card, #f4f7f7)!important;color:var(--nv-editor-ink, #14272c)!important;border:1px solid var(--nv-editor-line, #d8e2e4)!important;box-shadow:none!important}
 .right.panel .properties button.tool:hover:not(:disabled),.right.panel .properties button.style-reset:hover{
   background:var(--nv-editor-hover, #e6f6f7)!important}
-.right.panel .nv-inspector-section{background:var(--nv-editor-card, #f4f7f7)!important;border:1px solid var(--nv-editor-line, #d8e2e4)!important;border-radius:16px!important}
+.right.panel .nv-inspector-section{background:var(--nv-editor-card, #f4f7f7)!important;border:1px solid var(--nv-editor-line, #d8e2e4)!important;border-radius:16px!important;color:var(--nv-editor-ink, #14272c)!important}
 .right.panel .nv-inspector-section>summary{background:var(--nv-editor-card, #f4f7f7)!important;color:var(--nv-editor-ink, #14272c)!important}
 .right.panel .nv-inspector-section>summary:hover{background:var(--nv-editor-surface, #ffffff)!important}
 .right.panel .nv-inspector-section[open]>summary{border-bottom:1px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #0a3a44)!important}
@@ -494,6 +494,11 @@
 .nv-pano-live-preview p,.nv-pano-live-preview small{color:var(--nv-editor-secondary, #5d7076)!important}
 .right.panel .nv-module-heading strong{color:var(--nv-editor-ink, #14272c)!important}
 .right.panel .nv-module-heading small{color:var(--nv-editor-secondary, #5d7076)!important}
+/* Barre « Projet principal » du module Plans : elle gardait son fond bleu
+   pétrole et le texte héritait de l'encre du thème — illisible en mode jour
+   (audit visuel 2026-12-14). Elle suit maintenant le thème, jour et nuit. */
+.right.panel .nv-module-scope{background:var(--nv-editor-card, #f4f7f7)!important;border:1px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #14272c)!important}
+.right.panel .nv-module-scope button{background:var(--nv-editor-surface, #ffffff)!important;border:1px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #14272c)!important}
 .right.panel .nv-settings-search{
   background:var(--nv-editor-surface, #ffffff)!important;border:1.5px solid var(--nv-editor-line, #d8e2e4)!important;border-radius:14px!important;color:var(--nv-editor-secondary, #5d7076)!important}
 .right.panel .nv-settings-search input{border:0!important;box-shadow:none!important}

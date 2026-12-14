@@ -27,7 +27,7 @@
   --nv-editor-translucent:rgba(21,35,43,.96);
   --nv-editor-hover:#23434c;
 }
-[data-nv-editor-theme="night"] :is(.right.panel,.nv-ai-modal,.nv-cloud2,.nv-directory-shell)
+[data-nv-editor-theme="night"] :is(.right.panel,.nv-ai-modal,.nv-cloud2,.nv-directory-shell,dialog.nv-agency-directory)
   :is(input:not([type=color]),select,textarea){color-scheme:dark}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar .nv-editor-theme-switch:focus-visible{
   outline:2px solid #6de0e3;outline-offset:3px

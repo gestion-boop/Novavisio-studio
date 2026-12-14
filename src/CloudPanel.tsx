@@ -46,6 +46,13 @@ function clearProjectsCache(){
 
 export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOpen,onStatus,autoEnabled,onAutoChange,autoLabel,manualMode=false,localDraftOn=true,onLocalDraftChange}:Props){
   const [userEmail,setUserEmail]=useState<string|null>(null);
+  // Chargement initial : tant que la première liste n'est pas arrivée (ni le
+  // cache), le panneau affiche « Chargement… » plutôt qu'un faux « 0 visite /
+  // Aucune visite cloud » (audit visuel 2026-12-14). Même chose pour le
+  // compteur « Liens publics » : il dépend des publications, chargées en fin
+  // de refresh — avant cela il affichait 0 alors que l'en-tête en montrait 56.
+  const [loading,setLoading]=useState(cloudConfigured);
+  const [publishedReady,setPublishedReady]=useState(false);
   const [showPw,setShowPw]=useState(false);
   const [busy,setBusy]=useState('');
   const [error,setError]=useState('');
@@ -114,10 +121,11 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
         spacesPromise,
         publishedPromise,
       ]);
-      setError('');setRecipients(nextRecipients);setSpaces(nextSpaces);setPublished(nextPublished);
+      setError('');setRecipients(nextRecipients);setSpaces(nextSpaces);setPublished(nextPublished);setPublishedReady(true);
     }
     catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{
+      setLoading(false);
       refreshState.current.running=false;
       if(refreshState.current.queued){refreshState.current.queued=false;void refresh();}
     }
@@ -128,7 +136,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     const boot=(session:{user:{id:string;email?:string|null}}|null)=>{
       setUserEmail(session?.user.email??null);
       authUserRef.current=session?.user??null;
-      if(!session){bootstrappedFor.current=null;clearProjectsCache();setItems([]);return;}
+      if(!session){bootstrappedFor.current=null;clearProjectsCache();setItems([]);setLoading(false);return;}
       if(bootstrappedFor.current===session.user.id)return;
       bootstrappedFor.current=session.user.id;
       // Premier affichage immédiat : la liste de la dernière ouverture du
@@ -323,13 +331,13 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       {!revisions.length&&<small>Aucune révision disponible.</small>}
     </div>}
   </div>;};
-  const filterBtn=(key:typeof filter,label:string,n:number,Icon:typeof Cloud)=><button type="button" className={'nv-cloud2-nav'+(filter===key?' is-on':'')} aria-pressed={filter===key} onClick={()=>setFilter(key)}><span><Icon size={16} aria-hidden="true"/>{label}</span><b>{n}</b></button>;
+  const filterBtn=(key:typeof filter,label:string,n:number,Icon:typeof Cloud)=><button type="button" className={'nv-cloud2-nav'+(filter===key?' is-on':'')} aria-pressed={filter===key} onClick={()=>setFilter(key)}><span><Icon size={16} aria-hidden="true"/>{label}</span><b>{n<0?'…':n}</b></button>;
   const sortBtn=(key:typeof sort,label:string,Icon:typeof Cloud)=><button type="button" className={'nv-cloud2-nav'+(sort===key?' is-on':'')} aria-pressed={sort===key} onClick={()=>setSort(key)}><span><Icon size={16} aria-hidden="true"/>{label}</span></button>;
   return <div className="overlay nv-cloud-overlay" {...overlayClose(onClose)}><div className="modal cloud-panel nv-cloud2 nv-cloud-cards" role="dialog" aria-modal="true" aria-labelledby="nv-cloud2-title" onClick={e=>{e.stopPropagation();setActionMenu(null);setSpaceMenu(null);}}>
     <button className="close" onClick={onClose} aria-label="Fermer Mes projets Cloud" title="Fermer"><XMark/></button>
     <header className="nv-cloud2-head">
       <div><h2 id="nv-cloud2-title"><span className="nv-cloud-brand-icon"><Cloud size={22} aria-hidden="true"/></span>Mes projets Cloud</h2>
-        <small>{plural(counts.all,'visite')}{counts.shared>0?' · '+counts.shared+' partagée'+(counts.shared>1?'s':'')+' avec toi':''}{counts.public>0?' · '+counts.public+' lien'+(counts.public>1?'s':'')+' public'+(counts.public>1?'s':'')+' actif'+(counts.public>1?'s':''):''}</small></div>
+        <small>{loading&&!counts.all?'Chargement de tes visites…':plural(counts.all,'visite')+(counts.shared>0?' · '+counts.shared+' partagée'+(counts.shared>1?'s':'')+' avec toi':'')+(counts.public>0?' · '+counts.public+' lien'+(counts.public>1?'s':'')+' public'+(counts.public>1?'s':'')+' actif'+(counts.public>1?'s':''):'')}</small></div>
       <div className="nv-cloud2-head-actions">
         <button type="button" disabled={!!busy||!userEmail} onClick={()=>void refresh()} className="nv-cloud-refresh" title="Actualiser" aria-label="Actualiser"><RotateCw size={17} aria-hidden="true"/></button>
         {userEmail&&<button type="button" className="is-primary" disabled={!!busy||!project.scenes.length} title={project.scenes.length?undefined:'Ajoute d’abord au moins un panorama : un projet vide ne peut pas être envoyé.'} onClick={()=>void send(true)}><Plus size={18} aria-hidden="true"/> Nouvelle visite</button>}
@@ -344,7 +352,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
         {link&&<button type="button" className="nv-cloud2-chip" disabled={!!busy||!project.scenes.length} onClick={()=>void send(false)}>Nouvelle révision (visite liée, rév. {link.revision})</button>}
       </div>}
     <aside className="nv-cloud2-side">
-      <h4>Afficher</h4>{filterBtn('all','Tout',counts.all,Grid2X2)}{filterBtn('mine','Mes visites',counts.mine,UserRound)}{filterBtn('shared','Partagées avec moi',counts.shared,Users)}{filterBtn('public','Liens publics actifs',counts.public,Link2)}
+      <h4>Afficher</h4>{filterBtn('all','Tout',counts.all,Grid2X2)}{filterBtn('mine','Mes visites',counts.mine,UserRound)}{filterBtn('shared','Partagées avec moi',counts.shared,Users)}{filterBtn('public','Liens publics actifs',publishedReady?counts.public:-1,Link2)}
       <h4>Trier par</h4>{sortBtn('recent','Dernière modification',Clock3)}{sortBtn('name','Nom',List)}{sortBtn('panos','Nombre de panoramas',PanelsTopLeft)}
       <h4>Outils</h4>
       {onOpenClients&&<button type="button" className="nv-cloud2-nav" onClick={onOpenClients}><span><BriefcaseBusiness size={16} aria-hidden="true"/>Clients &amp; logos</span></button>}
@@ -379,9 +387,9 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       </div>}
       </section>}
       {showPw&&<PasswordBox intro="Définis (ou change) le mot de passe de ton compte : tu pourras te connecter avec ton e-mail et ce mot de passe, en plus du lien magique."/>}
-      <p className="nv-cloud-list-count" aria-live="polite"><b>{plural(visible.length,'projet')} affiché{visible.length>1?'s':''}</b>{visible.length!==counts.all&&<span> sur {counts.all}</span>}</p>
+      <p className="nv-cloud-list-count" aria-live="polite">{loading&&!visible.length?<b>Chargement…</b>:<><b>{plural(visible.length,'projet')} affiché{visible.length>1?'s':''}</b>{visible.length!==counts.all&&<span> sur {counts.all}</span>}</>}</p>
       {!visible.length&&<div className="nv-cloud2-empty" role="status">
-        <b>{items.length?'Aucun projet ne correspond à ta recherche ou à ce filtre.':'Aucune visite cloud pour l’instant.'}</b>
+        <b>{loading?'Chargement de tes visites…':items.length?'Aucun projet ne correspond à ta recherche ou à ce filtre.':'Aucune visite cloud pour l’instant.'}</b>
         {items.length>0&&(query.trim()||filter!=='all')&&<button type="button" className="nv-cloud2-chip" onClick={()=>{setQuery('');setFilter('all');}}>Réinitialiser la recherche et les filtres</button>}
       </div>}
       <div className="nv-cloud-scroll nv-cloud2-list" role="region" aria-label="Liste des projets Cloud" tabIndex={0}>

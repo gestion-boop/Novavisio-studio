@@ -445,7 +445,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
         const JSZip = JSZipModule.default || JSZipModule;
         zip = await JSZip.loadAsync(file);
       } catch {
-        throw new Error('« ' + file.name + ' » n’a pas pu être décompressé. Vérifie que c’est bien l’archive .zip exportée de Giraffe360, puis réessaie.');
+        throw new Error('« ' + file.name + ' » n’a pas pu être lu. Vérifie que c’est bien le fichier complet téléchargé depuis Giraffe360, puis réessaie.');
       }
       const paths = selectZipImagePaths(
         Object.values(zip.files).filter(entry => !entry.dir).map(entry => entry.name), kind);
@@ -484,7 +484,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
       const JSZip = JSZipModule.default || JSZipModule;
       let zip;
       try { zip = await JSZip.loadAsync(file); }
-      catch { throw new Error('« ' + file.name + ' » n’a pas pu être décompressé. Vérifie que c’est bien l’archive .zip exportée de Giraffe360, puis réessaie.'); }
+      catch { throw new Error('« ' + file.name + ' » n’a pas pu être lu. Vérifie que c’est bien le fichier complet téléchargé depuis Giraffe360, puis réessaie.'); }
       const all = selectZipImagePaths(
         Object.values(zip.files).filter(entry => !entry.dir).map(entry => entry.name), 'panorama');
       const planPaths = new Set(selectZipImagePaths(all, 'plan'));
@@ -2054,7 +2054,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                 </div>
 
                 <div className="nv-ai-skin-colors">
-                  <span>Couleurs du skin{creationSkin(skinId).fixedColors ? ' (fixes pour Immosphera, jamais adaptées)' : ' (adaptables à la charte du client)'}</span>
+                  <span>Couleurs du skin{creationSkin(skinId).fixedColors ? ' (celles d’Immosphera, toujours les mêmes)' : ' (aux couleurs du client)'}</span>
                   {([['background', 'Fond'], ['outline', 'Contour'], ['button', 'Boutons'], ['icon', 'Icônes']] as Array<[keyof SkinColors, string]>).map(([key, label]) => (
                     <label key={key} className="nv-ai-skin-color">
                       <input type="color" aria-label={`Couleur ${label} du skin`} value={skinColors[key]}
@@ -2065,7 +2065,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
                   ))}
                 </div>
 
-                <p className="nv-ai-express-hint">Barre du bas visiteur, icônes seules, boutons tous de même grosseur (4 pour Immosphera, 5 sinon). Touche un bouton pour ouvrir la bibliothèque et le paramétrer.</p>
+                <p className="nv-ai-express-hint">La barre du bas de la visite : touche un bouton pour le régler ou le changer d’icône.</p>
                 <div className="nv-ai-bar-preview" style={{background: skinColors.background, borderColor: skinColors.outline}} role="group" aria-label="Barre du bas du skin, boutons modifiables">
                   {barButtons.map((btn, index) => {
                     const Glyph = glyphFor(btn.pictogram);
@@ -2188,8 +2188,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {/* ÉTAPE 4 : PANORAMAS */}
           {flowStep === 4 && (
             <div className="nv-ai-flow-step">
-              <h3>Panoramas 360°</h3>
-              <p className="nv-ai-express-hint">Ajoute les panoramas de la visite depuis ton ordinateur (40 Mo par fichier), ou dépose directement l’archive .zip exportée de Giraffe360 : elle est décompressée ici, sans l’ouvrir sur ton ordinateur. Tu peux aussi les ajouter plus tard dans l’éditeur.</p>
+              <p className="nv-ai-express-hint">Ajoute les panoramas de la visite depuis ton ordinateur (40 Mo par fichier), ou dépose le fichier complet téléchargé depuis Giraffe360 : tout est trié automatiquement ici, sans rien ouvrir sur ton ordinateur. Tu peux aussi les ajouter plus tard dans l’éditeur.</p>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter un panorama</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.panorama} className="nv-ai-file-input"
@@ -2217,8 +2216,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {/* ÉTAPE 5 : PHOTOS */}
           {flowStep === 5 && (
             <div className="nv-ai-flow-step">
-              <h3>Photos</h3>
-              <p className="nv-ai-express-hint">Coche les photos à garder, renomme-les si besoin, ou ajoute les tiennes — archive .zip Giraffe360 acceptée telle quelle. Étape passable.</p>
+              <p className="nv-ai-express-hint">Coche les photos à garder, renomme-les si besoin, ou ajoute les tiennes — le fichier complet Giraffe360 est accepté tel quel. Étape passable.</p>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter des photos</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.photo} className="nv-ai-file-input"
@@ -2266,8 +2264,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {/* ÉTAPE 6 : PLANS */}
           {flowStep === 6 && (
             <div className="nv-ai-flow-step">
-              <h3>Plans</h3>
-              <p className="nv-ai-express-hint">Ajoute le ou les plans du lieu depuis ton ordinateur, ou l’archive .zip Giraffe360 telle quelle (le plan combiné tous étages est écarté automatiquement). Les points des panoramas se placeront dans l'éditeur. Étape passable.</p>
+              <p className="nv-ai-express-hint">Ajoute le ou les plans du lieu depuis ton ordinateur, ou le fichier complet Giraffe360 tel quel (le plan qui réunit tous les étages est écarté automatiquement). Les points des panoramas se placeront dans l'éditeur. Étape passable.</p>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter un plan</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.plan} className="nv-ai-file-input"
@@ -2295,7 +2292,6 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {/* ÉTAPE 7 : MUSIQUE */}
           {flowStep === 7 && (
             <div className="nv-ai-flow-step">
-              <h3>Musique</h3>
               <p className="nv-ai-express-hint">Importe uniquement des musiques <strong>sans droits d'auteur</strong>. Volume toujours réglé à <strong>{CREATION_MUSIC_VOLUME} %</strong>, non réglable. Étape passable.</p>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter une musique</span>
@@ -2324,7 +2320,6 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {/* ÉTAPE 8 : RÉCAPITULATIF FINAL */}
           {flowStep === 8 && (
             <div className="nv-ai-flow-step">
-              <h3>Récapitulatif final</h3>
               {analysisError && <div className="nv-ai-alert nv-ai-alert-error" role="alert"><AlertTriangle size={16} /><span>{analysisError}</span></div>}
               {giraffeShortcut && giraffeResult && (
                 <section className="nv-ai-recap-card nv-ai-giraffe-recap" aria-label="Visite Giraffe360 Immosphera"
