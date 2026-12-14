@@ -6242,12 +6242,12 @@ function App(){
           <div className="section-title">BARRE DE NAVIGATION <span className="counter">{project.bottomBar.length}</span></div>
           <p className="hint">Ces icônes apparaissent en bas de la visite. Clique sur un bouton dans le panorama ou dans la liste pour le modifier.</p>
           <SectionHub id="bar" open={hubOpen.bar??null} onOpenChange={k=>setHubOpen(h=>({...h,bar:k}))} forceOpen={null} sections={[
-            {key:'buttons',title:'Boutons et actions',badge:project.bottomBar.length,hint:'Ajouter, modifier, ordonner',icon:<PanelBottom size={26}/>,tone:'#9b68e0',content:<>
+            {key:'buttons',title:'Boutons et actions',badge:project.bottomBar.length,hint:'Ajouter, modifier, ordonner, supprimer',icon:<PanelBottom size={26}/>,tone:'#9b68e0',content:<>
 
           <div className="bar-items-list" data-sort-scope="visit-bar">{project.bottomBar.map(item=><div key={item.id} {...barSort.itemProps(item.id)}><div className="nv-bar-list-sort">{barSort.grip(item.id,item.title)}<button className={'bar-item-row '+(selectedBarId===item.id?'current':'')} aria-expanded={selectedBarId===item.id} onClick={()=>{setHubOpen(h=>({...h,bar:'buttons'}));setSelectedBarId(current=>current===item.id?'':item.id);}}>
             <span className="bar-item-symbol">{project.icons.find(i=>i.id===item.iconId)?<img src={project.icons.find(i=>i.id===item.iconId)!.dataUrl} alt=""/>:<BarGlyph name={item.builtinIcon??'info'}/>}</span>
             <span>{item.title}</span><small>{isRestaurantMenuButton(item)?'Carte':item.type==='plan'?'Plan':item.type==='navigation'?'Scène':item.type==='information'?'Info':item.type==='gallery'?'Galerie':'Lien'}</small>
-          </button></div></div>)}</div>
+          </button><button type="button" className="nv-bar-row-delete" title={'Supprimer le bouton '+item.title} aria-label={'Supprimer le bouton '+item.title} onClick={()=>{setProject(p=>({...p,bottomBar:p.bottomBar.filter(b=>b.id!==item.id)}));if(selectedBarId===item.id)setSelectedBarId('');setStatus('Bouton « '+item.title+' » supprimé de la barre.');}}><Trash2 size={15}/></button></div></div>)}</div>
           <div className="nv-qe-row"><button className="import" onClick={()=>addBar('information')}>＋ Ajouter un bouton</button>
           <button className="preset-button" title="Remplacer la barre par le modèle bordeaux à 5 icônes" onClick={async ()=>{if(await confirmAsk('Remplacer la barre actuelle par le modèle bordeaux à 5 icônes ? Les icônes importées resteront disponibles.')){setProject(p=>({...p,bottomBar:defaultBar()}));setSelectedBarId('');}}}>↻ Modèle 5 icônes</button></div>
           {selectedBar && <div className="nv-qe" key={selectedBar.id} id="nv-bar-button-settings">

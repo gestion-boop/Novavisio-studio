@@ -6505,6 +6505,9 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 /* Visitor navigation settings: scoped editor presentation */
 .nv-visitor-bar-settings .bar-item-row{border:1px solid #315360;border-radius:10px;background:#173642;color:#e6f4f7;padding:8px;min-height:48px;gap:9px}
 .nv-visitor-bar-settings .bar-item-row.current{border-color:#9b68e0;background:#26374e;box-shadow:inset 3px 0 #9b68e0}
+.nv-visitor-bar-settings .nv-bar-row-delete{flex:none;display:grid;place-items:center;width:36px;min-height:48px;border:1px solid #315360;border-radius:10px;background:#173642;color:#e8a0a0;cursor:pointer}
+.nv-visitor-bar-settings .nv-bar-row-delete:hover{background:#5d2b2b;border-color:#b0524f;color:#ffd9d9}
+.nv-visitor-bar-settings .nv-bar-row-delete:focus-visible{outline:2px solid #ff9d9d;outline-offset:2px}
 .nv-visitor-bar-settings .bar-item-symbol{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:9px;background:#254354}
 .nv-visitor-bar-settings .nv-bar-action-choices button{border:1px solid #365867;border-radius:9px;background:#173642;color:#dcecf2;padding:8px}
 .nv-visitor-bar-settings .nv-menu-action-icon{display:inline-flex;vertical-align:middle;margin-right:.2em}
