@@ -41,15 +41,18 @@ footer i{font-family:Georgia,serif;text-transform:none;letter-spacing:.04em;marg
 .lb{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;background:transparent;color:#fff;border:0;padding:52px 10px 12px;overflow:hidden}
 .lb:not([open]){display:none}
 .lb[open]{display:grid;place-items:center}
-.lb::backdrop{background:rgba(18,12,9,.96)}
+.lb::backdrop{background:rgba(42,31,26,.88)}
 html:has(.lb[open]){overflow:hidden}
 .lb-frame{display:grid;justify-items:center;gap:8px;max-width:100%;max-height:100%}
-.lb img{display:block;width:auto;height:auto;max-height:calc(100vh - 124px);max-height:calc(100dvh - 124px);max-width:100%;object-fit:contain;cursor:zoom-out;touch-action:pan-y}
+.lb-photo{display:grid;place-items:center;min-width:0;margin:0;padding:8px;max-width:100%;border:1px solid rgba(184,149,90,.35);border-radius:16px;background:rgba(247,241,232,.16);box-shadow:0 12px 38px rgba(18,12,9,.20)}
+.lb img{display:block;width:auto;height:auto;max-height:calc(100vh - 142px);max-height:calc(100dvh - 142px);max-width:100%;min-width:0;object-fit:contain;border-radius:8px;cursor:zoom-out;touch-action:pan-y}
 .lb button{display:inline-grid;place-items:center;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.48);color:#fff;border-radius:50%;width:44px;height:44px;font:inherit;font-size:1.55rem;cursor:pointer;line-height:1;transition:background .2s,border-color .2s}
 .lb button:hover,.lb button:focus-visible{background:rgba(255,255,255,.16);border-color:#fff}
 .lb button:focus-visible{outline:2px solid #e4be84;outline-offset:3px}
 .lb-x{position:absolute;top:4px;left:50%;transform:translateX(-50%)}
 .lb-controls{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.lb-controls button{background:var(--terra);border-color:var(--gold);color:var(--paper)}
+.lb-controls button:hover,.lb-controls button:focus-visible{background:#83402e;border-color:#e4be84}
 .cnt{min-width:70px;text-align:center;color:#fff9ed;font-family:Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.08em;font-size:.88rem}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.p,.logo,h1,.rule,.sub,.addr,.filters{opacity:1;transform:none}}
 </style></head><body>
@@ -123,7 +126,7 @@ html:has(.lb[open]){overflow:hidden}
 <dialog class="lb" id="lb" aria-label="Photos Inaya.B">
   <button type="button" class="lb-x" id="lbx" aria-label="Fermer" autofocus>×</button>
   <div class="lb-frame">
-    <img id="lbi" alt="">
+    <div class="lb-photo"><img id="lbi" alt=""></div>
     <nav class="lb-controls" aria-label="Navigation dans les photos">
       <button type="button" id="lbp" aria-label="Photo précédente">‹</button>
       <span class="cnt" id="lbc" role="status"></span>
