@@ -1057,3 +1057,31 @@ test('Infos natif : six drapeaux et langue partagée, visibilité Paramètres pa
   await expect(page.getByRole('button',{name:'About',exact:true})).toBeVisible();
   await expect(page.locator('.nv-visitor-settings-btn')).toHaveCount(0);
 });
+
+
+test('la grille publique des panoramas aligne les vignettes et titres courts ou longs',async({page,context})=>{
+  await page.goto('/visitor.html');
+  const dataUrl=await panorama(page);
+  const names=['Entrée','Comptoir','Boutique · Grande vitrine de bijoux','Miroir','Couloir','Espace central'];
+  const snapshot:StudioProject={...newProject(),name:'Galerie de test',preparationComplete:true,introEnabled:false,
+    scenes:names.map((name,i)=>({id:String(i),name,dataUrl,hotspots:[]})),
+    bottomBar:[{id:'pano-gallery',type:'gallery',title:'Panoramas',target:'',text:'',url:''}]};
+  await context.route(supabase+'/rest/v1/rpc/nvstudio_get_share',route=>route.fulfill({
+    json:{status:'ok',permanent:true,snapshot},headers:{'access-control-allow-origin':'*'},
+  }));
+  await page.goto('/share.html?t='+shareToken);
+  for(const [width,columns] of [[1440,4],[390,2]]){
+    await page.setViewportSize({width,height:900});
+    await page.getByRole('button',{name:'Panoramas',exact:true}).click();
+    const cards=page.locator('.nv-gallery-card');
+    await expect(cards).toHaveCount(names.length);
+    await expect(page.locator('.nv-gallery-grid')).toHaveCSS('grid-template-columns',new RegExp('^([\\d.]+px ){'+(columns-1)+'}[\\d.]+px$'));
+    const sizes=await cards.evaluateAll(els=>els.map(el=>({
+      height:(el as HTMLElement).offsetHeight,thumb:(el.querySelector('.nv-gallery-thumb') as HTMLElement).offsetHeight,
+    })));
+    expect(Math.max(...sizes.map(s=>s.height))-Math.min(...sizes.map(s=>s.height))).toBeLessThanOrEqual(1);
+    expect(Math.max(...sizes.map(s=>s.thumb))-Math.min(...sizes.map(s=>s.thumb))).toBeLessThanOrEqual(1);
+    await cards.last().click();
+    await expect(page.locator('.nv-gallery-card')).toHaveCount(0);
+  }
+});
