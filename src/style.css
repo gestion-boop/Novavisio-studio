@@ -6700,11 +6700,15 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 /* Sélecteur de couleur libre du contour des sphères : pastille visible (et non une barre vide étirée) */
 input[type=color].nv-rim-color{width:44px!important;min-width:44px;max-width:44px;height:34px!important;min-height:34px;padding:2px;border:1px solid #6fa9b4;border-radius:8px;background:#0b2331;cursor:pointer;flex:none}
 
-/* Barre du bas éditeur — blanc/bleu Novastudio IA (validée par Sylvain le 2026-12-13) */
+/* Barre du bas éditeur — blanc/bleu Novastudio IA (validée par Sylvain le 2026-12-13).
+   Logos ronds (demande de Sylvain le 2026-12-14 au soir, précisée : c'est la barre
+   d'ÉDITION de Novastudio, pas la barre visiteur) : l'icône de chaque outil est
+   contenue dans un rond propre (border-radius:50%), libellé conservé en dessous.
+   Même règle à garder en phase dans webDesktopTools.css (bureau ≥ 821 px). */
 .nv-studio-pro .toolbar.nv-dock,.toolbar.nv-dock{background:transparent;border-top:0;padding:10px 14px 14px}
 .nv-studio-pro .nv-dock-row{background:rgba(255,255,255,.97);border:1px solid #d8e2e4;border-radius:999px;box-shadow:0 16px 44px #0a2e3733,0 2px 8px #0a2e3718;padding:7px;max-width:820px}
 .nv-studio-pro .nv-dock-row .nv-dock-btn{border-radius:26px;color:#33545f;font-weight:700}
-.nv-studio-pro .nv-dock-row .nv-dock-icon{width:36px;height:36px;border-radius:12px;color:var(--nv-tone,#0e7d8c);background:color-mix(in srgb,var(--nv-tone,#0e7d8c) 13%,#fff);border:1px solid color-mix(in srgb,var(--nv-tone,#0e7d8c) 22%,#fff);box-shadow:none}
+.nv-studio-pro .nv-dock-row .nv-dock-icon{width:36px;height:36px;border-radius:50%;color:var(--nv-tone,#0e7d8c);background:color-mix(in srgb,var(--nv-tone,#0e7d8c) 13%,#fff);border:1px solid color-mix(in srgb,var(--nv-tone,#0e7d8c) 22%,#fff);box-shadow:none}
 .nv-studio-pro .nv-dock-row .nv-dock-btn:hover{background:#f4f7f7;border-color:#d8e2e4}
 .nv-studio-pro .nv-dock-row .nv-dock-btn:hover .nv-dock-icon{filter:none;transform:none}
 .nv-studio-pro .nv-dock-row .nv-dock-btn.is-active{background:linear-gradient(135deg,#0a2e37,#0e7d8c);border-color:transparent;color:#fff;box-shadow:0 8px 20px #0e7d8c55}
