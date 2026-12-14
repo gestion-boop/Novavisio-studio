@@ -261,3 +261,22 @@ dialog.nv-pilot-tools::backdrop{background:#0a1420}
 .nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:hover{background:#235465;border-color:#94d0dc}
 .nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:active{background:#163946}
 .nv-studio-pro.nv-desktop-preview .nv-desktop-preview-tools:focus-visible{outline:2px solid #a8e8fd;outline-offset:3px}
+
+/* Effet « tiroir » de la fenêtre Outils plein écran (demandé par Sylvain le
+   2026-12-14) : la fenêtre descend depuis le haut de l'écran à l'ouverture et
+   remonte à la fermeture (la classe .is-closing est posée par l'éditeur le
+   temps de l'animation, puis la fenêtre est fermée pour de vrai). Même esprit
+   que le rideau des outils du mode plein écran : .38s à l'ouverture avec
+   l'easing maison, .3s à la fermeture. Le voile d'arrière-plan fondu enchaîné. */
+dialog.nv-pilot-tools[open]{animation:nv-tools-drawer-in .38s cubic-bezier(.2,.75,.2,1)}
+dialog.nv-pilot-tools[open]::backdrop{animation:nv-tools-backdrop-in .38s ease}
+dialog.nv-pilot-tools.is-closing{animation:nv-tools-drawer-out .3s cubic-bezier(.5,0,.75,.2) forwards}
+dialog.nv-pilot-tools.is-closing::backdrop{animation:nv-tools-backdrop-out .3s ease forwards}
+@keyframes nv-tools-drawer-in{from{translate:0 -100%}to{translate:0 0}}
+@keyframes nv-tools-drawer-out{from{translate:0 0}to{translate:0 -100%}}
+@keyframes nv-tools-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes nv-tools-backdrop-out{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  dialog.nv-pilot-tools[open],dialog.nv-pilot-tools.is-closing,
+  dialog.nv-pilot-tools[open]::backdrop,dialog.nv-pilot-tools.is-closing::backdrop{animation:none}
+}

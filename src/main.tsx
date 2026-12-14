@@ -699,8 +699,18 @@ function App(){
     const dialog=desktopToolsDialog.current;
     if(!dialog)return;
     const show=toolsMenuOpen&&!creationFullscreen;
-    if(show&&!dialog.open)dialog.showModal();
-    else if(!show&&dialog.open)dialog.close();
+    if(show){
+      dialog.classList.remove('is-closing');
+      if(!dialog.open)dialog.showModal();
+      return;
+    }
+    if(!dialog.open)return;
+    // Fermeture « tiroir » (2026-12-14) : la fenêtre remonte avant d'être fermée
+    // pour de vrai, sauf si l'utilisateur préfère les mouvements réduits.
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){dialog.close();return;}
+    dialog.classList.add('is-closing');
+    const timer=window.setTimeout(()=>{dialog.classList.remove('is-closing');if(dialog.open)dialog.close();},320);
+    return ()=>{window.clearTimeout(timer);};
   },[toolsMenuOpen,creationFullscreen]);
 
   // « Retour » : quand une fenêtre s'ouvre depuis le rideau d'outils ou le menu Partager, la croix ramène à ce rideau / menu.

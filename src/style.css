@@ -6693,3 +6693,12 @@ input[type=color].nv-rim-color{width:44px!important;min-width:44px;max-width:44p
    (vert = enregistré, rouge = à enregistrer, bleu pétrole = en cours, via --tile-tone). */
 .nv-app-tile.nv-tile-save.is-dirty{border-color:#ff9a92;box-shadow:0 0 0 2px #d6281f55}
 .nv-app-tile.nv-tile-save:not(.is-dirty){border-color:#7ddca0}
+
+/* Effet « tiroir » du rideau des outils (demandé par Sylvain le 2026-12-14) :
+   en plus de la hauteur du rideau qui s'ouvre/se referme, son contenu glisse
+   vers le bas à l'ouverture et remonte à la fermeture, comme un tiroir qui se
+   déploie depuis l'en-tête. Même durée (.38s) et même easing que la transition
+   de hauteur existante, pour un mouvement unique et synchronisé. */
+.nv-tools-curtain>.nv-tools-curtain-inner{transform:translateY(-100%);transition:transform .38s cubic-bezier(.2,.75,.2,1);will-change:transform}
+.nv-tools-curtain.is-open>.nv-tools-curtain-inner{transform:translateY(0)}
+@media(prefers-reduced-motion:reduce){.nv-tools-curtain>.nv-tools-curtain-inner{transition:none;transform:none}}
