@@ -101,7 +101,6 @@ function Share(){
   const loaded=useRef(new Map<string,string>());
   const pending=useRef(new Map<string,Promise<boolean>>());
   const panoramaRefs=useRef(new Set<string>());
-  const previewMedia=useRef(new Set<string>());
   const panoramaBytes=useRef(0);
   const panoramaSizes=useRef(new Map<string,number>());
   const sharedRefs=useRef(new Set<string>());
@@ -142,7 +141,7 @@ function Share(){
           const token=new URLSearchParams(window.location.search).get('t')?.trim()??'';
           const controller=new AbortController();
           requests.current.add(controller);
-          const timeout=window.setTimeout(()=>controller.abort(),previewMedia.current.has(ref)?6500:120000);
+          const timeout=window.setTimeout(()=>controller.abort(),120000);
           try{
             const response=await fetch(endpoint.url.replace(/\/$/,'')+'/functions/v1/nvstudio-share-media',{
               method:'POST',headers:{'Content-Type':'application/json',apikey:endpoint.key},
@@ -254,7 +253,8 @@ function Share(){
     if(!ready&&isRef(derivative)){
       let deadline=0;
       try{
-        ready=await Promise.race([fetchRef(derivative!),new Promise<false>(resolve=>{deadline=window.setTimeout(()=>resolve(false),6500);})]);
+        // Hedge a slow derivative without aborting it: it can still win while HD is in flight.
+        ready=await Promise.race([fetchRef(derivative!),new Promise<false>(resolve=>{deadline=window.setTimeout(()=>resolve(false),8000);})]);
       }finally{window.clearTimeout(deadline);}
       if(!alive.current||request!==requestNumber.current)return;
     }
@@ -314,7 +314,6 @@ function Share(){
         validateProject(probe);
         const snap=res.snapshot;
         snapshotRef.current=snap;
-        previewMedia.current=new Set(snap.scenes.map(scene=>scene.dayPreviewDataUrl).filter(isRef) as string[]);
         panoramaRefs.current=new Set(snap.scenes.flatMap(scene=>[scene.dataUrl,scene.dayPreviewDataUrl,scene.nightDataUrl,...Object.values(scene.stagingViews??{})]).filter(isRef));
         sharedRefs.current=new Set(mediaSlots(snap).filter(s=>s.kind!=='panorama').map(s=>s.get()).filter(isRef));
         // Show the intro NOW, before downloading the first panorama or its icons.
