@@ -5,6 +5,7 @@ import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
 import {Tour} from './tour';
 import {allowPanoramaPrefetch,coldPanoramas,panoramaPrefetchBudget} from './panoramaBudget';
+import {choosePanoramaTarget,panoramaVariantOf,type PanoramaQualityMode} from './panoVariants';
 import {BUCKET,MEDIA_PREFIX,cloudConfigured,cloudEndpoint,mediaSlots,supabase,type MediaKind} from './cloud';
 import {validateProject,type StudioProject} from './storage';
 
@@ -102,6 +103,15 @@ function Share(){
   const panoramaRefs=useRef(new Set<string>());
   const panoramaBytes=useRef(0);
   const panoramaSizes=useRef(new Map<string,number>());
+  /** Qualité réellement installée par panorama : aperçu stocké, variante web ou maître. */
+  const panoKind=useRef(new Map<string,'preview'|'web'|'master'>());
+  /** Variantes connues absentes (projets envoyés avant les variantes) : repli maître définitif pour la session. */
+  const webVariantFailed=useRef(new Set<string>());
+  const previewVariantFailed=useRef(new Set<string>());
+  /** 'web' = variante 4096 par défaut ; 'master' = pleine résolution 8192 (mode VR/casque). */
+  const qualityMode=useRef<PanoramaQualityMode>('web');
+  /** Références des panoramas des pièces déjà affichées : évincées en dernier par trimPanoramas. */
+  const visitedPanoRefs=useRef(new Set<string>());
   const sharedRefs=useRef(new Set<string>());
   const retired=useRef(new Map<string,number>());
   const previewRefs=useRef(new Set<string>());
@@ -118,17 +128,15 @@ function Share(){
   const visibleLane=useRef(createLane());
   const mediaLane=useRef(createLane());
 
-  const fetchRef=useCallback((ref:string):Promise<boolean>=>{
-    if(!alive.current)return Promise.resolve(false);
-    if(loaded.current.has(ref)){
-      const size=panoramaSizes.current.get(ref);if(size!==undefined){panoramaSizes.current.delete(ref);panoramaSizes.current.set(ref,size);}
-      return Promise.resolve(true);
-    }
-    const existing=pending.current.get(ref);
-    if(existing)return existing;
-    const currentGeneration=generation.current;
-    const job=(async()=>{
-      try{
+  const bumpRender=useCallback(()=>{
+    if(!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{
+      renderFrame.current=0;if(alive.current)setVersion(previous=>previous+1);
+    });
+  },[]);
+
+  /** Télécharge le Blob d'une référence, sans cache : URL signée via la fonction Edge si elle est activée, sinon téléchargement Storage direct. */
+  const downloadBlob=useCallback(async(ref:string):Promise<Blob|null>=>{
+    try{
         const path=ref.slice(MEDIA_PREFIX.length);
         let data:Blob|null=null;
         // Explicit rollout flags; sharing tokens only go to the configured backend.
@@ -146,32 +154,102 @@ function Share(){
               method:'POST',headers:{'Content-Type':'application/json',apikey:endpoint.key},
               body:JSON.stringify({token,path}),signal:controller.signal,cache:'no-store',referrerPolicy:'no-referrer'
             });
-            if(!response.ok)return false;
+            if(!response.ok)return null;
             const signed=await response.json() as {url?:string};
-            if(typeof signed.url!=='string')return false;
+            if(typeof signed.url!=='string')return null;
             const url=new URL(signed.url);
-            if(url.origin!==new URL(endpoint.url).origin||!url.pathname.startsWith('/storage/v1/object/sign/nvstudio-media/'))return false;
+            if(url.origin!==new URL(endpoint.url).origin||!url.pathname.startsWith('/storage/v1/object/sign/nvstudio-media/'))return null;
             const media=await fetch(url.href,{signal:controller.signal,referrerPolicy:'no-referrer'});
-            if(!media.ok)return false;
+            if(!media.ok)return null;
             data=await media.blob();
           }finally{window.clearTimeout(timeout);requests.current.delete(controller);}
         }else{
           const result=await supabase().storage.from(BUCKET).download(path);
-          if(result.error)return false;
+          if(result.error)return null;
           data=result.data;
         }
-        if(!data||!alive.current||currentGeneration!==generation.current)return false;
-        loaded.current.set(ref,URL.createObjectURL(data));
-        if(panoramaRefs.current.has(ref)){panoramaBytes.current+=data.size;panoramaSizes.current.set(ref,data.size);}
-        if(!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{
-          renderFrame.current=0;if(alive.current)setVersion(previous=>previous+1);
-        });
-        return true;
-      }catch{return false;}
+        if(!data||!alive.current)return null;
+        return data;
+    }catch{return null;}
+  },[]);
+
+  /** Installe le Blob d'un panorama comme image affichable de sa référence maître (remplace l'aperçu éventuel, comptabilité du budget à jour). */
+  const installPanorama=useCallback((ref:string,data:Blob,kind:'preview'|'web'|'master')=>{
+    const oldUrl=loaded.current.get(ref);
+    const oldSize=panoramaSizes.current.get(ref)??0;
+    const url=URL.createObjectURL(data);
+    loaded.current.set(ref,url);
+    panoramaSizes.current.delete(ref);panoramaSizes.current.set(ref,data.size);
+    panoramaBytes.current+=data.size-oldSize;
+    panoKind.current.set(ref,kind);
+    if(oldUrl&&oldUrl!==url)retired.current.set(oldUrl,window.setTimeout(()=>{URL.revokeObjectURL(oldUrl);retired.current.delete(oldUrl);},30000));
+    bumpRender();
+  },[bumpRender]);
+
+  /**
+   * Charge un panorama en deux temps (mode web) : l'aperçu stocké 2048 s'affiche dès son
+   * arrivée, puis la variante web 4096 le remplace en place. Sans variante stockée
+   * (projet ancien), repli transparent sur le maître. En mode VR, le maître 8192
+   * est chargé directement, sans passer par l'aperçu ni la variante web.
+   */
+  const fetchPanorama=useCallback((ref:string):Promise<boolean>=>{
+    if(!alive.current)return Promise.resolve(false);
+    const kind=panoKind.current.get(ref);
+    if(kind==='master'||(kind==='web'&&qualityMode.current==='web')){
+      const size=panoramaSizes.current.get(ref);if(size!==undefined){panoramaSizes.current.delete(ref);panoramaSizes.current.set(ref,size);}
+      return Promise.resolve(true);
+    }
+    const existing=pending.current.get(ref);
+    if(existing)return existing;
+    const currentGeneration=generation.current;
+    const job=(async()=>{
+      const valid=()=>alive.current&&currentGeneration===generation.current;
+      if(qualityMode.current==='web'&&!panoKind.current.has(ref)){
+        const previewRef=panoramaVariantOf(ref,'preview');
+        if(previewRef&&!previewVariantFailed.current.has(ref)){
+          const preview=await downloadBlob(previewRef);
+          if(!valid())return false;
+          if(preview)installPanorama(ref,preview,'preview');
+          else previewVariantFailed.current.add(ref);
+        }
+      }
+      const target=choosePanoramaTarget(ref,qualityMode.current,webVariantFailed.current.has(ref));
+      let data=await downloadBlob(target);
+      let finalKind:'web'|'master'=target===ref?'master':'web';
+      if(!data&&target!==ref){
+        webVariantFailed.current.add(ref);
+        if(!valid())return panoKind.current.has(ref);
+        data=await downloadBlob(ref);
+        finalKind='master';
+      }
+      if(!valid())return false;
+      if(!data)return panoKind.current.get(ref)==='preview';
+      installPanorama(ref,data,finalKind);
+      // Entrée en VR pendant le chargement web : on enchaîne sur le maître.
+      if(qualityMode.current==='master'&&finalKind==='web')void fetchPanorama(ref);
+      return true;
     })().finally(()=>{if(pending.current.get(ref)===job)pending.current.delete(ref);});
     pending.current.set(ref,job);
     return job;
-  },[]);
+  },[downloadBlob,installPanorama]);
+
+  const fetchRef=useCallback((ref:string):Promise<boolean>=>{
+    if(!alive.current)return Promise.resolve(false);
+    if(panoramaRefs.current.has(ref))return fetchPanorama(ref);
+    if(loaded.current.has(ref))return Promise.resolve(true);
+    const existing=pending.current.get(ref);
+    if(existing)return existing;
+    const currentGeneration=generation.current;
+    const job=(async()=>{
+      const data=await downloadBlob(ref);
+      if(!data||!alive.current||currentGeneration!==generation.current)return false;
+      loaded.current.set(ref,URL.createObjectURL(data));
+      bumpRender();
+      return true;
+    })().finally(()=>{if(pending.current.get(ref)===job)pending.current.delete(ref);});
+    pending.current.set(ref,job);
+    return job;
+  },[downloadBlob,fetchPanorama,bumpRender]);
 
   const drain=useCallback(async(lane:BackgroundLane)=>{
     if(lane.running)return;
@@ -197,9 +275,9 @@ function Share(){
     for(const item of project.bottomBar){const bg=item.galleryBackground;if(bg?.startsWith('scene:'))ids.add(bg.slice(6));else if(bg?.startsWith('space:')){const space=project.spaces?.find(s=>s.id===bg.slice(6));if(space)ids.add(project.scenes.find(s=>space.sceneIds.includes(s.id))?.id);}}
     const protectedRefs=new Set([...sharedRefs.current,...panoramaOrder(project,scene),...previewRefs.current,...pending.current.keys()]);
     for(const s of project.scenes)if(ids.has(s.id)){if(isRef(s.dataUrl))protectedRefs.add(s.dataUrl);if(isRef(s.nightDataUrl))protectedRefs.add(s.nightDataUrl);if(s.id===id)for(const ref of Object.values(s.stagingViews??{}))if(isRef(ref))protectedRefs.add(ref);}
-    const removed=coldPanoramas(panoramaSizes.current,protectedRefs,Math.max(24*1024*1024,budget.current));
+    const removed=coldPanoramas(panoramaSizes.current,protectedRefs,Math.max(48*1024*1024,budget.current),visitedPanoRefs.current);
     for(const ref of removed){const url=loaded.current.get(ref);if(!url)continue;
-      panoramaBytes.current-=panoramaSizes.current.get(ref)??0;panoramaSizes.current.delete(ref);loaded.current.delete(ref);panoramaLane.current.attempted.delete(ref);mediaLane.current.attempted.delete(ref);
+      panoramaBytes.current-=panoramaSizes.current.get(ref)??0;panoramaSizes.current.delete(ref);loaded.current.delete(ref);panoKind.current.delete(ref);panoramaLane.current.attempted.delete(ref);mediaLane.current.attempted.delete(ref);
       // Give existing asynchronous image consumers time to finish before revoking the old URL.
       retired.current.set(url,window.setTimeout(()=>{URL.revokeObjectURL(url);retired.current.delete(url);},30000));
     }
@@ -240,7 +318,7 @@ function Share(){
     const project=snapshotRef.current;
     const scene=project?.scenes.find(candidate=>candidate.id===id);
     if(!project||!scene||!alive.current)return;
-    if(desiredScene.current===id&&(loadingSelected.current||!isRef(scene.dataUrl)||loaded.current.has(scene.dataUrl)))return;
+    if(desiredScene.current===id&&(loadingSelected.current||!isRef(scene.dataUrl)||panoKind.current.get(scene.dataUrl)==='web'||panoKind.current.get(scene.dataUrl)==='master'))return;
     desiredScene.current=id;
     previewRefs.current.clear();
     const request=++requestNumber.current;
@@ -264,6 +342,8 @@ function Share(){
     }
     if(!alive.current||request!==requestNumber.current)return;
     loadingSelected.current=false;
+    // Pièce affichée : ses panoramas seront évincés en dernier (pas de re-téléchargement au retour).
+    if(ready)for(const ref of [scene.dataUrl,scene.nightDataUrl,...Object.values(scene.stagingViews??{})])if(isRef(ref))visitedPanoRefs.current.add(ref);
     if(!ready&&scene===project.scenes[0]&&!loaded.current.size){
       setPhase({kind:'error',message:'Le premier panorama n’a pas pu être chargé'});
       return;
@@ -322,8 +402,25 @@ function Share(){
       panoramaSizes.current.clear();
       retired.current.forEach((timer,url)=>{window.clearTimeout(timer);URL.revokeObjectURL(url);});retired.current.clear();
       previewRefs.current.clear();
+      panoKind.current.clear();webVariantFailed.current.clear();previewVariantFailed.current.clear();visitedPanoRefs.current.clear();
     };
   },[ensureScene]);
+
+  // Mode VR/casque : le viewer signale son entrée et sa sortie. En VR, les panoramas
+  // sont chargés en pleine résolution maître (8192) ; la scène courante est rechargée
+  // en maître si elle n'était qu'en variante web.
+  useEffect(()=>{
+    const enter=()=>{
+      qualityMode.current='master';
+      const project=snapshotRef.current;
+      const scene=project?.scenes.find(s=>s.id===desiredScene.current)??project?.scenes[0];
+      if(scene&&isRef(scene.dataUrl))void fetchRef(scene.dataUrl);
+    };
+    const exit=()=>{qualityMode.current='web';};
+    window.addEventListener('nv-vr-enter',enter);
+    window.addEventListener('nv-vr-exit',exit);
+    return ()=>{window.removeEventListener('nv-vr-enter',enter);window.removeEventListener('nv-vr-exit',exit);};
+  },[fetchRef]);
 
   // Une page laissée ouverte passe l'échéance : l'accès se ferme.
   useEffect(()=>{
@@ -347,6 +444,7 @@ function Share(){
       panoramaSizes.current.clear();
       retired.current.forEach((timer,url)=>{window.clearTimeout(timer);URL.revokeObjectURL(url);});retired.current.clear();
       previewRefs.current.clear();
+      panoKind.current.clear();webVariantFailed.current.clear();previewVariantFailed.current.clear();visitedPanoRefs.current.clear();
       setPhase({kind:'expired'});
     };
     timer=window.setTimeout(expire,Math.min(Math.max(ms,0),2_000_000_000));

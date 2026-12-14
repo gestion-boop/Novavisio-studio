@@ -1,6 +1,7 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
+import {makePanoramaVariant,panoramaVariantOf,PANORAMA_WEB_WIDTH,PANORAMA_WEB_QUALITY,PANORAMA_STORED_PREVIEW_WIDTH,PANORAMA_STORED_PREVIEW_QUALITY} from './panoVariants';
 import type {ProgressHandler} from './progress';
 
 /**
@@ -365,6 +366,27 @@ async function withNetworkRetry<T>(run:()=>Promise<T>,attempts=3):Promise<T>{
     }
   }
 }
+/**
+ * Variantes allégées d'un panorama (web 4096 + aperçu 2048), stockées à côté du maître
+ * sous des chemins déduits du sien. Le maître n'est jamais touché ; une variante qui
+ * échoue (décodage, envoi) est simplement absente : le viewer public retombe sur le maître.
+ */
+async function uploadPanoramaVariants(db:ReturnType<typeof supabase>,masterPath:string,blob:Blob){
+  if(!blob.type.startsWith('image/'))return;
+  const targets=[
+    {kind:'web' as const,width:PANORAMA_WEB_WIDTH,quality:PANORAMA_WEB_QUALITY},
+    {kind:'preview' as const,width:PANORAMA_STORED_PREVIEW_WIDTH,quality:PANORAMA_STORED_PREVIEW_QUALITY},
+  ];
+  for(const target of targets){
+    const path=panoramaVariantOf(masterPath,target.kind);
+    if(!path)continue;
+    const variant=await makePanoramaVariant(blob,target.width,target.quality);
+    if(!variant)continue;
+    const {error}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,variant,{upsert:false,contentType:'image/jpeg'}));
+    if(error&&!/already exists|duplicate|409/i.test(error.message+' '+((error as {statusCode?:string}).statusCode??'')))
+      console.warn('Variante panorama non envoyée ('+target.kind+') :',error.message);
+  }
+}
 async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,onProgress:ProgressHandler){
   const db=supabase();
   const cache=uploadedMedia.get(projectId)??new Map<string,string>();
@@ -387,6 +409,7 @@ async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,on
     // Un objet identique déjà présent (même hash) est un succès : on ne le réécrit jamais.
     if(error&&!/already exists|duplicate|409/i.test(error.message+' '+((error as {statusCode?:string}).statusCode??'')))
       throw new Error('Envoi d’un média impossible : '+error.message);
+    if(slot.kind==='panorama')await uploadPanoramaVariants(db,path,blob);
     cache.set(dataUrl,MEDIA_PREFIX+path);
     mediaByRef.set(MEDIA_PREFIX+path,dataUrl);
     slot.set(MEDIA_PREFIX+path);
@@ -547,6 +570,7 @@ export async function replaceCloudPanoramaImages(
     const {error:uploadError}=await withNetworkRetry(()=>db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type}));
     if(uploadError&&!/already exists|duplicate|409/i.test(uploadError.message+' '+((uploadError as {statusCode?:string}).statusCode??'')))
       throw new Error('Panorama non envoyé : '+uploadError.message);
+    await uploadPanoramaVariants(db,path,file);
     urls.set(matched[i].id,MEDIA_PREFIX+path);
   }
   const updated={...snapshot,scenes:keepSceneSettings(snapshot.scenes,urls)};

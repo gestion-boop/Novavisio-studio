@@ -518,6 +518,8 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const enterVr=async()=>{
     if(vrActive||!projectRef.current||projectRef.current.vrEnabled===false)return;
     setVrError('');
+    // Le viewer public écoute cet événement : en VR, les panoramas passent en pleine résolution maître.
+    window.dispatchEvent(new CustomEvent('nv-vr-enter'));
     try{
       const {startVr}=await import('./vr');
       vrStop.current=await startVr({
@@ -531,10 +533,10 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
           // .tour-overlay ; aucun nouvel onglet pour le navigateur Quest.
           setModal({title,url});
         },
-        onEnd:last=>{vrStop.current=null;setVrActive(false);setVrSceneId(null);if(projectRef.current?.scenes.some(s=>s.id===last))setSceneId(last);}
+        onEnd:last=>{window.dispatchEvent(new CustomEvent('nv-vr-exit'));vrStop.current=null;setVrActive(false);setVrSceneId(null);if(projectRef.current?.scenes.some(s=>s.id===last))setSceneId(last);}
       });
       setVrActive(true);
-    }catch(error){setVrError(error instanceof Error?error.message:'Impossible de démarrer la VR.');}
+    }catch(error){window.dispatchEvent(new CustomEvent('nv-vr-exit'));setVrError(error instanceof Error?error.message:'Impossible de démarrer la VR.');}
   };
   return <main className={'tour-app'+(popupCloseIcon?' nv-custom-close':'')+(window.parent!==window?' nv-tour-embedded':'')} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id} lang={lang}>
     {!showIntro&&firstPanoramaReady&&roomNameVisible(project,current,'visit')&&<div className="nv-tour-room-heading" aria-label={ui('currentArea',lang)}>
