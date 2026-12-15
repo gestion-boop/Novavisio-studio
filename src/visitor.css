@@ -17,6 +17,11 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 .tour-bottom-bar::-webkit-scrollbar{display:none}
 .tour-bar-button{position:relative;flex:0 0 58px;width:58px;height:58px;border-radius:50%;border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#4a1518);background:radial-gradient(ellipse at 42% 12%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 60%,white) 0%,var(--nv-button-bg,#5d131a) 43%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 60%,black) 94%);box-shadow:inset 0 3px 4px #ffe4c555,inset -3px -5px 9px #0008,0 2px 6px #0005;display:grid;place-items:center;transition:transform .17s}
 .tour-bar-button:hover{transform:translateY(-3px)}
+/* Relief 3D accentué des boutons ronds — option par projet (barStyle.boutonsRelief3D, désactivée par défaut).
+   Même esprit que le relief de base ci-dessus : dégradé radial dans la couleur du skin, reflet en haut,
+   ombres internes plus profondes et ombre portée douce, détachée, sous chaque bouton.
+   Sans la classe nv-relief-3d (posée par tour.tsx quand l'option est active), rien ne change. */
+.tour-app.nv-relief-3d .tour-bar-button{background:radial-gradient(ellipse at 42% 8%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 42%,white) 0%,var(--nv-button-bg,#5d131a) 44%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 45%,black) 96%);box-shadow:inset 0 5px 7px #ffffff85,inset 0 -7px 11px #000a,inset -3px -5px 9px #0008,0 10px 20px #0007,0 3px 6px #0006}
 .tour-bar-icon{display:grid;place-items:center;color:var(--nv-icon-color,#f4d69a);stroke:var(--nv-icon-color,#f4d69a)}
 .tour-bar-icon svg{stroke:var(--nv-icon-color,#f4d69a)}
 .tour-bar-icon img{max-width:55px;max-height:55px;object-fit:contain}

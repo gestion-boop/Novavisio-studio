@@ -538,7 +538,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       setVrActive(true);
     }catch(error){window.dispatchEvent(new CustomEvent('nv-vr-exit'));setVrError(error instanceof Error?error.message:'Impossible de démarrer la VR.');}
   };
-  return <main className={'tour-app'+(popupCloseIcon?' nv-custom-close':'')+(window.parent!==window?' nv-tour-embedded':'')} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id} lang={lang}>
+  return <main className={'tour-app'+(theme.boutonsRelief3D===true?' nv-relief-3d':'')+(popupCloseIcon?' nv-custom-close':'')+(window.parent!==window?' nv-tour-embedded':'')} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id} lang={lang}>
     {!showIntro&&firstPanoramaReady&&roomNameVisible(project,current,'visit')&&<div className="nv-tour-room-heading" aria-label={ui('currentArea',lang)}>
       <strong title={displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}>{displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}</strong>
       {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString(lang,{maximumFractionDigits:2})} m²</span>}

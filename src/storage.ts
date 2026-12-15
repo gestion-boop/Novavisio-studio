@@ -119,6 +119,8 @@ export type BarStyle = {
   outline: string;
   button: string;
   useBarGlyphs?: boolean;
+  /** Boutons ronds de la barre visiteur en relief 3D accentué (ombre portée douce et détachée, reflet marqué en haut, dégradé plus profond dans la couleur du skin) ; absent = relief léger actuel, aucun changement visuel. Option par projet, désactivée par défaut. */
+  boutonsRelief3D?: boolean;
   buttonOutline: string;
   icon: string;
   dayNightColor?: string;
