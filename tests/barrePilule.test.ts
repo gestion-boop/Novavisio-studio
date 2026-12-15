@@ -8,9 +8,13 @@ import {defaultBarStyle,newProject,updateBarStyle,validateProject} from '../src/
  * à essayer sur un projet de test SANS rien changer à ses visites réelles. Les deux
  * options sont donc par projet et désactivées par défaut : absentes ou non strictement
  * égales à true, la visite garde exactement son aspect et son comportement actuels.
- * Correction de Sylvain : pas de « logos dorés » — en mode pilule, les boutons restent
- * blancs/creux avec l'icône dans la couleur du skin ; seul l'état actif se remplit de
- * la couleur du skin. Le bouton Plan réutilise la fenêtre plein écran du plan existante.
+ * Correction de Sylvain : pas de « logos dorés » — en mode pilule, les boutons sont des
+ * segments PLATS de la barre blanche (icône au-dessus, libellé dessous, aucun cercle),
+ * comme sur la photo de référence validée (interface bleue « Séjour ») ; seul l'état
+ * actif devient une capsule remplie de la couleur du skin, icône et libellé en blanc.
+ * Une première version gardant les anciens boutons ronds dans la pilule a été rejetée
+ * (« pas du tout le design de la photo »). Le bouton Plan réutilise la fenêtre plein
+ * écran du plan existante.
  */
 const read=(name:string)=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 
@@ -84,15 +88,25 @@ describe('barrePilule et planHautDroite : options par projet, désactivées par 
     // La hauteur fixe imposée par media.css (var(--nv-bar-height)) doit être libérée,
     // sinon les libellés sous les boutons sont rognés par le défilement de la barre.
     expect(conteneur).toContain('height:auto');
-    const actif=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-button\.is-active \.tour-bar-icon\{[^}]*\}/)?.[0]??'';
+    // Segments plats, comme la photo : en mode pilule, l’icône n’a NI fond rond,
+    // NI bordure, NI ombre — elle se pose directement sur le blanc de la barre.
+    const icone=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-icon\{[^}]*\}/)?.[0]??'';
+    expect(icone).toContain('background:none');
+    expect(icone).toContain('border-radius:0');
+    expect(icone).toContain('box-shadow:none');
+    expect(icone).not.toContain('border-radius:50%');
+    // L’état actif est une capsule remplie (le bouton entier, icône + libellé),
+    // pas un cercle : fond couleur du skin sur le bouton, libellé en blanc.
+    const bouton=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-button\{[^}]*\}/)?.[0]??'';
+    expect(bouton).toContain('border-radius:999px');
+    const actif=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-button\.is-active\{[^}]*\}/)?.[0]??'';
     expect(actif).toContain('background:var(--nv-button-bg');
+    const actifLibelle=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-button\.is-active \.tour-bar-label\{[^}]*\}/)?.[0]??'';
+    expect(actifLibelle).toContain('color:#fff');
     // La règle de base des boutons ronds reste celle d’avant l’option.
     const base=css.match(/\.tour-bar-button\{[^}]*\}/)?.[0]??'';
     expect(base).toContain('radial-gradient(ellipse at 42% 12%');
     expect(base).toContain('0 2px 6px #0005');
-    // Aucun médaillon doré imposé : le cercle pilule est blanc, l’icône garde la couleur du skin.
-    const cercle=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-icon\{[^}]*\}/)?.[0]??'';
-    expect(cercle).toContain('background:#fff');
   });
 
   it('les cases des réglages de la barre suivent le même repli décoché, aux deux endroits',()=>{

@@ -23,24 +23,33 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
    Sans la classe nv-relief-3d (posée par tour.tsx quand l'option est active), rien ne change. */
 .tour-app.nv-relief-3d .tour-bar-button{background:radial-gradient(ellipse at 42% 8%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 42%,white) 0%,var(--nv-button-bg,#5d131a) 44%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 45%,black) 96%);box-shadow:inset 0 5px 7px #ffffff85,inset 0 -7px 11px #000a,inset -3px -5px 9px #0008,0 10px 20px #0007,0 3px 6px #0006}
 /* Barre pilule — option par projet (barStyle.barrePilule, désactivée par défaut).
-   Le conteneur du bas devient une pilule blanche ; les boutons gardent l'aspect normal actuel :
-   cercle blanc/creux, icône dans la couleur du skin (--nv-icon-color), AUCUN médaillon doré
-   (correction de Sylvain le 2026-12-15 : la maquette générée montrait des logos dorés, non retenus).
-   Le libellé s'affiche sous chaque bouton ; seul l'état actif/pressé (.is-active, posé par tour.tsx
-   quand le panneau du bouton est ouvert) remplit le cercle de la couleur du skin avec icône blanche.
-   Sans la classe nv-barre-pilule, rien ne change. */
-.tour-app.nv-barre-pilule .tour-bottom-bar{background:#fff;border-color:#e8e2d8;box-shadow:inset 0 1px 2px #fff,0 10px 30px #0006;padding:10px 18px 9px;height:auto;min-height:0;align-items:flex-start}
-.tour-app.nv-barre-pilule .tour-bar-button{background:none;border:0;box-shadow:none;width:auto;height:auto;min-width:0;max-width:none;min-height:0;flex:0 0 auto;border-radius:16px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 5px}
+   Reproduit la photo validée par Sylvain le 2026-12-15 (interface bleue « Séjour ») :
+   le conteneur du bas est une pilule blanche compacte et les boutons deviennent des
+   SEGMENTS PLATS de cette barre — icône au-dessus, libellé dessous, directement sur le
+   fond blanc, sans cercle, sans bordure ni ombre de bouton. Inactifs : icône et libellé
+   dans la couleur du skin (--nv-icon-color). L'état actif/pressé (.is-active, posé par
+   tour.tsx quand le panneau du bouton est ouvert) devient une CAPSULE remplie de la
+   couleur du skin (var(--nv-button-bg)) qui épouse l'icône + le libellé, icône et texte
+   en blanc — comme « Réserver » en bleu sur la photo. AUCUN médaillon doré (correction
+   de Sylvain : la maquette générée montrait des logos dorés, non retenus ; une première
+   version en cercles blancs dans la pilule a aussi été rejetée : « pas du tout le design
+   de la photo »). Sans la classe nv-barre-pilule, rien ne change. */
+.tour-app.nv-barre-pilule .tour-bottom-bar{background:#fff;border-color:#e8e2d8;box-shadow:inset 0 1px 2px #fff,0 10px 30px #0006;padding:6px 8px;height:auto;min-height:0;align-items:center;gap:4px}
+.tour-app.nv-barre-pilule .tour-bar-button{background:none;border:0;box-shadow:none;width:auto;height:auto;min-width:0;max-width:none;min-height:0;flex:0 0 auto;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 15px;transition:transform .17s,background-color .17s}
 .tour-app.nv-barre-pilule .tour-bar-button:hover{transform:translateY(-2px)}
-.tour-app.nv-barre-pilule .tour-bar-icon{width:58px;height:58px;border-radius:50%;background:#fff;border:1px solid color-mix(in srgb,var(--nv-button-outline,#4a1518) 28%,#fff);box-shadow:0 2px 6px #0003}
-.tour-app.nv-barre-pilule .tour-bar-label{font:600 11px/1.15 system-ui,sans-serif;color:#3d3831;max-width:78px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-icon{background:var(--nv-button-bg,#5d131a);border-color:transparent;color:#fff;stroke:#fff}
+.tour-app.nv-barre-pilule .tour-bar-icon{display:grid;place-items:center;width:auto;height:auto;background:none;border:0;box-shadow:none;border-radius:0}
+.tour-app.nv-barre-pilule .tour-bar-icon svg{width:24px;height:24px}
+.tour-app.nv-barre-pilule .tour-bar-icon img{max-width:26px;max-height:26px}
+.tour-app.nv-barre-pilule .tour-bar-label{font:600 12px/1.15 system-ui,sans-serif;color:var(--nv-icon-color,#3d3831);max-width:88px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tour-app.nv-barre-pilule .tour-bar-button.is-active{background:var(--nv-button-bg,#5d131a);color:#fff}
+.tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-icon{color:#fff;stroke:#fff}
 .tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-icon svg{stroke:#fff;color:#fff}
-.tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-label{color:var(--nv-button-bg,#5d131a)}
-/* Combinaison pilule + relief 3D : le relief accentué s'applique au cercle blanc de chaque bouton. */
+.tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-label{color:#fff}
+/* Combinaison pilule + relief 3D : le design plat de la photo prime pour la barre du bas ;
+   le relief accentué reste réservé au mode barre classique (boutons ronds hors pilule). */
 .tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-button{background:none;box-shadow:none}
-.tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-icon{box-shadow:inset 0 4px 6px #ffffff70,inset 0 -5px 8px #0004,0 8px 16px #0005}
-.tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-button.is-active .tour-bar-icon{box-shadow:inset 0 4px 6px #ffffff55,inset 0 -6px 9px #0006,0 8px 16px #0005}
+.tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-button.is-active{background:var(--nv-button-bg,#5d131a);box-shadow:none}
+.tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-icon{box-shadow:none}
 /* Bouton Plan en haut à droite — option par projet (barStyle.planHautDroite, désactivée par défaut).
    Pilule blanche, icône dans la couleur du skin (aucun doré). z-index au-dessus de la fenêtre du plan
    (.nv-plan-overlay, 100003) pour rester cliquable et refermer le plan au second clic.
@@ -50,7 +59,7 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 .tour-plan-pill.nv-after-vr{right:278px}
 .tour-plan-pill.is-open{background:var(--nv-button-bg,#5d131a);color:#fff;border-color:transparent}
 .tour-plan-pill.is-open svg{stroke:#fff}
-@media(max-width:700px){.tour-plan-pill{top:10px;right:62px;padding:8px 12px;font-size:13px}.tour-plan-pill.nv-after-vr{right:264px}.tour-app.nv-barre-pilule .tour-bottom-bar{padding:7px 10px 6px;gap:8px}.tour-app.nv-barre-pilule .tour-bar-icon{width:48px;height:48px}.tour-app.nv-barre-pilule .tour-bar-label{font-size:10px;max-width:64px}}
+@media(max-width:700px){.tour-plan-pill{top:10px;right:62px;padding:8px 12px;font-size:13px}.tour-plan-pill.nv-after-vr{right:264px}.tour-app.nv-barre-pilule .tour-bottom-bar{padding:5px 6px;gap:2px}.tour-app.nv-barre-pilule .tour-bar-button{padding:6px 10px}.tour-app.nv-barre-pilule .tour-bar-icon svg{width:21px;height:21px}.tour-app.nv-barre-pilule .tour-bar-label{font-size:10px;max-width:64px}}
 .tour-bar-icon{display:grid;place-items:center;color:var(--nv-icon-color,#f4d69a);stroke:var(--nv-icon-color,#f4d69a)}
 .tour-bar-icon svg{stroke:var(--nv-icon-color,#f4d69a)}
 .tour-bar-icon img{max-width:55px;max-height:55px;object-fit:contain}
