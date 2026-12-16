@@ -3082,6 +3082,7 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid var(--nv-editor-lin
 .nv-classic-destination-heading button{width:34px;height:34px;border:1px solid #547e88;border-radius:9px;background:#1c4552;color:#e6fafa;cursor:pointer}
 .nv-classic-destination-layout{display:grid;grid-template-columns:minmax(195px,28%) minmax(0,1fr);gap:0;flex:1;min-height:0}
 .nv-classic-destination-list-panel{display:flex;flex-direction:column;min-height:0;padding:11px;border-right:1px solid #315565;background:#102e3c}
+.nv-classic-destination-list-title{flex:none;margin:0 0 9px;font-size:12.5px;color:#e9fffc}
 .nv-classic-destination-list-panel input{width:100%;min-height:39px;flex:none;padding:8px 10px;margin:0 0 11px;background:#183849;border:1px solid #3e7080;border-radius:8px;color:#e6f7f7}
 .nv-classic-destination-list{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .nv-classic-destination-row{display:flex;align-items:center;gap:9px;flex:none;width:100%;min-height:66px;padding:7px;background:#173849;color:#e9f9fb;border:1px solid #355b6d;border-radius:10px;text-align:left;cursor:pointer}
