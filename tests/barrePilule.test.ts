@@ -13,8 +13,10 @@ import {defaultBarStyle,newProject,updateBarStyle,validateProject} from '../src/
  * comme sur la photo de référence validée (interface bleue « Séjour ») ; seul l'état
  * actif devient une capsule remplie de la couleur du skin, icône et libellé en blanc.
  * Une première version gardant les anciens boutons ronds dans la pilule a été rejetée
- * (« pas du tout le design de la photo »). Le bouton Plan réutilise la fenêtre plein
- * écran du plan existante.
+ * (« pas du tout le design de la photo »). Le bouton Plan affiche le plan exactement
+ * comme l'agrandi que la mini-carte montre au survol (correctif du 2026-12-16 :
+ * la première version ouvrait la fenêtre plein écran, et la barre pilule paraissait
+ * vide sur les vrais projets à icônes PNG — voir les gardes dédiées plus bas).
  */
 const read=(name:string)=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 
@@ -64,21 +66,77 @@ describe('barrePilule et planHautDroite : options par projet, désactivées par 
     expect(tour).toContain('theme.barrePilule===true&&<span className="tour-bar-label">');
   });
 
-  it('le bouton Plan haut droite bascule le plan existant et reste au-dessus de sa fenêtre',()=>{
+  it('le bouton Plan haut droite reste au-dessus de l’affichage du plan et garde son fond blanc',()=>{
     const tour=read('tour.tsx');
     expect(tour).toContain('theme.planHautDroite===true');
-    expect(tour).toContain("className={'tour-plan-pill'+(floorPlanOpen?' is-open':'')");
-    expect(tour).toContain('onClick={()=>setFloorPlanOpen(o=>!o)}');
-    expect(tour).toContain('aria-pressed={floorPlanOpen}');
     const css=read('visitor.css');
     const pill=css.match(/\.tour-plan-pill\{[^}]*\}/)?.[0]??'';
     expect(pill).toContain('z-index:100004');
     expect(pill).toContain('background:#fff');
+    // État ouvert : fond rempli de la couleur du skin, icône + texte blancs.
+    const ouvert=css.match(/\.tour-plan-pill\.is-open\{[^}]*\}/)?.[0]??'';
+    expect(ouvert).toContain('background:var(--nv-button-bg');
+    expect(ouvert).toContain('color:#fff');
   });
 
-  it('la mini-carte permanente est masquée quand le bouton Plan haut droite est actif',()=>{
+  it('le clic sur le bouton Plan affiche l’agrandi de la mini-carte (façon survol), pas la fenêtre plein écran',()=>{
+    const tour=read('tour.tsx');
+    // La pilule bascule son propre état, distinct de la fenêtre plein écran (floorPlanOpen,
+    // qui reste la destination du bouton Plan de la barre du bas).
+    expect(tour).toContain("className={'tour-plan-pill'+(planPillOpen?' is-open':'')");
+    expect(tour).toContain('onClick={()=>setPlanPillOpen(o=>!o)}');
+    expect(tour).toContain('aria-pressed={planPillOpen}');
+    // Et elle pilote la mini-carte en mode commandé (pillMode), qui réutilise le dépliage du survol.
+    expect(tour).toContain('<PlanMiniMap pillMode expanded={planPillOpen} onExpandedChange={setPlanPillOpen}');
+    // La pilule Plan prend les couleurs du SKIN (barStyle), pas les couleurs échantillonnées
+    // dans les images d'icônes (popupThemeVars, pensées pour les panneaux) : avec des icônes
+    // sombres, l'état ouvert sortait noir au lieu de la couleur du skin (capture de Sylvain).
+    expect(tour).toContain("'--nv-button-bg':theme.button,'--nv-icon-color':theme.icon");
+    const plan=read('FloorPlan.tsx');
+    expect(plan).toContain('pillMode?:boolean;expanded?:boolean;onExpandedChange?:(open:boolean)=>void');
+    // Le dépliage demandé par le parent passe par le même unfold que le survol.
+    expect(plan).toContain('if(expanded&&zoomRef.current<=1)unfoldRef.current();');
+    // L’état déplié est resynchronisé vers le parent (fermeture par numéro, extérieur, Échap…).
+    expect(plan).toContain('if(pillMode)expandedCb.current?.(zoom>1);');
+    // Le clic sur la pilule ne doit pas être doublé par la fermeture « appui extérieur ».
+    expect(plan).toContain("closest?.('.tour-plan-pill')");
+    // Au repos, le mode pilule ne montre rien et ne capte aucun toucher.
+    const planCss=read('floorPlan.css');
+    expect(planCss).toContain('.nv-minimap-pill .nv-minimap-body{visibility:hidden;pointer-events:none}');
+    expect(planCss).toContain('.nv-minimap-pill.is-zoomed .nv-minimap-body{visibility:visible;pointer-events:auto}');
+  });
+
+  it('la mini-carte permanente n’est montrée que si le bouton Plan haut droite est inactif',()=>{
     const tour=read('tour.tsx');
     expect(tour).toContain('theme.planHautDroite!==true&&<PlanMiniMap');
+  });
+
+  it('en mode pilule, les icônes PNG personnalisées gardent une taille fixe (barre vide du 2026-12-16)',()=>{
+    const css=read('visitor.css');
+    // Cause racine : media.css impose width/height:100% !important au span d'icône PNG ;
+    // avec un .tour-bar-icon en taille automatique, l'icône tombait à 0×0 et la barre
+    // paraissait vide sur les vrais projets (icônes personnalisées), alors que la
+    // maquette de contrôle (pictogrammes SVG) la montrait remplie.
+    const icone=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-icon\{[^}]*\}/)?.[0]??'';
+    expect(icone).toContain('width:26px');
+    expect(icone).toContain('height:26px');
+    expect(icone).not.toContain('width:auto');
+    // L'encre des segments inactifs est dérivée de la couleur du skin (jamais une teinte
+    // codée en dur) mais assombrie pour rester lisible sur la pilule blanche : le libellé
+    // en --nv-icon-color (doré pâle / blanc selon les skins) était invisible sur blanc.
+    expect(css).toContain('--nv-pill-ink:color-mix(in srgb,var(--nv-button-bg');
+    const libelle=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-label\{[^}]*\}/)?.[0]??'';
+    expect(libelle).toContain('color:var(--nv-pill-ink)');
+    // La capsule active doit remplir même les boutons à icône PNG, que media.css force
+    // à « background:transparent !important » : d'où le !important côté pilule.
+    const actif=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-button\.is-active\{[^}]*\}/)?.[0]??'';
+    expect(actif).toContain('background:var(--nv-button-bg,#5d131a)!important');
+  });
+
+  it('le bandeau du nom de la pièce laisse la place au bouton Plan haut droite',()=>{
+    const css=read('visitor.css');
+    expect(css).toContain('.tour-app:has(.tour-plan-pill) .nv-tour-room-heading');
+    expect(css).toContain('right:calc(max(10px,env(safe-area-inset-right)) + 148px)');
   });
 
   it('visitor.css réserve la pilule à la classe et ne touche pas les règles de base',()=>{

@@ -33,15 +33,32 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
    en blanc — comme « Réserver » en bleu sur la photo. AUCUN médaillon doré (correction
    de Sylvain : la maquette générée montrait des logos dorés, non retenus ; une première
    version en cercles blancs dans la pilule a aussi été rejetée : « pas du tout le design
-   de la photo »). Sans la classe nv-barre-pilule, rien ne change. */
+   de la photo »). Sans la classe nv-barre-pilule, rien ne change.
+   Correctif du 2026-12-16 (barre « blanche et vide » sur la vraie visite, captures
+   iPhone de Sylvain) — deux causes racines, invisibles dans la maquette de contrôle
+   qui utilisait des pictogrammes SVG et une couleur d'icône sombre :
+   1) les projets réels utilisent des icônes PNG personnalisées (boutons
+   « has-custom-png ») : media.css impose au span d'icône width/height:100% !important,
+   qui se résolvait ici contre un .tour-bar-icon en taille automatique → référence
+   circulaire, icône réduite à 0×0. D'où la TAILLE FIXE de .tour-bar-icon ci-dessous :
+   le 100% se résout contre 26 px et l'icône s'affiche.
+   2) le libellé prenait --nv-icon-color, couleur pensée pour des boutons foncés
+   (doré pâle Immosphera, blanc ailleurs) → illisible sur la pilule blanche.
+   L'encre des segments inactifs est donc dérivée de la couleur du skin
+   (--nv-button-bg assombrie, jamais une teinte codée en dur) : lisible sur blanc
+   et dans la famille de couleur du client, comme les segments foncés de la photo.
+   Le !important de l'état actif sert à passer outre le « background:transparent
+   !important » que media.css impose aux boutons à icône PNG, sinon la capsule
+   active ne se remplissait jamais pour ces boutons-là. */
+.tour-app.nv-barre-pilule{--nv-pill-ink:color-mix(in srgb,var(--nv-button-bg,#5d131a) 58%,#16130f)}
 .tour-app.nv-barre-pilule .tour-bottom-bar{background:#fff;border-color:#e8e2d8;box-shadow:inset 0 1px 2px #fff,0 10px 30px #0006;padding:6px 8px;height:auto;min-height:0;align-items:center;gap:4px}
 .tour-app.nv-barre-pilule .tour-bar-button{background:none;border:0;box-shadow:none;width:auto;height:auto;min-width:0;max-width:none;min-height:0;flex:0 0 auto;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 15px;transition:transform .17s,background-color .17s}
 .tour-app.nv-barre-pilule .tour-bar-button:hover{transform:translateY(-2px)}
-.tour-app.nv-barre-pilule .tour-bar-icon{display:grid;place-items:center;width:auto;height:auto;background:none;border:0;box-shadow:none;border-radius:0}
-.tour-app.nv-barre-pilule .tour-bar-icon svg{width:24px;height:24px}
+.tour-app.nv-barre-pilule .tour-bar-icon{display:grid;place-items:center;width:26px;height:26px;flex:none;background:none;border:0;box-shadow:none;border-radius:0;color:var(--nv-pill-ink);stroke:var(--nv-pill-ink)}
+.tour-app.nv-barre-pilule .tour-bar-icon svg{width:24px;height:24px;stroke:var(--nv-pill-ink)}
 .tour-app.nv-barre-pilule .tour-bar-icon img{max-width:26px;max-height:26px}
-.tour-app.nv-barre-pilule .tour-bar-label{font:600 12px/1.15 system-ui,sans-serif;color:var(--nv-icon-color,#3d3831);max-width:88px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tour-app.nv-barre-pilule .tour-bar-button.is-active{background:var(--nv-button-bg,#5d131a);color:#fff}
+.tour-app.nv-barre-pilule .tour-bar-label{font:600 12px/1.15 system-ui,sans-serif;color:var(--nv-pill-ink);max-width:88px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tour-app.nv-barre-pilule .tour-bar-button.is-active{background:var(--nv-button-bg,#5d131a)!important;color:#fff}
 .tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-icon{color:#fff;stroke:#fff}
 .tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-icon svg{stroke:#fff;color:#fff}
 .tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-label{color:#fff}
@@ -59,7 +76,7 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 .tour-plan-pill.nv-after-vr{right:278px}
 .tour-plan-pill.is-open{background:var(--nv-button-bg,#5d131a);color:#fff;border-color:transparent}
 .tour-plan-pill.is-open svg{stroke:#fff}
-@media(max-width:700px){.tour-plan-pill{top:10px;right:62px;padding:8px 12px;font-size:13px}.tour-plan-pill.nv-after-vr{right:264px}.tour-app.nv-barre-pilule .tour-bottom-bar{padding:5px 6px;gap:2px}.tour-app.nv-barre-pilule .tour-bar-button{padding:6px 10px}.tour-app.nv-barre-pilule .tour-bar-icon svg{width:21px;height:21px}.tour-app.nv-barre-pilule .tour-bar-label{font-size:10px;max-width:64px}}
+@media(max-width:700px){.tour-plan-pill{top:10px;right:62px;padding:8px 12px;font-size:13px}.tour-plan-pill.nv-after-vr{right:264px}.tour-app.nv-barre-pilule .tour-bottom-bar{padding:5px 6px;gap:2px}.tour-app.nv-barre-pilule .tour-bar-button{padding:6px 8px}.tour-app.nv-barre-pilule .tour-bar-icon{width:23px;height:23px}.tour-app.nv-barre-pilule .tour-bar-icon svg{width:21px;height:21px}.tour-app.nv-barre-pilule .tour-bar-label{font-size:10px;max-width:78px}}
 .tour-bar-icon{display:grid;place-items:center;color:var(--nv-icon-color,#f4d69a);stroke:var(--nv-icon-color,#f4d69a)}
 .tour-bar-icon svg{stroke:var(--nv-icon-color,#f4d69a)}
 .tour-bar-icon img{max-width:55px;max-height:55px;object-fit:contain}
@@ -242,6 +259,8 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
   background:var(--nv-bar-bg,#c2c5c6);box-shadow:0 5px 20px rgba(0,0,0,.24);
   color:#111;pointer-events:none;
 }
+/* Quand le bouton Plan haut droite est présent, le bandeau du nom de la pièce lui laisse la place (pas de chevauchement). */
+.tour-app:has(.tour-plan-pill) .nv-tour-room-heading{max-width:min(62vw,calc(100vw - 380px))}
 .nv-tour-room-heading strong{font-size:clamp(13px,1.35vw,19px);font-weight:750;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nv-tour-room-heading span{flex:none;white-space:nowrap;font-size:clamp(12px,1.15vw,16px);font-weight:800;color:#111;padding-left:11px;border-left:1px solid rgba(0,0,0,.35)}
 @media(max-width:700px){
@@ -314,5 +333,9 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
     left:calc(max(10px,env(safe-area-inset-left)) + 52px);
     right:calc(max(10px,env(safe-area-inset-right)) + 52px);
     transform:none;width:auto;max-width:none;justify-content:center;
+  }
+  /* Même réserve, côté droit, quand le bouton Plan haut droite est présent : le bandeau s'arrête avant la pilule Plan. */
+  .tour-app:has(.tour-plan-pill) .nv-tour-room-heading{
+    right:calc(max(10px,env(safe-area-inset-right)) + 148px);
   }
 }

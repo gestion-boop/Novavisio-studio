@@ -137,7 +137,13 @@ function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,
  * Un œil sur le côté le masque ou le réaffiche ; le plan ne bouge pas. Un clic sur un numéro ouvre le panorama,
  * et le numéro de la pièce où l'on se trouve a son halo qui scintille. Le bouton « agrandir » ouvre le grand plan.
  */
-export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{plans:FloorPlan[];scenes:Scene[];currentId?:string;onPick:(id:string)=>void;onExpand?:()=>void;lang?:string}){
+export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr',pillMode=false,expanded,onExpandedChange}:{plans:FloorPlan[];scenes:Scene[];currentId?:string;onPick:(id:string)=>void;onExpand?:()=>void;lang?:string;
+  /** Mode « bouton Plan en haut à droite » (barStyle.planHautDroite) : rien n'est montré au repos
+   *  (ni mini-carte ni œil) ; le clic sur la pilule Plan affiche EXACTEMENT l'état déplié du survol
+   *  ci-dessous, et un second clic le referme. L'état déplié reste celui de ce composant : il est
+   *  piloté par `expanded` et resynchronisé vers le parent par `onExpandedChange` (choix d'un
+   *  numéro, appui à l'extérieur, Échap ou changement de pièce referment aussi). */
+  pillMode?:boolean;expanded?:boolean;onExpandedChange?:(open:boolean)=>void}){
   // Le mini-plan s'affiche dès qu'un plan existe (même si aucun panorama n'y est encore placé : on voit alors le plan sans numéros).
   const usable=plans.filter(plan=>!!plan.imageDataUrl);
   const [hidden,setHidden]=useState(()=>{try{return localStorage.getItem('nv-minimap-hidden')==='1';}catch{return false;}});
@@ -149,19 +155,32 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
   const root=useRef<HTMLElement>(null);
   const canHover=typeof window!=='undefined'&&!!window.matchMedia?.('(hover:hover) and (pointer:fine)').matches;
   useEffect(()=>{setManual(null);setZoom(1);},[currentId]);
-  // Tablette / téléphone : un appui hors du plan le replie.
+  // Tablette / téléphone : un appui hors du plan le replie (en mode pilule, la pilule Plan elle-même
+  // est exclue : son clic bascule l'état, il ne doit pas être doublé d'une fermeture ici).
   useEffect(()=>{
     if(zoom<=1)return;
-    const outside=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setZoom(1);};
+    const outside=(event:PointerEvent)=>{if((event.target as Element).closest?.('.tour-plan-pill'))return;if(!root.current?.contains(event.target as Node))setZoom(1);};
     const key=(event:KeyboardEvent)=>{if(event.key==='Escape')setZoom(1);};
     const resize=()=>setZoom(1);
     document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',key);window.addEventListener('resize',resize);
     return ()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',key);window.removeEventListener('resize',resize);};
   },[zoom,canHover]);
+  // Mode pilule : resynchronise l'état déplié vers le parent (pour l'état « ouvert » de la pilule Plan).
+  const expandedCb=useRef(onExpandedChange);expandedCb.current=onExpandedChange;
+  const zoomRef=useRef(zoom);zoomRef.current=zoom;
+  useEffect(()=>{if(pillMode)expandedCb.current?.(zoom>1);},[zoom,pillMode]);
+  // Mode pilule : le parent commande l'ouverture et la fermeture (clics sur la pilule Plan) ;
+  // on réutilise tel quel le dépliage du survol (unfold), sans aucun autre affichage.
+  const unfoldRef=useRef<()=>void>(()=>{});
+  useEffect(()=>{
+    if(!pillMode||expanded===undefined)return;
+    if(expanded&&zoomRef.current<=1)unfoldRef.current();
+    else if(!expanded&&zoomRef.current>1)setZoom(1);
+  },[pillMode,expanded]);
   if(!usable.length)return null;
   // Keep the preview below its own button and reserve the lower navigation zone.
   const unfold=()=>{
-    if(!body.current||hidden)return;
+    if(!body.current||(hidden&&!pillMode))return;
     const rect=body.current.getBoundingClientRect();
     const frame=(root.current?.offsetParent as HTMLElement|null)?.getBoundingClientRect();
     if(!rect.width||!rect.height)return;
@@ -179,21 +198,22 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr'}:{
     setOffset({x:left+width/2-(rect.right-rect.width*scale/2),y:top+height/2-(rect.top+rect.height*scale/2)});
     setZoom(scale);
   };
-  const enter=()=>{if(canHover&&zoom===1)unfold();};
+  unfoldRef.current=unfold;
+  const enter=()=>{if(pillMode)return;if(canHover&&zoom===1)unfold();};
   const leave=()=>{};
   const auto=usable.findIndex(plan=>plan.points.some(point=>point.sceneId===currentId));
   const firstWithPoints=usable.findIndex(plan=>visiblePoints(plan,scenes).length>0);
   const index=Math.max(0,Math.min(manual??(auto>=0?auto:Math.max(0,firstWithPoints)),usable.length-1));
   const plan=usable[index];
   const toggle=()=>{if(zoom>1){setZoom(1);return;}setZoom(1);setHidden(value=>{const next=!value;try{localStorage.setItem('nv-minimap-hidden',next?'1':'0');}catch{/* stockage indisponible */}return next;});};
-  return <>{!hidden&&zoom>1&&<div className="nv-minimap-backdrop" aria-hidden="true"/>}<aside ref={root} className={'nv-minimap'+(hidden?' is-hidden':'')+(zoom>1?' is-zoomed':'')} aria-label="Plan de la visite" onMouseEnter={enter} onMouseLeave={leave}
+  return <>{(pillMode||!hidden)&&zoom>1&&<div className="nv-minimap-backdrop" aria-hidden="true"/>}<aside ref={root} className={'nv-minimap'+(hidden&&!pillMode?' is-hidden':'')+(zoom>1?' is-zoomed':'')+(pillMode?' nv-minimap-pill':'')} aria-label="Plan de la visite" onMouseEnter={enter} onMouseLeave={leave}
     style={{'--mm-pt':String(Math.min(1,1.9/zoom).toFixed(3)),'--mm-corner':String(Math.min(1,1.7/zoom).toFixed(3)),'--mm-lvl':String(Math.min(1,1/zoom).toFixed(3))} as CSSProperties}>
-    <button type="button" className="nv-minimap-eye" aria-pressed={!hidden} onClick={toggle}
+    {!pillMode&&<button type="button" className="nv-minimap-eye" aria-pressed={!hidden} onClick={toggle}
       aria-label={hidden?'Afficher le plan':'Masquer le plan'} title={hidden?'Afficher le plan':'Masquer le plan'}>
       <Map size={20}/>
-    </button>
-    {!hidden&&<div className="nv-minimap-body" ref={body} style={zoom>1?{transform:'translate('+offset.x+'px,'+offset.y+'px) scale('+zoom.toFixed(3)+')'}:undefined}
-      onClickCapture={!canHover&&zoom===1?e=>{if((e.target as Element).closest('button'))return;e.preventDefault();e.stopPropagation();unfold();}:undefined}>
+    </button>}
+    {(!hidden||pillMode)&&<div className="nv-minimap-body" ref={body} style={zoom>1?{transform:'translate('+offset.x+'px,'+offset.y+'px) scale('+zoom.toFixed(3)+')'}:undefined}
+      onClickCapture={!pillMode&&!canHover&&zoom===1?e=>{if((e.target as Element).closest('button'))return;e.preventDefault();e.stopPropagation();unfold();}:undefined}>
       {usable.length>1&&<div className="nv-minimap-head"><div className="nv-minimap-levels" role="group" aria-label="Étages">
         {usable.map((item,i)=><button type="button" key={item.id??i} aria-pressed={i===index} title={item.name||'Plan '+(i+1)} onClick={()=>setManual(i)}>{i+1}</button>)}
       </div></div>}

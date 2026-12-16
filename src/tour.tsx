@@ -331,6 +331,9 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const prefs=useVisitorPrefs();
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [floorPlanOpen,setFloorPlanOpen]=useState(false);
+  // Bouton Plan haut droite (option planHautDroite) : pilote l'affichage déplié de la mini-carte
+  // (celui du survol), PAS la fenêtre plein écran — voir PlanMiniMap en mode pillMode plus bas.
+  const [planPillOpen,setPlanPillOpen]=useState(false);
   const [modal,setModal]=useState<(LinkPlaybackOptions & {title:string;titleTranslations?:Partial<Record<string,string>>;url?:string;text?:string;fontFamily?:string;full?:boolean;barInfo?:BottomBarItem})|null>(null);
   const [embedSound,setEmbedSound]=useState(false); // la page intégrée ouverte joue un son
   const [openPdfId,setOpenPdfId]=useState<string|null>(null);
@@ -602,7 +605,8 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       </section>
     </div>}
     {gallerySpace&&<button type="button" className="nv-return-project" onClick={()=>{setGallerySpace(null);const first=sourceProject?.scenes[0]?.id;if(first)onNeedScene?.(first);setSceneId(first??'');}}>← Projet complet</button>}
-    {!showIntro&&firstPanoramaReady&&theme.planHautDroite===true&&getFloorPlans(project).some(plan=>!!plan.imageDataUrl)&&<button type="button" className={'tour-plan-pill'+(floorPlanOpen?' is-open':'')+((vrAllowed&&vrAvailable&&!vrEntry)?' nv-after-vr':'')} onClick={()=>setFloorPlanOpen(o=>!o)} aria-pressed={floorPlanOpen} aria-label={ui('plan',lang)} title={ui('plan',lang)}><Map size={19}/><span>{ui('plan',lang)}</span></button>}
+    {!showIntro&&firstPanoramaReady&&theme.planHautDroite===true&&getFloorPlans(project).some(plan=>!!plan.imageDataUrl)&&<button type="button" className={'tour-plan-pill'+(planPillOpen?' is-open':'')+((vrAllowed&&vrAvailable&&!vrEntry)?' nv-after-vr':'')} onClick={()=>setPlanPillOpen(o=>!o)} aria-pressed={planPillOpen} aria-label={ui('plan',lang)} title={ui('plan',lang)} style={{'--nv-button-bg':theme.button,'--nv-icon-color':theme.icon} as CSSProperties}><Map size={19}/><span>{ui('plan',lang)}</span></button>}
+    {!showIntro&&firstPanoramaReady&&theme.planHautDroite===true&&<PlanMiniMap pillMode expanded={planPillOpen} onExpandedChange={setPlanPillOpen} lang={lang} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onPick={id=>move(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
     {!showIntro&&firstPanoramaReady&&!floorPlanOpen&&theme.planHautDroite!==true&&<PlanMiniMap lang={lang} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onPick={id=>move(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
     {floorPlanOpen&&<FloorPlanDialog lang={lang} shortcuts={project.planShortcuts!==false?(project.bottomBar??[]).filter(b=>b.type!=='plan').map(b=>({id:b.id,label:pick(b.title,b.titleTranslations,lang),icon:project.icons?.find(i=>i.id===b.iconId)?.dataUrl})):undefined} onShortcut={id=>{const item=project.bottomBar?.find(b=>b.id===id);if(item){setFloorPlanOpen(false);act(item);}}} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onClose={()=>setFloorPlanOpen(false)} onPick={id=>{move(id);setFloorPlanOpen(false);}}/>}
     {photosId&&(()=>{

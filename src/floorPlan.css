@@ -429,3 +429,10 @@
 .nv-minimap-backdrop{background:rgba(71,75,80,.95)}
 .nv-minimap.is-zoomed .nv-minimap-body{background:#d6d9dc!important;border-color:#c3c7cc!important;box-shadow:0 10px 24px #0003}
 .nv-plan-overlay:has(>.nv-plan-dialog-immersive),.nv-plan-dialog.nv-plan-dialog-immersive,.nv-plan-dialog-immersive .nv-plan-immersive-stage,.nv-plan-dialog-immersive .nv-plan-view{background:#aeb3b9!important}
+
+/* Mode « bouton Plan en haut à droite » (barStyle.planHautDroite, classe nv-minimap-pill) :
+   au repos, la mini-carte ne montre rien et ne capte aucun toucher (elle reste mesurable
+   pour le calcul du dépliage) ; dépliée par le clic sur la pilule Plan, elle devient
+   visible et interactive — c'est exactement l'affichage agrandi du survol, rien d'autre. */
+.nv-minimap-pill .nv-minimap-body{visibility:hidden;pointer-events:none}
+.nv-minimap-pill.is-zoomed .nv-minimap-body{visibility:visible;pointer-events:auto}
