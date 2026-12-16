@@ -145,7 +145,9 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 
 
 /* Démarrage public soigné : aucune barre, flèche ou panorama ne traverse
-   l'écran d'introduction, même pendant le chargement du lecteur WebGL. */
+   l'écran d'introduction, même pendant le chargement du lecteur WebGL —
+   seule exception : le cartouche de progression de l'entrée
+   (.nv-intro-progress), pour que l'attente reste visible pendant l'intro. */
 .tour-intro{
   position:absolute;inset:0;z-index:200;
   background:#0b1c27;
@@ -177,6 +179,20 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 .nv-tour-startup-progress .nv-progress{min-width:0}
 .nv-tour-startup-progress .nv-progress-track{background:rgba(154,216,224,.18);border-color:rgba(154,216,224,.35);box-shadow:none}
 .nv-tour-startup-progress .nv-progress-text{color:#c6e7ea;font-size:13px}
+/* Cartouche de progression pendant l'introduction (correctif lenteur n°2,
+   2026-12-16) : l'intro couvre tout l'écran (z-index 200) pendant que
+   l'entrée se prépare dessous ; la progression comptée s'affiche en bas de
+   l'écran, au-dessus de l'intro, et disparaît dès que le premier panorama
+   est prêt. Fond sombre translucide : lisible sur les intros claires
+   (ex. Figurotta, fond crème) comme sur les foncées. */
+.nv-intro-progress{
+  position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);
+  z-index:220;pointer-events:none;
+  display:flex;flex-direction:column;gap:10px;align-items:center;
+  padding:14px 22px;border-radius:16px;background:rgba(8,23,34,.85);
+  color:#c6e7ea;font-size:13px;font-weight:600;letter-spacing:.035em;
+  box-shadow:0 12px 34px rgba(0,0,0,.35);
+}
 @media(prefers-reduced-motion:reduce){
   .nv-tour-startup-spinner{animation-duration:2s}
 }

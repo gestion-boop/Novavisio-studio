@@ -769,7 +769,20 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       {!introFrameReady&&<div className="nv-intro-loading-mask" role="status" aria-live="polite">
         <div className="nv-tour-startup-spinner" aria-hidden="true"/>
         <span>Votre expérience immersive se prépare…</span>
+        {maskProgress
+          ?<div className="nv-tour-startup-progress"><ProgressBar done={maskProgress.done} total={maskProgress.total} label={ui('preparingVisit',lang)} {...(maskProgress.text?{text:maskProgress.text}:{})}/></div>
+          :<div className="nv-tour-startup-progress"><ProgressBar label="Votre expérience immersive se prépare…"/></div>}
       </div>}
+    </div>}
+    {/* Pendant l'introduction, la visite se prépare en dessous : la progression
+        comptée de l'entrée reste visible (cartouche en bas de l'écran) jusqu'à
+        ce que le premier panorama soit prêt. Avant ce correctif, le masque de
+        démarrage qui porte la barre ne pouvait jamais s'afficher tant que
+        l'intro couvrait l'écran — l'attente la plus longue n'avait qu'un rond
+        tournant, ou rien. */}
+    {showIntro&&!firstPanoramaReady&&maskProgress&&(!project.introUrl||introFrameReady)&&<div className="nv-intro-progress" role="status" aria-live="polite">
+      <span>{ui('preparingVisit',lang)}</span>
+      <div className="nv-tour-startup-progress"><ProgressBar done={maskProgress.done} total={maskProgress.total} label={ui('preparingVisit',lang)} {...(maskProgress.text?{text:maskProgress.text}:{})}/></div>
     </div>}
   </main>;
 }

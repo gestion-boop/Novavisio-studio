@@ -4,6 +4,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
 import {Tour} from './tour';
+import {ProgressBar} from './ProgressBar';
 import {allowPanoramaPrefetch,coldPanoramas,panoramaPrefetchBudget} from './panoramaBudget';
 import {choosePanoramaTarget,panoramaVariantOf,type PanoramaQualityMode} from './panoVariants';
 import {BUCKET,MEDIA_PREFIX,cloudConfigured,cloudEndpoint,mediaSlots,supabase,type MediaKind} from './cloud';
@@ -567,6 +568,10 @@ function Share(){
   if(phase.kind==='loading')return <main className="nv-share-firstpaint" role="status" aria-live="polite">
     <div className="nv-tour-startup-spinner" aria-hidden="true"/>
     <span>Votre expérience immersive se prépare…</span>
+    {/* Le snapshot n'est pas encore arrivé : aucun total honnête à afficher,
+        donc barre indéterminée — jamais de pourcentage inventé. La barre
+        comptée prend le relais dès que les médias d'entrée sont connus. */}
+    <div className="nv-tour-startup-progress"><ProgressBar label="Votre expérience immersive se prépare…"/></div>
   </main>;
   if(phase.kind==='expired')return <Message title="Ce lien a expiré" text="La durée d’accès à cette visite est terminée. Demande un nouveau lien à la personne qui te l’a envoyé."/>;
   if(phase.kind==='invalid')return <Message title="Lien invalide" text="Ce lien n’existe pas ou est incomplet. Vérifie l’adresse reçue."/>;

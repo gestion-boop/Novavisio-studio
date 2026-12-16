@@ -21,7 +21,15 @@ Deno.serve(async(req)=>{
  try {
  const raw=await readBounded(req); if(raw===null)return reply(413,{error:"invalid_request"});
  const {token,path}=JSON.parse(raw);
- if(typeof token!=="string" || !/^[a-f0-9]{64}$/.test(token) || typeof path!=="string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{64}\.[a-z0-9]{1,8}$/.test(path))return reply(400,{error:"invalid_request"});
+ // Chemin du maître « <uuid>/<uuid>/<hash64>.<ext> », ou d'une de ses variantes
+ // stockées (« <hash64>.thumb640.jpg », « .preview2048 », « .web4096 ») : les
+ // variantes portent le suffixe avant l'extension (voir panoramaVariantOf côté
+ // client). Avant le correctif du 2026-12-16, le motif exigeait exactement
+ // « <hash64>.<ext> » : toutes les variantes étaient rejetées en 400 et le
+ // lecteur public retombait systématiquement sur le panorama maître entier.
+ // L'autorisation fine (le maître figure dans le snapshot du lien) reste
+ // vérifiée par le RPC nvstudio_share_media_allowed, qui déduit le maître.
+ if(typeof token!=="string" || !/^[a-f0-9]{64}$/.test(token) || typeof path!=="string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{64}(\.(?:thumb640|preview2048|web4096))?\.[a-z0-9]{1,8}$/.test(path))return reply(400,{error:"invalid_request"});
  // Use a token-keyed bounded counter; do not trust arbitrary forwarded IP headers.
  if(limited(token))return reply(429,{error:"rate_limited"});
  const client=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
