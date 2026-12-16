@@ -72,7 +72,8 @@ function firstBarImage(project?:StudioProject|null):string|undefined{
 
 /** Thème de la barre tel qu'il est VU par le visiteur (images du pack prises en compte). */
 export function useEffectiveBarTheme(project:StudioProject|null|undefined,base:BarStyle,includeProjectImages=false):BarStyle{
-  const url=project?.iconPaletteSource==='project'&&!includeProjectImages?undefined:firstBarImage(project);
+  const paletteChosen=base.logoPalette===true&&base.useBarGlyphs===true&&!includeProjectImages;
+  const url=paletteChosen||(project?.iconPaletteSource==='project'&&!includeProjectImages)?undefined:firstBarImage(project);
   const [sampled,setSampled]=useState<{url:string;s:Sampled|null}|null>(null);
   useEffect(()=>{
     if(!url){setSampled(null);return;}

@@ -65,6 +65,7 @@ async function vrSupported():Promise<boolean>{
   }catch{return false;}
 }
 import './visitor.css';
+import {readableOn} from './brandKit';
 import {NativeIntro} from './nativeIntro';
 import {nativeIntroActive,introDurationSec} from './introDesign';
 import './windowAnim.css';
@@ -516,6 +517,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const cssVars={
     ...closeIconCssVars(project?.icons,{normal:project?.closeIconId,hover:project?.closeIconHoverId,pressed:project?.closeIconPressedId}),
     '--nv-bar-bg':theme.background,
+    ...(theme.logoPalette?{'--nv-pill-ink':readableOn(theme.background),'--nv-pill-picto':readableOn(theme.background)}:{}),
     '--nv-bar-outline':theme.outline,
     '--nv-button-bg':theme.button,
     '--nv-button-outline':theme.buttonOutline,
@@ -692,7 +694,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     </div>}
 
     {vrError&&<div className="tour-vr-error" role="alert" onClick={()=>setVrError('')}>{vrError}</div>}
-    {project.bottomBar?.length>0&&(!nightActive||infoSettingsAvailable)&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} style={project.iconPaletteSource==='project'?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label={ui('visitNavigation',lang)}>
+    {project.bottomBar?.length>0&&(!nightActive||infoSettingsAvailable)&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")+(theme.logoPalette?' nv-logo-palette':'')} style={project.iconPaletteSource==='project'&&!theme.logoPalette?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label={ui('visitNavigation',lang)}>
       {project.bottomBar.filter(item=>!nightActive||infoSettingsBarItem(item)).map(item=>{
         const icon=barUsesIconImage(theme,item)&&project.icons?.find(i=>i.id===item.iconId);
         // État « actif/pressé » : le panneau correspondant au bouton est ouvert (plan, galerie, photos, fenêtre d'info du bouton).

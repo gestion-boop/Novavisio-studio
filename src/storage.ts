@@ -119,6 +119,8 @@ export type BarStyle = {
   outline: string;
   button: string;
   useBarGlyphs?: boolean;
+  /** Palette choisie explicitement : le fond de la pilule et les icônes intégrées suivent la charte. */
+  logoPalette?: boolean;
   /** Boutons ronds de la barre visiteur en relief 3D accentué (ombre portée douce et détachée, reflet marqué en haut, dégradé plus profond dans la couleur du skin) ; absent = relief léger actuel, aucun changement visuel. Option par projet, désactivée par défaut. */
   boutonsRelief3D?: boolean;
   /** Barre visiteur du bas présentée en pilule blanche : conteneur blanc arrondi, boutons blancs/creux gardant l'aspect normal actuel (icône dans la couleur du skin, aucun médaillon doré), libellé affiché sous chaque bouton, et bouton actif/pressé rempli de la couleur du skin (icône blanche). Absent = barre actuelle inchangée. Option par projet, désactivée par défaut. */
@@ -152,7 +154,8 @@ export function updateBarStyle(style:BarStyle,update:Partial<BarStyle>):BarStyle
 
 /** Une vignette de la galerie : panorama + nom affiché (vide = nom du panorama). */
 export type GalleryItem = { sceneId: string; label: string };
-export const barUsesIconImage=(style:BarStyle,item:BottomBarItem)=>!style.useBarGlyphs||item.useCustomIcon===true;
+export const barUsesIconImage=(style:BarStyle,item:BottomBarItem)=>
+  !style.useBarGlyphs||(style.logoPalette===true&&item.builtinIcon?false:item.useCustomIcon===true);
 
 export const BAR_BUTTON_COLORS = [
   {key:'background', label:'Fond du bouton', field:'button', css:'--nv-button-bg'},
@@ -538,7 +541,7 @@ export function validateProject(value:unknown):StudioProject {
   const barStyle = {...defaultBarStyle(),...(p.barStyle ?? {})};
   const isColor = (v:unknown)=>typeof v==='string' && /^#[0-9a-fA-F]{6}$/.test(v);
   if (!isColor(barStyle.background) || !isColor(barStyle.outline) ||
-      typeof barStyle.useBarGlyphs!=='boolean' || !isColor(barStyle.button) || !isColor(barStyle.buttonOutline) || !isColor(barStyle.icon) || !isColor(barStyle.dayNightColor) ||
+      typeof barStyle.useBarGlyphs!=='boolean' || (barStyle.logoPalette!==undefined&&typeof barStyle.logoPalette!=='boolean') || !isColor(barStyle.button) || !isColor(barStyle.buttonOutline) || !isColor(barStyle.icon) || !isColor(barStyle.dayNightColor) ||
       !Number.isInteger(barStyle.outlineWidth) || barStyle.outlineWidth < 0 || barStyle.outlineWidth > 8 ||
       !Number.isInteger(barStyle.buttonOutlineWidth) || barStyle.buttonOutlineWidth < 0 || barStyle.buttonOutlineWidth > 8 ||
       !Number.isInteger(barStyle.roundness) || barStyle.roundness < 0 || barStyle.roundness > 60 ||

@@ -1,4 +1,4 @@
-import type {BarStyle} from './storage';
+import {updateBarStyle,type BarStyle} from './storage';
 import {paletteFromLogo} from './svgIcons';
 import {readableOn} from './brandKit';
 import {cloudConfigured,supabase} from './cloud';
@@ -10,6 +10,11 @@ const mix=(a:string,b:string,t:number)=>{const [x,y]=[toRgb(a),toRgb(b)];return 
 const readable=readableOn;
 
 export type SkinProposal={name:string;style:Pick<BarStyle,'background'|'outline'|'button'|'buttonOutline'|'icon'>};
+export const applyLogoBarPalette=(style:BarStyle,palette:SkinProposal['style']):BarStyle=>
+  updateBarStyle(style,{...palette,logoPalette:true,useBarGlyphs:true});
+export const matchesLogoBarPalette=(style:BarStyle,palette:SkinProposal['style']):boolean=>
+  style.logoPalette===true&&(['background','outline','button','buttonOutline','icon'] as const).every(k=>style[k].toLowerCase()===palette[k].toLowerCase());
+
 export function proposalsFrom(primary:string,accent:string):SkinProposal[]{
   const dark=(c:string,t:number)=>mix(c,'#000000',t),light=(c:string,t:number)=>mix(c,'#ffffff',t);
   return [

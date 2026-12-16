@@ -123,6 +123,7 @@ import {readDraft,recoveryScope,type DraftSummary} from './recoveryDraft';
 import {useRecoveryDraft} from './useRecoveryDraft';
 import {PasswordBox} from './PasswordBox';
 import {ClientColorProposals} from './ClientSetupSteps';
+import {applyLogoBarPalette} from './skinPalette';
 import {BarUniformPanel} from './BarUniformPanel';
 import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl,wrapperHtml} from './share';
@@ -5528,7 +5529,7 @@ function App(){
             </div>
           )}
           {/* BARRE DU BAS CONSERVÉE INTACTE */}
-          {active && (preview||!autoNavigation) && project.bottomBar.length>0 && <nav className={"visitor-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} data-hsort={!preview?'':undefined} aria-label="Barre interactive de la visite" style={project.iconPaletteSource==='project'?{...barCss,'--nv-bar-outline':project.barStyle.buttonOutline,'--nv-button-outline':project.barStyle.buttonOutline,'--nv-button-border-width':(project.barStyle.glossyOutlineWidth??0.8)+'px'} as CSSProperties:barCss}>
+          {active && (preview||!autoNavigation) && project.bottomBar.length>0 && <nav className={"visitor-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")} data-hsort={!preview?'':undefined} aria-label="Barre interactive de la visite" style={project.iconPaletteSource==='project'&&!project.barStyle.logoPalette?{...barCss,'--nv-bar-outline':project.barStyle.buttonOutline,'--nv-button-outline':project.barStyle.buttonOutline,'--nv-button-border-width':(project.barStyle.glossyOutlineWidth??0.8)+'px'} as CSSProperties:barCss}>
             {project.bottomBar.map(item=>{
               const icon=barUsesIconImage(project.barStyle,item)&&project.icons.find(i=>i.id===item.iconId);
               const isUnavailable=preview && item.type==='lien' && !safeLink(barUrlHere(item));
@@ -6353,7 +6354,7 @@ function App(){
           </div>}
 
             </>},
-            {key:'colors',title:'Couleurs et contours',hint:'Fond, boutons… ou d’après le logo',icon:<Palette size={26}/>,tone:'#ff8a3d',content:<><ClientColorProposals project={project} onPick={style=>{changeBarStyle(style);setStatus('Couleurs d’après le logo appliquées à la barre. Enregistre avec la disquette.');}}/><div className="style-settings">
+            {key:'colors',title:'Couleurs et contours',hint:'Fond, boutons… ou d’après le logo',icon:<Palette size={26}/>,tone:'#ff8a3d',content:<><ClientColorProposals project={project} onPick={style=>{setProject(p=>({...p,barStyle:applyLogoBarPalette(p.barStyle,style)}));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/><div className="style-settings nv-bar-colors-controls">
             <button type="button" className="tool" onClick={()=>{setPanel('icons');setLibraryFor('global-close-icon');}}>✕ Configurer la croix de fermeture de tous les popups</button>
             {generalLibraryBlock(selectedBar?{barId:selectedBar.id}:undefined,selectedBar?'au bouton « '+selectedBar.title+' »':'')}
             <div className="style-colors">
@@ -6364,7 +6365,7 @@ function App(){
             </div>
             {project.bottomBar.some(item=>item.iconId)&&<label className="toggle-row">
               <input type="checkbox" checked={project.barStyle.useBarGlyphs===true} onChange={e=>changeBarStyle({useBarGlyphs:e.target.checked})}/>
-              Appliquer les couleurs aux boutons avec les pictogrammes intégrés
+              Utiliser les pictogrammes intégrés aux couleurs de la barre (décoche pour retrouver le pack)
             </label>}
             <label>Épaisseur du contour de la barre : {project.barStyle.outlineWidth} px
               <input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label>
@@ -6372,7 +6373,7 @@ function App(){
               <input type="range" min="0" max="8" step="1" value={project.barStyle.buttonOutlineWidth} onChange={e=>changeBarStyle({buttonOutlineWidth:Number(e.target.value)})}/></label>
             <label>Arrondi de la barre : {project.barStyle.roundness} px
               <input type="range" min="0" max="60" step="1" value={project.barStyle.roundness} onChange={e=>changeBarStyle({roundness:Number(e.target.value)})}/></label>
-            <button type="button" className="style-reset" onClick={()=>changeBarStyle({...defaultBarStyle(),useBarGlyphs:true})}>Restaurer les couleurs bordeaux et argent</button>
+            <button type="button" className="style-reset" onClick={()=>changeBarStyle({...defaultBarStyle(),useBarGlyphs:true,logoPalette:false})}>Restaurer les couleurs bordeaux et argent</button>
           </div>
 </>},
             {key:'size',title:'Dimensions de la barre',hint:project.barStyle.height?project.barStyle.height+' px':'Taille automatique',icon:<Ruler size={26}/>,tone:'#2bb3d6',content:<><><BarDimensions style={project.barStyle} onChange={changeBarStyle} size={project.bottomBar.length?Math.max(...project.bottomBar.map(barIconSize)):48} onSize={size=>setProject(p=>withBarSize(p,size))}/><label className="toggle-row"><input type="checkbox" checked={project.barIconTrim===true} onChange={e=>setProject(p=>({...p,barIconTrim:e.target.checked}))}/> Remplir les boutons : rogner les marges transparentes des icônes (toutes à la même taille)</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.boutonsRelief3D===true} onChange={e=>changeBarStyle({boutonsRelief3D:e.target.checked})}/> Boutons en relief 3D : ombre portée et reflet accentués sur les boutons ronds de la barre</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.barrePilule===true} onChange={e=>changeBarStyle({barrePilule:e.target.checked})}/> Barre pilule : barre du bas blanche en pilule, libellés sous les boutons, bouton actif rempli de la couleur du skin</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.planHautDroite===true} onChange={e=>changeBarStyle({planHautDroite:e.target.checked})}/> Bouton Plan en haut à droite : le plan s’affiche en grand au clic et se referme au second clic</label></></>},

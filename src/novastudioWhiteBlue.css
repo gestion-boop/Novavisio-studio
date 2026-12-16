@@ -315,6 +315,20 @@
 .right.panel .nv-right-tabs button.is-active{
   background:rgba(14,154,167,.09)!important;border-color:#0e9aa7!important;color:var(--nv-editor-ink, #14272c)!important}
 .right.panel .properties label{color:var(--nv-editor-ink, #14272c)!important}
+.right.panel .nv-skin-choices button{
+  background:var(--nv-editor-card,#f4f7f7)!important;color:var(--nv-editor-ink,#14272c)!important;
+  border:2px solid var(--nv-editor-line,#d8e2e4)!important;box-shadow:none!important;transition:none!important;
+}
+.right.panel .nv-skin-choices button:hover:not(:disabled),.right.panel .nv-skin-choices button[aria-pressed="true"]{
+  background:var(--nv-editor-hover,#e6f6f7)!important;border-color:var(--nv-editor-accent,#0b7f8a)!important;
+  color:var(--nv-editor-ink,#14272c)!important;
+}
+.right.panel .nv-bar-colors-controls{
+  background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c);
+}
+.right.panel .nv-setup-proposals input[type="file"]{
+  background:var(--nv-editor-card,#f4f7f7);border-color:var(--nv-editor-line,#d8e2e4);color:var(--nv-editor-ink,#14272c)
+}
 .right.panel .properties :is(input:not([type]),input[type=text],input[type=email],input[type=url],input[type=search],input[type=number],select,textarea){
   background:var(--nv-editor-surface, #ffffff)!important;border:1.5px solid var(--nv-editor-line, #d8e2e4)!important;color:var(--nv-editor-ink, #14272c)!important;border-radius:12px!important}
 .right.panel .properties :is(input,textarea)::placeholder{color:var(--nv-editor-placeholder, #93a7ad)}

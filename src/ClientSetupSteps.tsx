@@ -1,9 +1,9 @@
 import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import {Check,LoaderCircle} from 'lucide-react';
-import {readImage,type BarStyle,type BottomBarItem,type StudioProject} from './storage';
+import {readImage,type BottomBarItem,type StudioProject} from './storage';
 import {profileLinks} from './ClientPanel';
 import {InfoRow} from './InfoRow';
-import {proposalsFromImages,type SkinProposal} from './skinPalette';
+import {matchesLogoBarPalette,proposalsFromImages,type SkinProposal} from './skinPalette';
 
 type SetProject=Dispatch<SetStateAction<StudioProject>>;
 const https=(u?:string)=>{try{const x=new URL(u||'');return x.protocol==='https:'||/^data:image\//.test(u||'')?(x.protocol==='https:'?x.href:(u||'')):'';}catch{return '';}};
@@ -36,19 +36,18 @@ export function ClientStep({project,setProject}:{project:StudioProject;setProjec
 }
 
 /** Couleurs proposées d'après le logo du client, dans l'étape « Couleurs & barre ». */
-export function ClientColorProposals({project,onPick}:{project:StudioProject;onPick:(style:Partial<BarStyle>)=>void}){
+export function ClientColorProposals({project,onPick}:{project:StudioProject;onPick:(style:SkinProposal['style'])=>void}){
   const c=project.clientProfile;
   const [uploadedLogo,setUploadedLogo]=useState('');
   const [uploadError,setUploadError]=useState('');
   const logo=uploadedLogo||https(c?.logoUrl);
   const [proposals,setProposals]=useState<SkinProposal[]>([]);
   const [error,setError]=useState('');
-  const [picked,setPicked]=useState(-1);
   useEffect(()=>{
-    setProposals([]);setError('');setPicked(-1);
+    setProposals([]);setError('');
     if(!logo)return;
     let alive=true;
-    void proposalsFromImages([logo]).then(list=>{if(alive)setProposals(list);})
+    void proposalsFromImages([logo]).then(list=>{if(alive)setProposals(list.filter((p,i)=>list.findIndex(other=>Object.keys(p.style).every(key=>p.style[key as keyof typeof p.style]===other.style[key as keyof typeof p.style]))===i));})
       .catch(()=>{if(alive)setError('Impossible de lire le logo en ligne. Importe le fichier original pour retrouver ses couleurs.');});
     return ()=>{alive=false;};
   },[logo]);
@@ -64,10 +63,14 @@ export function ClientColorProposals({project,onPick}:{project:StudioProject;onP
     {!logo&&<p className="nv-directory-muted">Aucun logo associé. Tu peux en importer un ici sans modifier la fiche client.</p>}
     {logo&&!proposals.length&&!error&&<p className="nv-directory-muted"><LoaderCircle size={13}/> Analyse du logo…</p>}
     {(uploadError||error)&&<p className="nv-directory-muted">{uploadError||error}</p>}
-    {proposals.length>0&&<p className="nv-directory-muted">Sélectionne une proposition pour modifier la barre. Les images des packs personnalisés restent inchangées.</p>}
-    {proposals.length>0&&<div className="nv-skin-choices">{proposals.map((p,i)=><button type="button" key={p.name} className={picked===i?'is-selected':''} onClick={()=>{setPicked(i);onPick(p.style);}}>
-      <span className="nv-skin-preview" style={{background:p.style.background,borderColor:p.style.outline}}>{[0,1,2].map(k=><i key={k} style={{background:p.style.button,borderColor:p.style.buttonOutline}}><b style={{background:p.style.icon}}/></i>)}</span>
-      <span>{p.name}</span></button>)}</div>}
+    {proposals.length>0&&<p className="nv-directory-muted">Le choix s’applique aussitôt au fond et aux pictogrammes intégrés. Les images du pack restent disponibles.</p>}
+    {proposals.length>0&&<div className="nv-skin-choices" role="group" aria-label="Palettes du logo">{proposals.map(p=>{
+      const selected=matchesLogoBarPalette(project.barStyle,p.style);
+      return <button type="button" key={p.name} className={selected?'is-selected':''} aria-pressed={selected} onClick={()=>onPick(p.style)}>
+        <span className="nv-skin-preview" aria-hidden="true" style={{background:p.style.background,borderColor:p.style.outline}}>{[0,1,2].map(k=><i key={k} style={{background:p.style.button,borderColor:p.style.buttonOutline}}><b style={{background:p.style.icon}}/></i>)}</span>
+        <span className="nv-skin-choice-name">{p.name}{selected&&<Check size={16} aria-hidden="true"/>}</span>
+      </button>;
+    })}</div>}
   </section>;
 }
 
