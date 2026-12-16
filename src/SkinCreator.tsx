@@ -170,6 +170,12 @@ export function SkinCreator({project,onSave,onClose}:{project:StudioProject;onSa
           <input type="color" value={style[f.key]} onChange={e=>setStyle(s=>({...s,[f.key]:e.target.value}))}/></label>)}</div>
       </div>
 
+      <div className="nv-sc-layout">
+        <div className="nv-sc-label">Disposition de la barre</div>
+        <label className="nv-sc-toggle"><input type="checkbox" checked={style.barrePilule===true} onChange={e=>setStyle(s=>({...s,barrePilule:e.target.checked}))}/> Barre pilule : barre du bas blanche en pilule, libellés sous les boutons, bouton actif rempli de la couleur du skin</label>
+        <label className="nv-sc-toggle"><input type="checkbox" checked={style.planHautDroite===true} onChange={e=>setStyle(s=>({...s,planHautDroite:e.target.checked}))}/> Bouton Plan en haut à droite : le plan s’affiche en grand au clic et se referme au second clic</label>
+      </div>
+
       {message&&<p className="nv-sc-error" role="alert">{message}</p>}
       <div className="nv-sc-actions">
         <button type="button" onClick={onClose}>Annuler</button>

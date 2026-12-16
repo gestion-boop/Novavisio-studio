@@ -1,5 +1,5 @@
 import {withClientAutomation} from './clientAutomation';
-import {newProject,validateProject,type StudioProject,type BottomBarItem} from './storage';
+import {newProject,validateProject,type StudioProject,type BarStyle,type BottomBarItem} from './storage';
 import {DEFAULT_VR_MENU} from './vrMenu';
 
 const globalIcons=['closeIconId','closeIconHoverId','closeIconPressedId','soundOnIconId','soundOnHoverIconId','soundOnPressedIconId','soundOffIconId','soundOffHoverIconId','soundOffPressedIconId','settingsIconId','settingsHoverIconId','settingsPressedIconId'] as const;
@@ -88,7 +88,14 @@ export function applySkin(project:StudioProject,skin:Skin):StudioProject {
   const isImmo=/immosphera/i.test(skin.name.normalize('NFD').replace(/[\u0300-\u036f]/g,''));
   const isLegacyMenu=!mappedVrMenu||(mappedVrMenu.left.join(',')==='gallery,up,counter,down,home'&&mappedVrMenu.right.join(',')==='sound,plan,help,exit');
   const finalVrMenu=isImmo&&isLegacyMenu?{...DEFAULT_VR_MENU,themed:mappedVrMenu?.themed??false,autoOpen:true}:mappedVrMenu;
-  const next={...project,...mediaDefaults,icons,bottomBar,buttonSets,barStyle:{...source.barStyle},languages:source.languages,vrEnabled:isImmo?true:source.vrEnabled,iconPackId:source.iconPackId,
+  // Disposition de la barre portée par le skin (appearance.barStyle) : les deux options
+  // barrePilule / planHautDroite du skin sont recopiées dans le barStyle du projet.
+  // Un skin qui ne les définit pas (tous les skins créés avant cette évolution) ne
+  // touche pas à la disposition du projet : ses deux réglages sont conservés tels quels.
+  const barStyle:BarStyle={...source.barStyle};
+  if(barStyle.barrePilule===undefined&&project.barStyle.barrePilule!==undefined)barStyle.barrePilule=project.barStyle.barrePilule;
+  if(barStyle.planHautDroite===undefined&&project.barStyle.planHautDroite!==undefined)barStyle.planHautDroite=project.barStyle.planHautDroite;
+  const next={...project,...mediaDefaults,icons,bottomBar,buttonSets,barStyle,languages:source.languages,vrEnabled:isImmo?true:source.vrEnabled,iconPackId:source.iconPackId,
     barIconTrim:source.barIconTrim,settingsIconSize:source.settingsIconSize,settingsIconZoom:source.settingsIconZoom,
     settingsBurger:source.settingsBurger,settingsPanelColor:source.settingsPanelColor,settingsColor:source.settingsColor,settingsIconColor:source.settingsIconColor,
     closeButtonColor:source.closeButtonColor,closeButtonInk:source.closeButtonInk,

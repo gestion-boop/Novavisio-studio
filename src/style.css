@@ -4944,7 +4944,7 @@ body.nv-is-sorting{cursor:grabbing !important;user-select:none !important}
 .nv-skincreator header strong{font-size:18px}.nv-skincreator header small{color:#9db4bb}
 .nv-skincreator header button{width:38px;height:38px;border:1px solid #35606f;border-radius:10px;background:#143543;color:#e6f6f8;display:grid;place-items:center;cursor:pointer}
 .nv-sc-name,.nv-sc-text{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:12px;color:#b8cdd3}
-.nv-skincreator input:not([type=color]):not([type=file]){padding:8px 11px;border-radius:10px;border:1px solid #35606f;background:#0b1b24;color:#e6f6f8;font:14px system-ui,sans-serif;max-width:420px}
+.nv-skincreator input:not([type=color]):not([type=file]):not([type=checkbox]){padding:8px 11px;border-radius:10px;border:1px solid #35606f;background:#0b1b24;color:#e6f6f8;font:14px system-ui,sans-serif;max-width:420px}
 .nv-sc-barwrap{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;border-radius:14px;background:linear-gradient(160deg,#355e6c,#1c3b47)}
 .nv-sc-bar{display:flex;gap:10px;align-items:center;padding:8px 12px;max-width:100%;overflow-x:auto}
 .nv-sc-btn{position:relative;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;cursor:pointer;font-weight:800;font-size:17px;transition:transform .12s}
@@ -4977,6 +4977,9 @@ body.nv-is-sorting{cursor:grabbing !important;user-select:none !important}
 .nv-sc-color-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .nv-sc-color-grid label{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid #2c5361;border-radius:10px;background:#143543;font-size:13px}
 .nv-sc-color-grid input[type=color]{width:42px;height:30px;border:0;background:transparent;padding:0;cursor:pointer}
+.nv-sc-layout{display:flex;flex-direction:column;gap:8px}
+.nv-sc-toggle{display:flex;align-items:flex-start;gap:9px;padding:9px 12px;border:1px solid #2c5361;border-radius:10px;background:#143543;font-size:13px;color:#e6f6f8;cursor:pointer}
+.nv-sc-toggle input[type=checkbox]{flex:none;width:16px;height:16px;margin-top:1px;padding:0;border:0;background:transparent;accent-color:#2bb3d6;cursor:pointer}
 .nv-sc-error{margin:0;padding:8px 10px;border-radius:10px;background:#48232b;color:#ffcad2}
 .nv-sc-actions{display:flex;justify-content:flex-end;gap:10px}
 .nv-sc-actions button{height:44px;padding:0 20px;border:1px solid #35606f;border-radius:11px;background:#143543;color:#e6f6f8;font:700 14px system-ui,sans-serif;cursor:pointer}
