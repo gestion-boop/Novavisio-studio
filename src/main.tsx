@@ -111,7 +111,7 @@ import {ui,pick,visitLabel} from './i18n';
 import {TranslationInputs} from './TranslationFields';
 import {SunFlareEditor} from './SunFlareEditor';
 const SunGlyph=({size=24}:{size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
-import {panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
+import {panoramaArrivalZoom,panoramaViewerZoomLevel,arrowImposesArrival} from './panoramaLens';
 import {localDraftAllowed,setLocalDraftAllowed} from './localDraftPref';
 import {duplicateScene} from './duplicateScene';
 const CloudPanel=lazyNamed(()=>import('./CloudPanel'),'CloudPanel');
@@ -2865,7 +2865,10 @@ function App(){
           <button type="button" className="style-reset" onClick={()=>{
             const cam=cameraRef.current;
             if(cam.sceneId!==scene.id){setStatus('Ouvre ce panorama et oriente la vue, puis enregistre-la.');return;}
-            setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===scene.id?{...sc,nightYaw:cam.yaw,nightPitch:cam.pitch,nightZoom:cam.zoom}:sc)}));
+            // nightZoom est historiquement stocké dans les unités internes du lecteur et consommé tel quel
+            // (EditorPanorama / tour, effet jour-nuit) : on convertit donc la vue caméra (unités « projet ») ici,
+            // à la production, pour que les valeurs déjà enregistrées gardent exactement le même rendu.
+            setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===scene.id?{...sc,nightYaw:cam.yaw,nightPitch:cam.pitch,nightZoom:panoramaViewerZoomLevel(cam.zoom)}:sc)}));
             setStatus('Vue enregistrée : la nuit s’ouvrira sur cette orientation.');
           }}>📍 Enregistrer la vue actuelle pour la nuit</button>
           {scene.nightYaw!==undefined&&<button type="button" className="style-reset" onClick={()=>setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===scene.id?{...sc,nightYaw:undefined,nightPitch:undefined,nightZoom:undefined}:sc)}))}>Effacer la vue nuit</button>}

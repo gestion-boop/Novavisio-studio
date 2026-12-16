@@ -27,7 +27,7 @@ import {framedPhotoSource} from './photoFrame';
 import {useEffect,useRef,useState,type CSSProperties,useCallback,useMemo} from 'react';
 import {ui,pick,visitLabel} from './i18n';
 import {Viewer} from '@photo-sphere-viewer/core';
-import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
+import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom,panoramaViewerZoomLevel,arrowImposesArrival} from './panoramaLens';
 import {MarkersPlugin,type MarkerConfig} from '@photo-sphere-viewer/markers-plugin';
 import {frameWorldCorners,haloMarkers,straightenFrames,frameIdsOf,visibleVideoFrames} from './sphericalFrame';
 import {syncMarkers,resetMarkers} from './markerSync';
@@ -168,7 +168,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     const instance=new Viewer({
       container:container.current,
       panorama:initialTexture,
-      navbar:[],defaultZoomLvl:initialArrival?.zoom??panoramaArrivalZoom(scene),
+      navbar:[],defaultZoomLvl:panoramaViewerZoomLevel(initialArrival?.zoom??panoramaArrivalZoom(scene)),
       defaultYaw:initialArrival?.yaw??scene.arrivalYaw??0,defaultPitch:initialArrival?.pitch??scene.arrivalPitch??0,
       minFov:PANORAMA_MIN_FOV,maxFov:PANORAMA_MAX_FOV,fisheye:false,loadingTxt:'',
       defaultTransition:{effect:'fade',rotation:false,speed:260},
@@ -251,7 +251,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     if(returning&&!controller.pending)return;
     const arrivalFor=arrival?.sceneId===scene.id?arrival:null;
     const position=returning?instance.getPosition():{yaw:arrivalFor?.yaw??scene.arrivalYaw??0,pitch:arrivalFor?.pitch??scene.arrivalPitch??0};
-    const zoom=returning?instance.getZoomLevel():arrivalFor?.zoom??panoramaArrivalZoom(scene);
+    const zoom=returning?instance.getZoomLevel():panoramaViewerZoomLevel(arrivalFor?.zoom??panoramaArrivalZoom(scene));
     const texture=returning?currentTexture.current:night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?handlers.current.sphereImage(h.target):undefined));
     const {transitionMs,transitionStyle}=getSceneTransition(scene);

@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-16',items:[
+    'Zoom d’arrivée des panoramas : la réglette (0 à 100) fait maintenant reculer ou avancer l’image de façon régulière sur toute sa course. Avant, entre 30, 10 et 5, le cadrage ne changeait presque pas ; désormais chaque cran produit le même effet de zoom, à l’aperçu de l’éditeur comme dans la visite publiée. La valeur par défaut (30) et les extrêmes gardent exactement le cadrage d’avant, et les zooms déjà enregistrés dans les projets gardent un rendu très proche.',
+  ]},
   {date:'2026-12-14',items:[
     'Barre d’édition en bas de l’éditeur : chaque outil (Naviguer, Info, Lien, Auto, Photo, Vidéo, Outils) devient un logo rond — l’icône est contenue dans un bouton circulaire avec son fond propre, le libellé reste affiché en dessous, et l’outil sélectionné reste bien visible (bouton en dégradé pétrole, rond en blanc translucide). Mêmes outils, même ordre, mêmes actions ; la barre visiteur des visites ne change pas.',
     'Nom du projet dans la barre du haut : le champ s’équilibre tout seul selon la longueur du nom. Un nom court (« Inaya.b ») n’a plus un grand champ presque vide, un nom long a la place qu’il lui faut, et si le nom est vraiment long, le texte se réduit juste assez pour rester affiché en entier, jamais coupé. Pendant la saisie, le champ s’élargit pour rester confortable à modifier.',

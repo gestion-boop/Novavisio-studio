@@ -16,7 +16,7 @@ import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,videoMarkerHtml,type ZoomOrigin} from './media';
 import {attachSphereLayer} from './sphereLayer';
 import {setSphereNames,sphereLabelHtml} from './sphereLabel';
-import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom} from './panoramaLens';
+import {PANORAMA_MIN_FOV,PANORAMA_MAX_FOV,panoramaArrivalZoom,panoramaViewerZoomLevel,panoramaZoomFromViewerLevel} from './panoramaLens';
 import {Info} from 'lucide-react';
 import {Viewer} from '@photo-sphere-viewer/core';
 import {MarkersPlugin,type MarkerConfig} from '@photo-sphere-viewer/markers-plugin';
@@ -184,13 +184,13 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
         mousemove:true,mousewheel:true,touchmoveTwoFingers:false,
         defaultYaw:scene.arrivalYaw??0,
         defaultPitch:scene.arrivalPitch??0,
-        defaultZoomLvl:panoramaArrivalZoom(scene),
+        defaultZoomLvl:panoramaViewerZoomLevel(panoramaArrivalZoom(scene)),
         minFov:PANORAMA_MIN_FOV,maxFov:PANORAMA_MAX_FOV,
         fisheye:false,loadingTxt:'',
       });
       liveViewerRef.current=instance;
       if(liveGrade){liveSunRef.current=createSunFlare(instance);liveSunRef.current.set(scene.sunFlare);liveGradeRef.current=installPhotoGrade(instance);liveGradeRef.current.set(currentGrade.current??null);}
-      const report=()=>{if(alive&&instance)orientationRef.current?.({yaw:instance.getPosition().yaw,pitch:instance.getPosition().pitch,zoom:instance.getZoomLevel()});};
+      const report=()=>{if(alive&&instance)orientationRef.current?.({yaw:instance.getPosition().yaw,pitch:instance.getPosition().pitch,zoom:panoramaZoomFromViewerLevel(instance.getZoomLevel())});};
       instance.addEventListener('ready',()=>{if(alive){setReady(true);report();}});
       instance.addEventListener('position-updated',report);
       instance.addEventListener('zoom-updated',report);
@@ -255,7 +255,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
       // Le bouton plein écran natif n'agrandit que le lecteur 360° et cache les éléments personnalisés.
       // La vue complète (lecteur + barre) est désormais gérée par App.
       navbar:[],mousemove:true,mousewheel:true,touchmoveTwoFingers:false,
-      moveSpeed:1,defaultZoomLvl:panoramaArrivalZoom(scene),
+      moveSpeed:1,defaultZoomLvl:panoramaViewerZoomLevel(panoramaArrivalZoom(scene)),
       defaultYaw:scene.arrivalYaw??0,defaultPitch:scene.arrivalPitch??0,
       minFov:PANORAMA_MIN_FOV,maxFov:PANORAMA_MAX_FOV,fisheye:false,loadingTxt:'',
       defaultTransition:{speed:260,rotation:false,effect:'fade'},
@@ -278,7 +278,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     loadedSceneRef.current=scene.id;
     const reportCamera=()=>{
       const camera=viewer.getPosition();
-      actions.current.onCameraChange(camera.yaw,camera.pitch,viewer.getZoomLevel());
+      actions.current.onCameraChange(camera.yaw,camera.pitch,panoramaZoomFromViewerLevel(viewer.getZoomLevel()));
     };
     viewer.addEventListener('ready',reportCamera);
     viewer.addEventListener('position-updated',reportCamera);
@@ -349,7 +349,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     if(returning&&!controller.pending)return;
     const arrivalFor=arrival?.sceneId===scene.id?arrival:null;
     const position=returning?viewer.getPosition():{yaw:arrivalFor?.yaw??scene.arrivalYaw??0,pitch:arrivalFor?.pitch??scene.arrivalPitch??0};
-    const zoom=returning?viewer.getZoomLevel():arrivalFor?.zoom??panoramaArrivalZoom(scene);
+    const zoom=returning?viewer.getZoomLevel():panoramaViewerZoomLevel(arrivalFor?.zoom??panoramaArrivalZoom(scene));
     const texture=returning?currentTextureRef.current:night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?actions.current.sphereImage(h.target):undefined));
     const {transitionMs,transitionStyle}=getSceneTransition(scene);
@@ -364,7 +364,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
       gradeRef.current?.set(destination.id===a.scene.id?gradeNow.current??null:destination.grade??null);
       resetMarkers(viewer,markersForScene(destination,a.icons,box.current?.clientHeight||550,a.selectedId,a.preview,viewer.getZoomLevel(),a.autoNavigation,night));
       const camera=viewer.getPosition();
-      a.onCameraChange(camera.yaw,camera.pitch,viewer.getZoomLevel());
+      a.onCameraChange(camera.yaw,camera.pitch,panoramaZoomFromViewerLevel(viewer.getZoomLevel()));
     },()=>{
       if(loadedSceneRef.current)actions.current.onSceneError?.(loadedSceneRef.current);
     },transitionStyle);
@@ -373,7 +373,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     // Parcours guidé : tourne la vue (ex. demi-tour pour placer le retour) sans changer de panorama.
     const viewer=viewerRef.current;
     if(!viewer||!turn||loadedSceneRef.current!==scene.id)return;
-    void viewer.animate({yaw:turn.yaw,pitch:turn.pitch,...(turn.zoom!==undefined?{zoom:turn.zoom}:{}),speed:turn.fast?120:'40rpm'});
+    void viewer.animate({yaw:turn.yaw,pitch:turn.pitch,...(turn.zoom!==undefined?{zoom:panoramaViewerZoomLevel(turn.zoom)}:{}),speed:turn.fast?120:'40rpm'});
   },[turn?.n]);
   useEffect(()=>{
     // Jour/Nuit : on change seulement la texture, sans toucher à la caméra ni aux points.
@@ -794,7 +794,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     if(!v||loadedSceneRef.current!==scene.id)return;
     const prev=lastZoomSet.current;lastZoomSet.current={id:scene.id,z:arrivalZoomNow};
     if(!prev||prev.id!==scene.id||prev.z===arrivalZoomNow)return;   // pas de saut au changement de panorama
-    try{v.zoom(arrivalZoomNow);}catch{/* lecteur détruit */}
+    try{v.zoom(panoramaViewerZoomLevel(arrivalZoomNow));}catch{/* lecteur détruit */}
   },[arrivalZoomNow,scene.id]);
   // Retouche de la photo du panorama en direct (curseurs Exposition, Contraste, Couleur…) : ne touche pas aux incrustations.
   useEffect(()=>{if(loadedSceneRef.current===scene.id)gradeRef.current?.set(photoGrade??null);},[photoGrade,scene.id]);
