@@ -10,18 +10,28 @@
  * visites déjà publiées restent valides — sans variante, le viewer retombe sur le maître) :
  *  - « web » 4096 px : qualité par défaut du viewer web (4 fois moins de pixels) ;
  *  - « preview » 2048 px : affichée immédiatement à l'arrivée sur une pièce, puis
- *    remplacée en place par la qualité web, même position et même zoom.
+ *    remplacée en place par la qualité web, même position et même zoom ;
+ *  - « thumb » 640 px : vignette des petits affichages (grille, sphères).
  * Le maître 8192 n'est jamais modifié ; le mode VR/casque continue de le charger.
  */
 export const PANORAMA_WEB_WIDTH = 4096;
 export const PANORAMA_WEB_QUALITY = 0.88;
 export const PANORAMA_STORED_PREVIEW_WIDTH = 2048;
 export const PANORAMA_STORED_PREVIEW_QUALITY = 0.82;
+/**
+ * Vignette 640 px : pour tous les petits affichages (grille des panoramas,
+ * texture des sphères « bulles », aperçus) — jamais le panorama pleine taille.
+ * Générée comme les autres variantes à l'envoi et à la régénération ; les
+ * visites publiées avant son existence retombent sur l'aperçu 2048, puis le maître.
+ */
+export const PANORAMA_THUMB_WIDTH = 640;
+export const PANORAMA_THUMB_QUALITY = 0.78;
 
-export type PanoramaVariantKind = 'web' | 'preview';
+export type PanoramaVariantKind = 'web' | 'preview' | 'thumb';
 const VARIANT_SUFFIX: Record<PanoramaVariantKind, string> = {
   web: '.web' + PANORAMA_WEB_WIDTH,
   preview: '.preview' + PANORAMA_STORED_PREVIEW_WIDTH,
+  thumb: '.thumb' + PANORAMA_THUMB_WIDTH,
 };
 
 /**

@@ -1,7 +1,7 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
-import {makePanoramaVariant,panoramaVariantOf,PANORAMA_WEB_WIDTH,PANORAMA_WEB_QUALITY,PANORAMA_STORED_PREVIEW_WIDTH,PANORAMA_STORED_PREVIEW_QUALITY} from './panoVariants';
+import {makePanoramaVariant,panoramaVariantOf,PANORAMA_WEB_WIDTH,PANORAMA_WEB_QUALITY,PANORAMA_STORED_PREVIEW_WIDTH,PANORAMA_STORED_PREVIEW_QUALITY,PANORAMA_THUMB_WIDTH,PANORAMA_THUMB_QUALITY} from './panoVariants';
 import type {ProgressHandler} from './progress';
 
 /**
@@ -367,7 +367,7 @@ async function withNetworkRetry<T>(run:()=>Promise<T>,attempts=3):Promise<T>{
   }
 }
 /**
- * Variantes allégées d'un panorama (web 4096 + aperçu 2048), stockées à côté du maître
+ * Variantes allégées d'un panorama (web 4096 + aperçu 2048 + vignette 640), stockées à côté du maître
  * sous des chemins déduits du sien. Le maître n'est jamais touché ; une variante qui
  * échoue (décodage, envoi) est simplement absente : le viewer public retombe sur le maître.
  */
@@ -376,6 +376,7 @@ async function uploadPanoramaVariants(db:ReturnType<typeof supabase>,masterPath:
   const targets=[
     {kind:'web' as const,width:PANORAMA_WEB_WIDTH,quality:PANORAMA_WEB_QUALITY},
     {kind:'preview' as const,width:PANORAMA_STORED_PREVIEW_WIDTH,quality:PANORAMA_STORED_PREVIEW_QUALITY},
+    {kind:'thumb' as const,width:PANORAMA_THUMB_WIDTH,quality:PANORAMA_THUMB_QUALITY},
   ];
   for(const target of targets){
     const path=panoramaVariantOf(masterPath,target.kind);
@@ -612,7 +613,7 @@ export type PanoramaVariantRegenResult={
   total:number;
   /** Variantes effectivement créées. */
   created:number;
-  /** Panoramas dont les deux variantes existaient déjà (rien téléchargé, rien envoyé). */
+  /** Panoramas dont toutes les variantes existaient déjà (rien téléchargé, rien envoyé). */
   alreadyComplete:number;
   /** Panoramas sans variante utile : maître déjà léger, non-image, ou chemin non déductible. */
   skipped:number;
@@ -621,7 +622,7 @@ export type PanoramaVariantRegenResult={
 };
 
 /**
- * Fabrique les variantes légères (web 4096 + aperçu 2048) de panoramas déjà
+ * Fabrique les variantes légères (web 4096 + aperçu 2048 + vignette 640) de panoramas déjà
  * stockés, à partir de leurs maîtres. Même dérivation de chemins et mêmes
  * réglages que l'envoi (`panoramaVariantOf`, `makePanoramaVariant`) : le
  * viewer public les retrouve sans aucun champ ajouté aux projets.
@@ -653,6 +654,7 @@ export async function regeneratePanoramaVariantsForRefs(
       const targets=([
         {width:PANORAMA_WEB_WIDTH,quality:PANORAMA_WEB_QUALITY,path:panoramaVariantOf(masterPath,'web')},
         {width:PANORAMA_STORED_PREVIEW_WIDTH,quality:PANORAMA_STORED_PREVIEW_QUALITY,path:panoramaVariantOf(masterPath,'preview')},
+        {width:PANORAMA_THUMB_WIDTH,quality:PANORAMA_THUMB_QUALITY,path:panoramaVariantOf(masterPath,'thumb')},
       ]).filter((t):t is {width:number;quality:number;path:string}=>!!t.path);
       if(!targets.length){result.skipped++;continue;}
       const missing=targets.filter(t=>!existing.has(t.path));

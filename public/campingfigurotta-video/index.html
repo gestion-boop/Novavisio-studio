@@ -93,7 +93,9 @@ html,body{height:100%;overflow:hidden;background:#0a1530;font-family:"Helvetica 
 
   <section class="scene">
     <div class="cadre" id="cadre">
-      <video id="v" playsinline preload="metadata" poster="assets/poster.jpg"></video>
+      <!-- preload="auto" : la vidéo (1,6 Mo, faststart vérifié) se charge pendant
+           l'écran d'accueil au lieu d'attendre le toucher du visiteur. -->
+      <video id="v" playsinline preload="auto" poster="assets/poster.jpg"></video>
       <button class="big" id="big" type="button"><span class="b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></span><em id="bigt"></em></button>
       <div class="ctl">
         <button class="b" id="pp" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>

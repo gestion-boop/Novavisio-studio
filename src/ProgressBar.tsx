@@ -10,11 +10,13 @@ import {progressPercent,progressText} from './progress';
  * interrompu), elle reste figée là où elle s'est arrêtée, en ambre :
  * pas de 100 % trompeur.
  */
-export function ProgressBar({done,total,tone='normal',label}:{
+export function ProgressBar({done,total,tone='normal',label,text:textOverride}:{
   done?:number;total?:number;tone?:'normal'|'warning';label?:string;
+  /** Libellé imposé (ex. octets « 1,6 Mo / 7,0 Mo · 23 % ») au lieu du compteur « X/Y · Z % ». */
+  text?:string;
 }){
   const pct=done!==undefined&&total!==undefined?progressPercent(done,total):null;
-  const text=done!==undefined&&total!==undefined?progressText(done,total):null;
+  const text=textOverride!==undefined?textOverride:(done!==undefined&&total!==undefined?progressText(done,total):null);
   return <div className={'nv-progress'+(tone==='warning'?' is-warning':'')} role="progressbar"
     aria-label={label??'Chargement en cours'}
     {...(pct!==null

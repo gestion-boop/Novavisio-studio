@@ -8,6 +8,7 @@ import {allowPanoramaPrefetch,coldPanoramas,panoramaPrefetchBudget} from './pano
 import {choosePanoramaTarget,panoramaVariantOf,type PanoramaQualityMode} from './panoVariants';
 import {BUCKET,MEDIA_PREFIX,cloudConfigured,cloudEndpoint,mediaSlots,supabase,type MediaKind} from './cloud';
 import {validateProject,type StudioProject} from './storage';
+import {useVisitorPrefs} from './visitorPrefs';
 
 /**
  * Page publique d'une visite partagée : share.html?t=<jeton>.
@@ -58,8 +59,20 @@ function mediaOrder(project:StudioProject,scene:StudioProject['scenes'][number])
     ...scene.hotspots.flatMap(h=>[h.videoDataUrl,h.pdf?.data]),
     ...[project.floorPlan,...(project.floorPlans??[])].map(plan=>plan?.imageDataUrl),
     ...project.icons.map(icon=>icon.dataUrl),
-    ...project.bottomBar.flatMap(item=>[item.galleryBackgroundImage,...(item.photos??[]).map(media=>media.data)]),
     ...project.audioTracks.map(track=>track.dataUrl),
+  ].filter(isRef);
+}
+
+/**
+ * Médias lourds et NON nécessaires à l'entrée : photos des galeries de la
+ * barre et fonds de galerie. Ils ne partent qu'après la première interaction
+ * du visiteur (voir la voie différée dans Share) : avant, ils saturaient la
+ * connexion et le fil principal exactement au moment où la fenêtre du son
+ * attendait le clic du visiteur, qui semblait ne pas répondre.
+ */
+function galleryMediaOrder(project:StudioProject):string[]{
+  return [
+    ...project.bottomBar.flatMap(item=>[item.galleryBackgroundImage,...(item.photos??[]).map(media=>media.data)]),
   ].filter(isRef);
 }
 
@@ -127,12 +140,33 @@ function Share(){
   const panoramaLane=useRef(createLane());
   const visibleLane=useRef(createLane());
   const mediaLane=useRef(createLane());
+  /** Voie différée (photos de galeries) : ne démarre qu'après la première interaction. */
+  const deferredLane=useRef(createLane());
+  const deferredReleased=useRef(false);
+  const deferredTimer=useRef(0);
+  /** Progression comptée de la préparation d'entrée (premier panorama + médias visibles de la première pièce). */
+  const [entryProgress,setEntryProgress]=useState<{done:number;total:number}|null>(null);
+  const entryRefs=useRef<string[]>([]);
+  const entryFailed=useRef(new Set<string>());
+  const entryProgressRef=useRef<{done:number;total:number}|null>(null);
+  const prefs=useVisitorPrefs();
+
+  const noteEntryProgress=useCallback(()=>{
+    const refs=entryRefs.current;
+    if(!refs.length)return;
+    const done=refs.filter(ref=>loaded.current.has(ref)||panoKind.current.has(ref)||entryFailed.current.has(ref)).length;
+    const next={done,total:refs.length};
+    if(entryProgressRef.current?.done!==next.done||entryProgressRef.current?.total!==next.total){
+      entryProgressRef.current=next;setEntryProgress(next);
+    }
+  },[]);
 
   const bumpRender=useCallback(()=>{
+    noteEntryProgress();
     if(!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{
       renderFrame.current=0;if(alive.current)setVersion(previous=>previous+1);
     });
-  },[]);
+  },[noteEntryProgress]);
 
   /** Télécharge le Blob d'une référence, sans cache : URL signée via la fonction Edge si elle est activée, sinon téléchargement Storage direct. */
   const downloadBlob=useCallback(async(ref:string):Promise<Blob|null>=>{
@@ -284,21 +318,78 @@ function Share(){
     if(removed.length&&!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{renderFrame.current=0;if(alive.current)setVersion(v=>v+1);});
   },[]);
 
+  /**
+   * Aperçu seul (2048) d'un panorama, pour les vignettes de la grille : avant,
+   * chaque vignette attendait l'aperçu PUIS la qualité web du panorama, un par
+   * un — les tuiles lointaines restaient sombres de longues secondes. Ici on
+   * s'arrête à l'aperçu (la qualité web viendra à la navigation réelle, via
+   * fetchPanorama qui sait reprendre depuis l'aperçu). Sans variante stockée
+   * (projet ancien), repli sur le chargement complet.
+   */
+  const previewPending=useRef(new Map<string,Promise<boolean>>());
+  const fetchPanoramaPreview=useCallback((ref:string):Promise<boolean>=>{
+    if(!alive.current)return Promise.resolve(false);
+    if(panoKind.current.has(ref))return Promise.resolve(true);
+    if(previewVariantFailed.current.has(ref))return fetchPanorama(ref);
+    const existing=previewPending.current.get(ref);
+    if(existing)return existing;
+    const currentGeneration=generation.current;
+    const job=(async()=>{
+      const previewRef=panoramaVariantOf(ref,'preview');
+      if(!previewRef){previewVariantFailed.current.add(ref);return fetchPanorama(ref);}
+      const data=await downloadBlob(previewRef);
+      if(!alive.current||currentGeneration!==generation.current)return false;
+      if(!data){previewVariantFailed.current.add(ref);return fetchPanorama(ref);}
+      installPanorama(ref,data,'preview');
+      return true;
+    })().finally(()=>{if(previewPending.current.get(ref)===job)previewPending.current.delete(ref);});
+    previewPending.current.set(ref,job);
+    return job;
+  },[downloadBlob,fetchPanorama,installPanorama]);
+
   const previewScenes=useCallback((ids:string[])=>{
     const project=snapshotRef.current;
     if(!project||!alive.current)return;
     const byId=new Map(project.scenes.map(scene=>[scene.id,scene.dataUrl]));
     const refs=ids.map(id=>byId.get(id)).filter(isRef);
-    const lane=panoramaLane.current;
     previewRefs.current=new Set(refs);
     // An explicit gallery request may retry a failed speculative download.
-    for(const ref of refs)if(!loaded.current.has(ref))lane.attempted.delete(ref);
-    // Replace stale gallery requests rather than accumulating every viewport ever visited.
+    for(const ref of refs)if(!loaded.current.has(ref))panoramaLane.current.attempted.delete(ref);
+    // Vignettes visibles : aperçus seuls, trois téléchargements en parallèle,
+    // dans l'ordre d'affichage de la grille (les visibles d'abord).
+    const wanted=[...new Set(refs)].filter(ref=>!panoKind.current.has(ref)).slice(0,24);
+    let next=0;
+    const worker=async()=>{
+      while(alive.current&&next<wanted.length){
+        const ref=wanted[next++];
+        if(panoKind.current.has(ref))continue;
+        await fetchPanoramaPreview(ref);
+      }
+    };
+    for(let i=0;i<Math.min(3,wanted.length);i++)void worker();
+    // Les voisines de la pièce courante continuent par la voie panoramas
+    // (aperçu + qualité web) : ce sont les destinations probables.
     const selected=project.scenes.find(scene=>scene.id===desiredScene.current);
     const neighbours=selected?panoramaOrder(project,selected):[];
-    lane.queue=[...new Set([...refs,...neighbours])].filter(ref=>!loaded.current.has(ref)).slice(0,12);
-    void drain(lane);
+    panoramaLane.current.queue=[...new Set(neighbours)].filter(ref=>!loaded.current.has(ref)).slice(0,12);
+    void drain(panoramaLane.current);
+  },[drain,fetchPanoramaPreview]);
+
+  /** Libère la voie différée (photos de galeries) : première interaction, choix du son, ou filet de sécurité à 20 s. */
+  const releaseDeferred=useCallback(()=>{
+    if(deferredReleased.current)return;
+    deferredReleased.current=true;
+    // Petit délai : le clic qui libère (choix du son, ouverture…) se dessine d'abord.
+    window.setTimeout(()=>{if(alive.current)void drain(deferredLane.current);},600);
   },[drain]);
+
+  useEffect(()=>{
+    const go=()=>releaseDeferred();
+    window.addEventListener('pointerdown',go,{once:true});
+    window.addEventListener('keydown',go,{once:true});
+    return ()=>{window.removeEventListener('pointerdown',go);window.removeEventListener('keydown',go);};
+  },[releaseDeferred]);
+  useEffect(()=>{if(prefs.sound!=='undecided')releaseDeferred();},[prefs.sound,releaseDeferred]);
 
   /** Téléchargement immédiat (3 à la fois) des médias visibles dès l'ouverture : logos, icônes de la barre et des points, photos incrustées. */
   const warmVisible=useCallback((project:StudioProject,scene:StudioProject['scenes'][number])=>{
@@ -354,10 +445,16 @@ function Share(){
     visibleLane.current.queue=visibleMediaOrder(project,scene);
     mediaLane.current.attempted.clear();
     mediaLane.current.queue=mediaOrder(project,scene);
+    // Photos de galeries : voie différée, libérée à la première interaction
+    // (ou après 20 s) pour ne pas concurrencer l'entrée dans la visite.
+    deferredLane.current.attempted.clear();
+    deferredLane.current.queue=galleryMediaOrder(project);
     void drain(panoramaLane.current);
     void drain(visibleLane.current);
     void drain(mediaLane.current);
-  },[drain,fetchRef,warmVisible]);
+    if(deferredReleased.current)void drain(deferredLane.current);
+    if(!deferredTimer.current)deferredTimer.current=window.setTimeout(()=>releaseDeferred(),20000);
+  },[drain,fetchRef,warmVisible,releaseDeferred]);
 
   useEffect(()=>{
     alive.current=true;
@@ -383,7 +480,16 @@ function Share(){
         if(!alive.current)return;
         setPhase({kind:'ok',snapshot:snap,expiresAt:res.expires_at??null});
         const first=snap.scenes[0];
-        if(first)void ensureScene(first.id);
+        if(first){
+          // Ensemble compté de la préparation d'entrée : la barre de progression
+          // du masque de démarrage suit ces médias-là (premier panorama + visibles).
+          entryRefs.current=[...new Set([first.dataUrl,...visibleMediaOrder(snap,first)].filter(isRef))];
+          entryFailed.current.clear();
+          entryProgressRef.current=null;
+          setEntryProgress(entryRefs.current.length?{done:0,total:entryRefs.current.length}:null);
+          for(const ref of entryRefs.current)void fetchRef(ref).then(ok=>{if(!ok)entryFailed.current.add(ref);noteEntryProgress();});
+          void ensureScene(first.id);
+        }
       }catch(e){
         if(alive.current)setPhase({kind:'error',message:e instanceof Error?e.message:'Impossible de charger la visite'});
       }
@@ -391,6 +497,7 @@ function Share(){
     return ()=>{
       alive.current=false;
       generation.current++;
+      if(deferredTimer.current){window.clearTimeout(deferredTimer.current);deferredTimer.current=0;}
       if(renderFrame.current)cancelAnimationFrame(renderFrame.current);
       renderFrame.current=0;
       pending.current.clear();
@@ -464,7 +571,7 @@ function Share(){
   if(phase.kind==='expired')return <Message title="Ce lien a expiré" text="La durée d’accès à cette visite est terminée. Demande un nouveau lien à la personne qui te l’a envoyé."/>;
   if(phase.kind==='invalid')return <Message title="Lien invalide" text="Ce lien n’existe pas ou est incomplet. Vérifie l’adresse reçue."/>;
   if(phase.kind==='error')return <Message title="Visite indisponible" text={phase.message+'. Réessaie dans un instant.'}/>;
-  return <Tour project={project??undefined} onNeedScene={ensureScene} onNeedStaging={ensureStaging} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas}/>;
+  return <Tour project={project??undefined} onNeedScene={ensureScene} onNeedStaging={ensureStaging} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas} startupProgress={entryProgress}/>;
 }
 installErrorLog();
 createRoot(document.getElementById('share-root')!).render(<ErrorBoundary label="visite publique"><Share/></ErrorBoundary>);

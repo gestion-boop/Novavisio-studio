@@ -44,6 +44,10 @@ import {barIconSize,barHeightFor,defaultBarStyle,defaultFrameCorners,STUDIO_LANG
 import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,IconStateVisual,videoMarkerHtml,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
 import {ContinuousMusic} from './continuousMusic';
+import {ProgressBar} from './ProgressBar';
+import {progressPercent} from './progress';
+import {createPanoThumbService,fetchBlobFromUrl,type PanoThumbService} from './panoThumbs';
+import {panoramaVariantOf} from './panoVariants';
 import {inPhase} from './phase';
 import {installPhotoGrade,type GradeHandle} from './photoGrade';
 import {occluderMarkers} from './frameOcclusion';
@@ -83,6 +87,35 @@ function checkedLink(raw:string):string|null {
     return ['https:','http:','tel:','mailto:'].includes(parsed.protocol)?parsed.href:null;
   }catch{return null;}
 }
+/** Téléchargement avec progression en octets (préparation d'entrée des visites exportées, qui n'ont pas le chargeur progressif du lien public). */
+async function fetchWithProgress(url:string,onProgress?:(loaded:number,total:number)=>void):Promise<Blob|null>{
+  try{
+    const res=await fetch(url);
+    if(!res.ok)return null;
+    const total=Number(res.headers.get('content-length')||0);
+    if(!res.body||!onProgress)return await res.blob();
+    const reader=res.body.getReader();
+    const chunks:BlobPart[]=[];
+    let loaded=0,lastPct=-1;
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      chunks.push(value);loaded+=value.byteLength;
+      const pct=total>0?Math.floor(loaded/total*100):-1;
+      if(pct!==lastPct){lastPct=pct;onProgress(loaded,total);}
+    }
+    return new Blob(chunks,{type:res.headers.get('content-type')||'image/jpeg'});
+  }catch{return null;}
+}
+/** URL déjà locale (aucun réseau à refaire) : blob: ou data:. */
+const isLocalMediaUrl=(u?:string):boolean=>!!u&&/^(data:|blob:)/i.test(u);
+/** Libellé d'octets pour la barre de progression (« 1,6 Mo / 7,0 Mo · 23 % »). */
+const moText=(loaded:number,total:number):string|undefined=>{
+  const pct=progressPercent(loaded,total);
+  if(pct===null||total<=0)return undefined;
+  const mo=(n:number)=>(n/1048576).toFixed(1).replace('.',',')+' Mo';
+  return mo(loaded)+' / '+mo(total)+' · '+pct+' %';
+};
 // Loading media have no interactive surface in the public viewer.
 function publicMediaReady(h:Hotspot):boolean{
   if(h.type==='image')return !!(h.imageDataUrl||h.imageUrl||h.pdf);
@@ -312,7 +345,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
+export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false,startupProgress}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void;startupProgress?:{done:number;total:number}|null}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -384,6 +417,68 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     const timer=window.setTimeout(()=>onSceneSettled?.(displayedSceneId,false),1200);
     return ()=>window.clearTimeout(timer);
   },[displayedSceneId,sceneId,vrActive,vrEntry,galleryId,pointGalleryId,floorPlanOpen,showIntro,onSceneSettled]);
+  // — Vignettes légères (grille + sphères) et entrée progressive des visites
+  // exportées : avant ce correctif, les petits affichages téléchargeaient les
+  // panoramas pleine résolution, et l'export montrait le premier panorama sans
+  // aucune progression. Le service ne sert que des dérivés légers (vignette
+  // 640 stockée, sinon aperçu 2048 réduit en vignette) pour tout ce qui
+  // s'affiche en petit.
+  const thumbServiceRef=useRef<PanoThumbService|null>(null);
+  if(!thumbServiceRef.current)thumbServiceRef.current=createPanoThumbService({fetchBlob:fetchBlobFromUrl});
+  const thumbService=thumbServiceRef.current;
+  const [,setThumbTick]=useState(0);
+  useEffect(()=>thumbService.subscribe(()=>setThumbTick(n=>n+1)),[thumbService]);
+  useEffect(()=>()=>thumbService.dispose(),[thumbService]);
+  const requestThumbs=useCallback((ids:readonly string[])=>{
+    const p=projectRef.current;if(!p)return;
+    for(const id of ids){const sc=p.scenes.find(s=>s.id===id);if(sc?.dataUrl)thumbService.request(id,sc.dataUrl);}
+    thumbService.setPriority(ids);
+  },[thumbService]);
+  // Les destinations des sphères de la pièce courante sont demandées en priorité.
+  useEffect(()=>{
+    if(!project)return;
+    const cur=project.scenes.find(s=>s.id===sceneId)??project.scenes[0];
+    if(!cur)return;
+    if(cur.dataUrl)thumbService.request(cur.id,cur.dataUrl);
+    const ids=new Set<string>();
+    cur.hotspots?.forEach(h=>{if(h.type==='navigation'&&h.target)ids.add(h.target);});
+    project.bottomBar?.forEach(b=>{if(b.type==='navigation'&&b.target)ids.add(b.target);});
+    requestThumbs([...ids]);
+  },[project,sceneId,requestThumbs,thumbService]);
+  // Visites exportées (autonomes) : le premier panorama est chargé en aperçu
+  // 2048 avec progression en octets, affiché dès réception, puis remplacé en
+  // place par la pleine résolution — avant, PSV attendait le fichier complet
+  // derrière un écran fixe sans progression.
+  const standaloneEntry=!onNeedScene&&!studioPreview;
+  const entryScene=project?.scenes.find(s=>s.id===firstSceneId)??project?.scenes[0];
+  const entrySceneUrl=entryScene?.dataUrl;
+  const entryNeedsFetch=standaloneEntry&&!!entrySceneUrl&&/^https?:\/\//i.test(entrySceneUrl);
+  const [entryTex,setEntryTex]=useState<{sceneId:string;url:string}|null>(null);
+  const [entryProgress,setEntryProgress]=useState<{loaded:number;total:number}|null>(null);
+  const entryStarted=useRef('');
+  useEffect(()=>{
+    if(!entryNeedsFetch||!entryScene||!entrySceneUrl)return;
+    const key=entryScene.id+':'+entrySceneUrl;
+    if(entryStarted.current===key)return;
+    entryStarted.current=key;
+    let disposed=false;
+    void (async()=>{
+      const report=(loaded:number,total:number)=>{if(!disposed)setEntryProgress({loaded,total});};
+      const previewUrl=panoramaVariantOf(entrySceneUrl,'preview');
+      let blob=previewUrl?await fetchWithProgress(previewUrl,report):null;
+      const usedPreview=!!blob;
+      if(!blob)blob=await fetchWithProgress(entrySceneUrl,report);
+      if(disposed)return;
+      if(!blob){setEntryTex({sceneId:entryScene.id,url:entrySceneUrl});setEntryProgress(null);return;}
+      setEntryTex({sceneId:entryScene.id,url:URL.createObjectURL(blob)});
+      setEntryProgress(null);
+      if(usedPreview){
+        const full=await fetchWithProgress(entrySceneUrl);
+        if(full&&!disposed)setEntryTex({sceneId:entryScene.id,url:URL.createObjectURL(full)});
+      }
+    })();
+    return ()=>{disposed=true;};
+  },[entryNeedsFetch,entryScene,entrySceneUrl]);
   // Le projet public peut arriver après le premier rendu (chargement cloud).
   // L'introduction doit alors tout de même se lancer une seule fois.
   useEffect(()=>{
@@ -466,6 +561,29 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const SettingsGlyph=topLeftSettings?Menu:Settings;
   const current=project.scenes.find(s=>s.id===sceneId)??project.scenes[0];
   const panoScene=current.dataUrl?current:project.scenes.find(sc=>sc.id===displayedSceneId&&sc.dataUrl);
+  // Entrée exportée : tant que l'aperçu du premier panorama n'est pas là, le
+  // masque de démarrage (avec progression) reste affiché ; ensuite la texture
+  // servie est l'aperçu, remplacée en place par la pleine résolution.
+  const entryBlocked=entryNeedsFetch&&panoScene?.id===entryScene?.id&&entryTex?.sceneId!==entryScene?.id;
+  // Sphères (« bulles ») : vignette légère dès qu'elle existe ; repli sur
+  // l'image déjà locale (lien public hydraté, aperçu studio) — jamais sur la
+  // pleine résolution distante, qui saturait l'entrée des visites exportées.
+  const sphereImageOf=(id:string)=>{
+    const thumb=thumbService.get(id);
+    if(thumb)return thumb;
+    const url=project.scenes.find(x=>x.id===id)?.dataUrl;
+    return isLocalMediaUrl(url)?url:undefined;
+  };
+  const localSceneUrl=(id:string)=>{
+    const url=project.scenes.find(s=>s.id===id)?.dataUrl;
+    return isLocalMediaUrl(url)?url:undefined;
+  };
+  const galleryVisible=(ids:string[])=>{onPreviewScenes?.(ids);requestThumbs(ids);};
+  const readyThumbs:Record<string,string>={};
+  for(const sc of project.scenes){const t=thumbService.get(sc.id);if(t)readyThumbs[sc.id]=t;}
+  const maskProgress=startupProgress&&startupProgress.total>0
+    ?{done:startupProgress.done,total:startupProgress.total,text:undefined as string|undefined}
+    :entryProgress?{done:entryProgress.loaded,total:entryProgress.total,text:moText(entryProgress.loaded,entryProgress.total)}:null;
   const openPdfPoint=openPdfId?current.hotspots.find(h=>h.id===openPdfId&&h.type==='image'&&h.pdf):undefined;
   const nightSource=project.scenes.find(sc=>sc.id===current.nightSourceSceneId);
   const nightTexture=current.nightDataUrl??nightSource?.dataUrl;
@@ -550,7 +668,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       <strong title={displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}>{displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}</strong>
       {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString(lang,{maximumFractionDigits:2})} m²</span>}
     </div>}
-    {panoScene?<Pano lang={lang} sphereNames={sphereNames} sphereImage={id=>project.scenes.find(x=>x.id===id)?.dataUrl} scene={panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">{ui('loadingPanorama',lang)}</div>}
+    {panoScene&&!entryBlocked?<Pano lang={lang} sphereNames={sphereNames} sphereImage={sphereImageOf} scene={entryTex&&panoScene.id===entryTex.sceneId?{...panoScene,dataUrl:entryTex.url}:panoScene} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onSceneError={id=>{setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">{ui('loadingPanorama',lang)}</div>}
     {!showIntro&&!vrActive&&current.kind!=='video360'&&<StagingPicker key={current.id} views={current.stagingViews} current={stagingId} night={nightActive} belowNight={!!nightTexture} lang={lang} choose={chooseStaging}/>}
     {nightTexture&&<div className="nv-daynight-switch" role="group" aria-label={ui('dayNight',lang)}>
       <button type="button" className={!nightActive?'is-active':''} aria-pressed={!nightActive} onClick={()=>setNightSceneId(null)}>☀ <span>{ui('day',lang)}</span></button>
@@ -622,16 +740,16 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       const raw=project.bottomBar?.find(b=>b.id===galleryId&&b.type==='gallery');
       if(!raw)return null;
       const item=resolveVrGalleryItem({...project,bottomBar:[raw,...(project.bottomBar??[]).filter(b=>b.id!==raw.id)]});
-      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
-        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)}))}
+      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={galleryVisible} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);if(!sc)return undefined;const light=thumbService.getLightSource(id)||localSceneUrl(id);return light?{dataUrl:light,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces,readyThumbs)}
+        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||thumbService.get(e.sceneId)||localSceneUrl(e.sceneId)}))}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setGalleryId(null);}} onClose={()=>setGalleryId(null)}/>;
     })()}
     {pointGalleryId&&(()=>{
       const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
       if(!point)return null;
       const item=pointGalleryItem(point);
-      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={onPreviewScenes} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces)}
-        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||(project.scenes.find(s=>s.id===e.sceneId)?.dataUrl||undefined)}))}
+      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={galleryVisible} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);if(!sc)return undefined;const light=thumbService.getLightSource(id)||localSceneUrl(id);return light?{dataUrl:light,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces,readyThumbs)}
+        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||thumbService.get(e.sceneId)||localSceneUrl(e.sceneId)}))}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setPointGalleryId(null);}} onClose={()=>setPointGalleryId(null)}/>;
     })()}
     {openPdfPoint?.pdf&&<PointPdfDialog pdf={openPdfPoint.pdf} title={pick(openPdfPoint.title,openPdfPoint.titleTranslations,lang)} variant="tour" closeLabel={ui('close',lang)} onClose={()=>setOpenPdfId(null)}/>}
@@ -639,6 +757,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     {!showIntro&&!firstPanoramaReady&&<div className="nv-tour-startup-mask" role="status" aria-live="polite">
       <div className="nv-tour-startup-spinner" aria-hidden="true"/>
       <span>{ui('preparingVisit',lang)}</span>
+      {maskProgress&&<div className="nv-tour-startup-progress"><ProgressBar done={maskProgress.done} total={maskProgress.total} label={ui('preparingVisit',lang)} {...(maskProgress.text?{text:maskProgress.text}:{})}/></div>}
     </div>}
     {showIntro&&project&&nativeIntroActive(project)&&project.introDesign&&<NativeIntro design={project.introDesign} cover={current.dataUrl}
       durationSec={introDurationSec(project)} onDone={endNativeIntro}/>}
