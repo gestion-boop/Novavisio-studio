@@ -49,13 +49,27 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
    et dans la famille de couleur du client, comme les segments foncés de la photo.
    Le !important de l'état actif sert à passer outre le « background:transparent
    !important » que media.css impose aux boutons à icône PNG, sinon la capsule
-   active ne se remplissait jamais pour ces boutons-là. */
-.tour-app.nv-barre-pilule{--nv-pill-ink:color-mix(in srgb,var(--nv-button-bg,#5d131a) 58%,#16130f)}
-.tour-app.nv-barre-pilule .tour-bottom-bar{background:#fff;border-color:#e8e2d8;box-shadow:inset 0 1px 2px #fff,0 10px 30px #0006;padding:6px 8px;height:auto;min-height:0;align-items:center;gap:4px}
+   active ne se remplissait jamais pour ces boutons-là.
+   Second correctif du 2026-12-16 (Sylvain, sur son téléphone : capsule et
+   pictos « bleus », « mets les couleurs jaunes, le texte couleur Immosphera ») —
+   cause racine mesurée sur le lecteur réel : l'encre des segments était définie
+   sur .tour-app, où --nv-button-bg vaut le thème ÉCHANTILLONNÉ dans l'image de
+   la première icône (popupThemeVars(viewTheme) écrase les variables du skin sur
+   .tour-app : disque bleu nuit #172d38 des médaillons PNG, ou bleu d'un pack
+   d'icônes par défaut) — les segments prenaient donc la couleur des icônes, pas
+   celle du skin. Les encres vivent maintenant DANS la barre (.tour-bottom-bar),
+   dont les variables en ligne viennent du barStyle du projet (cssVars de
+   tour.tsx) : en mode pilule, toutes les couleurs sortent du skin du projet,
+   jamais d'un échantillonnage ni d'un défaut. Recette (demande de Sylvain) :
+   pictogramme des segments inactifs en JAUNE du skin à peine assombri pour
+   rester lisible sur blanc (--nv-pill-picto, 80 % de la couleur du skin),
+   libellé dans la teinte foncée de cette même couleur (--nv-pill-ink, 58 %),
+   capsule active pleine couleur du skin, picto et texte blancs. */
+.tour-app.nv-barre-pilule .tour-bottom-bar{background:#fff;border-color:#e8e2d8;box-shadow:inset 0 1px 2px #fff,0 10px 30px #0006;padding:6px 8px;height:auto;min-height:0;align-items:center;gap:4px;--nv-pill-picto:color-mix(in srgb,var(--nv-button-bg,#5d131a) 80%,#16130f);--nv-pill-ink:color-mix(in srgb,var(--nv-button-bg,#5d131a) 58%,#16130f)}
 .tour-app.nv-barre-pilule .tour-bar-button{background:none;border:0;box-shadow:none;width:auto;height:auto;min-width:0;max-width:none;min-height:0;flex:0 0 auto;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 15px;transition:transform .17s,background-color .17s}
 .tour-app.nv-barre-pilule .tour-bar-button:hover{transform:translateY(-2px)}
-.tour-app.nv-barre-pilule .tour-bar-icon{display:grid;place-items:center;width:26px;height:26px;flex:none;background:none;border:0;box-shadow:none;border-radius:0;color:var(--nv-pill-ink);stroke:var(--nv-pill-ink)}
-.tour-app.nv-barre-pilule .tour-bar-icon svg{width:24px;height:24px;stroke:var(--nv-pill-ink)}
+.tour-app.nv-barre-pilule .tour-bar-icon{display:grid;place-items:center;width:26px;height:26px;flex:none;background:none;border:0;box-shadow:none;border-radius:0;color:var(--nv-pill-picto);stroke:var(--nv-pill-picto)}
+.tour-app.nv-barre-pilule .tour-bar-icon svg{width:24px;height:24px;stroke:var(--nv-pill-picto)}
 .tour-app.nv-barre-pilule .tour-bar-icon img{max-width:26px;max-height:26px}
 .tour-app.nv-barre-pilule .tour-bar-label{font:600 12px/1.15 system-ui,sans-serif;color:var(--nv-pill-ink);max-width:88px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tour-app.nv-barre-pilule .tour-bar-button.is-active{background:var(--nv-button-bg,#5d131a)!important;color:#fff}

@@ -133,6 +133,45 @@ describe('barrePilule et planHautDroite : options par projet, désactivées par 
     expect(actif).toContain('background:var(--nv-button-bg,#5d131a)!important');
   });
 
+  it('les couleurs de la pilule viennent du skin (barStyle), jamais du thème échantillonné dans les icônes',()=>{
+    const css=read('visitor.css');
+    // Cause racine du « bleu » vu par Sylvain le 2026-12-16 sur son téléphone :
+    // sur .tour-app, --nv-button-bg vaut le thème ÉCHANTILLONNÉ dans l'image de
+    // la première icône (tour.tsx y pose popupThemeVars(viewTheme) APRÈS les
+    // variables du skin : disque bleu nuit #172d38 des médaillons PNG mesuré sur
+    // le lecteur réel, ou bleu d'un pack d'icônes par défaut). L'encre des
+    // segments était définie à ce niveau : elle prenait la couleur des icônes,
+    // pas celle du skin. Elle ne doit donc plus être définie sur .tour-app.
+    const appLevel=css.match(/\.tour-app\.nv-barre-pilule\{[^}]*\}/)?.[0]??'';
+    expect(appLevel).not.toContain('--nv-pill-ink');
+    expect(appLevel).not.toContain('--nv-pill-picto');
+    // Les encres vivent dans la barre (.tour-bottom-bar), dont les variables en
+    // ligne viennent du barStyle du projet (cssVars de tour.tsx, posées sur la
+    // barre sans l'échantillonnage) : en mode pilule, toutes les couleurs
+    // sortent du skin du projet.
+    const barre=css.match(/\.tour-app\.nv-barre-pilule \.tour-bottom-bar\{[^}]*\}/)?.[0]??'';
+    expect(barre).toContain('--nv-pill-picto:color-mix(in srgb,var(--nv-button-bg');
+    expect(barre).toContain('--nv-pill-ink:color-mix(in srgb,var(--nv-button-bg');
+    // Recette demandée par Sylvain : pictogramme des segments inactifs en jaune
+    // du skin à peine assombri (part de la couleur du skin plus forte), libellé
+    // dans la teinte foncée de cette même couleur (« couleur à peu près
+    // Immosphera »), capsule active pleine couleur du skin.
+    const picto=Number(barre.match(/--nv-pill-picto:color-mix\(in srgb,var\(--nv-button-bg[^)]*\) (\d+)%/)?.[1]??'0');
+    const encre=Number(barre.match(/--nv-pill-ink:color-mix\(in srgb,var\(--nv-button-bg[^)]*\) (\d+)%/)?.[1]??'0');
+    expect(picto).toBeGreaterThan(encre);
+    expect(encre).toBeGreaterThan(0);
+    const icone=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-icon\{[^}]*\}/)?.[0]??'';
+    expect(icone).toContain('color:var(--nv-pill-picto)');
+    expect(icone).not.toContain('var(--nv-icon-color)');
+    const libelle=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-label\{[^}]*\}/)?.[0]??'';
+    expect(libelle).toContain('color:var(--nv-pill-ink)');
+    // Aucun bleu par défaut dans les règles de la pilule (ni celui des packs
+    // d'icônes par défaut, ni le bleu jour/nuit du style par défaut).
+    const reglesPilule=css.split('\n').filter(l=>l.includes('nv-barre-pilule')||l.includes('tour-plan-pill')).join('\n');
+    expect(reglesPilule).not.toContain('#2f72b4');
+    expect(reglesPilule).not.toContain('#1c7ed6');
+  });
+
   it('le bandeau du nom de la pièce laisse la place au bouton Plan haut droite',()=>{
     const css=read('visitor.css');
     expect(css).toContain('.tour-app:has(.tour-plan-pill) .nv-tour-room-heading');
