@@ -267,7 +267,12 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     if(!markers)return ()=>{try{viewer.destroy();}catch{/* Viewer was not initialized. */}};
     viewerRef.current = viewer;
     currentTextureRef.current=initialTexture;
-    const sceneTransition=createSceneTransition(viewer,box.current);
+    const sphereLayer=attachSphereLayer(viewer,id=>actions.current.sphereImage(id));
+    const sceneTransition=createSceneTransition(viewer,box.current,{
+      prepare:d=>sphereLayer.prepareCrossfade(d),
+      reveal:()=>sphereLayer.revealSpheres(),
+      cancel:()=>sphereLayer.cancelCrossfade(),
+    });
     transition.current=sceneTransition;
     const photoGradeHandle=installPhotoGrade(viewer);gradeRef.current=photoGradeHandle;photoGradeHandle.set(gradeNow.current??null);
     loadedSceneRef.current=scene.id;
@@ -290,7 +295,6 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
       });
     };
     viewer.addEventListener('zoom-updated',onZoom);
-    const detachSpheres=attachSphereLayer(viewer,id=>actions.current.sphereImage(id));
     viewer.addEventListener('before-render',()=>{if(loadedSceneRef.current!==actions.current.scene.id||transition.current?.pending)return;const ids=frameIdsOf(actions.current.scene.hotspots);if(ids.length)straightenFrames(markers,ids,actions.current.scene.hotspots);});
     // La loupe de précision (panneau de droite) rend le cadre quasi invisible pendant qu'on règle un coin.
     const onDim=(e:Event)=>{const d=(e as CustomEvent<{id:string;opacity:number}>).detail;try{markers.updateMarker({id:d.id,opacity:d.opacity},false);markers.renderMarkers();viewer.needsUpdate();}catch{/* cadre supprimé */}};
@@ -335,7 +339,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     // Aperçu seulement : léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(viewer,()=>actions.current.scene,()=>actions.current.preview&&loadedSceneRef.current===actions.current.scene.id);
     const stopRecovery=watchWebGL(box.current,()=>viewer.needsUpdate());
-    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;sphereLayer.detach();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
   },[]);
   useEffect(()=>{
     const viewer=viewerRef.current;

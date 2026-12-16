@@ -111,6 +111,65 @@ describe('progressive appearance from a cached reduced preview',()=>{
   });
 });
 
+describe('sphere fade hooks during crossfade transitions',()=>{
+  afterEach(()=>vi.unstubAllGlobals());
+  function setupWithHooks(search='?fondu=enchaine'){
+    const veil={setAttribute:vi.fn(),style:{} as Record<string,string>,isConnected:false,remove:vi.fn(),
+      animate:vi.fn(()=>({cancel:vi.fn(),finished:Promise.resolve()}))};
+    const host={appendChild:vi.fn(()=>{veil.isConnected=true;})} as unknown as HTMLElement;
+    vi.stubGlobal('document',{createElement:()=>veil});
+    vi.stubGlobal('getComputedStyle',()=>({opacity:veil.style.opacity}));
+    vi.stubGlobal('window',{location:{search},matchMedia:()=>({matches:false})});
+    const setPanorama=vi.fn().mockResolvedValue(true);
+    const viewer={setPanorama,hideError:vi.fn(),needsUpdate:vi.fn()};
+    const spheres={prepare:vi.fn(),reveal:vi.fn(),cancel:vi.fn()};
+    const controller=createSceneTransition(viewer as unknown as Viewer,host,spheres);
+    return {controller,setPanorama,spheres};
+  }
+  it('arms the sphere fade before the blend and reveals after the commit',async()=>{
+    const {controller,setPanorama,spheres}=setupWithHooks();
+    const commit=vi.fn();
+    await controller.change(first,600,commit,vi.fn());
+    expect(spheres.prepare).toHaveBeenCalledOnce();
+    expect(spheres.prepare).toHaveBeenCalledWith(600);
+    expect(spheres.prepare.mock.invocationCallOrder[0]).toBeLessThan(setPanorama.mock.invocationCallOrder[0]);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(spheres.reveal).toHaveBeenCalledOnce();
+    expect(commit.mock.invocationCallOrder[0]).toBeLessThan(spheres.reveal.mock.invocationCallOrder[0]);
+    expect(spheres.cancel).not.toHaveBeenCalled();
+  });
+  it('restores the spheres for dark and instant transitions instead of arming a fade',async()=>{
+    const {controller,spheres}=setupWithHooks('');
+    await controller.change(first,600,vi.fn(),vi.fn(),'dark');
+    expect(spheres.prepare).not.toHaveBeenCalled();
+    expect(spheres.cancel).toHaveBeenCalled();
+    const instant=setupWithHooks();
+    await instant.controller.change(first,0,vi.fn(),vi.fn());
+    expect(instant.spheres.prepare).not.toHaveBeenCalled();
+    expect(instant.spheres.cancel).toHaveBeenCalled();
+  });
+  it('cancels the sphere fade when the panorama fails to load',async()=>{
+    const {controller,setPanorama,spheres}=setupWithHooks();
+    setPanorama.mockRejectedValueOnce(new Error('download failed'));
+    await controller.change(first,600,vi.fn(),vi.fn());
+    expect(spheres.prepare).toHaveBeenCalledOnce();
+    expect(spheres.reveal).not.toHaveBeenCalled();
+    expect(spheres.cancel).toHaveBeenCalled();
+  });
+  it('arms and reveals exactly once on the preview path (two setPanorama calls)',async()=>{
+    const {cachePanoramaPreview,clearPanoramaPreviews}=await import('../src/panoPreview');
+    clearPanoramaPreviews();
+    cachePanoramaPreview(second.texture,'blob:preview-room');
+    const {controller,setPanorama,spheres}=setupWithHooks();
+    await controller.change(second,600,vi.fn(),vi.fn());
+    expect(setPanorama).toHaveBeenCalledTimes(2);
+    expect(spheres.prepare).toHaveBeenCalledOnce();
+    expect(spheres.reveal).toHaveBeenCalledOnce();
+    expect(spheres.cancel).not.toHaveBeenCalled();
+    clearPanoramaPreviews();
+  });
+});
+
 describe('project and per-panorama transition settings',()=>{
   afterEach(()=>setTransitionMs());
   it('defaults to image blending and preserves explicitly saved settings, including instant mode',async()=>{

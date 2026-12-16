@@ -176,7 +176,12 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     });
     viewer.current=instance;
     currentTexture.current=initialTexture;
-    const sceneTransition=createSceneTransition(instance,container.current);
+    const sphereLayer=attachSphereLayer(instance,id=>handlers.current.sphereImage(id));
+    const sceneTransition=createSceneTransition(instance,container.current,{
+      prepare:d=>sphereLayer.prepareCrossfade(d),
+      reveal:()=>sphereLayer.revealSpheres(),
+      cancel:()=>sphereLayer.cancelCrossfade(),
+    });
     transition.current=sceneTransition;
     const photoGrade=installPhotoGrade(instance);gradeRef.current=photoGrade;photoGrade.set(handlers.current.scene.grade??null);
     loadedScene.current=scene.id;
@@ -186,7 +191,6 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
       handlers.current.onDisplayed(scene.id);
     });
     const plugin=instance.getPlugin(MarkersPlugin) as MarkersPlugin;
-    const detachSpheres=attachSphereLayer(instance,id=>handlers.current.sphereImage(id));
     instance.addEventListener('before-render',()=>{
       if(loadedScene.current!==handlers.current.scene.id||transition.current?.pending)return;
       const ids=frameIdsOf(handlers.current.scene.hotspots);
@@ -225,7 +229,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     // Léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
     const stopRecovery=watchWebGL(container.current,()=>instance.needsUpdate());
-    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;detachSpheres();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;sphereLayer.detach();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
   useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
   useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);

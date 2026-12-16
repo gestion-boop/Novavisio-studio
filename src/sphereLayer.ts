@@ -1,4 +1,5 @@
 import {sphereMotion,sphereProjectedRadius,spherePreviewMotion,SPHERE_LOCATOR_YELLOW} from './sphereMotion';
+import {createSphereFade} from './sphereFade';
 import {validInteractiveEffect,type InteractiveEffect} from './storage';
 import {BackSide,CanvasTexture,Group,Mesh,MeshBasicMaterial,ShaderMaterial,SphereGeometry,SRGBColorSpace,Vector3,RepeatWrapping,Scene,PerspectiveCamera,WebGLRenderer,Color} from 'three';
 import type {Viewer,events} from '@photo-sphere-viewer/core';
@@ -107,10 +108,27 @@ function waterDropMaterial(){
   });
 }
 
-/** Branche la couche « sphères » sur un visualiseur. `imageOf(sceneId)` donne l'image du panorama de destination. Retourne la fonction de nettoyage. */
-export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string|undefined):()=>void{
+/** Commandes de la couche « sphères » rendues à l'appelant (nettoyage + fondu pendant les transitions). */
+export type SphereLayerHandle={
+  detach:()=>void;
+  /** Arme le fondu des sphères pour la prochaine transition enchaînée (durée du fondu du panorama). */
+  prepareCrossfade:(durationMs:number)=>void;
+  /** Fait réapparaître les sphères en douceur (marqueurs de la nouvelle scène en place). */
+  revealSpheres:()=>void;
+  /** Désarme le fondu et réaffiche les sphères en douceur. */
+  cancelCrossfade:()=>void;
+};
+
+/** Branche la couche « sphères » sur un visualiseur. `imageOf(sceneId)` donne l'image du panorama de destination. */
+export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string|undefined):SphereLayerHandle{
   const plugin=viewer.getPlugin(MarkersPlugin) as MarkersPlugin;
   const entries=new Map<string,Entry>();
+  // Fondu de la couche pendant les transitions enchaînées : les sphères fondent avec l'image
+  // sortante au lieu de flotter à pleine opacité sur le mélange puis de sauter à la fin.
+  const fade=createSphereFade();
+  let lastMarkerIds='';
+  const onPanoramaLoaded=()=>fade.panoramaLoaded(performance.now());
+  viewer.addEventListener('panorama-loaded',onPanoramaLoaded);
   const geometry=new SphereGeometry(1,44,30);
   let hoverId='',alive=true;
   const themeVars={button:'--nv-button-bg',buttonOutline:'--nv-button-outline',icon:'--nv-icon-color'} as const;
@@ -158,6 +176,12 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
     const vfov=((viewer.state as unknown as {vFov:number}).vFov||60)*Math.PI/180;
     const cam=viewer.getPosition(),now=performance.now();
     forward.copy(viewer.state.direction).normalize();
+    // Fondu de transition : un changement d'ensemble de marqueurs pendant que la couche est
+    // fondue signifie que la nouvelle scène est en place → réapparition (filet de sécurité,
+    // en plus de l'appel explicite à la validation de la transition).
+    const markerIds=markers.map(m=>m.id).join('|');
+    if(markerIds!==lastMarkerIds){lastMarkerIds=markerIds;fade.markersChanged(now);}
+    const layerOpacity=fade.opacity(now);
     let needsRender=false;
     for(const m of markers){
       const id=m.id,cfg=m.config as unknown as {position?:{yaw:number;pitch:number};opacity?:number;data:{nvSphere:SphereData}};
@@ -190,7 +214,7 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       e.group.matrixWorldNeedsUpdate=true;
       e.spin=(e.spin+dt*SPIN*(1+2.5*e.hover)/(2*Math.PI))%1;
       e.mat.uniforms.spin.value=e.spin;
-      const op=Math.max(0,Math.min(1,cfg.opacity??1));
+      const op=Math.max(0,Math.min(1,cfg.opacity??1))*layerOpacity;
       e.group.visible=op>0.01;
       e.mat.uniforms.hasFill.value=!!data.fill;e.mat.uniforms.hasAccent.value=!!data.accent;if(data.fill)e.mat.uniforms.fillColor.value.set(data.fill);if(data.accent)e.mat.uniforms.accentColor.value.set(data.accent);
       e.mat.uniforms.opacity.value=op*SPHERE_ALPHA;e.haloMat.color.set(rimOf(data));
@@ -203,16 +227,24 @@ export function attachSphereLayer(viewer:Viewer,imageOf:(sceneId:string)=>string
       if(Math.abs(dy)<vfov*2&&Math.abs(dp)<vfov)needsRender=true;
     }
     for(const id of [...entries.keys()])if(!seen.has(id)){remove(id);needsRender=true;}
+    // Pendant une rampe du fondu de transition, on continue à redessiner jusqu'à son terme.
+    if(fade.animating&&entries.size)needsRender=true;
     if(needsRender)viewer.needsUpdate();
   };
   viewer.addEventListener('before-render',tick);
 
-  return ()=>{
-    alive=false;viewer.removeEventListener<'before-render',events.BeforeRenderEvent>('before-render',tick);
-    viewer.container.removeEventListener('pointerover',over);
-    viewer.container.removeEventListener('pointerleave',out);
-    for(const id of [...entries.keys()]){try{remove(id);}catch{/* visualiseur déjà détruit */}}
-    geometry.dispose();
+  return {
+    detach(){
+      alive=false;viewer.removeEventListener<'before-render',events.BeforeRenderEvent>('before-render',tick);
+      viewer.removeEventListener<'panorama-loaded',events.PanoramaLoadedEvent>('panorama-loaded',onPanoramaLoaded);
+      viewer.container.removeEventListener('pointerover',over);
+      viewer.container.removeEventListener('pointerleave',out);
+      for(const id of [...entries.keys()]){try{remove(id);}catch{/* visualiseur déjà détruit */}}
+      geometry.dispose();
+    },
+    prepareCrossfade:(durationMs)=>fade.prepare(durationMs),
+    revealSpheres:()=>fade.reveal(performance.now()),
+    cancelCrossfade:()=>fade.cancel(performance.now()),
   };
 }
 

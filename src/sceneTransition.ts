@@ -4,13 +4,24 @@ import {ensurePanoramaPreview,getCachedPanoramaPreview} from './panoPreview';
 
 type Destination = {texture:string;position:{yaw:number;pitch:number};zoom:number};
 
+/**
+ * Crochets de la couche « sphères » pendant une transition enchaînée : les sphères fondent avec
+ * l'image sortante puis réapparaissent après la validation, au lieu de flotter sur le mélange
+ * et de se repositionner d'un coup à la fin. Tous facultatifs (aperçu sans sphères = inchangé).
+ */
+export type SceneTransitionSphereHooks = {
+  prepare?:(durationMs:number)=>void;
+  reveal?:()=>void;
+  cancel?:()=>void;
+};
+
 /** Preview override: try the direct blend even with a deliberately saved dark preset. */
 function previewCrossfade(){
   return typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('fondu')==='enchaine';
 }
 
 /** Changes the panorama without committing an outdated request. */
-export function createSceneTransition(viewer:Viewer,host:HTMLElement){
+export function createSceneTransition(viewer:Viewer,host:HTMLElement,spheres?:SceneTransitionSphereHooks){
   const veil=document.createElement('div');
   veil.setAttribute('aria-hidden','true');
   Object.assign(veil.style,{
@@ -49,6 +60,10 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
       }
       if(request!==generation)return;
       loading=true;
+      // Fondu enchaîné : armer le fondu des sphères (il démarrera au chargement effectif du
+      // panorama entrant). Toute autre forme de transition réaffiche les sphères si un fondu
+      // précédent les avait laissées invisibles.
+      if(blend)spheres?.prepare?.(duration);else spheres?.cancel?.();
       try{
         // Apparition progressive : si un aperçu réduit (2048 px) de la destination est déjà prêt,
         // on l'affiche d'abord — il décode ~16 fois moins de pixels, donc la scène apparaît vite —
@@ -64,7 +79,7 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
               position:destination.position,zoom:destination.zoom,
             });
             if(request!==generation)return;
-            if(shown){commit();committed=true;viewer.needsUpdate();}
+            if(shown){commit();committed=true;spheres?.reveal?.();viewer.needsUpdate();}
           }catch{/* Aperçu illisible : on passe directement à la pleine résolution. */}
         }
         // A crossfade blends the two textures directly without adding a dark veil.
@@ -78,6 +93,7 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
         }catch{
           if(request===generation&&!committed){
             viewer.hideError();
+            spheres?.cancel?.();
             onError();
           }
           return;
@@ -85,10 +101,10 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
         // The texture and arrival camera are set. Update markers before the next paint.
         if(request===generation){
           if(success){
-            if(!committed){commit();viewer.needsUpdate();}
+            if(!committed){commit();spheres?.reveal?.();viewer.needsUpdate();}
             // Prépare l'aperçu de cette scène pour ses prochaines apparitions (retours, voisins).
             if(!preview)setTimeout(()=>{void ensurePanoramaPreview(destination.texture);},1200);
-          }else if(!committed){viewer.hideError();onError();}
+          }else if(!committed){viewer.hideError();spheres?.cancel?.();onError();}
           // Si l'aperçu est affiché mais que la pleine résolution échoue, on garde l'aperçu visible.
         }
       }finally{
@@ -105,6 +121,7 @@ export function createSceneTransition(viewer:Viewer,host:HTMLElement){
       generation++;
       pending=false;loading=false;
       animation?.cancel();
+      spheres?.cancel?.();
       veil.remove();
     },
   };
