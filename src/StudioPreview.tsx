@@ -7,7 +7,7 @@ import {useEffect,useRef,useState} from 'react';
 import {mountSpherePreview} from './sphereLayer';
 import {SPHERE_LOCATOR_YELLOW} from './sphereMotion';
 import type {CSSProperties} from 'react';
-import type {Scene,StudioProject} from './storage';
+import type {BottomBarItem,Scene,StudioProject} from './storage';
 import {barUsesIconImage} from './storage';
 import {BarGlyph} from './EditorPanorama';
 import {pick} from './i18n';
@@ -39,6 +39,18 @@ export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId
     if(showSphere&&(data.current.bounce>0||data.current.ripple>0))playSphere(selectedPoint?.id);
   },[showSphere,selectedPoint?.id,selectedPoint?.sphereBounce,selectedPoint?.sphereRipple]);
   const pack=(ids:(string|undefined)[],fallback:string)=>{const id=state==='pressed'?ids[2]??ids[1]??ids[0]:state==='hover'?ids[1]??ids[0]:ids[0];const src=project.icons.find(i=>i.id===id)?.dataUrl;return src?<img src={src} alt="" style={{width:72,height:72,objectFit:'contain'}}/>:<BarGlyph name={fallback}/>;};
+  // Grande prévisualisation d'un bouton de la barre : même règle de rendu que la barre réelle
+  // (visiteur tour.tsx, mini-barre ci-dessous, SetupBarPreview) — barUsesIconImage décide.
+  // Quand la barre dessine les pictogrammes intégrés aux couleurs actuelles, l'image affectée
+  // au bouton n'est PAS rendue par la barre : l'aperçu montre donc le pictogramme intégré sur
+  // un disque aux couleurs courantes de la barre, et non l'ancien pack encore affecté au bouton
+  // (avant : disque bordeaux/or d'un ancien thème alors que la barre affichée était bleu clair).
+  // En mode pictogrammes, les trois états partagent les mêmes couleurs, comme chez le visiteur
+  // (le survol n'y change que la position, pas les couleurs).
+  const barPreview=(item:BottomBarItem)=>{
+    if(barUsesIconImage(project.barStyle,item))return pack([item.iconId,item.hoverIconId,item.pressedIconId],item.builtinIcon??'info');
+    return <span className="nv-sp-btn" aria-hidden="true" style={{background:project.barStyle.button,color:project.barStyle.icon,borderWidth:project.barStyle.glossyOutlineWidth,borderColor:project.barStyle.buttonOutline,width:72,height:72,flex:'0 0 auto'}}><BarGlyph name={item.builtinIcon??'info'}/></span>;
+  };
   const DraftGlyph=GENERAL_ICONS.find(i=>i.label===iconDraft?.motif)?.Glyph;
   const caption=selectedBar?'Bouton « '+pick(selectedBar.title,selectedBar.titleTranslations,'fr')+' » entouré en jaune.'
     :selectedPoint?'Point « '+(selectedPoint.title||selectedPoint.type)+' » entouré en jaune.'
@@ -59,7 +71,7 @@ export function StudioPreview({project,scene,thumb,selectedBarId,selectedPointId
         section==='settings'?<><strong>Paramètres</strong>{project.settingsBurger?.enabled?<span style={{width:72,height:72}}><SettingsBurger {...settingsBurgerAppearance(project.settingsBurger,settingsBar)} state={state}/></span>:pack([project.settingsIconId,project.settingsHoverIconId,project.settingsPressedIconId],'settings')}</>:
         section==='close'?<><strong>Croix de fermeture</strong>{pack([project.closeIconId,project.closeIconHoverId,project.closeIconPressedId],'x')}</>:
         section==='general'&&iconDraft&&DraftGlyph?<><strong>{iconDraft.motif}</strong><div className={'nv-general-icon-swatch '+iconDraft.shape+' '+iconDraft.finish+' '+state} style={{backgroundColor:iconDraft.finish==='clear'?'transparent':iconDraft.background,borderWidth:iconDraft.outlineWidth,borderColor:iconDraft.finish==='clear'?'transparent':iconDraft.outline,color:iconDraft.foreground}}><DraftGlyph size={44}/></div></>:
-        selectedBar?<><strong>{selectedBar.title}</strong>{pack([selectedBar.iconId,selectedBar.hoverIconId,selectedBar.pressedIconId],selectedBar.builtinIcon??'info')}</>:
+        selectedBar?<><strong>{selectedBar.title}</strong>{barPreview(selectedBar)}</>:
         selectedPoint?<><strong>{selectedPoint.title}</strong>{pack([selectedPoint.iconId,selectedPoint.hoverIconId,selectedPoint.pressedIconId],'info')}</>:<small>Choisis une icône à personnaliser.</small>}
         <div style={{display:'flex',gap:4,flexWrap:'wrap',justifyContent:'center'}}>{(['normal','hover','pressed'] as const).map(k=><button key={k} type="button" aria-pressed={state===k} className={state===k?'primary':'tool'} onClick={()=>{setState(k);if(showSphere&&k==='pressed')playSphere();}}>{k==='normal'?'Normal':k==='hover'?'Survol':'Pressé'}</button>)}</div>
       </div>}
