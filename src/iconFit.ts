@@ -1,6 +1,32 @@
 /** Mesure les marges transparentes d'une icône PNG et renvoie le zoom (en %) qui la fait remplir son bouton comme les autres icônes. */
-export function autoIconZoom(dataUrl:string):Promise<number>{
-  return new Promise(resolve=>{
+
+/**
+ * Part du cadre occupée par le contenu visible d'une image dessinée « contain »
+ * dans un carré : plus grande dimension de la boîte englobante des pixels
+ * non transparents (alpha > seuil), rapportée au côté du carré.
+ * Fonction pure (pixels RGBA), partagée par la mesure navigateur et les tests.
+ * Renvoie 1 quand aucun pixel visible n'est trouvé (rien à compenser).
+ */
+export function iconFillFromPixels(data:Uint8ClampedArray,width:number,height:number,threshold=40):number{
+  let x0=width,y0=height,x1=-1,y1=-1;
+  for(let yy=0;yy<height;yy++)for(let xx=0;xx<width;xx++){
+    if(data[(yy*width+xx)*4+3]>threshold){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy;}
+  }
+  if(x1<0)return 1;
+  return Math.max((x1-x0+1)/width,(y1-y0+1)/height);
+}
+
+const fillCache=new Map<string,Promise<number>>();
+/**
+ * Mesure (une fois par source, avec cache) la part du cadre qu'occupe le contenu
+ * visible d'une icône, dessinée « contain » dans un carré de 160 px — la même
+ * mesure que l'outil d'ajustement automatique de l'éditeur. 1 = plein cadre,
+ * 0.5 = le dessin n'occupe que la moitié du cadre (marges transparentes).
+ */
+export function measureIconFill(dataUrl:string):Promise<number>{
+  let p=fillCache.get(dataUrl);
+  if(p)return p;
+  p=new Promise<number>(resolve=>{
     const img=new Image();
     img.onload=()=>{
       try{
@@ -8,17 +34,29 @@ export function autoIconZoom(dataUrl:string):Promise<number>{
         const x=c.getContext('2d',{willReadFrequently:true})!;
         const s=Math.min(N/img.naturalWidth,N/img.naturalHeight);
         x.drawImage(img,(N-img.naturalWidth*s)/2,(N-img.naturalHeight*s)/2,img.naturalWidth*s,img.naturalHeight*s);
-        const d=x.getImageData(0,0,N,N).data;
-        let x0=N,y0=N,x1=-1,y1=-1;
-        for(let yy=0;yy<N;yy++)for(let xx=0;xx<N;xx++)if(d[(yy*N+xx)*4+3]>40){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy;}
-        if(x1<0){resolve(100);return;}
-        const fill=Math.max((x1-x0+1)/N,(y1-y0+1)/N);
-        resolve(Math.max(100,Math.min(250,Math.round(97/fill/5)*5)));
-      }catch{resolve(100);}
+        resolve(iconFillFromPixels(x.getImageData(0,0,N,N).data,N,N));
+      }catch{resolve(1);}
     };
-    img.onerror=()=>resolve(100);
+    img.onerror=()=>resolve(1);
     img.src=dataUrl;
   });
+  fillCache.set(dataUrl,p);
+  if(fillCache.size>150){const first=fillCache.keys().next().value;if(first)fillCache.delete(first);}
+  return p;
+}
+
+/**
+ * Zoom de compensation des marges transparentes : le contenu visible est amené
+ * à ≈ 97 % du cadre (la cible historique de l'ajustement automatique), sans
+ * jamais réduire une icône déjà pleine, et borné à ×2,5 comme l'outil manuel.
+ */
+export function contentZoomForFill(fill:number):number{
+  if(!(fill>0)||fill>=0.97)return 1;
+  return Math.min(2.5,0.97/fill);
+}
+
+export function autoIconZoom(dataUrl:string):Promise<number>{
+  return measureIconFill(dataUrl).then(fill=>Math.max(100,Math.min(250,Math.round(97/fill/5)*5)));
 }
 
 /* ——— Rognage automatique des marges transparentes : toutes les icônes d'une barre remplissent leur bouton de la même façon ——— */

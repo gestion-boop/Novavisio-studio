@@ -5,7 +5,7 @@ import {perspectiveMatrix,escapeAttribute} from './imageFrame';
 import {defaultFrameCorners,type CustomIcon,type Hotspot,type ImageFrameStyle,type Scene} from './storage';
 import {XMark} from './XMark';
 import {getPrefs} from './visitorPrefs';
-import {trimIcon} from './iconFit';
+import {contentZoomForFill,measureIconFill,trimIcon} from './iconFit';
 
 export const iconById=(icons:CustomIcon[],id?:string)=>icons.find(icon=>icon.id===id)?.dataUrl;
 
@@ -32,14 +32,47 @@ function useTrimmed(src:string|undefined,enabled:boolean){
   },[src,enabled]);
   return enabled&&src&&out?.from===src?out.to:src;
 }
+const contentZoomCache=new Map<string,number>();
+/**
+ * Zoom de compensation des marges transparentes d'une icône PNG : mesuré une
+ * fois par source (puis servi par le cache, y compris dès le premier rendu),
+ * il amène le dessin visible à la même grosseur que les icônes plein cadre,
+ * sans que l'auteur ait à ajuster chaque icône à la main. Ne s'applique que
+ * si `enabled` (aucun zoom manuel/auto déjà réglé sur le bouton).
+ */
+function useContentZoom(src:string|undefined,enabled:boolean){
+  const [out,setOut]=useState<{from:string;to:number}|null>(null);
+  useEffect(()=>{
+    if(!enabled||!src||contentZoomCache.has(src))return;
+    let live=true;
+    void measureIconFill(src).then(fill=>{
+      const z=contentZoomForFill(fill);
+      contentZoomCache.set(src,z);
+      if(live)setOut({from:src,to:z});
+    });
+    return ()=>{live=false;};
+  },[src,enabled]);
+  if(!enabled||!src)return undefined;
+  const cached=contentZoomCache.get(src);
+  if(cached!==undefined)return cached;
+  return out?.from===src?out.to:undefined;
+}
 export function IconStateVisual({icons,normal,hover,pressed,size,zoom=1,trim=false}:{icons:CustomIcon[];normal?:string;hover?:string;pressed?:string;size:number;zoom?:number;trim?:boolean}) {
   const rawMain=iconById(icons,normal),rawHover=iconById(icons,hover),rawPress=iconById(icons,pressed);
   const main=useTrimmed(rawMain,trim),hov=useTrimmed(rawHover,trim),prs=useTrimmed(rawPress,trim);
+  // Sans réglage de zoom propre au bouton, les marges transparentes de chaque
+  // PNG sont compensées automatiquement (par état : normal, survol, pressé) pour
+  // que toutes les icônes de la barre aient la même grosseur visuelle. Un zoom
+  // déjà réglé (à la main ou par l'ajustement automatique de l'éditeur) prime.
+  const normalize=zoom===1;
+  const hovSrc=hov??main,prsSrc=prs??hovSrc;
+  const zMain=useContentZoom(main,normalize),zHov=useContentZoom(hovSrc,normalize),zPrs=useContentZoom(prsSrc,normalize);
+  const fit=(z?:number)=>z&&z!==1?{transform:'scale('+z+')'}:undefined;
   if(!main)return null;
   return <span className="nv-icon-states nv-bar-png" style={{width:size,height:size,...(zoom!==1?{transform:'scale('+zoom+')'}:{})}}>
-    <img alt="" draggable={false} className="nv-state-normal" src={main}/>
-    <img alt="" draggable={false} className="nv-state-hover" src={hov??main}/>
-    <img alt="" draggable={false} className="nv-state-press" src={prs??hov??main}/>
+    <img alt="" draggable={false} className="nv-state-normal" src={main} style={fit(zMain)}/>
+    <img alt="" draggable={false} className="nv-state-hover" src={hovSrc} style={fit(zHov)}/>
+    <img alt="" draggable={false} className="nv-state-press" src={prsSrc} style={fit(zPrs)}/>
   </span>;
 }
 
