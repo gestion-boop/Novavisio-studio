@@ -37,6 +37,7 @@ import {applyAgentBarContact} from './agentBarContact';
 import {AgencyDirectoryPanel,AgentBarContactPicker,AgentPicker,AgentsDialog} from './AgentsDialog';
 import {applyAgent,applyAgentCard,emptyAgent,hasConflictingAgentCard} from './agents';
 import {StudioPreview} from './StudioPreview';
+import {BarItemSymbol} from './BarItemSymbol';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
 import {previewDevices,type PreviewDevice} from './devicePreview';
 import {GradePanel} from './GradePanel';
@@ -123,7 +124,7 @@ import {readDraft,recoveryScope,type DraftSummary} from './recoveryDraft';
 import {useRecoveryDraft} from './useRecoveryDraft';
 import {PasswordBox} from './PasswordBox';
 import {ClientColorProposals} from './ClientSetupSteps';
-import {applyLogoBarPalette} from './skinPalette';
+import {applyLogoBarPaletteToProject} from './skinPalette';
 import {BarUniformPanel} from './BarUniformPanel';
 import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl,wrapperHtml} from './share';
@@ -5353,8 +5354,7 @@ function App(){
                     {project.bottomBar.map(item=><button type="button" key={item.id}
                       className={selectedBarId===item.id?'is-active':''}
                       onClick={()=>{setSelectedBarId(item.id);setSelectedId('');setMode(null);}}>
-                      <span>{project.icons.find(i=>i.id===item.iconId)?
-                        <img src={project.icons.find(i=>i.id===item.iconId)!.dataUrl} alt=""/>:'◉'}</span>
+                      <span><BarItemSymbol style={project.barStyle} item={item} icons={project.icons}/></span>
                       <strong>{item.title}</strong>
                     </button>)}
                   </div>
@@ -6271,14 +6271,14 @@ function App(){
             {key:'buttons',title:'Boutons et actions',badge:project.bottomBar.length,hint:'Ajouter, modifier, ordonner, supprimer',icon:<PanelBottom size={26}/>,tone:'#9b68e0',content:<>
 
           <div className="bar-items-list" data-sort-scope="visit-bar">{project.bottomBar.map(item=><div key={item.id} {...barSort.itemProps(item.id)}><div className="nv-bar-list-sort">{barSort.grip(item.id,item.title)}<button className={'bar-item-row '+(selectedBarId===item.id?'current':'')} aria-expanded={selectedBarId===item.id} onClick={()=>{setHubOpen(h=>({...h,bar:'buttons'}));setSelectedBarId(current=>current===item.id?'':item.id);}}>
-            <span className="bar-item-symbol">{project.icons.find(i=>i.id===item.iconId)?<img src={project.icons.find(i=>i.id===item.iconId)!.dataUrl} alt=""/>:<BarGlyph name={item.builtinIcon??'info'}/>}</span>
+            <span className="bar-item-symbol"><BarItemSymbol style={project.barStyle} item={item} icons={project.icons}/></span>
             <span>{item.title}</span><small>{isRestaurantMenuButton(item)?'Carte':item.type==='plan'?'Plan':item.type==='navigation'?'Scène':item.type==='information'?'Info':item.type==='gallery'?'Galerie':'Lien'}</small>
           </button><button type="button" className="nv-bar-row-delete" title={'Supprimer le bouton '+item.title} aria-label={'Supprimer le bouton '+item.title} onClick={()=>{setProject(p=>({...p,bottomBar:p.bottomBar.filter(b=>b.id!==item.id)}));if(selectedBarId===item.id)setSelectedBarId('');setStatus('Bouton « '+item.title+' » supprimé de la barre.');}}><Trash2 size={15}/></button></div></div>)}</div>
           <div className="nv-qe-row"><button className="import" onClick={()=>addBar('information')}>＋ Ajouter un bouton</button>
           <button className="preset-button" title="Remplacer la barre par le modèle bordeaux à 5 icônes" onClick={async ()=>{if(await confirmAsk('Remplacer la barre actuelle par le modèle bordeaux à 5 icônes ? Les icônes importées resteront disponibles.')){setProject(p=>({...p,bottomBar:defaultBar()}));setSelectedBarId('');}}}>↻ Modèle 5 icônes</button></div>
           {selectedBar && <div className="nv-qe" key={selectedBar.id} id="nv-bar-button-settings">
             <div className="nv-qe-head">
-              <span className="nv-qe-symbol">{project.icons.find(i=>i.id===selectedBar.iconId)?<img src={project.icons.find(i=>i.id===selectedBar.iconId)!.dataUrl} alt=""/>:<BarGlyph name={selectedBar.builtinIcon??'info'}/>}</span>
+              <span className="nv-qe-symbol"><BarItemSymbol style={project.barStyle} item={selectedBar} icons={project.icons}/></span>
               <strong>{selectedBar.title||'Bouton'}</strong>
               <div className="nv-qe-tools">
                 <button type="button" onClick={()=>moveBar(-1)} title="Déplacer à gauche" aria-label="Déplacer à gauche"><ChevronLeft size={15}/></button>
@@ -6354,7 +6354,7 @@ function App(){
           </div>}
 
             </>},
-            {key:'colors',title:'Couleurs et contours',hint:'Fond, boutons… ou d’après le logo',icon:<Palette size={26}/>,tone:'#ff8a3d',content:<><ClientColorProposals project={project} onPick={style=>{setProject(p=>({...p,barStyle:applyLogoBarPalette(p.barStyle,style)}));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/><div className="style-settings nv-bar-colors-controls">
+            {key:'colors',title:'Couleurs et contours',hint:'Fond, boutons… ou d’après le logo',icon:<Palette size={26}/>,tone:'#ff8a3d',content:<><ClientColorProposals project={project} onPick={style=>{setProject(p=>applyLogoBarPaletteToProject(p,style));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/><div className="style-settings nv-bar-colors-controls">
             <button type="button" className="tool" onClick={()=>{setPanel('icons');setLibraryFor('global-close-icon');}}>✕ Configurer la croix de fermeture de tous les popups</button>
             {generalLibraryBlock(selectedBar?{barId:selectedBar.id}:undefined,selectedBar?'au bouton « '+selectedBar.title+' »':'')}
             <div className="style-colors">

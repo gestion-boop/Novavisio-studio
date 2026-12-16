@@ -4,6 +4,7 @@ import type {StudioProject} from './storage';
 import {applySkin,captureSkin,exportSkin,listSkins,validateSkin,type Skin} from './skins';
 import {cloudListSkins,cloudSaveSkin,cloudDeleteSkin,cloudSetDefaultSkin,type CloudSkin} from './cloudSkins';
 import {PreparationDialog} from './PreparationControls';
+import {BarItemSymbol} from './BarItemSymbol';
 import {SkinCreator} from './SkinCreator';
 import {GlossyThemeChoices} from './GlossyThemeChoices';
 
@@ -45,7 +46,7 @@ function SkinCard({skin,busy,isDefault,onSetDefault,onApply,onRename,onUpdate,on
   const [name,setName]=useState(skin.name);
   return <article className="nv-skin-card"><div className="nv-skin-preview" style={{background:skin.appearance.barStyle.background,borderColor:skin.appearance.barStyle.outline}}>
     {skin.appearance.bottomBar.slice(0,5).map(item=><span key={item.id} style={{background:skin.appearance.barStyle.button,color:skin.appearance.barStyle.icon}}>
-      {item.iconId?<img src={skin.appearance.icons.find(i=>i.id===item.iconId)?.dataUrl} alt=""/>:'✦'}
+      <BarItemSymbol style={skin.appearance.barStyle} item={item} icons={skin.appearance.icons}/>
     </span>)}
   </div><label>Nom<input aria-label={'Renommer '+skin.name} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
     <div className="nv-skin-card-actions"><button type="button" disabled={busy} onClick={onSetDefault} aria-pressed={isDefault}>{isDefault?'★ Modèle par défaut':'☆ Utiliser par défaut'}</button><button type="button" disabled={busy} onClick={onApply}>Appliquer</button>

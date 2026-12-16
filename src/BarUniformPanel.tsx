@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import type {BarStyle,BottomBarItem,StudioProject} from './storage';
 import {BAR_ICON_DEFAULT,barIconSize,withBarSize} from './storage';
-import {applyLogoBarPalette,PRESET_PROPOSALS} from './skinPalette';
+import {applyLogoBarPaletteToProject,PRESET_PROPOSALS} from './skinPalette';
 import {ClientColorProposals} from './ClientSetupSteps';
 import {standardizeProjectIcons,type StandardTheme} from './standardizeIcons';
 import {confirmAsk} from './confirmDialog';
@@ -98,6 +98,6 @@ export function BarUniformPanel({project,selectedBar,setProject,onStyle,onMessag
     <div className="nv-skin-choices">{PRESET_PROPOSALS.map(p=><button type="button" key={p.name} onClick={()=>{onStyle(p.style);onMessage('Style « '+p.name+' » appliqué à toute la barre.');}}>
       <span className="nv-skin-preview" style={{background:p.style.background,borderColor:p.style.outline}}>{[0,1,2].map(k=><i key={k} style={{background:p.style.button,borderColor:p.style.buttonOutline}}><b style={{background:p.style.icon}}/></i>)}</span>
       <span>{p.name}</span></button>)}</div>
-    <ClientColorProposals project={project} onPick={style=>{setProject(p=>({...p,barStyle:applyLogoBarPalette(p.barStyle,style)}));onMessage('Palette du logo appliquée à la barre.');}}/>
+    <ClientColorProposals project={project} onPick={style=>{setProject(p=>applyLogoBarPaletteToProject(p,style));onMessage('Palette du logo appliquée à la barre.');}}/>
   </section>;
 }

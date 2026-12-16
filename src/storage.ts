@@ -154,8 +154,23 @@ export function updateBarStyle(style:BarStyle,update:Partial<BarStyle>):BarStyle
 
 /** Une vignette de la galerie : panorama + nom affiché (vide = nom du panorama). */
 export type GalleryItem = { sceneId: string; label: string };
+/**
+ * La barre dessine-t-elle ce bouton avec l'image de son pack affecté ?
+ * Règle unique, partagée par le visiteur, la barre de l'éditeur et toutes les
+ * vignettes qui représentent un bouton (listes, en-têtes, aperçus de skins) :
+ *  - barre en mode images (`useBarGlyphs` faux) → toujours l'image du pack ;
+ *  - barre en mode pictogrammes → le pictogramme intégré aux couleurs de la
+ *    barre, SAUF les boutons explicitement passés en image (`useCustomIcon`,
+ *    posé par chaque action « appliquer un pack à ce bouton »).
+ * Le retour aux pictogrammes d'une palette logo se joue au moment où la
+ * palette est appliquée (`applyLogoBarPaletteToProject` retire `useCustomIcon`
+ * des boutons à pictogramme, images conservées) — jamais au rendu : sinon un
+ * pack appliqué explicitement à un bouton resterait sans effet visible
+ * (cas « Carte » du 2026-12-16 : le pack était bien enregistré sur le bouton,
+ * mais chaque surface continuait d'afficher l'ancien pictogramme).
+ */
 export const barUsesIconImage=(style:BarStyle,item:BottomBarItem)=>
-  !style.useBarGlyphs||(style.logoPalette===true&&item.builtinIcon?false:item.useCustomIcon===true);
+  !style.useBarGlyphs||item.useCustomIcon===true;
 
 export const BAR_BUTTON_COLORS = [
   {key:'background', label:'Fond du bouton', field:'button', css:'--nv-button-bg'},

@@ -1,4 +1,4 @@
-import {updateBarStyle,type BarStyle} from './storage';
+import {updateBarStyle,type BarStyle,type StudioProject} from './storage';
 import {paletteFromLogo} from './svgIcons';
 import {readableOn} from './brandKit';
 import {cloudConfigured,supabase} from './cloud';
@@ -12,6 +12,21 @@ const readable=readableOn;
 export type SkinProposal={name:string;style:Pick<BarStyle,'background'|'outline'|'button'|'buttonOutline'|'icon'>};
 export const applyLogoBarPalette=(style:BarStyle,palette:SkinProposal['style']):BarStyle=>
   updateBarStyle(style,{...palette,logoPalette:true,useBarGlyphs:true});
+/**
+ * Applique une palette logo à TOUT le projet : les boutons qui ont un
+ * pictogramme intégré repassent en pictogrammes recolorés aux couleurs du
+ * logo — c'est ici, au moment de l'application, que `useCustomIcon` leur est
+ * retiré (même geste que `recolorBarIcons` pour un changement de couleurs).
+ * Les images affectées restent en place (rien n'est supprimé) et les boutons
+ * sans pictogramme intégré gardent leur image. Un pack appliqué explicitement
+ * à un bouton APRÈS la palette repose `useCustomIcon` et s'affiche donc
+ * immédiatement, partout (voir `barUsesIconImage`).
+ */
+export const applyLogoBarPaletteToProject=(project:StudioProject,palette:SkinProposal['style']):StudioProject=>({
+  ...project,
+  barStyle:applyLogoBarPalette(project.barStyle,palette),
+  bottomBar:project.bottomBar.map(item=>item.builtinIcon&&item.useCustomIcon?{...item,useCustomIcon:false}:item),
+});
 export const matchesLogoBarPalette=(style:BarStyle,palette:SkinProposal['style']):boolean=>
   style.logoPalette===true&&(['background','outline','button','buttonOutline','icon'] as const).every(k=>style[k].toLowerCase()===palette[k].toLowerCase());
 

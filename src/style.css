@@ -2583,6 +2583,7 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid var(--nv-editor-lin
 .nv-quick-point-list>button.is-active{border-color:#49cabe;background:#21525e}
 .nv-quick-point-list>button span{flex:none;display:grid;place-items:center;width:24px;height:24px;color:#74ded4}
 .nv-quick-point-list>button span img{width:24px;height:24px;object-fit:contain}
+.nv-quick-point-list>button span svg{width:20px;height:20px}
 .nv-quick-point-list>button strong{font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nv-quick-fields{display:flex;flex-direction:column;gap:12px}
 .nv-quick-fields label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:#b8d1d9;font-weight:650}

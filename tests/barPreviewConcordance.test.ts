@@ -82,3 +82,71 @@ describe('les autres rendus réels partagent la même source de vérité',()=>{
     expect(readSrc('SetupBarPreview.tsx')).toContain('barUsesIconImage(theme,item)');
   });
 });
+
+/**
+ * Correctif n°2 (signalements de Sylvain, 2026-12-16 22:18 et 22:19).
+ *
+ * 22:18 — Sur « Boutons et actions » (même projet re-thémé bleu clair), la LISTE
+ * des boutons montrait des vignettes hétérogènes : l'image affectée à chaque
+ * bouton (ancien pack bordeaux/or pour Photos, Espaces, Appeler ; pack bleu
+ * pour Carte et Informations), alors que la mini-barre du même écran rendait
+ * les pictogrammes bleus. Cause : la vignette de la liste (main.tsx,
+ * bar-item-symbol), l'en-tête du bouton sélectionné (nv-qe-symbol), la liste
+ * rapide plein écran (nv-quick-point-list, repli texte « ◉ ») et l'aperçu de
+ * barre des cartes de skins (SkinLibrary, repli « ✦ ») affichaient l'image
+ * affectée sans jamais consulter barUsesIconImage. Correctif : un seul
+ * composant de vignette, BarItemSymbol, fondé sur la règle partagée.
+ *
+ * 22:19 — Dans « Icônes de la barre », le pack créé depuis le pictogramme
+ * « Site web » et appliqué au bouton « Carte » (createLibraryIconSet pose
+ * l'image ET useCustomIcon:true) ne prenait effet nulle part : la règle de
+ * rendu opposait un veto permanent aux boutons à pictogramme dès qu'une
+ * palette logo était active (logoPalette). En thème manuel, la même
+ * application fonctionnait. Correctif : la règle ne connaît plus ce veto —
+ * le retour aux pictogrammes d'une palette logo se joue à l'application de
+ * la palette (applyLogoBarPaletteToProject retire useCustomIcon des boutons
+ * à pictogramme, images conservées), donc un pack appliqué explicitement
+ * après coup s'affiche immédiatement et partout.
+ */
+describe('correctif n°2 — les listes de boutons suivent la même règle',()=>{
+  it('BarItemSymbol est la vignette partagée et consulte barUsesIconImage',()=>{
+    const src=readSrc('BarItemSymbol.tsx');
+    expect(src).toContain('barUsesIconImage(style,item)');
+    expect(src).toContain('<BarGlyph');
+  });
+  it('la liste « Boutons et actions » et l’en-tête du bouton passent par BarItemSymbol',()=>{
+    const main=readSrc('main.tsx');
+    expect(main).toContain('<span className="bar-item-symbol"><BarItemSymbol');
+    expect(main).toContain('<span className="nv-qe-symbol"><BarItemSymbol');
+    expect(main).not.toContain('bar-item-symbol">{project.icons.find');
+    expect(main).not.toContain('nv-qe-symbol">{project.icons.find');
+  });
+  it('la liste rapide plein écran passe par BarItemSymbol (plus de repli texte « ◉ »)',()=>{
+    const main=readSrc('main.tsx');
+    expect(main).toContain('nv-quick-point-list');
+    expect(main).not.toContain(":'◉'}</span>");
+  });
+  it('l’aperçu de barre des skins passe par BarItemSymbol, avec le style propre au skin',()=>{
+    const src=readSrc('SkinLibrary.tsx');
+    expect(src).toContain('<BarItemSymbol style={skin.appearance.barStyle} item={item} icons={skin.appearance.icons}/>');
+    expect(src).not.toContain(":'✦'}");
+  });
+});
+
+describe('correctif n°2 — un pack appliqué explicitement prend effet partout',()=>{
+  const logoStyle={...defaultBarStyle(),useBarGlyphs:true,logoPalette:true};
+  it('bouton « Carte » : le pack appliqué (useCustomIcon) s’affiche même sous palette logo',()=>{
+    expect(barUsesIconImage(logoStyle,{...carteItem,useCustomIcon:true})).toBe(true);
+  });
+  it('bouton « Appeler » : même exigence, autre pictogramme d’origine',()=>{
+    const appeler={...carteItem,id:'appeler',title:'Appeler',builtinIcon:'phone',useCustomIcon:true} as BottomBarItem;
+    expect(barUsesIconImage(logoStyle,appeler)).toBe(true);
+  });
+  it('sans application explicite, la palette logo garde ses pictogrammes recolorés',()=>{
+    expect(barUsesIconImage(logoStyle,carteItem)).toBe(false);
+  });
+  it('les deux écrans de palette appliquent la palette au projet entier',()=>{
+    expect(readSrc('main.tsx')).toContain('applyLogoBarPaletteToProject(p,style)');
+    expect(readSrc('BarUniformPanel.tsx')).toContain('applyLogoBarPaletteToProject(p,style)');
+  });
+});
