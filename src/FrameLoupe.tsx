@@ -92,7 +92,7 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
   const [zoom,setZoom]=useState(1);
   const [active,setActive]=useState<FrameKey>('tl');
   const [guided,setGuided]=useState(false);
-  const [snap,setSnap]=useState(true);
+  const [snap,setSnap]=useState(false);
   const [fine,setFine]=useState(false);
   const [dragging,setDragging]=useState(false);
   const [snapped,setSnapped]=useState(false);
