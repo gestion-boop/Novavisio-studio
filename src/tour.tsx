@@ -21,7 +21,7 @@ import {overlayClose} from './overlayClose';
 import {getFloorPlans,refusesEmbedding,roomNameVisible} from './storage';
 import {EmbeddedPage} from './EmbeddedPage';
 import {informationFont} from './InformationEditor';
-import {projectForSpaceExport} from './spaces';
+import {projectForSpaceExport,withResolvedSpaceTargets} from './spaces';
 import {isPopupMedia,popupMediaMarkerHtml} from './mediaDisplay';
 import {framedPhotoSource} from './photoFrame';
 import {useEffect,useRef,useState,type CSSProperties,useCallback,useMemo} from 'react';
@@ -359,7 +359,10 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const sourceProject=useMemo(()=>gtProject?inayaVisitSpanish(gtProject):gtProject,[gtProject]);
   const [gallerySpace,setGallerySpace]=useState<string|null>(null);
   const chosenSpace=sourceProject?.spaces?.find(space=>space.id===gallerySpace);
-  const project=sourceProject&&chosenSpace?projectForSpaceExport(sourceProject,chosenSpace):sourceProject;
+  const baseProject=sourceProject&&chosenSpace?projectForSpaceExport(sourceProject,chosenSpace):sourceProject;
+  // Destinations « espace » : le clic, les sphères et les vignettes lisent target — on le pointe
+  // sur le panorama d'entrée courant de l'espace visé (repli propre si l'espace a disparu).
+  const project=baseProject?withResolvedSpaceTargets(baseProject):baseProject;
   const vrAllowed=project?.vrEnabled!==false; // Compatibilité des projets publiés avant l'option VR
   const firstSceneId=project?.scenes.find(sc=>sc.id===initialSceneId)?.id??project?.scenes[0]?.id??'';
   const [staging,setStaging]=useState<{sceneId:string;id:StagingStyle}>();

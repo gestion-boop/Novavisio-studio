@@ -90,7 +90,7 @@ import {exportStaticTour} from './exportTour';
 import {useLiveSession,LiveOverlay,useLiveInvites,sendLiveInvite,sendLiveShot} from './liveSession';
 import {LiveShareDialog} from './LiveShareDialog';
 import {WriteHand} from './WriteHand';
-import {scenesInSpace,plansInSpace,updatePlansInSpace,projectForSpaceExport,stripExcluded,safeSpaceName,type StudioSpace} from './spaces';
+import {scenesInSpace,plansInSpace,updatePlansInSpace,projectForSpaceExport,stripExcluded,safeSpaceName,spaceEntryScene,spaceEntrySceneId,resolveNavigationTarget,withResolvedSpaceTargets,type StudioSpace} from './spaces';
 import {IconStateVisual,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
 import {ContinuousMusic,SoundChoiceAppearance} from './continuousMusic';
 import {settingsGlyphs} from './settingsGlyph';
@@ -680,6 +680,8 @@ function App(){
   const [navigationPickerSearch,setNavigationPickerSearch]=useState('');
   const [classicDestinationOpen,setClassicDestinationOpen]=useState(false);
   const [classicDestinationPreviewId,setClassicDestinationPreviewId]=useState<string|null>(null);
+  const [classicDestinationTab,setClassicDestinationTab]=useState<'panorama'|'space'>('panorama');
+  const [classicDestinationSpaceId,setClassicDestinationSpaceId]=useState<string|null>(null);
   const [galleryPreviewSceneId,setGalleryPreviewSceneId]=useState<string|null>(null);
   const [navigationDraft,setNavigationDraft]=useState<{
     sourceId:string;targetId:string;sourceYaw:number;sourcePitch:number;existingPointId?:string;
@@ -1120,6 +1122,7 @@ function App(){
     if(!spotId)return;
     setSelectedId(spotId);
     setClassicDestinationSearch('');
+    setClassicDestinationTab('panorama');
     setClassicDestinationPreviewId(suggestDestinations(sceneId)[0]?.id??project.scenes.find(sc=>sc.id!==sceneId)?.id??null);
     setClassicDestinationOpen(true);
   }
@@ -2623,6 +2626,8 @@ function App(){
     arrivalOverride?:{yaw:number;pitch:number;zoom:number};
     /** false : arrivée automatique (pas visée) ; sinon la vue de la flèche est une vue propre. */
     arrivalCustom?:boolean;
+    /** Destination « espace » : id de l'espace visé ; null = repasser en destination panorama (efface l'espace) ; absent = ne pas toucher. */
+    spaceId?:string|null;
   }){
     const draft=draftOverride??navigationDraft;
     if(!draft)return;
@@ -2637,6 +2642,7 @@ function App(){
     const point:Hotspot={
       id,type:'navigation',title:navigationTitleFor(destination.name),text:'',
       target:destination.id,yaw:draft.sourceYaw,pitch:draft.sourcePitch,
+      ...(draftOverride?.spaceId?{targetSpaceId:draftOverride.spaceId}:{}),
       arrivalYaw:arrival.yaw,arrivalPitch:arrival.pitch,arrivalZoom:arrival.zoom,
       arrivalZoomModel:'wide',arrivalCustom:draftOverride?.arrivalCustom??true,
       ...(favorite?{iconId:favorite.iconId,hoverIconId:favorite.hoverIconId,
@@ -2661,7 +2667,8 @@ function App(){
       ...sc,hotspots:draft.existingPointId?
         sc.hotspots.map(h=>h.id===draft.existingPointId?{
           ...h,target:destination.id,arrivalYaw:arrival.yaw,arrivalPitch:arrival.pitch,
-          arrivalZoom:arrival.zoom,arrivalZoomModel:'wide' as const,arrivalCustom:draftOverride?.arrivalCustom??true
+          arrivalZoom:arrival.zoom,arrivalZoomModel:'wide' as const,arrivalCustom:draftOverride?.arrivalCustom??true,
+          ...(draftOverride&&'spaceId' in draftOverride?{targetSpaceId:draftOverride.spaceId??undefined}:{})
         }:h):[...sc.hotspots,point]
       };
     })}));
@@ -2689,8 +2696,42 @@ function App(){
     setAutoPending({yaw,pitch});
     setFullscreenGalleryOpen(false);setNavigationPickerOpen(false);
     setClassicDestinationSearch('');
+    setClassicDestinationTab('panorama');
     setClassicDestinationPreviewId(suggestDestinations(active.id)[0]?.id??visibleScenes[index+1]?.id??visibleScenes.find(sc=>sc.id!==active.id)?.id??null);
     setClassicDestinationOpen(true);
+  }
+  /** Bascule entre les onglets « Panorama » et « Espace » de la galerie de destination :
+   * l'aperçu central montre toujours le panorama qui recevra la vue d'arrivée. */
+  function switchClassicDestinationTab(tab:'panorama'|'space'){
+    setClassicDestinationTab(tab);
+    setClassicDestinationSearch('');
+    if(tab==='space'){
+      const spaces=(project.spaces??[]).filter(sp=>spaceEntrySceneId(project,sp));
+      const chosen=spaces.find(sp=>sp.id===classicDestinationSpaceId)??spaces.find(sp=>sp.id===selected?.targetSpaceId)??spaces[0]??null;
+      setClassicDestinationSpaceId(chosen?.id??null);
+      if(chosen)setClassicDestinationPreviewId(spaceEntrySceneId(project,chosen)??null);
+    }else if(active&&classicDestinationPreviewId&&!visibleScenes.some(sc=>sc.id===classicDestinationPreviewId)){
+      setClassicDestinationPreviewId(selected?.target||suggestDestinations(active.id)[0]?.id||visibleScenes.find(sc=>sc.id!==active.id)?.id||null);
+    }
+  }
+  /** Validation de l'onglet « Espace » : la destination du point devient l'espace choisi,
+   * et la vue d'arrivée réglée au centre est celle de son panorama d'entrée. */
+  function confirmClassicSpaceDestination(){
+    const space=(project.spaces??[]).find(sp=>sp.id===classicDestinationSpaceId);
+    if(!space||!active)return;
+    const entryId=spaceEntrySceneId(project,space);
+    if(!entryId){setStatus('Cet espace ne contient aucun panorama disponible.');return;}
+    if(entryId===active.id){setStatus('Le panorama d’entrée de cet espace est déjà celui de départ.');return;}
+    if(autoNavigation&&autoPending){
+      const p=autoPending;setAutoPending(null);setClassicDestinationOpen(false);
+      if(space.id!==activeSpaceId)setActiveSpaceId(space.id);
+      confirmNavigationDirection({sourceId:active.id,targetId:entryId,sourceYaw:p.yaw,sourcePitch:p.pitch,spaceId:space.id});
+      return;
+    }
+    if(!selected||selected.type!=='navigation')return;
+    if(!autoNavigation){setNavigationDestination(entryId,space.id);return;}
+    if(space.id!==activeSpaceId)setActiveSpaceId(space.id);
+    confirmNavigationDirection({sourceId:active.id,targetId:entryId,sourceYaw:selected.yaw,sourcePitch:selected.pitch,existingPointId:selected.id,spaceId:space.id});
   }
   function guidedForward(yaw:number,pitch:number,destinationId?:string){
     if(!active)return;
@@ -2770,9 +2811,9 @@ function App(){
   }
   function goThroughArrow(h:Hotspot,fromSceneId:string){
     const space=h.targetSpaceId?(project.spaces??[]).find(item=>item.id===h.targetSpaceId):null;
-    // Le premier panorama de l'espace est recalculé lors de chaque navigation :
+    // Le panorama d'entrée de l'espace est recalculé lors de chaque navigation :
     // pas de copie de médias, et le choix reste valide si l'espace est réorganisé.
-    const destination=space?space.sceneIds.find(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded)):h.target;
+    const destination=resolveNavigationTarget(project,h);
     if(!destination||!project.scenes.some(sc=>sc.id===destination&&!sc.excluded))return;
     if(space)setActiveSpaceId(space.id);
     else if(!visibleIds.has(destination))setActiveSpaceId(null);
@@ -3628,6 +3669,7 @@ function App(){
     if(hs)setToolSettings(hs.type);
     if(!creationFullscreen&&!preview&&active&&hs?.type==='navigation'&&(!hs.target||!project.scenes.some(sc=>sc.id===hs.target))){
       setClassicDestinationSearch('');
+      setClassicDestinationTab('panorama');
       setClassicDestinationPreviewId(suggestDestinations(active.id)[0]?.id??project.scenes.find(sc=>sc.id!==active.id)?.id??null);
       setClassicDestinationOpen(true);
     }
@@ -3769,24 +3811,36 @@ function App(){
     const canGo=!!selected.target&&(selected.targetSpaceId
       ?!!(project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId&&sp.sceneIds.some(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded)))
       :visibleIds.has(selected.target));
-    const hasBack=!!target?.hotspots.some(h=>h.type==='navigation'&&h.target===activeId);
-    const openDestination=()=>{
+    const hasBack=!!project.scenes.find(sc=>sc.id===resolveNavigationTarget(project,selected))?.hotspots.some(h=>h.type==='navigation'&&h.target===activeId);
+    const openDestination=(tab:'panorama'|'space')=>{
       if(!active)return;
       setClassicDestinationSearch('');
-      setClassicDestinationPreviewId(selected.target||suggestDestinations(active.id)[0]?.id||visibleScenes.find(sc=>sc.id!==active.id)?.id||null);
+      setClassicDestinationTab(tab);
+      if(tab==='space'){
+        const spaces=(project.spaces??[]).filter(sp=>spaceEntrySceneId(project,sp));
+        const chosen=spaces.find(sp=>sp.id===selected.targetSpaceId)??spaces[0]??null;
+        setClassicDestinationSpaceId(chosen?.id??null);
+        setClassicDestinationPreviewId(chosen?spaceEntrySceneId(project,chosen)??null:null);
+      }else{
+        setClassicDestinationPreviewId(selected.target||suggestDestinations(active.id)[0]?.id||visibleScenes.find(sc=>sc.id!==active.id)?.id||null);
+      }
       setClassicDestinationOpen(true);
     };
+    const destSpace=selected.targetSpaceId?(project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId):undefined;
+    const destEntryId=destSpace?spaceEntrySceneId(project,destSpace):undefined;
     const goIcon=()=>{if(webPointInspector){setPointDetail('appearance');return;}document.querySelector<HTMLElement>('aside.right')?.querySelectorAll('.section-title').forEach(el=>{if(el.textContent?.includes('ICÔNE'))el.scrollIntoView({behavior:'smooth',block:'center'});});};
     return <div className="nv-navigation-edit-card">
       <strong>Flèche{selected.targetSpaceId?' → espace « '+((project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId)?.name??'introuvable')+' »':target?' → '+target.name:' · sans destination'}</strong>
       {target&&!selected.targetSpaceId&&destinationNameField(target.id)}
       <div className="nv-action-tiles" role="toolbar" aria-label="Actions sur la flèche">
-        <button type="button" className={'nv-act'+(selected.target?'':' is-todo')} onClick={openDestination} title="Choisir le panorama d’arrivée dans la galerie 360°">
-          {target&&sceneThumbs[target.id]?<img src={sceneThumbs[target.id]} alt=""/>:<Images size={26}/>}<span>Destination</span></button>
+        <button type="button" className={'nv-act'+(selected.target&&!selected.targetSpaceId?'':' is-todo')} onClick={()=>openDestination('panorama')} title="Choisir le panorama d’arrivée dans la galerie 360°">
+          {target&&!selected.targetSpaceId&&sceneThumbs[target.id]?<img src={sceneThumbs[target.id]} alt=""/>:<Images size={26}/>}<span>Panorama</span></button>
+        <button type="button" className={'nv-act'+(selected.targetSpaceId?'':' is-todo')} onClick={()=>openDestination('space')} title="Choisir un espace : la flèche mènera à son panorama d’entrée">
+          {destEntryId&&sceneThumbs[destEntryId]?<img src={sceneThumbs[destEntryId]} alt=""/>:<LayoutGrid size={26}/>}<span>Espace</span></button>
         <button type="button" className="nv-act" disabled={!canGo} onClick={()=>{if(active&&selected.target){goThroughArrow(selected,active.id);
           // Le test montre le panorama d'arrivée tel que le verra le visiteur : le grand panneau de réglages ne doit pas le recouvrir.
           returnTo.current=null;setRightHidden(true);
-          setStatus('Test : arrivée dans « '+(target?.name??'le panorama')+' »');}}} title="Tester : aller au panorama d’arrivée"><Play size={26}/><span>Tester</span></button>
+          setStatus('Test : arrivée dans « '+((resolveNavigationTarget(project,selected)?project.scenes.find(sc=>sc.id===resolveNavigationTarget(project,selected))?.name:target?.name)??'le panorama')+' »');}}} title="Tester : aller au panorama d’arrivée"><Play size={26}/><span>Tester</span></button>
         <button type="button" className="nv-act" disabled={!canGo} onClick={()=>reverseNavigation(selected)} title={hasBack?'Ouvrir la flèche retour existante':'Créer la flèche retour vers ce panorama'}><Undo2 size={26}/><span>{hasBack?'Voir le retour':'Créer le retour'}</span></button>
         <button type="button" className="nv-act" disabled={!canGo} onClick={()=>{if(webPointInspector)setPointDetail('arrival');else document.querySelector('.nv-arrival-inline')?.scrollIntoView({behavior:'smooth',block:'center'});}} title="Régler la vue d’arrivée juste en dessous"><Eye size={26}/><span>Vue d’arrivée</span></button>
         <button type="button" className="nv-act" onClick={goIcon} title="Changer l’icône et la taille"><Star size={26}/><span>Icône</span></button>
@@ -3879,14 +3933,14 @@ function App(){
     setClassicDestinationOpen(false);
     setNavigationPickerHover(null);
     setNavigationPickerPreviewId(null);
-    setStatus(targetId?(spaceId?'Espace sélectionné · arrivée sur son premier panorama':'Destination sélectionnée · aucun retour créé automatiquement'):'Destination retirée');
+    setStatus(targetId?(spaceId?'Espace sélectionné · arrivée sur son panorama d’entrée':'Destination sélectionnée · aucun retour créé automatiquement'):'Destination retirée');
   }
   function setNavigationSpace(spaceId:string){
     const space=(project.spaces??[]).find(s=>s.id===spaceId);
     if(!space){setStatus('Espace introuvable');return;}
-    const first=space.sceneIds.find(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded));
+    const first=spaceEntrySceneId(project,space);
     if(!first){setStatus('Cet espace ne contient aucun panorama disponible.');return;}
-    if(first===activeId){setStatus('Le premier panorama de cet espace est déjà celui de départ.');return;}
+    if(first===activeId){setStatus('Le panorama d’entrée de cet espace est déjà celui de départ.');return;}
     setNavigationDestination(first,space.id);
   }
   // Une connexion A → B peut créer sa flèche retour B → A en un seul clic.
@@ -3894,7 +3948,8 @@ function App(){
   function reverseNavigation(h:Hotspot){
     if(!active||h.type!=='navigation'||!h.target||h.target===active.id)return;
     const originId=active.id;
-    const destination=project.scenes.find(sc=>sc.id===h.target);
+    // Destination « espace » : le retour se crée sur le panorama d'entrée de l'espace.
+    const destination=project.scenes.find(sc=>sc.id===resolveNavigationTarget(project,h));
     if(!destination){setStatus('Panorama de destination introuvable');return;}
     if(currentSpace&&!visibleIds.has(destination.id)){setStatus('Destination hors de cet espace');return;}
     const existing=destination.hotspots.find(point=>point.type==='navigation'&&point.target===originId);
@@ -4033,6 +4088,7 @@ function App(){
       setDestinationEditId(h.id);
       setClassicDestinationPreviewId(suggestion&&suggestion.id!==active.id?suggestion.id:null);
       setClassicDestinationSearch('');
+      setClassicDestinationTab('panorama');
       if(creationFullscreen){
         setFullscreenToolsOpen(false);setFullscreenCommandDrawerOpen(true);setFullscreenGalleryOpen(true);
       }else setClassicDestinationOpen(true);
@@ -4095,16 +4151,29 @@ function App(){
   }
   function setSceneInSpace(spaceId:string,sceneId:string,include:boolean){
     if(!project.scenes.some(scene=>scene.id===sceneId))return;
-    setProject(p=>({...p,spaces:(p.spaces??[]).map(space=>{
-      if(space.id!==spaceId)return space;
-      const ids=space.sceneIds.filter(id=>id!==sceneId);
-      if(include)ids.push(sceneId);
-      return {...space,sceneIds:ids};
-    })}));
+    setProject(p=>{
+      const next={...p,spaces:(p.spaces??[]).map(space=>{
+        if(space.id!==spaceId)return space;
+        const ids=space.sceneIds.filter(id=>id!==sceneId);
+        if(include)ids.push(sceneId);
+        return {...space,sceneIds:ids};
+      })};
+      // L'entrée de l'espace a pu changer (panorama ajouté ou retiré) : repointer les destinations « espace ».
+      return withResolvedSpaceTargets(next);
+    });
     if(!include&&activeId===sceneId){
       const alternative=visibleScenes.find(scene=>scene.id!==sceneId);
       setActiveId(alternative?.id??'');setSelectedId('');setMode(null);
     }
+  }
+  /** Désigne le panorama d'entrée d'un espace : les destinations « espace » y mènent le visiteur.
+   * Les panoramas enregistrés (target) des flèches concernées sont repointés aussitôt. */
+  function setSpaceEntryScene(spaceId:string,sceneId:string){
+    const space=(project.spaces??[]).find(sp=>sp.id===spaceId);
+    const scene=project.scenes.find(sc=>sc.id===sceneId);
+    if(!space||!scene||!space.sceneIds.includes(sceneId))return;
+    setProject(p=>withResolvedSpaceTargets({...p,spaces:(p.spaces??[]).map(sp=>sp.id===spaceId?{...sp,entrySceneId:sceneId}:sp)}));
+    setStatus('Panorama d’entrée de l’espace « '+space.name+' » : '+scene.name);
   }
   /** Supprime un panorama du projet (avec nettoyage des espaces, de la galerie, des flèches qui y menaient). Annulable avec Ctrl+Z. */
   async function duplicatePanorama(id:string){
@@ -4129,7 +4198,7 @@ function App(){
     const incoming=project.scenes.reduce((n,x)=>n+x.hotspots.filter(h=>h.type==='navigation'&&h.target===id).length,0);
     if(!await confirmAsk('Supprimer « '+sc.name+' » du projet ?\n'+(incoming?incoming+' flèche'+(incoming>1?'s qui y mènent seront':' qui y mène sera')+' à reconfigurer.\n':'')+'Tu pourras annuler avec le bouton Annuler (Ctrl+Z).',{title:'Supprimer le panorama ?',danger:true,confirmLabel:'Supprimer'}))return;
     const remaining=project.scenes.filter(x=>x.id!==id);
-    setProject(p=>({...p,
+    setProject(p=>withResolvedSpaceTargets({...p,
       floorPlan:p.floorPlan?{...p.floorPlan,points:p.floorPlan.points.filter(point=>point.sceneId!==id)}:undefined,
       floorPlans:p.floorPlans?.map(plan=>({...plan,points:plan.points.filter(point=>point.sceneId!==id)})),
       scenes:p.scenes.filter(x=>x.id!==id).map(x=>({...x,
@@ -4654,13 +4723,22 @@ function App(){
           <small>Ou clique pour choisir · Photos 40 Mo · MP4/WebM 360° 250 Mo</small>
         </div>
         <p>Les panoramas déjà affectés à un autre espace restent séparés. Pour les réutiliser, utilise l'action de copie ou de transfert entre espaces.</p>
+        <p>Le <strong>panorama d’entrée</strong> (★) est celui où arrive le visiteur quand une flèche vise cet espace. Par défaut, c’est le premier panorama de l’espace ; désigne-en un autre avec « Définir comme entrée ».</p>
         <div className="nv-space-scene-picker">
-          {project.scenes.filter(scene=>currentSpace.sceneIds.includes(scene.id)||!(project.spaces??[]).some(other=>other.id!==currentSpace.id&&other.sceneIds.includes(scene.id))).map(scene=><label key={scene.id} className="nv-space-scene-option">
-            <input type="checkbox" checked={currentSpace.sceneIds.includes(scene.id)}
-              onChange={e=>setSceneInSpace(currentSpace.id,scene.id,e.target.checked)}/>
-            {sceneThumbs[scene.id]?<img src={sceneThumbs[scene.id]} alt="" draggable={false}/>:<span className="nv-space-no-thumb">◎</span>}{todoPin(scene.id)}
-            <span>{displaySceneName(scene.name)}</span>
-          </label>)}
+          {project.scenes.filter(scene=>currentSpace.sceneIds.includes(scene.id)||!(project.spaces??[]).some(other=>other.id!==currentSpace.id&&other.sceneIds.includes(scene.id))).map(scene=>{
+            const included=currentSpace.sceneIds.includes(scene.id);
+            const isEntry=included&&spaceEntrySceneId(project,currentSpace)===scene.id;
+            return <div key={scene.id} className="nv-space-scene-option">
+              <label className="nv-space-scene-check">
+                <input type="checkbox" checked={included}
+                  onChange={e=>setSceneInSpace(currentSpace.id,scene.id,e.target.checked)}/>
+                {sceneThumbs[scene.id]?<img src={sceneThumbs[scene.id]} alt="" draggable={false}/>:<span className="nv-space-no-thumb">◎</span>}{todoPin(scene.id)}
+                <span>{displaySceneName(scene.name)}</span>
+              </label>
+              {included&&(isEntry
+                ?<span className="nv-space-entry-badge" title="Les flèches qui visent cet espace mènent à ce panorama">★ Panorama d’entrée</span>
+                :<button type="button" className="nv-space-entry-set" onClick={()=>setSpaceEntryScene(currentSpace.id,scene.id)} title="Les flèches qui visent cet espace mèneront à ce panorama">Définir comme entrée</button>)}
+            </div>;})}
         </div>
         {(project.spaces??[]).length>1&&<div className="nv-space-select-actions nv-space-transfer">
           <span>Transférer les {currentSpace.sceneIds.length} panoramas de cet espace vers :</span>
@@ -4855,9 +4933,29 @@ function App(){
             <div><small>{autoNavigation?'AUTO · ÉTAPE 2 / DESTINATION':'CHOISIR UNE DESTINATION'}</small><strong>Galerie 360°</strong></div>
             <button type="button" onClick={()=>{if(autoPending){setAutoPending(null);setClassicDestinationOpen(false);}else if(autoNavigation)stopAutoNavigation();else setClassicDestinationOpen(false);}} aria-label={autoNavigation&&!autoPending?"Quitter l'assistant Auto":"Fermer la galerie"} title={autoNavigation?"Quitter l'assistant Auto":"Fermer"}><XMark/></button>
           </div>
+          <div className="nv-classic-destination-tabs" role="tablist" aria-label="Type de destination">
+            <button type="button" role="tab" aria-selected={classicDestinationTab==='panorama'} className={'nv-classic-destination-tab'+(classicDestinationTab==='panorama'?' is-active':'')} onClick={()=>switchClassicDestinationTab('panorama')}>Panorama</button>
+            <button type="button" role="tab" aria-selected={classicDestinationTab==='space'} className={'nv-classic-destination-tab'+(classicDestinationTab==='space'?' is-active':'')} onClick={()=>switchClassicDestinationTab('space')}>Espace</button>
+          </div>
           {(issueFocus||(selected&&active&&!selected.target)||(autoPending&&active))&&<IssueBanner focus={issueFocus?{...issueFocus,thumb:undefined,sceneName:undefined}:{level:'warn' as const,text:autoPending?'Mode Auto · tu as placé la flèche. Vers quel panorama doit-elle mener ?':'Cette flèche n’a pas encore de panorama de destination.',hint:'Choisis dans la liste le panorama vers lequel elle doit mener, règle le viseur, puis valide.',thumb:undefined,sceneName:undefined}}/>}
           <div className="nv-classic-destination-layout">
             <div className="nv-classic-destination-list-panel">
+              {classicDestinationTab==='space'?<>
+              <strong className="nv-classic-destination-list-title">Choisir l’espace de destination</strong>
+              <input type="search" value={classicDestinationSearch} placeholder="Rechercher un espace…"
+                aria-label="Rechercher un espace" onChange={e=>setClassicDestinationSearch(e.target.value)}/>
+              <div className="nv-classic-destination-list">
+                {(project.spaces??[]).filter(sp=>spaceEntrySceneId(project,sp)&&sp.name.toLocaleLowerCase('fr').includes(classicDestinationSearch.toLocaleLowerCase('fr'))).map(sp=>{const entry=spaceEntryScene(project,sp)!;const count=sp.sceneIds.filter(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded)).length;return (
+                  <button type="button" key={sp.id} data-destination-space={sp.id} className={'nv-classic-destination-row'+(classicDestinationSpaceId===sp.id?' is-active':'')}
+                    onClick={()=>{setClassicDestinationSpaceId(sp.id);setClassicDestinationPreviewId(entry.id);}}
+                    aria-pressed={classicDestinationSpaceId===sp.id}>
+                    {sceneThumbs[entry.id]?<img src={sceneThumbs[entry.id]} alt="" draggable={false}/>:<span>◎</span>}
+                    <span><strong className="nv-mid-ellipsis" title={sp.name}><span>{sp.name}</span></strong><small>{classicDestinationSpaceId===sp.id?'✓ Sélectionné · vue affichée':selected?.targetSpaceId===sp.id?'✓ Destination actuelle':count+' panorama'+(count>1?'s':'')+' · entrée : '+entry.name}</small></span>
+                    <ChevronRight size={15}/>
+                  </button>);})}
+                {!(project.spaces??[]).some(sp=>spaceEntrySceneId(project,sp))&&<p className="nv-classic-destination-no-space">Aucun espace avec panorama dans ce projet.<br/>Crée d’abord un espace depuis le panneau des panoramas.</p>}
+              </div>
+              </>:<>
               <strong className="nv-classic-destination-list-title">Choisir le panorama de destination</strong>
               <input type="search" value={classicDestinationSearch} placeholder="Rechercher un panorama…"
                 aria-label="Rechercher un panorama" onChange={e=>setClassicDestinationSearch(e.target.value)}/>
@@ -4871,9 +4969,10 @@ function App(){
                     <ChevronRight size={15}/>
                   </button>)}
               </div>
+              </>}
             </div>
             <div className="nv-classic-destination-view-panel">
-              {visibleScenes.filter(sc=>sc.id===classicDestinationPreviewId&&sc.id!==activeId).map(sc=>
+              {classicDestinationTab==='panorama'&&visibleScenes.filter(sc=>sc.id===classicDestinationPreviewId&&sc.id!==activeId).map(sc=>
                 <div key={sc.id} className="nv-classic-destination-detail">
                   <div className="nv-classic-destination-title"><strong>{sc.name}</strong><span>Glisse pour explorer à 360°</span></div>
                   <div className="nv-classic-destination-viewer nv-targeted-preview">
@@ -4886,14 +4985,26 @@ function App(){
                       if(!autoNavigation)setNavigationDestination(sc.id);
                       else confirmNavigationDirection({
                         sourceId:active.id,targetId:sc.id,sourceYaw:selected.yaw,sourcePitch:selected.pitch,
-                        existingPointId:selected.id
+                        existingPointId:selected.id,spaceId:null
                       });
                     }}>
                     <Images size={16}/> ✓ Valider la direction
                   </button>
                 </div>)}
-              {!visibleScenes.some(sc=>sc.id===classicDestinationPreviewId&&sc.id!==activeId)&&
+              {classicDestinationTab==='panorama'&&!visibleScenes.some(sc=>sc.id===classicDestinationPreviewId&&sc.id!==activeId)&&
                 <div className="nv-classic-destination-empty">Sélectionne un panorama dans la liste à gauche.</div>}
+              {classicDestinationTab==='space'&&(()=>{const sp=(project.spaces??[]).find(x=>x.id===classicDestinationSpaceId);const entry=sp?spaceEntryScene(project,sp):undefined;
+                if(!sp||!entry)return <div className="nv-classic-destination-empty">Sélectionne un espace dans la liste à gauche.</div>;
+                return <div className="nv-classic-destination-detail">
+                  <div className="nv-classic-destination-title"><strong>{sp.name}</strong><span>Panorama d’entrée : {entry.name} · glisse pour régler la vue d’arrivée</span></div>
+                  <div className="nv-classic-destination-viewer nv-targeted-preview">
+                     <FullscreenGalleryHoverPreview scene={entry} thumb={sceneThumbs[entry.id]} onOrientation={view=>{galleryOrientationRef.current[entry.id]=view;}}/>
+                     <div className="nv-target-center" aria-hidden="true"><span/><span/><i/></div>
+                   </div>
+                  <button type="button" className="nv-classic-destination-confirm" onClick={confirmClassicSpaceDestination}>
+                    <Images size={16}/> ✓ Valider la direction
+                  </button>
+                </div>;})()}
             </div>
             {active&&<aside className="nv-classic-destination-source" aria-label="Panorama de départ">
               <small>PANORAMA DE DÉPART</small>
@@ -5967,7 +6078,7 @@ function App(){
                   {selected.targetSpaceId&&<label className="nv-arrival-dest">Espace de destination
                     <select aria-label="Espace de destination" value={selected.targetSpaceId} onChange={e=>setNavigationSpace(e.target.value)}>
                       {(project.spaces??[]).filter(sp=>sp.sceneIds.some(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded))).map(sp=>
-                        <option key={sp.id} value={sp.id}>{sp.name} · premier panorama : {project.scenes.find(sc=>sc.id===sp.sceneIds[0])?.name??'Non défini'}</option>)}
+                        <option key={sp.id} value={sp.id}>{sp.name} · panorama d’entrée : {spaceEntryScene(project,sp)?.name??'Non défini'}</option>)}
                     </select>
                   </label>}
                   {!selected.targetSpaceId&&<label className="nv-arrival-dest">Panorama de destination
@@ -5978,7 +6089,7 @@ function App(){
                   </label>}
                   {(()=>{
                     const space=selected.targetSpaceId?(project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId):null;
-                    const resolvedId=space?space.sceneIds.find(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded)):selected.target;
+                    const resolvedId=space?spaceEntrySceneId(project,space):selected.target;
                     const dest=project.scenes.find(sc=>sc.id===resolvedId);
                     if(!dest)return <small>Choisis d’abord le panorama de destination.</small>;
                     const view:Scene={...dest,arrivalYaw:selected.arrivalYaw??dest.arrivalYaw,arrivalPitch:selected.arrivalPitch??dest.arrivalPitch,arrivalZoom:selected.arrivalZoom??dest.arrivalZoom,arrivalZoomModel:selected.arrivalZoomModel??dest.arrivalZoomModel};
@@ -6068,7 +6179,7 @@ function App(){
                   {selected.targetSpaceId&&<label className="nv-arrival-dest">Espace de destination
                     <select aria-label="Espace de destination" value={selected.targetSpaceId} onChange={e=>setNavigationSpace(e.target.value)}>
                       {(project.spaces??[]).filter(sp=>sp.sceneIds.some(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded))).map(sp=>
-                        <option key={sp.id} value={sp.id}>{sp.name} · premier panorama : {project.scenes.find(sc=>sc.id===sp.sceneIds[0])?.name??'Non défini'}</option>)}
+                        <option key={sp.id} value={sp.id}>{sp.name} · panorama d’entrée : {spaceEntryScene(project,sp)?.name??'Non défini'}</option>)}
                     </select>
                   </label>}
                   {!selected.targetSpaceId&&<label className="nv-arrival-dest">Panorama de destination
@@ -6079,7 +6190,7 @@ function App(){
                   </label>}
                   {(()=>{
                     const space=selected.targetSpaceId?(project.spaces??[]).find(sp=>sp.id===selected.targetSpaceId):null;
-                    const resolvedId=space?space.sceneIds.find(id=>project.scenes.some(sc=>sc.id===id&&!sc.excluded)):selected.target;
+                    const resolvedId=space?spaceEntrySceneId(project,space):selected.target;
                     const dest=project.scenes.find(sc=>sc.id===resolvedId);
                     if(!dest)return <small>Choisis d’abord le panorama de destination.</small>;
                     const view:Scene={...dest,arrivalYaw:selected.arrivalYaw??dest.arrivalYaw,arrivalPitch:selected.arrivalPitch??dest.arrivalPitch,arrivalZoom:selected.arrivalZoom??dest.arrivalZoom,arrivalZoomModel:selected.arrivalZoomModel??dest.arrivalZoomModel};
