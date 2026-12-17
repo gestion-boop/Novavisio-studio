@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-17',items:[
+    'Rangée des espaces enfin lisible : les noms des espaces s’affichaient en gris délavé sur fond pétrole — le gris prévu pour les fonds clairs avait été conservé quand les onglets sont passés en fond sombre, et le compteur de panoramas (le petit badge, par exemple « 148 ») gardait lui aussi son gris même sur l’espace actif. Désormais, les noms des espaces inactifs sont en bleu-gris clair bien contrasté, l’espace actif est en blanc franc avec son badge blanc, et les icônes crayon suivent la même lisibilité ; la corbeille garde son rouge atténué. Mêmes onglets, mêmes clics, seules les teintes de texte changent.',
     'Couleurs du haut de l’éditeur harmonisées : dans le sélecteur de mode (Éditer, Outils, Aperçu) et les icônes d’appareil, toutes les icônes partagent maintenant le même bleu — la grille « Outils » n’est plus orange. Dans la rangée des espaces, l’onglet actif n’est plus bleu roi : il reste dans la famille pétrole de ses voisins, avec un liseré turquoise et un texte blanc, et le bouton « Ajouter un espace » adopte le même pétrole. Mêmes boutons, mêmes actions, seules les teintes changent ; la corbeille des onglets garde son rouge atténué et la disquette ses couleurs d’état (verte quand tout est enregistré).',
   ]},
   {date:'2026-12-16',items:[
