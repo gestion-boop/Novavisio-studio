@@ -1553,8 +1553,8 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid var(--nv-editor-lin
 .nv-space-tab.is-active{color:#dbfffb;border-color:#43d5c9;background:#1b555f;box-shadow:0 0 0 1px #37bdac3a}
 .nv-space-tab:hover:not(.is-active){background:var(--nv-editor-hover,#e6f6f7);color:var(--nv-editor-ink,#14272c)}
 .nv-space-create,.nv-space-manage{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:5px;min-height:34px;border-radius:9px;padding:7px 12px;font-weight:750;font-size:11px;white-space:nowrap}
-.nv-space-create{background:#1d726f;color:#dcfffc;border:1px solid #48bcb6}
-.nv-space-create:hover{background:#238983}
+.nv-space-create{background:#005060;color:#dcfffc;border:1px solid #208090}
+.nv-space-create:hover{background:#0a6a7c}
 .nv-space-manage{background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c);border:1px solid var(--nv-editor-line,#d8e2e4)}
 .nv-space-manage:hover{background:var(--nv-editor-hover,#e6f6f7)}
 .nv-space-sidebar-context{display:flex;flex-direction:column;gap:6px;background:var(--nv-editor-card,#f4f7f7);border:1px solid var(--nv-editor-line,#d8e2e4);border-radius:11px;padding:10px;margin:9px 0}
@@ -2107,8 +2107,8 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid var(--nv-editor-lin
   box-shadow:none;
 }
 .nv-studio-pro .nv-space-create{
-  background:#1c6767;
-  border-color:#439f9a;
+  background:#005060;
+  border-color:#208090;
   box-shadow:none;
 }
 .nv-studio-pro.nv-studio-hide-left .workspace{
@@ -6544,7 +6544,7 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-plan-premium .nv-plan-open-workspace{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin:10px 0;min-height:42px}
 .nv-plan-premium .nv-plan-delete{color:#ffb0b0;border-color:#97535c}
 .nv-space-premium .nv-space-tab{border-radius:10px;background:#173642;border-color:#315360}
-.nv-space-premium .nv-space-tab.is-active{border-color:#4f7cff;background:#263d5c}
+.nv-space-premium .nv-space-tab.is-active{border-color:#208090;background:#1b555f;color:#fff}
 .nv-space-premium .nv-space-tab-select small{border-radius:8px;background:#ffffff15;padding:2px 6px}
 .nv-space-premium .nv-space-create{border-radius:10px}
 .nv-space-modal .nv-module-heading{margin:0}.nv-space-modal .nv-module-heading-icon{background:linear-gradient(145deg,#ffffff35,transparent 60%),#4f7cff}

@@ -61,7 +61,8 @@
   height:auto;
   min-height:48px;
 }
-.nv-studio-pro .topbar.nv-topbar-v3 .nv-device-icon{border:1px solid var(--nv-editor-line)}
+.nv-studio-pro .topbar.nv-topbar-v3 .nv-device-icon{border:1px solid var(--nv-editor-line);color:#305090}
+[data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .nv-device-icon{color:#7ad6ee}
 .nv-studio-pro .topbar.nv-topbar-v3 .nv-device-switch .nv-device-icon[aria-pressed="true"]{
   border-color:#0e9aa7;color:var(--nv-editor-accent);
 }
@@ -98,22 +99,25 @@
 
 /* Touches de couleur par fonction sur les boutons ronds de l'en-tête :
    chaque cercle garde le fond blanc/bleu validé, seule l'icône est teintée.
-   La disquette garde ses couleurs d'état (vert/rouge/bleu pétrole). */
+   La disquette garde ses couleurs d'état (vert/rouge/bleu pétrole).
+   Exception (correction de Sylvain, 2026-12-17) : le sélecteur de mode
+   (Éditer / Outils / Aperçu) et les icônes d'appareil partagent UNE seule
+   teinte, le bleu NovaTour #305090 — plus d'orange sur la grille Outils. */
 .nv-studio-pro .topbar.nv-topbar-v3 .nv-editor-theme-switch{color:#d98a16}
 .nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-undo,
 .nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-redo{color:#2f8fb5}
 .nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-share{color:#7a5fd0}
 .nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-bell{color:#c7518a}
-.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(1)>svg{color:#0e9aa7}
-.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(2)>svg{color:#e8873a}
-.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(3)>svg{color:#3aa0d8}
+.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(1)>svg{color:#305090}
+.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(2)>svg{color:#305090}
+.nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(3)>svg{color:#305090}
 .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn[aria-pressed="true"]>svg{color:inherit}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .nv-editor-theme-switch{color:#ffb066}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-undo,
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-redo{color:#7ad6ee}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-share{color:#b7a6f2}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .nv-v3-bell{color:#f2a0c4}
-[data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(1)>svg{color:#6de0e3}
-[data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(2)>svg{color:#ffb066}
+[data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(1)>svg{color:#7ad6ee}
+[data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(2)>svg{color:#7ad6ee}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(3)>svg{color:#7ad6ee}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn[aria-pressed="true"]>svg{color:inherit}
