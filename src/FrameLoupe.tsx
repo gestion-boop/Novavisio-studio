@@ -15,6 +15,14 @@ let pendingFull:string|null=null;
 export function requestLoupeFull(id:string){pendingFull=id;window.dispatchEvent(new CustomEvent('nv-loupe-full',{detail:{id}}));}
 const ORDER:FrameKey[]=['tl','tr','br','bl'];
 const LABEL:Record<FrameKey,string>={tl:'haut gauche',tr:'haut droit',br:'bas droit',bl:'bas gauche'};
+/** Ordre visuel de la grille 2×2 des coins (étape 1 du panneau) : haut gauche, haut droit, bas gauche, bas droit. */
+const GRID:FrameKey[]=['tl','tr','bl','br'];
+const cap=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
+/** Petit crochet qui dessine le coin concerné dans chaque bouton de la grille. */
+function CornerMark({k}:{k:FrameKey}){
+  const d={tl:'M2 10V4Q2 2 4 2H10',tr:'M14 10V4Q14 2 12 2H6',br:'M14 6V12Q14 14 12 14H6',bl:'M2 6V12Q2 14 4 14H10'}[k];
+  return <svg className="nv-loupe-corner-mark" viewBox="0 0 16 16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
+}
 const ZOOMS=[1,2,3,4];
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 
@@ -315,8 +323,6 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
   const body=<div className={"nv-loupe"+(wide?" is-wide":"")+(full?" is-full":"")} ref={rootRef} onKeyDown={key}>
     <div className="nv-loupe-head"><strong>Zoom de précision</strong>
       {onShape&&<span className="nv-loupe-mode" role="group" aria-label="Ce que je règle"><button type="button" className={mode==='corners'?'is-on':''} aria-pressed={mode==='corners'} onClick={()=>setMode('corners')}>Coins du cadre</button><button type="button" className={mode==='shape'?'is-on':''} aria-pressed={mode==='shape'} onClick={()=>setMode('shape')}>Contour de découpe</button></span>}
-      <button type="button" className="nv-loupe-full" onClick={()=>setFull(f=>!f)} title={full?'Réduire (Échap)':'Plein écran pour plus de précision'}>{full?'✕ Réduire':'⛶ Plein écran'}</button>
-      <span className="nv-loupe-zoom" role="group" aria-label="Niveau de zoom">{ZOOMS.map(z=><button key={z} type="button" className={zoom===z?'is-on':''} onClick={()=>setZoom(z)} aria-pressed={zoom===z}>×{z}</button>)}</span>
     </div>
     <div className="nv-loupe-stage" ref={stageRef} style={{aspectRatio:W+'/'+H}}>
       <canvas ref={canvas} width={W} height={H}/>
@@ -345,6 +351,7 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
           </g>;})}
       </svg>
     </div>
+    <div className="nv-loupe-side">
     {mode==='shape'&&<div className="nv-loupe-shape">
       <b>Points du contour <span className="nv-loupe-count">{shapeNow.length}</span></b>
       <ul className="nv-loupe-pointlist">
@@ -356,20 +363,33 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
       <button type="button" disabled={!hotspot.frameShape} onClick={()=>{setSel(0);onShape?.(undefined);}}>Retirer la découpe (écran entier)</button>
       <small className="nv-loupe-note">Clique sur un bord du contour pour y ajouter un point, puis glisse-le. La photo ou la vidéo garde ses proportions : ce qui sort du contour est simplement coupé.</small>
     </div>}
-    {mode==='corners'&&<div className="nv-loupe-corners" role="group" aria-label="Coin à régler">{ORDER.map((k,i)=><button key={k} type="button" className={k===active?'is-on':''} onClick={()=>{setActive(k);}}>{i+1}</button>)}
-      <span>Coin : <b>{LABEL[active]}</b>{snapped&&<em style={{marginLeft:6,color:'#4bebde',fontStyle:'normal',fontWeight:700}}>✦ Bord aimanté</em>}</span></div>}
-    <div className="nv-loupe-nudge">
-      <div className="nv-loupe-pad" aria-label="Micro-ajustement">
-        <button type="button" onClick={()=>nudge(0,-1)} aria-label="Monter">↑</button>
-        <button type="button" onClick={()=>nudge(-1,0)} aria-label="Gauche">←</button>
-        <button type="button" onClick={()=>nudge(1,0)} aria-label="Droite">→</button>
-        <button type="button" onClick={()=>nudge(0,1)} aria-label="Descendre">↓</button>
+    {mode==='corners'&&<section className="nv-loupe-step">
+      <h3 className="nv-loupe-steptitle"><span className="nv-loupe-stepnum" aria-hidden="true">1</span>Choisis le coin à régler</h3>
+      <div className="nv-loupe-cornergrid" role="group" aria-label="Coin à régler">{GRID.map(k=><button key={k} type="button" className={'nv-loupe-corner'+(k===active?' is-on':'')} aria-pressed={k===active} onClick={()=>{setActive(k);}}><CornerMark k={k}/>{cap(LABEL[k])}</button>)}</div>
+      {snapped&&<p className="nv-loupe-snapped">✦ Bord aimanté</p>}
+    </section>}
+    <section className="nv-loupe-step">
+      {mode==='corners'&&<h3 className="nv-loupe-steptitle"><span className="nv-loupe-stepnum" aria-hidden="true">2</span>Déplace le coin</h3>}
+      <div className="nv-loupe-nudge">
+        <div className="nv-loupe-pad" aria-label="Micro-ajustement">
+          <button type="button" onClick={()=>nudge(0,-1)} aria-label="Monter">↑</button>
+          <button type="button" onClick={()=>nudge(-1,0)} aria-label="Gauche">←</button>
+          <button type="button" onClick={()=>nudge(1,0)} aria-label="Droite">→</button>
+          <button type="button" onClick={()=>nudge(0,1)} aria-label="Descendre">↓</button>
+        </div>
+        <div className="nv-loupe-opts">
+          <label className="toggle-row"><input type="checkbox" checked={fine} onChange={e=>setFine(e.target.checked)}/> Pas fin (0,1 px)</label>
+          <label className="toggle-row"><input type="checkbox" checked={snap} onChange={e=>setSnap(e.target.checked)}/> Magnétisme sur les bords</label>
+        </div>
       </div>
-      <div className="nv-loupe-opts">
-        <label className="toggle-row"><input type="checkbox" checked={fine} onChange={e=>setFine(e.target.checked)}/> Pas fin (0,1 px)</label>
-        <label className="toggle-row"><input type="checkbox" checked={snap} onChange={e=>setSnap(e.target.checked)}/> Magnétisme sur les bords</label>
+    </section>
+    <section className="nv-loupe-step">
+      <h3 className="nv-loupe-steptitle">{mode==='corners'&&<span className="nv-loupe-stepnum" aria-hidden="true">3</span>}Zoom</h3>
+      <div className="nv-loupe-zoomseg">
+        <button type="button" className="nv-loupe-seg-full" onClick={()=>setFull(f=>!f)} title={full?'Réduire (Échap)':'Plein écran pour plus de précision'}>{full?'✕ Réduire':'⛶ Plein écran'}</button>
+        <span className="nv-loupe-zoom" role="group" aria-label="Niveau de zoom">{ZOOMS.map(z=><button key={z} type="button" className={zoom===z?'is-on':''} onClick={()=>setZoom(z)} aria-pressed={zoom===z}>×{z}</button>)}</span>
       </div>
-    </div>
+    </section>
     {mode==='corners'&&onFit&&<div className="nv-loupe-fit" role="group" aria-label="Format de l’écran">
       <b>Format de la vidéo / photo</b>
       <div><button type="button" onClick={()=>onFit('left')} title="Garde le bord gauche et étend l’écran vers la droite au vrai format">Respecter le format · garder le bord gauche</button>
@@ -382,6 +402,7 @@ export function FrameLoupe({hotspot,sceneUrl,onCorners,onShape,onFit,onAdjusting
       {idx<3?<button type="button" className="is-primary" onClick={()=>goStep(idx+1)}>Suivant →</button>:<button type="button" className="is-primary" onClick={()=>{setGuided(false);setZoom(1);}}>✓ Terminer</button>}
     </div>:<button type="button" className="nv-loupe-start" onClick={startGuided}>Ajuster coin par coin</button>)}
     {mode==='corners'&&<small className="nv-loupe-note">Clique dans la loupe pour poser le coin actif, ou glisse-le. Flèches du clavier = micro-réglage (Maj = ×5).</small>}
+    </div>
   </div>;
   return full?createPortal(body,document.body):body;
 }

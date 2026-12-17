@@ -5508,17 +5508,37 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-loupe-stage svg{cursor:crosshair;outline:none}
 .nv-loupe-stage svg:focus-visible{box-shadow:inset 0 0 0 2px #7ad6ee}
 .nv-loupe-wait{position:absolute;inset:0;display:grid;place-items:center;color:#cfe;font-size:12px}
-.nv-loupe-corners{display:flex;align-items:center;gap:5px;font-size:12px}
-.nv-loupe-corners span{margin-left:6px;color:#b8cdd3}
-.nv-loupe-nudge{display:flex;align-items:center;gap:12px}
-.nv-loupe-pad{display:grid;grid-template-columns:repeat(3,34px);grid-template-areas:". up ." "left . right" ". down .";gap:3px}
+/* Panneau de droite de la loupe : étapes numérotées, gros contrôles (maquette validée le 2026-12-17). */
+.nv-loupe-side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.nv-loupe-step{display:flex;flex-direction:column}
+.nv-loupe-steptitle{display:flex;align-items:center;gap:9px;margin:0 0 10px;font:700 15.5px system-ui;color:#e6f6f8}
+.nv-loupe-stepnum{display:inline-grid;place-items:center;width:23px;height:23px;flex:none;border-radius:50%;background:#1f8aa8;color:#fff;font-size:13.5px}
+.nv-loupe-cornergrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nv-loupe button.nv-loupe-corner{display:flex;align-items:center;gap:9px;padding:14px 12px;font-size:14.5px;border-radius:10px;text-align:left}
+.nv-loupe-corner-mark{width:16px;height:16px;flex:none;opacity:.9}
+.nv-loupe-snapped{margin:8px 0 0;color:#4bebde;font-size:13px;font-weight:700}
+.nv-loupe-nudge{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.nv-loupe-pad{display:grid;grid-template-columns:repeat(3,50px);grid-template-areas:". up ." "left . right" ". down .";gap:4px}
 .nv-loupe-pad button:nth-child(1){grid-area:up}.nv-loupe-pad button:nth-child(2){grid-area:left}.nv-loupe-pad button:nth-child(3){grid-area:right}.nv-loupe-pad button:nth-child(4){grid-area:down}
-.nv-loupe-pad button{padding:5px 0;font-size:15px}
-.nv-loupe-opts{display:flex;flex-direction:column;gap:2px;font-size:12px}
-.nv-loupe-guide{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px;border-radius:9px;background:#14404f;font-size:12px}
+.nv-loupe-pad button{padding:11px 0;font-size:21px;border-radius:10px}
+.nv-loupe-opts{display:flex;flex-direction:column;gap:8px;font-size:14px;flex:1;min-width:165px}
+.nv-loupe-opts .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid #2c4a57;border-radius:10px;background:#10242f;cursor:pointer;line-height:1.3}
+.nv-loupe-opts .toggle-row input{appearance:none;-webkit-appearance:none;order:2;width:40px;height:23px;flex:none;margin:0;border-radius:99px;background:#2c4a57;border:1px solid #35606f;position:relative;cursor:pointer;transition:background .15s,border-color .15s}
+.nv-loupe-opts .toggle-row input::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#9fb7bf;transition:left .15s,background .15s}
+.nv-loupe-opts .toggle-row input:checked{background:#1f8aa8;border-color:#7ad6ee}
+.nv-loupe-opts .toggle-row input:checked::after{left:19px;background:#fff}
+.nv-loupe-opts .toggle-row input:focus-visible{outline:2px solid #7ad6ee;outline-offset:2px}
+.nv-loupe-zoomseg{display:flex;border:1px solid #35606f;border-radius:10px;overflow:hidden;background:#143543}
+.nv-loupe-zoomseg>.nv-loupe-seg-full{flex:1.2}
+.nv-loupe-zoomseg .nv-loupe-zoom{display:flex;flex:2}
+.nv-loupe-zoomseg .nv-loupe-zoom button{flex:1}
+.nv-loupe .nv-loupe-zoomseg button{border:0;border-radius:0;background:transparent;padding:10px 4px;font-size:13.5px}
+.nv-loupe .nv-loupe-zoomseg button+button,.nv-loupe .nv-loupe-zoomseg .nv-loupe-zoom{border-left:1px solid #2c4a57}
+.nv-loupe .nv-loupe-zoomseg button.is-on{background:#1f8aa8;color:#fff}
+.nv-loupe-guide{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px;border-radius:9px;background:#14404f;font-size:13.5px}
 .nv-loupe-guide span{flex:1 1 100%}
-.nv-loupe-start{align-self:flex-start}
-.nv-loupe-note{color:#9fb7bf;font-size:11px;line-height:1.35}
+.nv-loupe button.nv-loupe-start{align-self:stretch;width:100%;padding:13px;font-size:15px;border-radius:10px;background:#1f8aa8;border-color:#7ad6ee;color:#fff}
+.nv-loupe-note{color:#9fb7bf;font-size:12px;line-height:1.4}
 .nv-arrival-caption{display:block;margin:2px 0 6px;color:#b8cdd3;font-size:12px;line-height:1.35}
 
 /* Bouton Paramètres du visiteur (son + langue), à droite de la visite */
@@ -6116,10 +6136,10 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-inspector-sizes{display:flex;gap:4px;padding:6px 10px 20px;flex-wrap:wrap;position:relative;z-index:1;flex:none}
 .nv-inspector-sizes button{font:700 11px system-ui;cursor:pointer;border:1px solid #35606f;border-radius:8px;background:#102b37;color:#bfe0e8;padding:4px 9px}
 .nv-inspector-sizes button.is-on{background:#1f8aa8;border-color:#7ad6ee;color:#fff}
-.nv-loupe.is-wide{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(210px,1fr);column-gap:14px;align-items:start}
+.nv-loupe.is-wide{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,1fr);column-gap:14px;align-items:start}
 .nv-loupe.is-wide>.nv-loupe-head{grid-column:1/-1}
 .nv-loupe.is-wide>.nv-loupe-stage{grid-column:1;grid-row:2/8}
-.nv-loupe.is-wide>:not(.nv-loupe-head):not(.nv-loupe-stage){grid-column:2}
+.nv-loupe.is-wide>.nv-loupe-side{grid-column:2;grid-row:2/8}
 @media(max-width:780px){.nv-inspector-resize,.nv-inspector-sizes{display:none}}
 .nv-test-anim{margin:6px 0 10px;width:100%;font:700 13px system-ui;cursor:pointer;border:1px solid #4aa9c0;border-radius:10px;background:#12485a;color:#e9fbff;padding:9px 12px}
 .nv-test-anim:hover{background:#1a6279}
@@ -6163,12 +6183,11 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-trans-preset.is-on{background:#1f8aa8;border-color:#7ad6ee;color:#fff}
 
 /* Loupe de précision en plein écran réel (portée sur <body>) */
-.nv-loupe-full{margin-left:auto}
-.nv-loupe.is-full{position:fixed;inset:0;z-index:5000;margin:0;padding:18px 22px;border:0;border-radius:0;background:#0b1c25;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:20px;align-content:start}
+.nv-loupe.is-full{position:fixed;inset:0;z-index:5000;margin:0;padding:18px 22px;border:0;border-radius:0;background:#0b1c25;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 350px;column-gap:20px;align-content:start}
 .nv-loupe.is-full>.nv-loupe-head{grid-column:1/-1;font-size:16px}
 .nv-loupe.is-full>.nv-loupe-stage{grid-column:1;grid-row:2/9;justify-self:center;align-self:start;width:auto;height:calc(100vh - 100px);max-width:100%}
-.nv-loupe.is-full>:not(.nv-loupe-head):not(.nv-loupe-stage){grid-column:2}
-@media(max-width:900px){.nv-loupe.is-full{grid-template-columns:1fr}.nv-loupe.is-full>.nv-loupe-stage{height:auto;width:100%;grid-row:auto}.nv-loupe.is-full>:not(.nv-loupe-head):not(.nv-loupe-stage){grid-column:1}}
+.nv-loupe.is-full>.nv-loupe-side{grid-column:2;grid-row:2/9}
+@media(max-width:900px){.nv-loupe.is-full{grid-template-columns:1fr}.nv-loupe.is-full>.nv-loupe-stage{height:auto;width:100%;grid-row:auto}.nv-loupe.is-full>.nv-loupe-side{grid-column:1}}
 
 /* Le « Retour » de la colonne de droite est déjà en haut à gauche : pas de second bouton dans les rubriques */
 .right.panel .nv-hub-detail-head .nv-hub-back{display:none}
@@ -6346,17 +6365,20 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-space-modal-head{position:sticky;top:-20px;z-index:5;background:#112334;margin:-20px -20px 0;padding:20px 20px 10px}
 
 /* Loupe : mode « Contour de découpe » */
-.nv-loupe-mode{display:inline-flex;gap:3px;margin-left:auto;margin-right:8px}
-.nv-loupe-shape{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.nv-loupe-mode{display:inline-flex;gap:3px;margin-left:auto;margin-right:auto}
+.nv-loupe-shape{display:flex;flex-direction:column;gap:8px;font-size:13.5px}
 .nv-loupe-count{display:inline-block;margin-left:6px;padding:0 8px;border-radius:99px;background:#1d4150;font-size:11px}
 .nv-loupe-pointlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:230px;overflow:auto}
 .nv-loupe-pointlist li{display:flex;gap:4px}
 .nv-loupe-pointlist li.is-on .nv-loupe-pick{background:#1f8aa8;border-color:#7ad6ee;color:#fff}
 .nv-loupe-pick{flex:1;text-align:left}
-.nv-loupe .nv-loupe-trash{width:36px;padding:5px 0;background:#48232b;border-color:#835461;color:#ffcad2}
+.nv-loupe-pointlist .nv-loupe-pick{padding:8px 10px;font-size:13.5px}
+.nv-loupe .nv-loupe-trash{width:40px;padding:5px 0;background:#48232b;border-color:#835461;color:#ffcad2}
 
-.nv-loupe-fit{display:flex;flex-direction:column;gap:6px;font-size:12px}
-.nv-loupe-fit>div{display:flex;gap:6px;flex-wrap:wrap}
+.nv-loupe-fit{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.nv-loupe-fit>b{font-size:15.5px;color:#e6f6f8}
+.nv-loupe-fit>div{display:flex;flex-direction:column;gap:8px}
+.nv-loupe-fit>div button{width:100%;padding:11px 12px;font-size:13.5px;border-radius:10px}
 
 /* En-tête du panneau de droite : le bouton « Colonne étroite / Grande fenêtre » reste un bouton à texte (il était forcé à 42 × 42 px et le texte débordait). */
 .nv-studio-pro .right.panel .nv-inspector-top .nv-wide-toggle{width:auto;min-width:0;flex:0 0 auto;height:42px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font:700 13px system-ui}
