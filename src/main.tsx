@@ -3231,10 +3231,12 @@ function App(){
   // La langue choisie dans « Paramètres » s'applique d'office à chaque fenêtre d'information qui s'ouvre (comme un clic sur le drapeau).
   useEffect(()=>{if(info)setInfoLanguage(effectiveLang(visitorPrefs,activeLanguages));},[info?.id,visitorPrefs.lang]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Lien d'un bouton de la barre dans l'espace ouvert : chaque espace garde son propre lien (sinon celui de la barre commune). */
-  function barUrlHere(item:BottomBarItem){return currentSpace?.barUrls?.[item.id]??item.url;}
+  /** Espace qui porte les liens : l'espace ouvert, sinon celui du panorama affiché (jamais le lien commun quand il y a plusieurs espaces : chaque espace est cloisonné). */
+  const linkSpace:StudioSpace|null=currentSpace??((project.spaces??[]).length>=2?(project.spaces??[]).find(sp=>sp.sceneIds.includes(activeId))??null:null);
+  function barUrlHere(item:BottomBarItem){return linkSpace?.barUrls?.[item.id]??item.url;}
   function setBarUrlHere(item:BottomBarItem,url:string){
-    if(!currentSpace||(project.spaces??[]).length<2){patchBar({url});return;}
-    setProject(p=>({...p,spaces:(p.spaces??[]).map(sp=>sp.id===currentSpace.id?{...sp,barUrls:{...(sp.barUrls??{}),[item.id]:url}}:sp)}));
+    if(!linkSpace||(project.spaces??[]).length<2){patchBar({url});return;}
+    setProject(p=>({...p,spaces:(p.spaces??[]).map(sp=>sp.id===linkSpace.id?{...sp,barUrls:{...(sp.barUrls??{}),[item.id]:url}}:sp)}));
   }
   function agentContactControls(item:BottomBarItem){
     if(item.type!=='information'&&!(item.type==='lien'&&barKind(item)==='info'))return null;
@@ -3243,7 +3245,7 @@ function App(){
       onPick={agent=>setProject(p=>applyAgentBarContact(p,item.id,currentSpace?.id,agent))}/>;
   }
   function triggerBar(item:BottomBarItem){
-    const own=currentSpace?.barUrls?.[item.id];if(own!==undefined)item={...item,url:own};
+    const own=linkSpace?.barUrls?.[item.id];if(own!==undefined)item={...item,url:own};
     if(!preview){
       // Un clic sur une icône de la barre ouvre directement ses réglages (section « Boutons et actions » dépliée, bouton sélectionné).
       setSelectedBarId(item.id);setHubOpen(h=>({...h,bar:'buttons'}));setPanel('bar');setSelectedId('');setRightHidden(false);
