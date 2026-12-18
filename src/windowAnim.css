@@ -109,10 +109,22 @@
 }
 .nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-flag{font-size:20px;line-height:1.04}
 @media(max-width:700px), (pointer:coarse) and (hover:none){
+  /* Mobile et tablette tactile : le panneau Paramètres redevient compact.
+     Le bloc « charte » ci-dessus (pensé pour les grands écrans) imposait
+     380 px de large et de grandes cartes tactiles : sur un téléphone, le
+     panneau couvrait presque tout l'écran (constaté par Sylvain le
+     2026-12-18 sur la Cabane enchantée de Figurotta). On ne réduit que les
+     tailles ; les couleurs de la charte du projet ne changent pas. */
   .nv-visitor-settings-panel:not(#nv-x),.tour-app .nv-visitor-settings-panel:not(#nv-x){
-    width:min(380px,calc(100vw - 28px));padding:12px
+    width:min(300px,calc(100vw - 28px));padding:12px;gap:8px
   }
-  .nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nv-visitor-settings-panel:not(#nv-x) .nv-vs-heading{font-size:16px;padding-bottom:7px}
+  .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan){
+    min-height:40px;padding:7px 8px;font-size:13px
+  }
+  .nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-grid button{min-height:46px;padding:5px 4px}
+  .nv-visitor-settings-panel:not(#nv-x) .nv-vs-language-flag{font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){
   .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan){transition:none}
