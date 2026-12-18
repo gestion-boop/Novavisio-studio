@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-17',items:[
+    'Galerie Figurotta Mobil-home : le titre devient « Cigale – simple et climatisé » (grand serif blanc et script doré), photo de terrasse en fond.',
     'Nouvelle galerie photos Camping Figurotta « Mobil-home » (5 photos, 4 langues, même style que la galerie Sérénité).',
     'Nouveau point info Souvenirs Augmentés : ce que fait la marque, boutique de Narbonne avec horaires et statut ouvert/fermé, accès Waze / Plans / Google Maps, boutons d’interaction et réseaux sociaux.',
     'Nouvelle intro Iris Souvenirs Augmentés (logo et couleurs de la charte, signature « Et si le plus beau des PRÉSENTS… était un SOUVENIR ? »).',

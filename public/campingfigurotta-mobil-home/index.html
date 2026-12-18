@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>Camping Figurotta – Mobil-home</title>
+<title>Camping Figurotta – Cigale</title>
 <style>
 :root{--blue:#234c9b;--navy:#16305e;--green:#97bf6c;--gold:#e8d49a;--bg:#f8f9f2;--ink:#1c1b19;--ease:cubic-bezier(.2,.8,.2,1);--serif:"DM Serif Display","Playfair Display",Georgia,"Times New Roman",serif}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
@@ -16,10 +16,15 @@ body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(-
 .bar .t span{font-family:var(--serif);color:var(--gold);font-size:1.1rem}
 .bar .t b{color:#fff;font-size:1.2rem}
 .hero{position:relative;min-height:clamp(210px,28vw,330px);display:grid;place-items:center;text-align:center;padding:30px 16px;overflow:hidden;border-bottom:4px solid var(--green);background:var(--navy);isolation:isolate}
-.hero:before{content:"";position:absolute;inset:-40px;background:url(assets/img/photos/p6.webp) center/cover;filter:blur(7px);opacity:.55;z-index:-2}
+.hero:before{content:"";position:absolute;inset:-40px;background:url(assets/img/photos/p3.webp) center/cover;filter:blur(7px);opacity:.55;z-index:-2}
 .hero:after{content:"";position:absolute;inset:0;background:rgba(22,48,94,.82);z-index:-1}
 .hero h1{font-family:var(--serif);font-weight:400;color:#fff;font-size:clamp(1.9rem,5vw,3rem);line-height:1.15}
 .hero p{margin-top:10px;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-size:.85rem;font-weight:600}
+@font-face{font-family:"NV Playfair";src:url(assets/fonts/playfair-display-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NV Script";src:url(assets/fonts/great-vibes-latin-400-normal.woff2) format("woff2");font-display:swap}
+.hero h1{font-family:"NV Playfair",var(--serif);font-size:clamp(3rem,10vw,5.6rem);line-height:1}
+.hero .kick{margin:0 0 8px;font-size:clamp(.7rem,1.6vw,.9rem);letter-spacing:.28em}
+.hero .scr{margin-top:6px;font-family:"NV Script",cursive;text-transform:none;letter-spacing:0;font-weight:400;font-size:clamp(1.7rem,6vw,3rem);line-height:1.1;color:var(--gold)}
 .wrap{max-width:1210px;margin:0 auto;padding:28px clamp(12px,3vw,32px) 10px}
 .gal{columns:3 280px;column-gap:16px}
 .p{position:relative;break-inside:avoid;margin:0 0 16px;border-radius:16px;overflow:hidden;cursor:zoom-in;background:#e4dccb;box-shadow:0 8px 22px rgba(30,40,70,.16);animation:in .6s var(--ease) both}
@@ -49,7 +54,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 </head>
 <body>
 <header class="bar"><span class="lg"><img src="assets/img/logo.png" alt="Camping Figurotta"></span><div class="t"><span>Camping Figurotta</span><b data-i="gal">Galerie photos</b></div></header>
-<section class="hero"><div><h1 data-i="sub">Mobil-home</h1><p data-i="loc">Bizanet · Pays Cathare</p></div></section>
+<section class="hero"><div><p class="kick" data-i="loc">Mobil-home</p><h1>Cigale</h1><p class="scr" data-i="tag">simple et climatisé</p></div></section>
 <main class="wrap">
   <div class="gal" id="gal">
     <figure class="p" tabindex="0" role="button" aria-label="Le séjour"><img src="assets/img/photos/p1.webp" alt="Le séjour" width="1600" height="720" loading="lazy"><figcaption hidden><b data-i="p1">Le séjour</b><small>Mobil-home</small></figcaption></figure>
@@ -103,7 +108,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
  };
 })();
 
-NVLang({"fr": {"gal": "Galerie photos", "loc": "Bizanet · Pays Cathare", "p1": "Le séjour", "p2": "La cuisine", "p3": "La terrasse couverte", "p4": "La chambre parentale", "p5": "La chambre aux lits simples", "_title": "Camping Figurotta – Mobil-home", "sub": "Mobil-home", "credit": "Photos © Camping Figurotta"}, "en": {"gal": "Photo gallery", "loc": "Bizanet · Pays Cathare", "p1": "The living area", "p2": "The kitchen", "p3": "The covered terrace", "p4": "The main bedroom", "p5": "The twin-bed bedroom", "_title": "Camping Figurotta – Mobile home", "sub": "Mobile home", "credit": "Photos © Camping Figurotta"}, "es": {"gal": "Galería de fotos", "loc": "Bizanet · Pays Cathare", "p1": "El salón", "p2": "La cocina", "p3": "La terraza cubierta", "p4": "El dormitorio principal", "p5": "El dormitorio de camas individuales", "_title": "Camping Figurotta – Mobil-home", "sub": "Mobil-home", "credit": "Fotos © Camping Figurotta"}, "de": {"gal": "Fotogalerie", "loc": "Bizanet · Pays Cathare", "p1": "Der Wohnbereich", "p2": "Die Küche", "p3": "Die überdachte Terrasse", "p4": "Das Schlafzimmer", "p5": "Das Zimmer mit Einzelbetten", "_title": "Camping Figurotta – Mobilheim", "sub": "Mobilheim", "credit": "Fotos © Camping Figurotta"}});
+NVLang({"fr": {"gal": "Galerie photos", "loc": "Mobil-home", "p1": "Le séjour", "p2": "La cuisine", "p3": "La terrasse couverte", "p4": "La chambre parentale", "p5": "La chambre aux lits simples", "_title": "Camping Figurotta – Cigale", "sub": "Mobil-home", "credit": "Photos © Camping Figurotta", "tag": "simple et climatisé"}, "en": {"gal": "Photo gallery", "loc": "Mobile home", "p1": "The living area", "p2": "The kitchen", "p3": "The covered terrace", "p4": "The main bedroom", "p5": "The twin-bed bedroom", "_title": "Camping Figurotta – Cigale", "sub": "Mobile home", "credit": "Photos © Camping Figurotta", "tag": "simple and air-conditioned"}, "es": {"gal": "Galería de fotos", "loc": "Mobil-home", "p1": "El salón", "p2": "La cocina", "p3": "La terraza cubierta", "p4": "El dormitorio principal", "p5": "El dormitorio de camas individuales", "_title": "Camping Figurotta – Cigale", "sub": "Mobil-home", "credit": "Fotos © Camping Figurotta", "tag": "sencillo y climatizado"}, "de": {"gal": "Fotogalerie", "loc": "Mobilheim", "p1": "Der Wohnbereich", "p2": "Die Küche", "p3": "Die überdachte Terrasse", "p4": "Das Schlafzimmer", "p5": "Das Zimmer mit Einzelbetten", "_title": "Camping Figurotta – Cigale", "sub": "Mobilheim", "credit": "Fotos © Camping Figurotta", "tag": "einfach und klimatisiert"}});
 </script>
 </body>
 </html>
