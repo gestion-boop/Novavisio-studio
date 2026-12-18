@@ -133,8 +133,8 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   const folderName=slug(source.name);
   const {default:Zip}=await import('jszip');
   const zip=new Zip();
-  const directory=zip.folder(folderName);
-  if(!directory)throw Error('Impossible de créer le dossier export.');
+  // Fichiers à la RACINE du ZIP (index.html, assets, media, data) : NovaTour et les hébergeurs attendent index.html à la racine.
+  const directory=zip;
   const visit=publicProject(directory,source);
   const all=new Set<string>();
   collectAssets(manifest,key,new Set(),all);
@@ -145,8 +145,7 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   directory.file('data/visite.json',JSON.stringify(visit,null,2));
   directory.file('LISEZ-MOI.txt',
     'NOVAVISIO STUDIO - DOSSIER DE VISITE HTML\n\n'+
-    'Pour publier : décompresser cette archive puis transférer tout le contenu du dossier '+folderName+
-    ' sur un hébergement web statique (Vercel, FTP ou autre).\n'+
+    'Pour publier : décompresser cette archive puis transférer tout le contenu sur un hébergement web statique (Vercel, FTP ou autre).\n'+
     'La page d’entrée est index.html. Ne pas séparer les dossiers assets, media et data.\n'+
     'La visite contient des fichiers HTML, CSS, JavaScript, des photos et une copie JSON des paramètres.\n'+
     'Pour tester localement, utiliser un serveur HTTP : par exemple python3 -m http.server 8080.\n'+

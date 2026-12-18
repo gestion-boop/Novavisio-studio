@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-17',items:[
+    'Export ZIP : les fichiers sont maintenant à la racine de l’archive (index.html directement visible), ce qui corrige l’erreur NoSuchKey / index.html introuvable à l’import dans NovaTour.',
     'Export : nouveau bouton « Fichier léger pour NovaTour » dans la fenêtre d’export (un petit index.html au lieu du gros ZIP, qui provoquait « Failed to fetch »).',
     'Enregistrer : un projet rouvert depuis le Cloud ne renvoie plus tous ses panoramas à chaque premier enregistrement (ils sont reconnus comme déjà présents) : fini l’attente très longue sur les gros projets comme Figurotta.',
     'Enregistrer est beaucoup plus rapide : chaque espace est indépendant, seuls les espaces réellement modifiés sont republiés (les autres ne sont plus touchés) et les envois se font 4 par 4 au lieu d’un par un.',
