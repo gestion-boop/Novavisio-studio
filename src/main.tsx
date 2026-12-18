@@ -4270,9 +4270,11 @@ function App(){
     setSelectedId('');setPreview(false);setMode(null);setSpaceManagerOpen(false);setSpaceDelete(null);
     setStatus(target?'Espace supprimé · panoramas transférés vers « '+target.name+' ». Rien n\'est perdu.':'Espace supprimé. Tous les panoramas du projet principal sont conservés.');
   }
+  const currentSpaceView=currentSpace;
   /** Fichier HTML « NovaVisio » : une seule page qui affiche toujours la dernière version publiée de LA visite affichée
    *  (le projet complet, ou uniquement l'espace sélectionné : jamais les autres espaces). */
-  async function exportNovaVisioHtml(){
+  async function exportNovaVisioHtml(spaceId?:string|null){
+    const currentSpace=spaceId===undefined?currentSpaceView:(spaceId?(project.spaces??[]).find(sp=>sp.id===spaceId)??null:null);
     const scopeName=currentSpace?currentSpace.name:project.name;
     const link=currentSpace?readSpaceCloudLink(currentSpace.id,'public'):readLink();
     if(!link){setStatus(currentSpace?'NovaVisio : l’espace « '+currentSpace.name+' » n’est pas encore publié. Ouvre Partager › Lien public avec cet espace sélectionné, ou clique sur Publier.':'NovaVisio : enregistre d’abord la visite dans le Cloud, puis clique sur Publier.');return;}
@@ -7240,6 +7242,7 @@ function App(){
         </div>
         <div className="nv-banner-actions">
           <button type="button" className="quiet" onClick={()=>setExportDialog(null)}>Annuler</button>
+          <button type="button" className="quiet" title="Petit fichier index.html à envoyer à NovaTour (la visite doit être publiée)" onClick={()=>{const id=exportDialog.spaceId;setExportDialog(null);void exportNovaVisioHtml(id);}}>Fichier léger pour NovaTour</button>
           <button type="button" className="primary" disabled={exporting} onClick={()=>{const id=exportDialog.spaceId;setExportDialog(null);void exportTour(id);}}>Exporter le dossier ZIP</button>
         </div>
       </section>
