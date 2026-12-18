@@ -4,7 +4,6 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
 import {Tour} from './tour';
-import {ProgressBar} from './ProgressBar';
 import {allowPanoramaPrefetch,coldPanoramas,panoramaPrefetchBudget} from './panoramaBudget';
 import {choosePanoramaTarget,panoramaVariantOf,type PanoramaQualityMode} from './panoVariants';
 import {BUCKET,MEDIA_PREFIX,cloudConfigured,cloudEndpoint,mediaSlots,supabase,type MediaKind} from './cloud';
@@ -145,29 +144,13 @@ function Share(){
   const deferredLane=useRef(createLane());
   const deferredReleased=useRef(false);
   const deferredTimer=useRef(0);
-  /** Progression comptée de la préparation d'entrée (premier panorama + médias visibles de la première pièce). */
-  const [entryProgress,setEntryProgress]=useState<{done:number;total:number}|null>(null);
-  const entryRefs=useRef<string[]>([]);
-  const entryFailed=useRef(new Set<string>());
-  const entryProgressRef=useRef<{done:number;total:number}|null>(null);
   const prefs=useVisitorPrefs();
 
-  const noteEntryProgress=useCallback(()=>{
-    const refs=entryRefs.current;
-    if(!refs.length)return;
-    const done=refs.filter(ref=>loaded.current.has(ref)||panoKind.current.has(ref)||entryFailed.current.has(ref)).length;
-    const next={done,total:refs.length};
-    if(entryProgressRef.current?.done!==next.done||entryProgressRef.current?.total!==next.total){
-      entryProgressRef.current=next;setEntryProgress(next);
-    }
-  },[]);
-
   const bumpRender=useCallback(()=>{
-    noteEntryProgress();
     if(!renderFrame.current)renderFrame.current=requestAnimationFrame(()=>{
       renderFrame.current=0;if(alive.current)setVersion(previous=>previous+1);
     });
-  },[noteEntryProgress]);
+  },[]);
 
   /** Télécharge le Blob d'une référence, sans cache : URL signée via la fonction Edge si elle est activée, sinon téléchargement Storage direct. */
   const downloadBlob=useCallback(async(ref:string):Promise<Blob|null>=>{
@@ -482,13 +465,13 @@ function Share(){
         setPhase({kind:'ok',snapshot:snap,expiresAt:res.expires_at??null});
         const first=snap.scenes[0];
         if(first){
-          // Ensemble compté de la préparation d'entrée : la barre de progression
-          // du masque de démarrage suit ces médias-là (premier panorama + visibles).
-          entryRefs.current=[...new Set([first.dataUrl,...visibleMediaOrder(snap,first)].filter(isRef))];
-          entryFailed.current.clear();
-          entryProgressRef.current=null;
-          setEntryProgress(entryRefs.current.length?{done:0,total:entryRefs.current.length}:null);
-          for(const ref of entryRefs.current)void fetchRef(ref).then(ok=>{if(!ok)entryFailed.current.add(ref);noteEntryProgress();});
+          // Préchargement des médias d'entrée (premier panorama + médias visibles
+          // de la première pièce), exactement comme avant — mais aucun affichage
+          // de progression côté visiteur (décision de Sylvain du 2026-12-17) :
+          // pendant l'attente, seuls le rond tournant et le libellé de
+          // préparation sont visibles.
+          const entryRefs=[...new Set([first.dataUrl,...visibleMediaOrder(snap,first)].filter(isRef))];
+          for(const ref of entryRefs)void fetchRef(ref);
           void ensureScene(first.id);
         }
       }catch(e){
@@ -568,15 +551,11 @@ function Share(){
   if(phase.kind==='loading')return <main className="nv-share-firstpaint" role="status" aria-live="polite">
     <div className="nv-tour-startup-spinner" aria-hidden="true"/>
     <span>Votre expérience immersive se prépare…</span>
-    {/* Le snapshot n'est pas encore arrivé : aucun total honnête à afficher,
-        donc barre indéterminée — jamais de pourcentage inventé. La barre
-        comptée prend le relais dès que les médias d'entrée sont connus. */}
-    <div className="nv-tour-startup-progress"><ProgressBar label="Votre expérience immersive se prépare…"/></div>
   </main>;
   if(phase.kind==='expired')return <Message title="Ce lien a expiré" text="La durée d’accès à cette visite est terminée. Demande un nouveau lien à la personne qui te l’a envoyé."/>;
   if(phase.kind==='invalid')return <Message title="Lien invalide" text="Ce lien n’existe pas ou est incomplet. Vérifie l’adresse reçue."/>;
   if(phase.kind==='error')return <Message title="Visite indisponible" text={phase.message+'. Réessaie dans un instant.'}/>;
-  return <Tour project={project??undefined} onNeedScene={ensureScene} onNeedStaging={ensureStaging} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas} startupProgress={entryProgress}/>;
+  return <Tour project={project??undefined} onNeedScene={ensureScene} onNeedStaging={ensureStaging} onPreviewScenes={previewScenes} onSceneSettled={trimPanoramas}/>;
 }
 installErrorLog();
 createRoot(document.getElementById('share-root')!).render(<ErrorBoundary label="visite publique"><Share/></ErrorBoundary>);

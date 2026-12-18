@@ -44,8 +44,6 @@ import {barIconSize,barHeightFor,defaultBarStyle,defaultFrameCorners,STUDIO_LANG
 import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,IconStateVisual,videoMarkerHtml,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
 import {ContinuousMusic} from './continuousMusic';
-import {ProgressBar} from './ProgressBar';
-import {progressPercent} from './progress';
 import {createPanoThumbService,fetchBlobFromUrl,type PanoThumbService} from './panoThumbs';
 import {panoramaVariantOf} from './panoVariants';
 import {inPhase} from './phase';
@@ -88,7 +86,7 @@ function checkedLink(raw:string):string|null {
     return ['https:','http:','tel:','mailto:'].includes(parsed.protocol)?parsed.href:null;
   }catch{return null;}
 }
-/** Téléchargement avec progression en octets (préparation d'entrée des visites exportées, qui n'ont pas le chargeur progressif du lien public). */
+/** Téléchargement de la préparation d'entrée des visites exportées (qui n'ont pas le chargeur progressif du lien public). Le rappel de progression en octets existe toujours, mais il n'est plus affiché côté visiteur (décision du 2026-12-17). */
 async function fetchWithProgress(url:string,onProgress?:(loaded:number,total:number)=>void):Promise<Blob|null>{
   try{
     const res=await fetch(url);
@@ -110,13 +108,6 @@ async function fetchWithProgress(url:string,onProgress?:(loaded:number,total:num
 }
 /** URL déjà locale (aucun réseau à refaire) : blob: ou data:. */
 const isLocalMediaUrl=(u?:string):boolean=>!!u&&/^(data:|blob:)/i.test(u);
-/** Libellé d'octets pour la barre de progression (« 1,6 Mo / 7,0 Mo · 23 % »). */
-const moText=(loaded:number,total:number):string|undefined=>{
-  const pct=progressPercent(loaded,total);
-  if(pct===null||total<=0)return undefined;
-  const mo=(n:number)=>(n/1048576).toFixed(1).replace('.',',')+' Mo';
-  return mo(loaded)+' / '+mo(total)+' · '+pct+' %';
-};
 // Loading media have no interactive surface in the public viewer.
 function publicMediaReady(h:Hotspot):boolean{
   if(h.type==='image')return !!(h.imageDataUrl||h.imageUrl||h.pdf);
@@ -346,7 +337,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false,startupProgress}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void;startupProgress?:{done:number;total:number}|null}){
+export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -450,15 +441,13 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     requestThumbs([...ids]);
   },[project,sceneId,requestThumbs,thumbService]);
   // Visites exportées (autonomes) : le premier panorama est chargé en aperçu
-  // 2048 avec progression en octets, affiché dès réception, puis remplacé en
-  // place par la pleine résolution — avant, PSV attendait le fichier complet
-  // derrière un écran fixe sans progression.
+  // 2048, affiché dès réception, puis remplacé en place par la pleine
+  // résolution — avant, PSV attendait le fichier complet derrière un écran fixe.
   const standaloneEntry=!onNeedScene&&!studioPreview;
   const entryScene=project?.scenes.find(s=>s.id===firstSceneId)??project?.scenes[0];
   const entrySceneUrl=entryScene?.dataUrl;
   const entryNeedsFetch=standaloneEntry&&!!entrySceneUrl&&/^https?:\/\//i.test(entrySceneUrl);
   const [entryTex,setEntryTex]=useState<{sceneId:string;url:string}|null>(null);
-  const [entryProgress,setEntryProgress]=useState<{loaded:number;total:number}|null>(null);
   const entryStarted=useRef('');
   useEffect(()=>{
     if(!entryNeedsFetch||!entryScene||!entrySceneUrl)return;
@@ -467,15 +456,13 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     entryStarted.current=key;
     let disposed=false;
     void (async()=>{
-      const report=(loaded:number,total:number)=>{if(!disposed)setEntryProgress({loaded,total});};
       const previewUrl=panoramaVariantOf(entrySceneUrl,'preview');
-      let blob=previewUrl?await fetchWithProgress(previewUrl,report):null;
+      let blob=previewUrl?await fetchWithProgress(previewUrl):null;
       const usedPreview=!!blob;
-      if(!blob)blob=await fetchWithProgress(entrySceneUrl,report);
+      if(!blob)blob=await fetchWithProgress(entrySceneUrl);
       if(disposed)return;
-      if(!blob){setEntryTex({sceneId:entryScene.id,url:entrySceneUrl});setEntryProgress(null);return;}
+      if(!blob){setEntryTex({sceneId:entryScene.id,url:entrySceneUrl});return;}
       setEntryTex({sceneId:entryScene.id,url:URL.createObjectURL(blob)});
-      setEntryProgress(null);
       if(usedPreview){
         const full=await fetchWithProgress(entrySceneUrl);
         if(full&&!disposed)setEntryTex({sceneId:entryScene.id,url:URL.createObjectURL(full)});
@@ -586,9 +573,6 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const galleryVisible=(ids:string[])=>{onPreviewScenes?.(ids);requestThumbs(ids);};
   const readyThumbs:Record<string,string>={};
   for(const sc of project.scenes){const t=thumbService.get(sc.id);if(t)readyThumbs[sc.id]=t;}
-  const maskProgress=startupProgress&&startupProgress.total>0
-    ?{done:startupProgress.done,total:startupProgress.total,text:undefined as string|undefined}
-    :entryProgress?{done:entryProgress.loaded,total:entryProgress.total,text:moText(entryProgress.loaded,entryProgress.total)}:null;
   const openPdfPoint=openPdfId?current.hotspots.find(h=>h.id===openPdfId&&h.type==='image'&&h.pdf):undefined;
   const nightSource=project.scenes.find(sc=>sc.id===current.nightSourceSceneId);
   const nightTexture=current.nightDataUrl??nightSource?.dataUrl;
@@ -762,7 +746,6 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     {!showIntro&&!firstPanoramaReady&&<div className="nv-tour-startup-mask" role="status" aria-live="polite">
       <div className="nv-tour-startup-spinner" aria-hidden="true"/>
       <span>{ui('preparingVisit',lang)}</span>
-      {maskProgress&&<div className="nv-tour-startup-progress"><ProgressBar done={maskProgress.done} total={maskProgress.total} label={ui('preparingVisit',lang)} {...(maskProgress.text?{text:maskProgress.text}:{})}/></div>}
     </div>}
     {showIntro&&project&&nativeIntroActive(project)&&project.introDesign&&<NativeIntro design={project.introDesign} cover={current.dataUrl}
       durationSec={introDurationSec(project)} onDone={endNativeIntro}/>}
@@ -774,20 +757,11 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       {!introFrameReady&&<div className="nv-intro-loading-mask" role="status" aria-live="polite">
         <div className="nv-tour-startup-spinner" aria-hidden="true"/>
         <span>Votre expérience immersive se prépare…</span>
-        {maskProgress
-          ?<div className="nv-tour-startup-progress"><ProgressBar done={maskProgress.done} total={maskProgress.total} label={ui('preparingVisit',lang)} {...(maskProgress.text?{text:maskProgress.text}:{})}/></div>
-          :<div className="nv-tour-startup-progress"><ProgressBar label="Votre expérience immersive se prépare…"/></div>}
       </div>}
     </div>}
-    {/* Pendant l'introduction, la visite se prépare en dessous : la progression
-        comptée de l'entrée reste visible (cartouche en bas de l'écran) jusqu'à
-        ce que le premier panorama soit prêt. Avant ce correctif, le masque de
-        démarrage qui porte la barre ne pouvait jamais s'afficher tant que
-        l'intro couvrait l'écran — l'attente la plus longue n'avait qu'un rond
-        tournant, ou rien. */}
-    {showIntro&&!firstPanoramaReady&&maskProgress&&(!project.introUrl||introFrameReady)&&<div className="nv-intro-progress" role="status" aria-live="polite">
-      <span>{ui('preparingVisit',lang)}</span>
-      <div className="nv-tour-startup-progress"><ProgressBar done={maskProgress.done} total={maskProgress.total} label={ui('preparingVisit',lang)} {...(maskProgress.text?{text:maskProgress.text}:{})}/></div>
-    </div>}
+    {/* Pendant l'introduction, la visite se prépare en dessous, sans aucun
+        affichage de progression côté visiteur (décision de Sylvain du
+        2026-12-17) : l'intro couvre l'écran, puis le premier panorama
+        apparaît — pas de barre ni de cartouche par-dessus. */}
   </main>;
 }
