@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-17',items:[
+    'Galerie Kota (Figurotta) : nouveau hero plein écran comme sur le site (photo en fond, logo clair, fil d’Ariane, titre et pastilles alignés à gauche).',
     'Ouverture des visites : le visiteur ne voit plus aucune barre de progression pendant la préparation. À l’ouverture d’un lien public, sur l’écran « Votre expérience immersive se prépare… » comme pendant l’introduction, seuls le rond tournant et le libellé de préparation restent affichés — la barre et le petit cartouche de progression ajoutés le 16 décembre sont retirés côté visiteur. Le chargement lui-même ne change pas : le premier panorama et les médias de la première pièce se préchargent exactement comme avant, l’intro puis le premier panorama s’enchaînent de la même façon, et les barres de progression de l’éditeur (envois, imports, publication) restent en place.',
     'Export ZIP : les fichiers sont maintenant à la racine de l’archive (index.html directement visible), ce qui corrige l’erreur NoSuchKey / index.html introuvable à l’import dans NovaTour.',
     'Export : nouveau bouton « Fichier léger pour NovaTour » dans la fenêtre d’export (un petit index.html au lieu du gros ZIP, qui provoquait « Failed to fetch »).',
