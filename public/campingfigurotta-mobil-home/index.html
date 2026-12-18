@@ -36,7 +36,9 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 .lb{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.94);display:grid;place-items:center;padding:24px 16px;cursor:zoom-out}
 .lb[hidden]{display:none}
 .lb figure{max-width:min(1100px,100%);display:grid;gap:12px;justify-items:center;color:#eee;text-align:center}
-.lb img{max-height:70vh;max-width:100%;border-radius:12px;object-fit:contain}
+.lb figure{width:min(1100px,100%)}
+.lb img{height:min(70vh,calc(100vh - 150px));width:100%;border-radius:12px;object-fit:contain}
+.lb-nav figcaption{width:min(420px,calc(100vw - 150px));min-height:2.6em;display:flex;align-items:center;justify-content:center}
 .lb-nav{display:flex;align-items:center;justify-content:center;gap:18px}
 .lb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:1.8rem;cursor:pointer;line-height:1}
 .lb button:hover{background:var(--blue)}

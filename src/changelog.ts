@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-17',items:[
+    'Galerie Figurotta Mobil-home : les flèches précédent/suivant restent toujours au même endroit, quelle que soit la photo.',
     'Liens des boutons cloisonnés par espace : modifier le lien Galerie ou Informations d’un mobil-home ne change plus les autres espaces (sans espace choisi, le lien va dans l’espace du panorama affiché).',
     'Galerie Figurotta Mobil-home : le titre devient « Cigale – simple et climatisé » (grand serif blanc et script doré), photo de terrasse en fond.',
     'Nouvelle galerie photos Camping Figurotta « Mobil-home » (5 photos, 4 langues, même style que la galerie Sérénité).',
