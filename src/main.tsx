@@ -119,7 +119,7 @@ const CloudPanel=lazyNamed(()=>import('./CloudPanel'),'CloudPanel');
 import {ClientPanel,type ClientLink} from './ClientPanel';
 const ClientsDirectory=lazyNamed(()=>import('./ClientsDirectory'),'ClientsDirectory');
 import type {ImportedClientVideo} from './novagenVideos';
-import {useCloudSync,type SyncState} from './cloudSync';
+import {useCloudSync,fingerprint,type SyncState} from './cloudSync';
 import {readDraft,recoveryScope,type DraftSummary} from './recoveryDraft';
 import {useRecoveryDraft} from './useRecoveryDraft';
 import {PasswordBox} from './PasswordBox';
@@ -2105,13 +2105,17 @@ function App(){
         // Idem pour l'actualisation automatique à l'enregistrement : avec un espace ouvert, seul cet espace est renvoyé (pas les autres, ni le projet complet).
         const selectedSpace=(publishing||autoRefresh)?(snapshot.spaces??[]).find(sp=>sp.id===activeSpaceId):undefined;
         const targets=selectedSpace?allTargets.filter(t=>t.space?.id===selectedSpace.id):allTargets;
-        for(const target of targets){
+        // Chaque cible (projet complet, espaces) est un projet Cloud distinct : on les envoie 4 par 4 au lieu d'une par une, et en actualisation automatique on saute celles dont le contenu n'a pas changé depuis leur dernière publication.
+        const runTarget=async(target:typeof targets[number])=>{
           if(!target.link&&target.space){
             if(publishing)report.push({ok:false,text:'Espace « '+target.name+' » : ignoré, aucun lien public enregistré sur cet appareil (publie-le une fois depuis « Lien public » avec cet espace ouvert).'});
-            continue;
+            return;
           }
           try{
             const scoped=projectForSpaceExport(snapshot,target.space,true);
+            const pubFpKey=target.link?'nvstudio-pubfp:'+target.link.projectId:'';
+            const pubFp=pubFpKey?fingerprint(scoped):'';
+            if(!publishing&&pubFpKey&&(()=>{try{return localStorage.getItem(pubFpKey)===pubFp;}catch{return false;}})())return;
             const run=(link:typeof target.link)=>(target.space||!publishing?refreshActivePublication:publishPermanent)(scoped,link,
               progress=>setStatus('Publication '+target.name+' · '+progress));
             let result;
@@ -2126,8 +2130,9 @@ function App(){
             }
             if(!result){
               if(publishing)report.push({ok:false,text:target.name+' : aucune publication active à mettre à jour (clique sur « Publier la visite » dans « Lien public »).'});
-              continue;
+              return;
             }
+            if(pubFpKey)try{localStorage.setItem(pubFpKey,pubFp);}catch{/* stockage indisponible */}
             if(target.space)writeSpaceCloudLink(target.space.id,'public',result.link);
             else writeLink(result.link);
             updated++;
@@ -2136,6 +2141,10 @@ function App(){
             const msg=target.name+' : '+(error instanceof Error?error.message:String(error));
             errors.push(msg);report.push({ok:false,text:msg});
           }
+        };
+        {
+          let next=0;
+          await Promise.all(Array.from({length:Math.min(4,targets.length)},async()=>{while(next<targets.length){const t=targets[next++];await runTarget(t);}}));
         }
         if(publishing)setPublishReport(report);
         if(errors.length){
