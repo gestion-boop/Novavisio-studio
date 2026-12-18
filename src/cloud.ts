@@ -347,6 +347,8 @@ function cloneStructure<T>(value:T):T{
 const uploadedMedia=new Map<string,Map<string,string>>();
 /** Médias déjà présents en mémoire (envoyés ou téléchargés) : on ne les retélécharge pas quand une autre personne modifie la visite. */
 const mediaByRef=new Map<string,string>();
+/** Médias rechargés depuis le Cloud (contenu `data:` → référence `nvmedia:` d'origine) : ils y sont déjà, l'enregistrement ne doit ni les relire, ni les recalculer, ni les renvoyer. */
+const hydratedRef=new Map<string,string>();
 /** Coupure réseau passagère (« Failed to fetch », « Load failed »…) : la requête n'a pas abouti, on peut la refaire sans risque pour un envoi de média identique. */
 export const isNetworkFailure=(message:string)=>/failed to fetch|networkerror|load failed|network request failed|fetch failed|err_network|connection (?:reset|closed)/i.test(message);
 /** Message clair à la place du texte brut du navigateur. */
@@ -400,7 +402,12 @@ async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,on
   let n=0;
   for(const slot of slots){
     const dataUrl=slot.get()!;
-    const known=cache.get(dataUrl);
+    let known=cache.get(dataUrl);
+    if(!known){
+      // Média rechargé tel quel depuis CE projet du Cloud : il y est déjà (variantes comprises), on garde sa référence au lieu de le renvoyer.
+      const back=hydratedRef.get(dataUrl);
+      if(back&&back.slice(MEDIA_PREFIX.length).split('/')[1]===projectId){known=back;cache.set(dataUrl,back);}
+    }
     if(known){slot.set(known);continue;}
     n++;
     onProgress('Envoi des fichiers utiles '+n+'/'+todo+'…',{done:n,total:todo});
@@ -794,8 +801,9 @@ async function hydrateSnapshot(snapshot:StudioProject,onProgress:ProgressHandler
     return dataUrl;
   },onProgress);
   for(const slot of slots){
-    const value=downloaded.get(slot.get()!);
-    if(value)slot.set(value);
+    const ref=slot.get()!;
+    const value=downloaded.get(ref);
+    if(value){slot.set(value);hydratedRef.set(value,ref);}
   }
   const missingMedia=missing.map(ref=>({ref,fileName:mediaFileName(ref),kind:kindByRef.get(ref)??'frame'}));
   if(missingMedia.length)

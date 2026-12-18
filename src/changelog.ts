@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-17',items:[
+    'Enregistrer : un projet rouvert depuis le Cloud ne renvoie plus tous ses panoramas à chaque premier enregistrement (ils sont reconnus comme déjà présents) : fini l’attente très longue sur les gros projets comme Figurotta.',
     'Enregistrer est beaucoup plus rapide : chaque espace est indépendant, seuls les espaces réellement modifiés sont republiés (les autres ne sont plus touchés) et les envois se font 4 par 4 au lieu d’un par un.',
     'Galeries Figurotta Cabane enchantée, Kota et Tipi (nouvelles), Wigwam & spa et Cigale : pastilles en haut (capacité, prix, équipements) comme sur le site, une seule croix en visite ; fenêtre d’export : noms des projets lisibles.',
     'Enregistrement Cloud plus fiable : un envoi bloqué plus de 90 s est abandonné puis relancé, et l’attente entre deux essais ne dépasse plus 8 s (au lieu d’une minute).',
