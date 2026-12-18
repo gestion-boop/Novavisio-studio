@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-17',items:[
+    'Galeries Figurotta Cabane enchantée, Kota et Tipi (nouvelles), Wigwam & spa et Cigale : pastilles en haut (capacité, prix, équipements) comme sur le site, une seule croix en visite ; fenêtre d’export : noms des projets lisibles.',
     'Enregistrement Cloud plus fiable : un envoi bloqué plus de 90 s est abandonné puis relancé, et l’attente entre deux essais ne dépasse plus 8 s (au lieu d’une minute).',
     'Galeries Figurotta Wigwam et Mobil-home : croix de fermeture en haut au milieu ; un clic à côté de la croix ne ferme plus la visionneuse.',
     'Nouvelle galerie Figurotta « Le Wigwam & spa » (6 photos, 4 langues, visionneuse à flèches fixes) : novavisio-studio.vercel.app/campingfigurotta-wigwam/.',

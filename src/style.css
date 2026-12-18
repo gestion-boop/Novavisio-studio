@@ -6232,7 +6232,8 @@ button.scene,.nv-classic-destination-row,.nv-fullscreen-gallery-scene,.nv-space-
 .nv-export-choices{display:grid;gap:8px;margin:14px 0;max-height:46vh;overflow:auto}
 .nv-export-choice{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid #3f7f8c;border-radius:12px;cursor:pointer;background:#0f2a35}
 .nv-export-choice.is-on{border-color:#ffd166;box-shadow:0 0 0 2px #ffd16655}
-.nv-export-choice span{display:grid;gap:2px}.nv-export-choice small{opacity:.75}
+.nv-export-choice span{display:grid;gap:2px}.nv-export-choice,.nv-export-choice b{color:#fff}.nv-export-choice b{font-size:1rem}.nv-export-choice small{color:#c4dbe3;opacity:1}
+.nv-export-dialog>h2{margin-top:56px}
 
 /* Confirmation unifiée (remplace window.confirm) */
 .nv-confirm-overlay{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:18px;background:rgba(4,12,18,.62);backdrop-filter:blur(6px)}

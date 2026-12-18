@@ -33,6 +33,7 @@ body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(-
 .p:hover img{transform:scale(1.04)}
 .p:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}.chips span{padding:9px 20px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#fff;font-size:clamp(.8rem,1.6vw,1rem);letter-spacing:0;text-transform:none;font-weight:500}
 .lb{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.94);display:grid;place-items:center;padding:24px 16px}
 .lb .lb-x{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:48px;height:48px;font-size:1.5rem}
 .lb[hidden]{display:none}
@@ -57,7 +58,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 </head>
 <body>
 <header class="bar"><span class="lg"><img src="assets/img/logo.png" alt="Camping Figurotta"></span><div class="t"><span>Camping Figurotta</span><b data-i="gal">Galerie photos</b></div></header>
-<section class="hero"><div><p class="kick" data-i="loc">Hébergement insolite</p><h1>Le Wigwam</h1><p class="scr" data-i="tag">&amp; spa</p></div></section>
+<section class="hero"><div><p class="kick" data-i="loc">Jacuzzi privatif · Pour deux</p><h1>Wigwam &amp; spa</h1><p class="scr" data-i="tag">au plus près des étoiles</p><div class="chips"><span data-i="c1">2 adultes</span><span data-i="c2">Dès 150 €</span><span data-i="c3">Jacuzzi privatif</span><span data-i="c4">Lits faits</span></div></div></section>
 <main class="wrap">
   <div class="gal" id="gal">
     <figure class="p" tabindex="0" role="button" aria-label="Le dôme"><img src="assets/img/photos/p1.webp" alt="Le dôme" width="1600" height="738" loading="lazy"><figcaption hidden><b data-i="p1">Le dôme</b><small>Le Wigwam &amp; spa</small></figcaption></figure>
@@ -81,6 +82,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
   all.forEach(f=>{f.addEventListener('click',()=>show(vis().indexOf(f)));f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(vis().indexOf(f))}})});
   document.getElementById('lbp').onclick=e=>{e.stopPropagation();show(k-1)};document.getElementById('lbn').onclick=e=>{e.stopPropagation();show(k+1)};
   document.getElementById('lbx').onclick=e=>{e.stopPropagation();lb.hidden=true};
+  try{if(window.self!==window.top)document.getElementById('lbx').hidden=true}catch(e){document.getElementById('lbx').hidden=true}
   document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
 }
 </script>
@@ -113,7 +115,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
  };
 })();
 
-NVLang({"fr": {"gal": "Galerie photos", "loc": "Hébergement insolite", "p1": "Le dôme", "p2": "La terrasse et la vue", "p3": "Le lit", "p4": "Le coin salon", "p5": "Le coin café", "p6": "Le spa", "_title": "Camping Figurotta – Le Wigwam & spa", "sub": "Le Wigwam & spa", "credit": "Photos © Camping Figurotta", "tag": "& spa"}, "en": {"gal": "Photo gallery", "loc": "Unusual stay", "p1": "The dome", "p2": "The terrace and the view", "p3": "The bed", "p4": "The lounge corner", "p5": "The coffee corner", "p6": "The spa", "_title": "Camping Figurotta – The Wigwam & spa", "sub": "The Wigwam & spa", "credit": "Photos © Camping Figurotta", "tag": "& spa"}, "es": {"gal": "Galería de fotos", "loc": "Alojamiento insólito", "p1": "La cúpula", "p2": "La terraza y la vista", "p3": "La cama", "p4": "El rincón salón", "p5": "El rincón del café", "p6": "El spa", "_title": "Camping Figurotta – El Wigwam & spa", "sub": "El Wigwam & spa", "credit": "Fotos © Camping Figurotta", "tag": "& spa"}, "de": {"gal": "Fotogalerie", "loc": "Außergewöhnliche Unterkunft", "p1": "Die Kuppel", "p2": "Die Terrasse und die Aussicht", "p3": "Das Bett", "p4": "Die Sitzecke", "p5": "Die Kaffeeecke", "p6": "Der Spa", "_title": "Camping Figurotta – Das Wigwam & Spa", "sub": "Das Wigwam & Spa", "credit": "Fotos © Camping Figurotta", "tag": "& Spa"}});
+NVLang({"fr": {"gal": "Galerie photos", "loc": "Jacuzzi privatif · Pour deux", "p1": "Le dôme", "p2": "La terrasse et la vue", "p3": "Le lit", "p4": "Le coin salon", "p5": "Le coin café", "p6": "Le spa", "_title": "Camping Figurotta – Le Wigwam & spa", "sub": "Le Wigwam & spa", "credit": "Photos © Camping Figurotta", "tag": "au plus près des étoiles", "c1": "2 adultes", "c2": "Dès 150 €", "c3": "Jacuzzi privatif", "c4": "Lits faits"}, "en": {"gal": "Photo gallery", "loc": "Private jacuzzi · For two", "p1": "The dome", "p2": "The terrace and the view", "p3": "The bed", "p4": "The lounge corner", "p5": "The coffee corner", "p6": "The spa", "_title": "Camping Figurotta – The Wigwam & spa", "sub": "The Wigwam & spa", "credit": "Photos © Camping Figurotta", "tag": "closer to the stars", "c1": "2 adults", "c2": "From €150", "c3": "Private jacuzzi", "c4": "Beds made"}, "es": {"gal": "Galería de fotos", "loc": "Jacuzzi privado · Para dos", "p1": "La cúpula", "p2": "La terraza y la vista", "p3": "La cama", "p4": "El rincón salón", "p5": "El rincón del café", "p6": "El spa", "_title": "Camping Figurotta – El Wigwam & spa", "sub": "El Wigwam & spa", "credit": "Fotos © Camping Figurotta", "tag": "más cerca de las estrellas", "c1": "2 adultos", "c2": "Desde 150 €", "c3": "Jacuzzi privado", "c4": "Camas hechas"}, "de": {"gal": "Fotogalerie", "loc": "Privater Whirlpool · Für zwei", "p1": "Die Kuppel", "p2": "Die Terrasse und die Aussicht", "p3": "Das Bett", "p4": "Die Sitzecke", "p5": "Die Kaffeeecke", "p6": "Der Spa", "_title": "Camping Figurotta – Das Wigwam & Spa", "sub": "Das Wigwam & Spa", "credit": "Fotos © Camping Figurotta", "tag": "den Sternen ganz nah", "c1": "2 Erwachsene", "c2": "Ab 150 €", "c3": "Privater Whirlpool", "c4": "Betten gemacht"}});
 </script>
 </body>
 </html>

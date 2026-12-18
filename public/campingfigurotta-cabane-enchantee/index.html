@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Camping Figurotta – La Cabane enchantée</title>
+<style>
+:root{--blue:#234c9b;--navy:#16305e;--green:#97bf6c;--gold:#e8d49a;--bg:#f8f9f2;--ink:#1c1b19;--ease:cubic-bezier(.2,.8,.2,1);--serif:"DM Serif Display","Playfair Display",Georgia,"Times New Roman",serif}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;overflow-x:clip}
+.bar{background:var(--blue);border-bottom:3px solid var(--green);display:flex;align-items:center;gap:14px;padding:10px clamp(14px,3vw,28px)}
+.bar .lg{width:52px;height:52px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;border:2px solid #dfe9c8;overflow:hidden}
+.bar .lg img{width:84%;height:84%;object-fit:contain}
+.bar .t{display:grid;line-height:1.2}
+.bar .t span{font-family:var(--serif);color:var(--gold);font-size:1.1rem}
+.bar .t b{color:#fff;font-size:1.2rem}
+.hero{position:relative;min-height:clamp(210px,28vw,330px);display:grid;place-items:center;text-align:center;padding:30px 16px;overflow:hidden;border-bottom:4px solid var(--green);background:var(--navy);isolation:isolate}
+.hero:before{content:"";position:absolute;inset:-40px;background:url(assets/img/photos/p2.webp) center/cover;filter:blur(7px);opacity:.55;z-index:-2}
+.hero:after{content:"";position:absolute;inset:0;background:rgba(22,48,94,.82);z-index:-1}
+.hero h1{font-family:var(--serif);font-weight:400;color:#fff;font-size:clamp(1.9rem,5vw,3rem);line-height:1.15}
+.hero p{margin-top:10px;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-size:.85rem;font-weight:600}
+@font-face{font-family:"NV Playfair";src:url(assets/fonts/playfair-display-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NV Script";src:url(assets/fonts/great-vibes-latin-400-normal.woff2) format("woff2");font-display:swap}
+.hero h1{font-family:"NV Playfair",var(--serif);font-size:clamp(3rem,10vw,5.6rem);line-height:1}
+.hero .kick{margin:0 0 8px;font-size:clamp(.7rem,1.6vw,.9rem);letter-spacing:.28em}
+.hero .scr{margin-top:6px;font-family:"NV Script",cursive;text-transform:none;letter-spacing:0;font-weight:400;font-size:clamp(1.7rem,6vw,3rem);line-height:1.1;color:var(--gold)}
+.wrap{max-width:1210px;margin:0 auto;padding:28px clamp(12px,3vw,32px) 10px}
+.gal{columns:3 280px;column-gap:16px}
+.p{position:relative;break-inside:avoid;margin:0 0 16px;border-radius:16px;overflow:hidden;cursor:zoom-in;background:#e4dccb;box-shadow:0 8px 22px rgba(30,40,70,.16);animation:in .6s var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.p img{width:100%;height:auto;display:block;transition:transform .7s var(--ease)}
+.p:hover img{transform:scale(1.04)}
+.p:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}.chips span{padding:9px 20px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#fff;font-size:clamp(.8rem,1.6vw,1rem);letter-spacing:0;text-transform:none;font-weight:500}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.94);display:grid;place-items:center;padding:24px 16px}
+.lb .lb-x{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:48px;height:48px;font-size:1.5rem}
+.lb[hidden]{display:none}
+.lb figure{max-width:min(1100px,100%);display:grid;gap:12px;justify-items:center;color:#eee;text-align:center}
+.lb figure{width:min(1100px,100%)}
+.lb img{height:min(70vh,calc(100vh - 150px));width:100%;border-radius:12px;object-fit:contain}
+.lb-nav figcaption{width:min(420px,calc(100vw - 150px));min-height:2.6em;display:flex;align-items:center;justify-content:center}
+.lb-nav{display:flex;align-items:center;justify-content:center;gap:18px}
+.lb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:1.8rem;cursor:pointer;line-height:1}
+.lb button:hover{background:var(--blue)}
+@media(max-width:600px){.bar .lg{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* nv-lang-css */
+.nv-langbar{position:fixed;top:12px;right:12px;z-index:80;display:flex;gap:6px;padding:6px 8px;border-radius:99px;background:rgba(10,20,40,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.nv-langbar button{width:32px;height:22px;padding:0;border:2px solid transparent;border-radius:5px;overflow:hidden;cursor:pointer;background:none;opacity:.65;transition:opacity .15s,transform .15s}
+.nv-langbar button:hover{opacity:1;transform:scale(1.08)}
+.nv-langbar button[aria-pressed="true"]{border-color:#fff;opacity:1}
+.nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.nv-langbar svg{width:100%;height:100%;display:block}
+/* /nv-lang-css */
+</style>
+</head>
+<body>
+<header class="bar"><span class="lg"><img src="assets/img/logo.png" alt="Camping Figurotta"></span><div class="t"><span>Camping Figurotta</span><b data-i="gal">Galerie photos</b></div></header>
+<section class="hero"><div><p class="kick" data-i="loc">Insolite · En famille</p><h1>Cabane Enchantée</h1><p class="scr" data-i="tag">un vrai conte de fées</p><div class="chips"><span data-i="c1">2 adultes + 2 enfants</span><span data-i="c2">14 m²</span><span data-i="c3">Dès 90 €</span><span data-i="c4">Douche & WC</span></div></div></section>
+<main class="wrap">
+  <div class="gal" id="gal">
+    <figure class="p" tabindex="0" role="button" aria-label="Vue aérienne de la cabane"><img src="assets/img/photos/p1.webp" alt="Vue aérienne de la cabane" width="1600" height="899" loading="lazy"><figcaption hidden><b data-i="p1">Vue aérienne de la cabane</b><small>La Cabane enchantée</small></figcaption></figure>
+    <figure class="p" tabindex="0" role="button" aria-label="La cabane et sa terrasse"><img src="assets/img/photos/p2.webp" alt="La cabane et sa terrasse" width="1900" height="856" loading="lazy"><figcaption hidden><b data-i="p2">La cabane et sa terrasse</b><small>La Cabane enchantée</small></figcaption></figure>
+    <figure class="p" tabindex="0" role="button" aria-label="La cabane la nuit"><img src="assets/img/photos/p3.webp" alt="La cabane la nuit" width="1251" height="1600" loading="lazy"><figcaption hidden><b data-i="p3">La cabane la nuit</b><small>La Cabane enchantée</small></figcaption></figure>
+    <figure class="p" tabindex="0" role="button" aria-label="Le lit double"><img src="assets/img/photos/p4.webp" alt="Le lit double" width="1600" height="719" loading="lazy"><figcaption hidden><b data-i="p4">Le lit double</b><small>La Cabane enchantée</small></figcaption></figure>
+    <figure class="p" tabindex="0" role="button" aria-label="Les lits superposés"><img src="assets/img/photos/p5.webp" alt="Les lits superposés" width="1600" height="719" loading="lazy"><figcaption hidden><b data-i="p5">Les lits superposés</b><small>La Cabane enchantée</small></figcaption></figure>
+    <figure class="p" tabindex="0" role="button" aria-label="L’intérieur tout en bois"><img src="assets/img/photos/p6.webp" alt="L’intérieur tout en bois" width="720" height="1600" loading="lazy"><figcaption hidden><b data-i="p6">L’intérieur tout en bois</b><small>La Cabane enchantée</small></figcaption></figure>
+    <figure class="p" tabindex="0" role="button" aria-label="La kitchenette"><img src="assets/img/photos/p7.webp" alt="La kitchenette" width="720" height="1600" loading="lazy"><figcaption hidden><b data-i="p7">La kitchenette</b><small>La Cabane enchantée</small></figcaption></figure>
+  </div>
+</main>
+<footer data-i="credit">Photos © Camping Figurotta</footer>
+<div class="lb" id="lb" hidden>
+  <button class="lb-x" id="lbx" aria-label="Fermer">✕</button>
+  <figure><img id="lbi" alt=""><div class="lb-nav"><button id="lbp" aria-label="Précédent">‹</button><figcaption id="lbc"></figcaption><button id="lbn" aria-label="Suivant">›</button></div></figure>
+</div>
+<script>
+{
+  const all=[...document.querySelectorAll('.p')],lb=document.getElementById('lb'),li=document.getElementById('lbi'),lc=document.getElementById('lbc');let k=0;
+  const vis=()=>all.filter(f=>!f.hidden);
+  const show=n=>{const v=vis();k=(n+v.length)%v.length;const f=v[k],im=f.querySelector('img');li.src=im.src;li.alt=im.alt;lc.textContent=f.querySelector('b').textContent+' · '+f.querySelector('small').textContent;lb.hidden=false};
+  all.forEach(f=>{f.addEventListener('click',()=>show(vis().indexOf(f)));f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(vis().indexOf(f))}})});
+  document.getElementById('lbp').onclick=e=>{e.stopPropagation();show(k-1)};document.getElementById('lbn').onclick=e=>{e.stopPropagation();show(k+1)};
+  document.getElementById('lbx').onclick=e=>{e.stopPropagation();lb.hidden=true};
+  try{if(window.self!==window.top)document.getElementById('lbx').hidden=true}catch(e){document.getElementById('lbx').hidden=true}
+  document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
+}
+</script>
+<script id="nv-lang">
+(function(){
+ const FL={
+  fr:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>',
+  en:'<svg viewBox="0 0 60 30"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+  es:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
+  de:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#000"/><rect y=".667" width="3" height="1.333" fill="#dd0000"/><rect y="1.333" width="3" height=".667" fill="#ffce00"/></svg>',
+  nl:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#ae1c28"/><rect y=".667" width="3" height=".667" fill="#fff"/><rect y="1.333" width="3" height=".667" fill="#21468b"/></svg>',
+  it:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>'};
+ const NAMES={fr:'Français',en:'English',es:'Español',de:'Deutsch',nl:'Nederlands',it:'Italiano'};
+ window.NVLang=function(D,onChange){
+  const q=new URLSearchParams(location.search),all=Object.keys(D);
+  /* ?langs=fr,en limite les langues proposées ; ?lang=xx impose la langue de départ (sinon langue du navigateur) */
+  const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>D[x]);
+  const list=allowed.length?allowed:all,nav=(navigator.language||'fr').slice(0,2).toLowerCase();
+  let cur=list.includes(q.get('lang'))?q.get('lang'):list.includes(nav)?nav:list[0];
+  const bar=document.createElement('div');bar.className='nv-langbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Langue');
+  function apply(k){cur=k;document.documentElement.lang=k;const d=D[k];
+   document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.textContent=v});
+   document.querySelectorAll('[data-ih]').forEach(e=>{const v=d[e.dataset.ih];if(v!==undefined)e.innerHTML=v});
+   document.querySelectorAll('[data-ia]').forEach(e=>e.dataset.ia.split(';').forEach(pair=>{const [a,key]=pair.split(':'),v=d[key];if(v!==undefined)e.setAttribute(a,v)}));
+   if(d._title)document.title=d._title;
+   [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
+   if(onChange)onChange(k,d);}
+  if(list.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
+  document.body.appendChild(bar);apply(cur);
+ };
+})();
+
+NVLang({"fr": {"gal": "Galerie photos", "loc": "Insolite · En famille", "p1": "Vue aérienne de la cabane", "p2": "La cabane et sa terrasse", "p3": "La cabane la nuit", "p4": "Le lit double", "p5": "Les lits superposés", "p6": "L’intérieur tout en bois", "p7": "La kitchenette", "_title": "Camping Figurotta – La Cabane enchantée", "sub": "La Cabane enchantée", "credit": "Photos © Camping Figurotta", "tag": "un vrai conte de fées", "c1": "2 adultes + 2 enfants", "c2": "14 m²", "c3": "Dès 90 €", "c4": "Douche & WC"}, "en": {"gal": "Photo gallery", "loc": "Unusual · For families", "p1": "Aerial view of the cabin", "p2": "The cabin and its terrace", "p3": "The cabin at night", "p4": "The double bed", "p5": "The bunk beds", "p6": "The all-wood interior", "p7": "The kitchenette", "_title": "Camping Figurotta – The Enchanted Cabin", "sub": "The Enchanted Cabin", "credit": "Photos © Camping Figurotta", "tag": "a real fairy tale", "c1": "2 adults + 2 children", "c2": "14 m²", "c3": "From €90", "c4": "Shower & WC"}, "es": {"gal": "Galería de fotos", "loc": "Insólito · En familia", "p1": "Vista aérea de la cabaña", "p2": "La cabaña y su terraza", "p3": "La cabaña de noche", "p4": "La cama doble", "p5": "Las literas", "p6": "El interior todo de madera", "p7": "La cocina pequeña", "_title": "Camping Figurotta – La Cabaña encantada", "sub": "La Cabaña encantada", "credit": "Fotos © Camping Figurotta", "tag": "un auténtico cuento de hadas", "c1": "2 adultos + 2 niños", "c2": "14 m²", "c3": "Desde 90 €", "c4": "Ducha y WC"}, "de": {"gal": "Fotogalerie", "loc": "Außergewöhnlich · Für Familien", "p1": "Luftaufnahme der Hütte", "p2": "Die Hütte und ihre Terrasse", "p3": "Die Hütte bei Nacht", "p4": "Das Doppelbett", "p5": "Die Etagenbetten", "p6": "Das Innere ganz aus Holz", "p7": "Die Küchenzeile", "_title": "Camping Figurotta – Die verzauberte Hütte", "sub": "Die verzauberte Hütte", "credit": "Fotos © Camping Figurotta", "tag": "ein echtes Märchen", "c1": "2 Erwachsene + 2 Kinder", "c2": "14 m²", "c3": "Ab 90 €", "c4": "Dusche & WC"}});
+</script>
+</body>
+</html>

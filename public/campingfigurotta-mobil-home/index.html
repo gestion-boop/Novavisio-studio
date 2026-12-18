@@ -33,6 +33,7 @@ body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(-
 .p:hover img{transform:scale(1.04)}
 .p:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}.chips span{padding:9px 20px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#fff;font-size:clamp(.8rem,1.6vw,1rem);letter-spacing:0;text-transform:none;font-weight:500}
 .lb{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.94);display:grid;place-items:center;padding:24px 16px}
 .lb .lb-x{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:48px;height:48px;font-size:1.5rem}
 .lb[hidden]{display:none}
@@ -57,7 +58,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 </head>
 <body>
 <header class="bar"><span class="lg"><img src="assets/img/logo.png" alt="Camping Figurotta"></span><div class="t"><span>Camping Figurotta</span><b data-i="gal">Galerie photos</b></div></header>
-<section class="hero"><div><p class="kick" data-i="loc">Mobil-home</p><h1>Cigale</h1><p class="scr" data-i="tag">simple et climatisé</p></div></section>
+<section class="hero"><div><p class="kick" data-i="loc">Mobil-home</p><h1>Cigale</h1><p class="scr" data-i="tag">simple et climatisé</p><div class="chips"><span data-i="c1">4 personnes</span><span data-i="c2">2 chambres</span><span data-i="c3">Climatisé</span><span data-i="c4">Terrasse couverte</span></div></div></section>
 <main class="wrap">
   <div class="gal" id="gal">
     <figure class="p" tabindex="0" role="button" aria-label="Le séjour"><img src="assets/img/photos/p1.webp" alt="Le séjour" width="1600" height="720" loading="lazy"><figcaption hidden><b data-i="p1">Le séjour</b><small>Mobil-home</small></figcaption></figure>
@@ -80,6 +81,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
   all.forEach(f=>{f.addEventListener('click',()=>show(vis().indexOf(f)));f.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(vis().indexOf(f))}})});
   document.getElementById('lbp').onclick=e=>{e.stopPropagation();show(k-1)};document.getElementById('lbn').onclick=e=>{e.stopPropagation();show(k+1)};
   document.getElementById('lbx').onclick=e=>{e.stopPropagation();lb.hidden=true};
+  try{if(window.self!==window.top)document.getElementById('lbx').hidden=true}catch(e){document.getElementById('lbx').hidden=true}
   document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)});
 }
 </script>
@@ -112,7 +114,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
  };
 })();
 
-NVLang({"fr": {"gal": "Galerie photos", "loc": "Mobil-home", "p1": "Le séjour", "p2": "La cuisine", "p3": "La terrasse couverte", "p4": "La chambre parentale", "p5": "La chambre aux lits simples", "_title": "Camping Figurotta – Cigale", "sub": "Mobil-home", "credit": "Photos © Camping Figurotta", "tag": "simple et climatisé"}, "en": {"gal": "Photo gallery", "loc": "Mobile home", "p1": "The living area", "p2": "The kitchen", "p3": "The covered terrace", "p4": "The main bedroom", "p5": "The twin-bed bedroom", "_title": "Camping Figurotta – Cigale", "sub": "Mobile home", "credit": "Photos © Camping Figurotta", "tag": "simple and air-conditioned"}, "es": {"gal": "Galería de fotos", "loc": "Mobil-home", "p1": "El salón", "p2": "La cocina", "p3": "La terraza cubierta", "p4": "El dormitorio principal", "p5": "El dormitorio de camas individuales", "_title": "Camping Figurotta – Cigale", "sub": "Mobil-home", "credit": "Fotos © Camping Figurotta", "tag": "sencillo y climatizado"}, "de": {"gal": "Fotogalerie", "loc": "Mobilheim", "p1": "Der Wohnbereich", "p2": "Die Küche", "p3": "Die überdachte Terrasse", "p4": "Das Schlafzimmer", "p5": "Das Zimmer mit Einzelbetten", "_title": "Camping Figurotta – Cigale", "sub": "Mobilheim", "credit": "Fotos © Camping Figurotta", "tag": "einfach und klimatisiert"}});
+NVLang({"fr": {"gal": "Galerie photos", "loc": "Mobil-home", "p1": "Le séjour", "p2": "La cuisine", "p3": "La terrasse couverte", "p4": "La chambre parentale", "p5": "La chambre aux lits simples", "_title": "Camping Figurotta – Cigale", "sub": "Mobil-home", "credit": "Photos © Camping Figurotta", "tag": "simple et climatisé", "c1": "4 personnes", "c2": "2 chambres", "c3": "Climatisé", "c4": "Terrasse couverte"}, "en": {"gal": "Photo gallery", "loc": "Mobile home", "p1": "The living area", "p2": "The kitchen", "p3": "The covered terrace", "p4": "The main bedroom", "p5": "The twin-bed bedroom", "_title": "Camping Figurotta – Cigale", "sub": "Mobile home", "credit": "Photos © Camping Figurotta", "tag": "simple and air-conditioned", "c1": "4 people", "c2": "2 bedrooms", "c3": "Air-conditioned", "c4": "Covered terrace"}, "es": {"gal": "Galería de fotos", "loc": "Mobil-home", "p1": "El salón", "p2": "La cocina", "p3": "La terraza cubierta", "p4": "El dormitorio principal", "p5": "El dormitorio de camas individuales", "_title": "Camping Figurotta – Cigale", "sub": "Mobil-home", "credit": "Fotos © Camping Figurotta", "tag": "sencillo y climatizado", "c1": "4 personas", "c2": "2 dormitorios", "c3": "Climatizado", "c4": "Terraza cubierta"}, "de": {"gal": "Fotogalerie", "loc": "Mobilheim", "p1": "Der Wohnbereich", "p2": "Die Küche", "p3": "Die überdachte Terrasse", "p4": "Das Schlafzimmer", "p5": "Das Zimmer mit Einzelbetten", "_title": "Camping Figurotta – Cigale", "sub": "Mobilheim", "credit": "Fotos © Camping Figurotta", "tag": "einfach und klimatisiert", "c1": "4 Personen", "c2": "2 Schlafzimmer", "c3": "Klimatisiert", "c4": "Überdachte Terrasse"}});
 </script>
 </body>
 </html>
