@@ -34,6 +34,17 @@ body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(-
 .p:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}.chips span{padding:9px 20px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#fff;font-size:clamp(.8rem,1.6vw,1rem);letter-spacing:0;text-transform:none;font-weight:500}
+/* hero plein écran style site (photo, logo, fil d'Ariane, texte à gauche) */
+.hero{min-height:min(100vh,900px);min-height:min(100dvh,900px);display:block;text-align:left;padding:0;border-bottom:4px solid var(--green)}
+.hero:before{filter:none;opacity:1;inset:0}
+.hero:after{background:linear-gradient(180deg,rgba(10,22,45,.6) 0%,rgba(10,22,45,.38) 45%,rgba(10,22,45,.75) 100%)}
+.hero .hin{width:100%;box-sizing:border-box;position:relative;min-height:inherit;display:flex;flex-direction:column;padding:clamp(18px,4vw,48px) clamp(18px,6vw,90px) clamp(26px,5vw,64px)}
+.hlogo{display:block;margin-bottom:18px;width:clamp(150px,22vw,290px)}.hlogo img{width:100%;display:block}
+.hero .htx{margin-top:auto}
+.hero .kick{margin:0 0 10px}
+.hero h1{font-size:clamp(4rem,15vw,9rem)}
+.hero .scr{font-size:clamp(2.4rem,9vw,5.6rem);margin-top:0;margin-bottom:clamp(18px,3vw,36px)}
+.hero .chips{justify-content:flex-start;margin-top:0}
 .lb{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.94);display:grid;place-items:center;padding:24px 16px}
 .lb .lb-x{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:48px;height:48px;font-size:1.5rem}
 .lb[hidden]{display:none}
@@ -57,8 +68,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 </style>
 </head>
 <body>
-<header class="bar"><span class="lg"><img src="assets/img/logo.png" alt="Camping Figurotta"></span><div class="t"><span>Camping Figurotta</span><b data-i="gal">Galerie photos</b></div></header>
-<section class="hero"><div><p class="kick" data-i="loc">Insolite · Pour deux</p><h1>Tipi</h1><p class="scr" data-i="tag">face à la garrigue</p><div class="chips"><span data-i="c1">2 personnes</span><span data-i="c2">Dès 59 €</span><span data-i="c3">Parcelle privative</span><span data-i="c4">Linge fourni</span></div></div></section>
+<section class="hero"><div class="hin"><a class="hlogo" href="https://www.campingfigurotta.com/" target="_top"><img src="assets/img/logo-clair.webp" alt="Camping Figurotta"></a><div class="htx"><p class="kick" data-i="loc">Insolite · Pour deux</p><h1>Tipi</h1><p class="scr" data-i="tag">face à la garrigue</p><div class="chips"><span data-i="c1">2 personnes</span><span data-i="c2">Dès 59 €</span><span data-i="c3">Parcelle privative</span><span data-i="c4">Linge fourni</span></div></div></div></section>
 <main class="wrap">
   <div class="gal" id="gal">
     <figure class="p" tabindex="0" role="button" aria-label="Le Tipi au coucher du soleil"><img src="assets/img/photos/p1.webp" alt="Le Tipi au coucher du soleil" width="1600" height="738" loading="lazy"><figcaption hidden><b data-i="p1">Le Tipi au coucher du soleil</b><small>Tipi</small></figcaption></figure>
