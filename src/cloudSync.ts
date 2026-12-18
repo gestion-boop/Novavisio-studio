@@ -24,6 +24,10 @@ export type SyncState=
 const ENABLED_KEY='nvstudio-cloud-auto';
 const FP_KEY='nvstudio-cloud-fp';
 const DEBOUNCE_MS=700;
+/** Sans aucune nouvelle étape pendant ce délai, l'envoi est abandonné puis relancé. */
+const SAVE_STALL_MS=90_000;
+/** Attente maximale avant de réessayer après un échec. */
+const RETRY_MAX_MS=8000;
 const POLL_MS=4000;
 
 /** Empreinte légère du projet (les longs médias sont résumés) : sert à ne pas renvoyer un projet déjà synchronisé. */
@@ -128,7 +132,12 @@ export function useCloudSync(project:StudioProject,active:boolean,onRemote:(proj
     setState({kind:'saving',progress:'Envoi…'});
     let note:string|undefined;
     try{
-      const link=await saveWorking(target,readLink(),progress=>setState({kind:'saving',progress}),takeoverRef.current);
+      // Un envoi qui ne donne plus signe de vie (réseau qui accroche) ne doit pas bloquer les suivants : on l'abandonne et on réessaie.
+      let stall:number|undefined;let giveUp:(e:Error)=>void=()=>{};
+      const stalled=new Promise<never>((_,reject)=>{giveUp=reject;});
+      const arm=()=>{window.clearTimeout(stall);stall=window.setTimeout(()=>giveUp(new Error('L’envoi au Cloud ne répond plus (réseau lent ou bloqué). Nouvel essai automatique.')),SAVE_STALL_MS);};
+      arm();
+      const link=await Promise.race([saveWorking(target,readLink(),progress=>{arm();setState({kind:'saving',progress});},takeoverRef.current),stalled]).finally(()=>window.clearTimeout(stall));
       if(takeoverRef.current)note='Tu as repris la main (la version précédente est archivée)';
       takeoverRef.current=false;
       const saved=plainLink(link);
@@ -160,7 +169,7 @@ export function useCloudSync(project:StudioProject,active:boolean,onRemote:(proj
         attemptRef.current++;
         lastErrorRef.current=e instanceof Error?e.message:String(e);
         setState({kind:'error',message:lastErrorRef.current});
-        if(!manualOnly)schedule(Math.min(60000,2000*2**Math.min(attemptRef.current,5)));
+        if(!manualOnly)schedule(Math.min(RETRY_MAX_MS,2000*2**Math.min(attemptRef.current,5)));
       }
     }finally{
       runningRef.current=false;
