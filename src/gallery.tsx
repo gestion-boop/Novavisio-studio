@@ -73,13 +73,29 @@ const CABANE_PANORAMAS=new Set([
   'c25637cd-86b6-4c11-8333-dc376855a4bb',
   '88b25f27-1ee5-4199-8d9d-41cdb1e40c28',
 ]);
-/** La Cabane autonome : ne s'applique pas au Tipi ni au camping complet. */
+const KOTA_PANORAMAS=new Set([
+  'a2407bb5-ac3c-48af-9efe-237b17432566',
+  'ce970c98-355d-403e-b2ca-fa0ce99ea531',
+  '669511d2-1ace-4af4-a912-17cbe392e0a2',
+  '1188b391-43c2-447e-81e2-77aa6451595f',
+  'f1ba07ae-919d-4049-a6a0-afd7cd693a85',
+  'aa824c75-b0f3-4158-925d-e3911cbbfd7a',
+  '4b49a9d3-c4dc-473b-a143-ed5e6c55c8ea',
+  'c74f83fe-ad7c-46e6-813a-9750bbfb7e13',
+]);
+function matchesPanoramaSet(scenes:readonly Pick<Scene,'id'>[],ids:ReadonlySet<string>):boolean{
+  return scenes.length===ids.size&&new Set(scenes.map(s=>s.id)).size===ids.size&&scenes.every(s=>ids.has(s.id));
+}
+/** Uniquement les visites/espaces correspondants, pas la visite du camping complet. */
 export function hasCabanePanoramaLayout(scenes:readonly Pick<Scene,'id'>[]):boolean{
-  return scenes.length===CABANE_PANORAMAS.size&&new Set(scenes.map(s=>s.id)).size===CABANE_PANORAMAS.size&&scenes.every(s=>CABANE_PANORAMAS.has(s.id));
+  return matchesPanoramaSet(scenes,CABANE_PANORAMAS);
+}
+export function hasKotaPanoramaLayout(scenes:readonly Pick<Scene,'id'>[]):boolean{
+  return matchesPanoramaSet(scenes,KOTA_PANORAMAS);
 }
 export type GalleryCard={sceneId:string;label:string;thumb?:string;spaceId?:string};
 /** Galerie de raccourcis vers les panoramas : un clic sur une vignette emmène directement au panorama. */
-export function PanoramaGallery({title,lang='fr',warmSkin=false,narboInfoSkin=false,figurottaTipi=false,figurottaCabane=false,entries,currentId,background,cardTheme,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{cardTheme?:BottomBarItem['galleryCardTheme'];title:string;lang?:string;warmSkin?:boolean;narboInfoSkin?:boolean;figurottaTipi?:boolean;figurottaCabane?:boolean;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
+export function PanoramaGallery({title,lang='fr',warmSkin=false,narboInfoSkin=false,figurottaTipi=false,figurottaCabane=false,figurottaKota=false,entries,currentId,background,cardTheme,onPick,onClose,renderPreview,viewSource,onVisibleScenes}:{cardTheme?:BottomBarItem['galleryCardTheme'];title:string;lang?:string;warmSkin?:boolean;narboInfoSkin?:boolean;figurottaTipi?:boolean;figurottaCabane?:boolean;figurottaKota?:boolean;entries:GalleryCard[];currentId?:string;background?:string;onPick:(sceneId:string,spaceId?:string)=>void;onClose:()=>void;renderPreview?:(sceneId:string)=>ReactNode;viewSource?:(sceneId:string)=>ViewSource|undefined;onVisibleScenes?:(ids:string[])=>void}){
   const [views,setViews]=useState<Record<string,string>>({});
   const completed=useRef(new Map<string,string>());
   const viewRef=useRef(viewSource),entriesRef=useRef(entries);viewRef.current=viewSource;entriesRef.current=entries;
@@ -127,7 +143,7 @@ export function PanoramaGallery({title,lang='fr',warmSkin=false,narboInfoSkin=fa
     return ()=>document.removeEventListener('keydown',onKey);
   },[onClose,look]);
   return <div className="nv-gallery-overlay" {...overlayClose(onClose)} role="presentation">
-    <section className={'nv-gallery'+(figurottaTipi?' nv-gallery-tipi-charte':'')+(figurottaCabane?' nv-gallery-cabane':'')+(background?' has-bg':'')+(warmSkin&&!background?' nv-gallery-warm':'')+(narboInfoSkin&&!background?' nv-gallery-narbo-info':'')} role="dialog" aria-label={title} onClick={e=>e.stopPropagation()}
+    <section className={'nv-gallery'+(figurottaTipi?' nv-gallery-tipi-charte':'')+(figurottaCabane?' nv-gallery-cabane':'')+(figurottaKota?' nv-gallery-kota':'')+(background?' has-bg':'')+(warmSkin&&!background?' nv-gallery-warm':'')+(narboInfoSkin&&!background?' nv-gallery-narbo-info':'')} role="dialog" aria-label={title} onClick={e=>e.stopPropagation()}
       style={{...galleryThemeVars(cardTheme),...(background?{backgroundImage:'linear-gradient(rgba(4,14,20,.58),rgba(4,14,20,.84)),url("'+background.replace(/"/g,'%22')+'")',backgroundSize:'cover',backgroundPosition:'center'}:{})} as CSSProperties}>
       <header><h2>{title}</h2>{warmSkin&&!background&&<p className="nv-gallery-subtitle">{ui('gallerySubtitle',lang)}</p>}<button type="button" className="nv-gallery-close" onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();onClose();}} aria-label={ui('close',lang)}><X size={20}/></button></header>
       {entries.length?<div className="nv-gallery-grid" ref={grid}>{entries.map(e=><div className="nv-gallery-cell" data-preview-scene={onVisibleScenes?e.sceneId:undefined} key={e.spaceId??e.sceneId}>
