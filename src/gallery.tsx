@@ -13,6 +13,11 @@ export function galleryThemeVars(t?:BottomBarItem['galleryCardTheme']):Record<st
   if(!t)return {};
   return {'--nv-gc-bg':t.normal,'--nv-gc-border':t.pressed,'--nv-gc-ink':t.ink||inkOn(t.normal),'--nv-gc-hover':t.hover,'--nv-gc-hover-ink':t.ink||inkOn(t.hover),'--nv-gc-pressed':t.pressed,'--nv-gc-pressed-ink':inkOn(t.pressed)};
 }
+export const FIGUROTTA_CARD_THEME:NonNullable<BottomBarItem['galleryCardTheme']>={normal:'#224A95',hover:'#98C05B',pressed:'#17356D'};
+export function figurottaGalleryTheme(projectName:string):BottomBarItem['galleryCardTheme']{
+  const project=projectName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  return project.includes('figurotta')||project.includes('tipi indien')?FIGUROTTA_CARD_THEME:undefined;
+}
 export function galleryEntries(item:BottomBarItem,scenes:Scene[],spaces:StudioProject['spaces']=[]):{sceneId:string;label:string;custom:string;sceneName:string;spaceId?:string;coverDataUrl?:string}[]{
   const out:{sceneId:string;label:string;custom:string;sceneName:string;spaceId?:string;coverDataUrl?:string}[]=[];
   const seen=new Set<string>();
