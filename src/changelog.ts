@@ -11,6 +11,7 @@ export const CHANGELOG:ChangelogEntry[] = [
     'Visites sur téléphone : le panneau « Paramètres » (son et langue) redevient compact sur mobile et tablette tactile. Il s’ouvrait en très grand et couvrait presque tout l’écran du téléphone (constaté sur la Cabane enchantée de Figurotta) ; il fait maintenant 300 px de large au maximum, avec des boutons à taille normale. Les couleurs du panneau gardent la charte de chaque visite, et sur ordinateur rien ne change.',
   ]},
   {date:'2026-12-17',items:[
+    'Souvenirs Augmentés : roll-up Rayon de lune en une seule page portrait (format 85 × 200 cm) avec Ataraxia et Ouroboros, liens Vercel cliquables.',
     'Souvenirs Augmentés : nouvelle fiche SMARTIZANA (smartizana.app) en page web avec QR code, lien Vercel séparé.',
     'Souvenirs Augmentés : nouvelle fiche PhygitALBUM (phygitalbum.app) en page web avec QR code, lien Vercel séparé.',
     'Souvenirs Augmentés : nouvelle fiche Illustravel (illustravel.app) en page web avec QR code, lien Vercel séparé.',

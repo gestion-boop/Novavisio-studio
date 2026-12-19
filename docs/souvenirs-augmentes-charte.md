@@ -26,6 +26,7 @@ Source : affiche du 19/12/2026 (vitrine) + site souvenirsaugmentes.com. À lire 
 - `public/souvenirs-augmentes-illustravel/` : fiche « Souvenirs Augmentés – Illustravel (illustravel.app) » (couleur propre à l'app : terracotta `#c0542f`) ; QR code vers illustravel.app.
 - `public/souvenirs-augmentes-phygitalbum/` : fiche « Souvenirs Augmentés – PhygitALBUM (phygitalbum.app) » (violet `#7060b5`) ; QR code vers phygitalbum.app.
 - `public/souvenirs-augmentes-smartizana/` : fiche « Souvenirs Augmentés – SMARTIZANA (smartizana.app) » (bleu `#2f7fc9`) ; QR code vers smartizana.app.
+- `public/souvenirs-augmentes-rollup-rayon-de-lune/` : roll-up portrait 85 × 200 cm (@page prévu pour l'impression), les deux livres de Manikeo (Ataraxia et Ouroboros) sur une seule page « Souvenirs Augmentés – Roll-up Rayon de lune (Ataraxia & Ouroboros) ».
 
 ## Règle de nommage (recherche future)
 - Chaque fiche = une page séparée, avec son propre lien Vercel : `public/souvenirs-augmentes-<nom>/` → `https://novavisio-studio.vercel.app/souvenirs-augmentes-<nom>/`.
