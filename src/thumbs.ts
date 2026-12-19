@@ -25,7 +25,7 @@ async function makeThumb(dataUrl:string):Promise<string>{
 const signature=(s:Scene)=>s.id+':'+s.dataUrl.length;
 
 /** `paused` : on ne calcule rien pendant l'aperçu/la visite (la liste n'est pas visible et le fil principal doit rester libre). */
-export function useSceneThumbs(scenes:Scene[],paused=false):Record<string,string>{
+export function useSceneThumbs(scenes:Scene[],paused=false,preset?:Readonly<Record<string,string>>):Record<string,string>{
   const [thumbs,setThumbs]=useState<Record<string,string>>({});
   const done=useRef(new Map<string,string>()); // id -> signature déjà calculée
   useEffect(()=>{
@@ -39,7 +39,7 @@ export function useSceneThumbs(scenes:Scene[],paused=false):Record<string,string
       setThumbs(t=>({...t,...batch}));
     };
     if(paused)return;
-    const todo=scenes.filter(s=>done.current.get(s.id)!==signature(s));
+    const todo=scenes.filter(s=>!preset?.[s.id]&&done.current.get(s.id)!==signature(s));
     if(!todo.length)return;
     void (async()=>{
       for(const scene of todo){
@@ -58,6 +58,6 @@ export function useSceneThumbs(scenes:Scene[],paused=false):Record<string,string
       flush();
     })();
     return ()=>{if(timer)clearTimeout(timer);flush();cancelled=true;};
-  },[scenes,paused]);
-  return thumbs;
+  },[scenes,paused,preset]);
+  return preset?{...thumbs,...preset}:thumbs;
 }
