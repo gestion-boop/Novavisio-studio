@@ -15,16 +15,34 @@ body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(-
 .bar .t{display:grid;line-height:1.2}
 .bar .t span{font-family:var(--serif);color:var(--gold);font-size:1.1rem}
 .bar .t b{color:#fff;font-size:1.2rem}
-.hero{position:relative;min-height:clamp(210px,28vw,330px);display:grid;place-items:center;text-align:center;padding:30px 16px;overflow:hidden;border-bottom:4px solid var(--green);background:var(--navy);isolation:isolate}
-.hero:before{content:"";position:absolute;inset:-40px;background:url(assets/img/hero.webp) center/cover;filter:blur(7px);opacity:.55;z-index:-2}
-.hero:after{content:"";position:absolute;inset:0;background:rgba(22,48,94,.82);z-index:-1}
-.hero h1{font-family:var(--serif);font-weight:400;color:#fff;font-size:clamp(1.9rem,5vw,3rem);line-height:1.15}
-.hero p{margin-top:10px;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-size:.85rem;font-weight:600}
 @font-face{font-family:"NV Playfair";src:url(assets/fonts/playfair-display-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"NV Script";src:url(assets/fonts/great-vibes-latin-400-normal.woff2) format("woff2");font-display:swap}
-.hero h1{font-family:"NV Playfair",var(--serif);font-size:clamp(3rem,10vw,5.6rem);line-height:1}
-.hero .kick{margin:0 0 8px;font-size:clamp(.7rem,1.6vw,.9rem);letter-spacing:.28em}
-.hero .scr{margin-top:6px;font-family:"NV Script",cursive;text-transform:none;letter-spacing:0;font-weight:400;font-size:clamp(1.7rem,6vw,3rem);line-height:1.1;color:var(--gold)}
+/* Garder la photo en ouverture tout en montrant le début de la galerie. */
+.hero{position:relative;display:grid;min-height:clamp(340px,64vh,650px);min-height:clamp(340px,64svh,650px);background:var(--navy);color:#fff;isolation:isolate;border-bottom:3px solid var(--green)}
+.hero::before,.hero::after{content:"";position:absolute;inset:0;pointer-events:none}
+.hero::before{background:url(assets/img/hero.webp) 50% 53%/cover;z-index:-2}
+.hero::after{background:linear-gradient(90deg,rgba(8,19,39,.32),transparent 74%),linear-gradient(0deg,#101c34ed 0%,rgba(10,22,45,.2) 76%,rgba(10,22,45,.38));z-index:-1}
+.hero .hin{max-width:1410px;width:100%;margin-inline:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:14px;padding:clamp(15px,3vw,34px) clamp(18px,5vw,70px) clamp(21px,3.8vw,48px)}
+.hlogo{display:block;width:clamp(104px,11vw,168px);height:auto;object-fit:contain}
+.hero .kick{color:var(--gold);font-size:clamp(.65rem,1.3vw,.84rem);font-weight:700;letter-spacing:.19em;text-transform:uppercase;margin-bottom:8px}
+.hero h1{font:400 clamp(3.55rem,9vw,7.8rem)/.93 "NV Playfair",var(--serif);color:#fff}
+.hero .scr{margin:.14em 0 .11em;font:400 clamp(2.2rem,5.9vw,5.15rem)/1.13 "NV Script",cursive;color:var(--gold)}
+.hero .chips{display:flex;flex-wrap:wrap;gap:7px;list-style:none;padding:0}
+.hero .chips li{padding:5px 11px;border:1px solid #ffffff61;border-radius:999px;background:#ffffff25;color:#fff;font-size:clamp(.71rem,1vw,.92rem);font-weight:500;white-space:nowrap}
+@media(max-width:600px){
+ .hero{min-height:clamp(310px,63vh,510px);min-height:clamp(310px,63svh,510px)}
+ .hero::before{background-position:49% 53%}
+ .hero .hin{gap:10px;padding-block:16px 21px}
+ .hero h1{font-size:clamp(3.25rem,15vw,4.7rem)}
+ .hero .scr{font-size:clamp(2rem,9.3vw,3rem)}
+}
+@media(max-height:500px){
+ .hero{min-height:0}
+ .hero .hin{gap:10px;padding-block:12px 16px}
+ .hlogo{width:80px}
+ .hero h1{font-size:clamp(2.65rem,8vw,4rem)}
+ .hero .scr{font-size:clamp(1.7rem,5vw,2.7rem)}
+}
 .wrap{max-width:1210px;margin:0 auto;padding:28px clamp(12px,3vw,32px) 10px}
 .gal{columns:3 280px;column-gap:16px}
 .p{position:relative;break-inside:avoid;margin:0 0 16px;border-radius:16px;overflow:hidden;cursor:zoom-in;background:#e4dccb;box-shadow:0 8px 22px rgba(30,40,70,.16);animation:in .6s var(--ease) both}
@@ -33,18 +51,6 @@ body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(-
 .p:hover img{transform:scale(1.04)}
 .p:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}.chips span{padding:9px 20px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#fff;font-size:clamp(.8rem,1.6vw,1rem);letter-spacing:0;text-transform:none;font-weight:500}
-/* hero plein écran style site (photo, logo, fil d'Ariane, texte à gauche) */
-.hero{min-height:min(100vh,900px);min-height:min(100dvh,900px);display:block;text-align:left;padding:0;border-bottom:4px solid var(--green)}
-.hero:before{filter:none;opacity:1;inset:0}
-.hero:after{background:linear-gradient(180deg,rgba(10,22,45,.6) 0%,rgba(10,22,45,.38) 45%,rgba(10,22,45,.75) 100%)}
-.hero .hin{width:100%;box-sizing:border-box;position:relative;min-height:inherit;display:flex;flex-direction:column;padding:clamp(18px,4vw,48px) clamp(18px,6vw,90px) clamp(26px,5vw,64px)}
-.hlogo{display:block;margin-bottom:18px;width:clamp(150px,22vw,290px)}.hlogo img{width:100%;display:block}
-.hero .htx{margin-top:auto}
-.hero .kick{margin:0 0 10px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
-.hero h1{font-size:clamp(4rem,15vw,9rem)}
-.hero .scr{font-size:clamp(2.4rem,9vw,5.6rem);margin-top:0;margin-bottom:clamp(18px,3vw,36px)}
-.hero .chips{justify-content:flex-start;margin-top:0}
 .lb{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.94);display:grid;place-items:center;padding:24px 16px}
 .lb .lb-x{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:48px;height:48px;font-size:1.5rem}
 .lb[hidden]{display:none}
@@ -68,7 +74,17 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 </style>
 </head>
 <body>
-<section class="hero"><div class="hin"><a class="hlogo" href="https://www.campingfigurotta.com/" target="_top"><img src="assets/img/logo-clair.webp" alt="Camping Figurotta"></a><div class="htx"><p class="kick" data-i="loc">Jacuzzi privatif · Pour deux</p><h1>Wigwam &amp; spa</h1><p class="scr" data-i="tag">au plus près des étoiles</p><div class="chips"><span data-i="c1">2 adultes</span><span data-i="c2">Dès 150 €</span><span data-i="c3">Jacuzzi privatif</span><span data-i="c4">Lits faits</span></div></div></div></section>
+<section class="hero">
+  <div class="hin">
+    <img class="hlogo" src="assets/img/logo-clair.webp" width="360" height="247" alt="Camping Figurotta">
+    <div class="htx">
+      <p class="kick" data-i="loc">Jacuzzi privatif · Pour deux</p>
+      <h1>Wigwam &amp; spa</h1>
+      <p class="scr" data-i="tag">au plus près des étoiles</p>
+      <ul class="chips"><li data-i="c1">2 adultes</li><li data-i="c2">Dès 150 €</li><li data-i="c3">Jacuzzi privatif</li><li data-i="c4">Lits faits</li></ul>
+    </div>
+  </div>
+</section>
 <main class="wrap">
   <div class="gal" id="gal">
     <figure class="p" tabindex="0" role="button" aria-label="Le dôme"><img src="assets/img/photos/p1.webp" alt="Le dôme" width="1600" height="738" loading="lazy"><figcaption hidden><b data-i="p1">Le dôme</b><small>Le Wigwam &amp; spa</small></figcaption></figure>
