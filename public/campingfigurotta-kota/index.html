@@ -9,23 +9,37 @@
 :root{--blue:#234c9b;--navy:#16305e;--green:#97bf6c;--gold:#e8d49a;--bg:#f8f9f2;--ink:#1c1b19;--ease:cubic-bezier(.2,.8,.2,1);--serif:"DM Serif Display","Playfair Display",Georgia,"Times New Roman",serif}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
 body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;overflow-x:clip}
-.bar{background:var(--blue);border-bottom:3px solid var(--green);display:flex;align-items:center;gap:14px;padding:10px clamp(14px,3vw,28px)}
-.bar .lg{width:52px;height:52px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;border:2px solid #dfe9c8;overflow:hidden}
-.bar .lg img{width:84%;height:84%;object-fit:contain}
-.bar .t{display:grid;line-height:1.2}
-.bar .t span{font-family:var(--serif);color:var(--gold);font-size:1.1rem}
-.bar .t b{color:#fff;font-size:1.2rem}
-.hero{position:relative;min-height:clamp(210px,28vw,330px);display:grid;place-items:center;text-align:center;padding:30px 16px;overflow:hidden;border-bottom:4px solid var(--green);background:var(--navy);isolation:isolate}
-.hero:before{content:"";position:absolute;inset:-40px;background:url(assets/img/photos/p1.webp) center/cover;filter:blur(7px);opacity:.55;z-index:-2}
-.hero:after{content:"";position:absolute;inset:0;background:rgba(22,48,94,.82);z-index:-1}
-.hero h1{font-family:var(--serif);font-weight:400;color:#fff;font-size:clamp(1.9rem,5vw,3rem);line-height:1.15}
-.hero p{margin-top:10px;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-size:.85rem;font-weight:600}
 @font-face{font-family:"NV Playfair";src:url(assets/fonts/playfair-display-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"NV Script";src:url(assets/fonts/great-vibes-latin-400-normal.woff2) format("woff2");font-display:swap}
-.hero h1{font-family:"NV Playfair",var(--serif);font-size:clamp(3rem,10vw,5.6rem);line-height:1}
-.hero .kick{margin:0 0 8px;font-size:clamp(.7rem,1.6vw,.9rem);letter-spacing:.28em}
-.hero .scr{margin-top:6px;font-family:"NV Script",cursive;text-transform:none;letter-spacing:0;font-weight:400;font-size:clamp(1.7rem,6vw,3rem);line-height:1.1;color:var(--gold)}
+/* Garder la photo en ouverture tout en montrant le début de la galerie. */
+.hero{position:relative;display:grid;min-height:clamp(340px,64vh,650px);min-height:clamp(340px,64svh,650px);background:var(--navy);color:#fff;isolation:isolate;border-bottom:3px solid var(--green)}
+.hero::before,.hero::after{content:"";position:absolute;inset:0;pointer-events:none}
+.hero::before{background:url(assets/img/photos/p1.webp) 50% 53%/cover;z-index:-2}
+.hero::after{background:linear-gradient(90deg,rgba(8,19,39,.32),transparent 74%),linear-gradient(0deg,#101c34ed 0%,rgba(10,22,45,.2) 76%,rgba(10,22,45,.38));z-index:-1}
+.hero .hin{max-width:1410px;width:100%;margin-inline:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:14px;padding:clamp(15px,3vw,34px) clamp(18px,5vw,70px) clamp(21px,3.8vw,48px)}
+.hlogo{display:block;width:clamp(104px,11vw,168px);height:auto;object-fit:contain}
+.hero .kick{color:var(--gold);font-size:clamp(.65rem,1.3vw,.84rem);font-weight:700;letter-spacing:.19em;text-transform:uppercase;margin-bottom:8px}
+.hero h1{font:400 clamp(3.55rem,9vw,7.8rem)/.93 "NV Playfair",var(--serif);color:#fff}
+.hero .scr{margin:.14em 0 .11em;font:400 clamp(2.2rem,5.9vw,5.15rem)/1.13 "NV Script",cursive;color:var(--gold)}
+.hero .chips{display:flex;flex-wrap:wrap;gap:7px;list-style:none;padding:0}
+.hero .chips li{padding:5px 11px;border:1px solid #ffffff61;border-radius:999px;background:#ffffff25;color:#fff;font-size:clamp(.71rem,1vw,.92rem);font-weight:500;white-space:nowrap}
+@media(max-width:600px){
+ .hero{min-height:clamp(310px,63vh,510px);min-height:clamp(310px,63svh,510px)}
+ .hero::before{background-position:49% 53%}
+ .hero .hin{gap:10px;padding-block:16px 21px}
+ .hero h1{font-size:clamp(3.25rem,15vw,4.7rem)}
+ .hero .scr{font-size:clamp(2rem,9.3vw,3rem)}
+}
+@media(max-height:500px){
+ .hero{min-height:0}
+ .hero .hin{gap:10px;padding-block:12px 16px}
+ .hlogo{width:80px}
+ .hero h1{font-size:clamp(2.65rem,8vw,4rem)}
+ .hero .scr{font-size:clamp(1.7rem,5vw,2.7rem)}
+}
 .wrap{max-width:1210px;margin:0 auto;padding:28px clamp(12px,3vw,32px) 10px}
+.gallery-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;column-gap:14px;row-gap:6px;margin-bottom:12px}
+.gallery-head h2{color:var(--navy);font:400 clamp(1.25rem,2.4vw,1.65rem)/1.18 "NV Playfair",var(--serif)}
 .gal{columns:3 280px;column-gap:16px}
 .p{position:relative;break-inside:avoid;margin:0 0 16px;border-radius:16px;overflow:hidden;cursor:zoom-in;background:#e4dccb;box-shadow:0 8px 22px rgba(30,40,70,.16);animation:in .6s var(--ease) both}
 @keyframes in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -33,21 +47,6 @@ body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(-
 .p:hover img{transform:scale(1.04)}
 .p:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}.chips span{padding:9px 20px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#fff;font-size:clamp(.8rem,1.6vw,1rem);letter-spacing:0;text-transform:none;font-weight:500}
-/* hero plein écran style site (photo, logo, fil d'Ariane, texte à gauche) */
-.hero{min-height:min(100vh,900px);min-height:min(100dvh,900px);display:block;text-align:left;padding:0;border-bottom:4px solid var(--green)}
-.hero:before{filter:none;opacity:1;inset:0}
-.hero:after{background:linear-gradient(180deg,rgba(10,22,45,.6) 0%,rgba(10,22,45,.38) 45%,rgba(10,22,45,.75) 100%)}
-.hero .hin{width:100%;box-sizing:border-box;position:relative;min-height:inherit;display:flex;flex-direction:column;padding:clamp(18px,4vw,48px) clamp(18px,6vw,90px) clamp(26px,5vw,64px)}
-.hlogo{display:block;margin-bottom:18px;width:clamp(150px,22vw,290px)}.hlogo img{width:100%;display:block}
-.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:6px;padding-bottom:18px;font-size:clamp(.95rem,1.6vw,1.2rem);color:#fff}
-.crumb a{color:rgba(255,255,255,.82);text-decoration:none}.crumb a:hover{color:#fff}.crumb b{font-weight:600}
-.crumb i{width:7px;height:7px;border-radius:50%;background:var(--gold);display:inline-block}
-.hero .htx{margin-top:auto}
-.hero .kick{margin:0 0 10px}
-.hero h1{font-size:clamp(4rem,15vw,9rem)}
-.hero .scr{font-size:clamp(2.4rem,9vw,5.6rem);margin-top:0;margin-bottom:clamp(18px,3vw,36px)}
-.hero .chips{justify-content:flex-start;margin-top:0}
 .lb{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.94);display:grid;place-items:center;padding:24px 16px}
 .lb .lb-x{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:48px;height:48px;font-size:1.5rem}
 .lb[hidden]{display:none}
@@ -58,21 +57,33 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 .lb-nav{display:flex;align-items:center;justify-content:center;gap:18px}
 .lb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:1.8rem;cursor:pointer;line-height:1}
 .lb button:hover{background:var(--blue)}
-@media(max-width:600px){.bar .lg{width:44px;height:44px}}
+@media(max-width:600px){.wrap{padding-top:16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* nv-lang-css */
-.nv-langbar{position:fixed;top:12px;right:12px;z-index:80;display:flex;gap:6px;padding:6px 8px;border-radius:99px;background:rgba(10,20,40,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.nv-langbar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;margin:0}
+.nv-langbar:empty{display:none}
 .nv-langbar button{width:32px;height:22px;padding:0;border:2px solid transparent;border-radius:5px;overflow:hidden;cursor:pointer;background:none;opacity:.65;transition:opacity .15s,transform .15s}
 .nv-langbar button:hover{opacity:1;transform:scale(1.08)}
-.nv-langbar button[aria-pressed="true"]{border-color:#fff;opacity:1}
-.nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.nv-langbar button[aria-pressed="true"]{border-color:var(--blue);opacity:1}
+.nv-langbar button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .nv-langbar svg{width:100%;height:100%;display:block}
 /* /nv-lang-css */
 </style>
 </head>
 <body>
-<section class="hero"><div class="hin"><a class="hlogo" href="https://www.campingfigurotta.com/" target="_top"><img src="assets/img/logo-clair.webp" alt="Camping Figurotta"></a><div class="htx"><p class="kick" data-i="loc">Insolite · Jusqu’à 5</p><h1>Kota</h1><p class="scr" data-i="tag">sauna & bain nordique</p><div class="chips"><span data-i="c1">Jusqu’à 5 personnes</span><span data-i="c2">Dès 130 € pour 2</span><span data-i="c3">Sauna</span><span data-i="c4">Bain nordique</span></div></div></div></section>
-<main class="wrap">
+<section class="hero" aria-labelledby="kota-title">
+  <div class="hin">
+    <img class="hlogo" src="assets/img/logo-clair.webp" width="360" height="247" alt="Camping Figurotta">
+    <div class="htx">
+      <p class="kick" data-i="loc">Insolite · Jusqu’à 5</p>
+      <h1 id="kota-title">Kota</h1>
+      <p class="scr" data-i="tag">sauna &amp; bain nordique</p>
+      <ul class="chips"><li data-i="c1">Jusqu’à 5 personnes</li><li data-i="c3">Sauna</li><li data-i="c4">Bain nordique</li></ul>
+    </div>
+  </div>
+</section>
+<main class="wrap" aria-labelledby="gallery-title">
+  <div class="gallery-head"><h2 id="gallery-title" data-i="gal">Galerie photos</h2></div>
   <div class="gal" id="gal">
     <figure class="p" tabindex="0" role="button" aria-label="Le Kota et sa terrasse"><img src="assets/img/photos/p1.webp" alt="Le Kota et sa terrasse" width="1800" height="810" loading="lazy"><figcaption hidden><b data-i="p1">Le Kota et sa terrasse</b><small>Kota</small></figcaption></figure>
     <figure class="p" tabindex="0" role="button" aria-label="Le bain nordique et la terrasse"><img src="assets/img/photos/p2.webp" alt="Le bain nordique et la terrasse" width="1600" height="899" loading="lazy"><figcaption hidden><b data-i="p2">Le bain nordique et la terrasse</b><small>Kota</small></figcaption></figure>
@@ -83,7 +94,7 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
     <figure class="p" tabindex="0" role="button" aria-label="La terrasse la nuit"><img src="assets/img/photos/p7.webp" alt="La terrasse la nuit" width="1600" height="720" loading="lazy"><figcaption hidden><b data-i="p7">La terrasse la nuit</b><small>Kota</small></figcaption></figure>
   </div>
 </main>
-<footer data-i="credit">Photos © Camping Figurotta</footer>
+<footer><span data-i="credit">Photos © Camping Figurotta</span></footer>
 <div class="lb" id="lb" hidden>
   <button class="lb-x" id="lbx" aria-label="Fermer">✕</button>
   <figure><img id="lbi" alt=""><div class="lb-nav"><button id="lbp" aria-label="Précédent">‹</button><figcaption id="lbc"></figcaption><button id="lbn" aria-label="Suivant">›</button></div></figure>
@@ -125,11 +136,11 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
    [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
    if(onChange)onChange(k,d);}
   if(list.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
-  document.body.appendChild(bar);apply(cur);
+  document.querySelector(".gallery-head").appendChild(bar);apply(cur);
  };
 })();
 
-NVLang({"fr": {"gal": "Galerie photos", "loc": "Insolite · Jusqu’à 5", "_title": "Camping Figurotta – Kota", "sub": "Kota", "credit": "Photos © Camping Figurotta", "tag": "sauna & bain nordique", "p1": "Le Kota et sa terrasse", "p2": "Le bain nordique et la terrasse", "p3": "Le bain nordique et le sauna", "p4": "L’intérieur en bois", "p5": "Le sauna", "p6": "La pièce de vie", "p7": "La terrasse la nuit", "c1": "Jusqu’à 5 personnes", "c2": "Dès 130 € pour 2", "c3": "Sauna", "c4": "Bain nordique", "bc1": "Accueil", "bc2": "Hébergements & tarifs"}, "en": {"gal": "Photo gallery", "loc": "Unusual · Up to 5", "_title": "Camping Figurotta – Kota", "sub": "Kota", "credit": "Photos © Camping Figurotta", "tag": "sauna & Nordic bath", "p1": "The Kota and its terrace", "p2": "The Nordic bath and the terrace", "p3": "The Nordic bath and the sauna", "p4": "The wooden interior", "p5": "The sauna", "p6": "The living area", "p7": "The terrace at night", "c1": "Up to 5 people", "c2": "From €130 for 2", "c3": "Sauna", "c4": "Nordic bath", "bc1": "Home", "bc2": "Accommodation & rates"}, "es": {"gal": "Galería de fotos", "loc": "Insólito · Hasta 5", "_title": "Camping Figurotta – Kota", "sub": "Kota", "credit": "Fotos © Camping Figurotta", "tag": "sauna y baño nórdico", "p1": "El Kota y su terraza", "p2": "El baño nórdico y la terraza", "p3": "El baño nórdico y la sauna", "p4": "El interior de madera", "p5": "La sauna", "p6": "La sala de estar", "p7": "La terraza de noche", "c1": "Hasta 5 personas", "c2": "Desde 130 € para 2", "c3": "Sauna", "c4": "Baño nórdico", "bc1": "Inicio", "bc2": "Alojamientos y tarifas"}, "de": {"gal": "Fotogalerie", "loc": "Außergewöhnlich · Bis zu 5", "_title": "Camping Figurotta – Kota", "sub": "Kota", "credit": "Fotos © Camping Figurotta", "tag": "Sauna & Nordic-Bad", "p1": "Das Kota und seine Terrasse", "p2": "Das Nordic-Bad und die Terrasse", "p3": "Das Nordic-Bad und die Sauna", "p4": "Das Holzinnere", "p5": "Die Sauna", "p6": "Der Wohnbereich", "p7": "Die Terrasse bei Nacht", "c1": "Bis zu 5 Personen", "c2": "Ab 130 € für 2", "c3": "Sauna", "c4": "Nordic-Bad", "bc1": "Startseite", "bc2": "Unterkünfte & Preise"}});
+NVLang({"fr": {"gal": "Galerie photos", "loc": "Insolite · Jusqu’à 5", "_title": "Camping Figurotta – Kota", "sub": "Kota", "credit": "Photos © Camping Figurotta", "tag": "sauna & bain nordique", "p1": "Le Kota et sa terrasse", "p2": "Le bain nordique et la terrasse", "p3": "Le bain nordique et le sauna", "p4": "L’intérieur en bois", "p5": "Le sauna", "p6": "La pièce de vie", "p7": "La terrasse la nuit", "c1": "Jusqu’à 5 personnes", "c3": "Sauna", "c4": "Bain nordique", "bc1": "Accueil", "bc2": "Hébergements & tarifs"}, "en": {"gal": "Photo gallery", "loc": "Unusual · Up to 5", "_title": "Camping Figurotta – Kota", "sub": "Kota", "credit": "Photos © Camping Figurotta", "tag": "sauna & Nordic bath", "p1": "The Kota and its terrace", "p2": "The Nordic bath and the terrace", "p3": "The Nordic bath and the sauna", "p4": "The wooden interior", "p5": "The sauna", "p6": "The living area", "p7": "The terrace at night", "c1": "Up to 5 people", "c3": "Sauna", "c4": "Nordic bath", "bc1": "Home", "bc2": "Accommodation & rates"}, "es": {"gal": "Galería de fotos", "loc": "Insólito · Hasta 5", "_title": "Camping Figurotta – Kota", "sub": "Kota", "credit": "Fotos © Camping Figurotta", "tag": "sauna y baño nórdico", "p1": "El Kota y su terraza", "p2": "El baño nórdico y la terraza", "p3": "El baño nórdico y la sauna", "p4": "El interior de madera", "p5": "La sauna", "p6": "La sala de estar", "p7": "La terraza de noche", "c1": "Hasta 5 personas", "c3": "Sauna", "c4": "Baño nórdico", "bc1": "Inicio", "bc2": "Alojamientos y tarifas"}, "de": {"gal": "Fotogalerie", "loc": "Außergewöhnlich · Bis zu 5", "_title": "Camping Figurotta – Kota", "sub": "Kota", "credit": "Fotos © Camping Figurotta", "tag": "Sauna & Nordic-Bad", "p1": "Das Kota und seine Terrasse", "p2": "Das Nordic-Bad und die Terrasse", "p3": "Das Nordic-Bad und die Sauna", "p4": "Das Holzinnere", "p5": "Die Sauna", "p6": "Der Wohnbereich", "p7": "Die Terrasse bei Nacht", "c1": "Bis zu 5 Personen", "c3": "Sauna", "c4": "Nordic-Bad", "bc1": "Startseite", "bc2": "Unterkünfte & Preise"}});
 </script>
 </body>
 </html>
