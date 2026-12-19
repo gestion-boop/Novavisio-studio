@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Souvenirs Augmentés – Présentation</title>
+<meta name="description" content="Souvenirs Augmentés – Présentation vidéo : et si le plus beau des présents était un souvenir ?">
+<style>
+:root{--blue:#1499ff;--deep:#0a6fd0;--pink:#ff80b0;--pink2:#e0488a;--yellow:#feb531}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow-x:hidden}
+body{min-height:100svh;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;isolation:isolate;background:linear-gradient(160deg,#0a6fd0 0%,#1499ff 55%,#40b1fd 100%)}
+/* fond : souvenirs qui flottent (cadres photo, bulles, étincelles) */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bg:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 15%,rgba(255,128,176,.45),transparent 42%),radial-gradient(circle at 10% 85%,rgba(254,181,49,.35),transparent 40%)}
+.bg .fr{position:absolute;width:var(--s);aspect-ratio:4/5;left:var(--x);top:105%;background:#fff;border-radius:10px;padding:6% 6% 18%;box-shadow:0 10px 26px #0a3f7a44;opacity:.22;transform:rotate(var(--r));animation:up linear infinite}
+.bg .fr:before{content:"";display:block;width:100%;height:100%;border-radius:6px;background:var(--c)}
+.bg .fr:after{content:"";position:absolute;right:10%;bottom:6%;width:16%;aspect-ratio:1;border-radius:50%;background:var(--pink)}
+.bg .bb{position:absolute;bottom:-60px;border-radius:50%;border:2px solid #ffffffaa;background:radial-gradient(circle at 30% 30%,#ffffff88,#ffffff10 60%);animation:up linear infinite}
+@keyframes up{from{transform:translateY(0) rotate(var(--r,0deg))}to{transform:translateY(-135vh) rotate(calc(var(--r,0deg) + 14deg))}}
+main{position:relative;z-index:1;width:100%;padding:clamp(14px,3vw,34px) 16px clamp(22px,4vw,44px);display:flex;flex-direction:column;align-items:center;gap:clamp(10px,1.6vw,18px);text-align:center}
+.logo{width:clamp(150px,17vw,250px);height:auto;background:#fff;border-radius:18px;padding:10px 16px;box-shadow:0 10px 30px #0a3f7a55}
+h1{font-size:clamp(1.9rem,5.2vw,3.8rem);line-height:1.08;font-weight:800;text-shadow:0 3px 18px #0a3f7a88}
+.q,.hint{text-shadow:0 2px 12px #0a3f7acc}.q{font-size:clamp(1.05rem,2.3vw,1.6rem);font-weight:600;line-height:1.3}
+.q b{padding:0 .3em;border-radius:8px;background:#fff;color:var(--deep)}
+.q b.s{color:var(--pink2)}
+.hint{font-size:.85rem;color:#ffffffd0}
+.cta{display:inline-block;padding:12px 24px;border-radius:999px;background:var(--yellow);color:#0a3f7a;font-weight:800;text-decoration:none;transition:background .2s}
+.cta:hover{background:var(--pink);color:#fff}
+.cta:active{background:var(--pink2)}
+.phone{position:relative;width:min(88vw,calc((100svh - 40px) * .5625),400px);aspect-ratio:9/16;border-radius:28px;padding:7px;background:#fff;box-shadow:0 24px 60px #0a3f7a99}
+.phone:before{content:"";position:absolute;left:-14px;top:12%;width:14px;height:34%;border-radius:10px 0 0 10px;background:var(--pink)}
+.phone:after{content:"";position:absolute;right:-14px;top:42%;width:14px;height:34%;border-radius:0 10px 10px 0;background:var(--yellow)}
+video{width:100%;height:100%;display:block;border-radius:22px;background:#000;object-fit:cover}
+@media(min-width:900px) and (min-height:640px){
+ main{display:grid;grid-template-columns:1fr auto;align-items:center;max-width:1180px;margin:0 auto;text-align:left;column-gap:clamp(30px,6vw,90px)}
+ .txt{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true" id="bg"></div>
+<main>
+ <div class="txt">
+  <img class="logo" src="logo.png" alt="Souvenirs Augmentés">
+  <h1>Souvenirs Augmentés</h1>
+  <p class="q">Et si le plus beau des <b>PRÉSENTS</b>… était un <b class="s">SOUVENIR</b> ?</p>
+  <p class="hint">Touchez la vidéo pour lancer la présentation avec le son.</p>
+  <a class="cta" href="https://www.souvenirsaugmentes.com" target="_blank" rel="noopener">Découvrir souvenirsaugmentes.com</a>
+ </div>
+ <div class="phone"><video src="presentation.mp4" poster="poster.jpg" controls playsinline preload="metadata" title="Souvenirs Augmentés – Présentation"></video></div>
+</main>
+<script>
+(function(){var b=document.getElementById('bg'),C=['#ffe3ef','#fff2cf','#d7efff','#ffd0e2','#fde7a6'];
+for(var i=0;i<9;i++){var e=document.createElement('div');e.className='fr';e.style.setProperty('--s',(70+Math.random()*70)+'px');e.style.setProperty('--x',(Math.random()*92)+'%');e.style.setProperty('--r',(Math.random()*30-15)+'deg');e.style.setProperty('--c',C[i%C.length]);e.style.animationDuration=(26+Math.random()*24)+'s';e.style.animationDelay=(-Math.random()*40)+'s';b.appendChild(e)}
+for(i=0;i<16;i++){var d=document.createElement('div'),z=8+Math.random()*34;d.className='bb';d.style.width=d.style.height=z+'px';d.style.left=Math.random()*100+'%';d.style.animationDuration=(14+Math.random()*16)+'s';d.style.animationDelay=(-Math.random()*30)+'s';b.appendChild(d)}})();
+</script>
+</body>
+</html>

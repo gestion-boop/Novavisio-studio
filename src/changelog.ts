@@ -11,7 +11,7 @@ export const CHANGELOG:ChangelogEntry[] = [
     'Visites sur téléphone : le panneau « Paramètres » (son et langue) redevient compact sur mobile et tablette tactile. Il s’ouvrait en très grand et couvrait presque tout l’écran du téléphone (constaté sur la Cabane enchantée de Figurotta) ; il fait maintenant 300 px de large au maximum, avec des boutons à taille normale. Les couleurs du panneau gardent la charte de chaque visite, et sur ordinateur rien ne change.',
   ]},
   {date:'2026-12-17',items:[
-    'Nouvelle page de présentation vidéo du cottage Signature : fond animé (cottage, reflets de jacuzzi, lucioles, palmes) autour de la vidéo, avec lien vers la galerie.',
+    'Souvenirs Augmentés : nouvelle page de présentation vidéo (fond bleu avec cadres photo et bulles qui flottent, barres rose et jaune), lien Vercel à intégrer dans la visite.',
     'Nouvelle galerie photos du cottage Signature (6 personnes, jacuzzi privatif) : même ouverture compacte que les autres hébergements, sans bouton visite virtuelle.',
     'Galeries Cigale (mobil-home) et Sérénité : même ouverture compacte que les 4 insolites, avec le logo clair et sans l\'ancienne barre bleue.',
     'Galeries Wigwam, Tipi et Cabane enchantée : même ouverture compacte que le Kota (même hauteur, mêmes tailles de logo et de titre sur les 4 insolites).',
