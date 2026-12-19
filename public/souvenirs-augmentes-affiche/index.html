@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Souvenirs Augmentés – Affiche</title>
+<style>
+:root{--blue:#1499ff;--blue-d:#0a6fd0;--pink:#e0488a;--pink-l:#ff80b0;--yellow:#feb531;--green:#2e7d46;--ink:#111;--mut:#555;--line:#cfd6de}
+*{box-sizing:border-box;margin:0;min-width:0}
+body{font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;color:var(--ink);background:#eef4fa;line-height:1.35;-webkit-tap-highlight-color:transparent}
+.sheet{max-width:640px;margin:0 auto;background:#fff;padding:clamp(16px,4vw,34px) clamp(14px,4vw,30px) 0;min-height:100vh;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;justify-content:center;gap:14px}
+.brand img{height:clamp(46px,11vw,70px);width:auto}.brand span{font-size:1rem;color:var(--mut)}.brand b{font-size:1.4rem;letter-spacing:.02em}
+.title{margin-top:18px;border:2px solid #222;border-radius:12px;text-align:center;padding:10px 16px;font-size:clamp(1.5rem,6.4vw,2.2rem);font-weight:800;position:relative}
+.title:before,.title:after{content:"";position:absolute;top:50%;width:18px;height:2px}.title:before{left:-20px;background:var(--pink-l)}.title:after{right:-20px;background:var(--yellow)}
+.sub{margin-top:14px;text-align:center;color:var(--pink);font-weight:800;text-transform:uppercase;font-size:clamp(.82rem,3.3vw,1.05rem);line-height:1.45}
+.panel{position:relative;margin-top:16px;border:2px solid #333;border-radius:14px;padding:clamp(14px,3.6vw,22px)}
+.panel:before,.panel:after{content:"";position:absolute;top:30%;width:clamp(10px,3vw,22px);height:46%;z-index:0}
+.panel:before{left:calc(clamp(10px,3vw,22px)*-1 - 2px);background:var(--pink-l)}.panel:after{right:calc(clamp(10px,3vw,22px)*-1 - 2px);background:var(--yellow)}
+.sec{display:grid;grid-template-columns:46px 1fr;gap:6px 14px;margin-bottom:14px}.sec:last-child{margin-bottom:0}
+.sec svg{width:44px;height:44px;stroke:#222;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sec h2{font-size:clamp(1rem,4.2vw,1.2rem);text-transform:uppercase;align-self:center;letter-spacing:.01em}
+.sec ul{grid-column:2;list-style:none;padding:0}
+.sec li{color:var(--blue-d);font-size:clamp(.88rem,3.5vw,1rem);padding:2px 0 2px 14px;position:relative}
+.sec li:before{content:"";position:absolute;left:0;top:.7em;width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.note{grid-column:2;color:var(--green);font-weight:700;font-size:clamp(.85rem,3.4vw,.98rem);margin-top:4px}
+.more{grid-column:2;color:var(--mut);font-size:.92rem;margin-top:2px}
+.foot{margin-top:auto;padding-top:18px}
+.q{display:flex;align-items:center;gap:14px}
+.qr{flex:none;width:clamp(74px,20vw,104px);padding:8px;border:2px solid #222;border-radius:12px;background:#fff}.qr img{width:100%;display:block}
+.q p{font-size:clamp(.88rem,3.6vw,1.05rem)}.q p b:first-child{color:var(--blue-d)}.q p b:last-child{color:var(--pink)}
+.band{margin-top:12px;margin-left:calc(clamp(14px,4vw,30px)*-1);margin-right:calc(clamp(14px,4vw,30px)*-1);background:var(--blue);color:#fff;padding:14px clamp(14px,4vw,30px) 18px;text-align:center}
+.band strong{display:block;font-size:clamp(1rem,4.4vw,1.35rem);letter-spacing:.03em}
+.band a{display:inline-block;margin-top:10px;background:#fff;color:#444;text-decoration:none;border-radius:12px;padding:9px 24px;font-size:clamp(1rem,4.6vw,1.35rem);box-shadow:inset 0 1px 4px rgba(0,0,0,.18);transition:background .15s,color .15s}
+.band a b{color:var(--blue-d)}
+.band a:hover,.band a:focus-visible{background:var(--pink-l);color:#fff;outline:0}.band a:hover b,.band a:focus-visible b{color:#fff}
+</style></head><body>
+<main class="sheet">
+ <div class="brand"><img src="assets/logo.png" alt="Souvenirs Augmentés"><span>par :</span><b>Manikéo</b></div>
+ <div class="title">Je crée pour vous :</div>
+ <p class="sub">Des souvenirs touristiques, objets déco,<br>accessoires pratiques, œuvres artistiques…</p>
+ <section class="panel">
+  <div class="sec">
+   <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="6" width="34" height="9" rx="2"/><path d="M24 15v7M18 22h12l-3 6h-6z"/><rect x="9" y="33" width="30" height="9" rx="2"/><path d="M13 42v3M35 42v3"/></svg>
+   <h2>Des collections d’objets</h2>
+   <ul><li>Cartes postales classiques ou en réalité augmentée,</li><li>Posters classiques ou phygitaux,</li><li>Magnets et objets décoratifs en bois découpé,</li><li>Cartes Pop-up en papier découpé,</li><li>Mugs, Sous-verres, T-shirts et autres produits dérivés,</li><li>Figurines et plans imprimés en 3D.</li></ul>
+   <p class="note">Personnalisables avec vos photos, textes et illustrations !</p>
+  </div>
+  <div class="sec">
+   <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="4" width="24" height="40" rx="4"/><path d="M24 14l8 4v8l-8 4-8-4v-8z M24 22v8M16 18l8 4 8-4"/><path d="M21 40h6"/></svg>
+   <h2>Des applications numériques</h2>
+   <ul><li>Personnalisez vos objets à partir de mes gabarits,</li><li>Créez vos illustrations à partir de vos photos,</li><li>Découvrez les lieux touristiques dans votre langue,</li><li>Créez des espaces de souvenirs collaboratifs.</li></ul>
+   <p class="more">… et bien plus encore !</p>
+  </div>
+  <div class="sec">
+   <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M40 6C26 8 14 18 10 36l-4 6M10 36c8 0 20-6 26-18M14 30l10-2M18 24l10-2M22 18l8-2"/></svg>
+   <h2>Des créations artistiques &amp; ludiques</h2>
+   <ul><li>Des livres (mes romans et mes livres photos à découvrir),</li><li>Des jeux interactifs (jeu d’escape game à jouer en ligne),</li><li>Des films (mes réalisations à découvrir),</li><li>Des illustrations et des photos artistiques et touristiques.</li></ul>
+  </div>
+ </section>
+ <footer class="foot">
+  <div class="q"><div class="qr"><img src="assets/qr.svg" alt="QR code souvenirsaugmentes.com"></div><p>Et si le plus beau des <b>PRÉSENTS</b>… était un <b>SOUVENIR</b> ?</p></div>
+  <div class="band"><strong>À DÉCOUVRIR ICI &amp; EN LIGNE</strong><a href="https://www.souvenirsaugmentes.com" target="_blank" rel="noopener">www.<b>souvenirsaugmentes</b>.com</a></div>
+ </footer>
+</main>
+</body></html>

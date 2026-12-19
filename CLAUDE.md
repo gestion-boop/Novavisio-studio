@@ -15,6 +15,9 @@ Ces règles s'appliquent à toutes les sessions et à toutes les visites virtuel
 ## Skin Immosphera
 - Référence : `docs/immosphera-skin.md`. Lire ce fichier avant tout réglage Immosphera et y noter chaque nouvelle décision validée. Ne pas refaire les réglages déjà validés (surtout le mode casque).
 
+## Skin Souvenirs Augmentés
+- Charte : `docs/souvenirs-augmentes-charte.md` (bleu dominant `#1499ff`, rose `#ff80b0` au survol, jaune `#feb531`). La lire avant toute création pour ce client.
+
 ## Casque VR (`src/vr.ts`)
 - Plans (casque, visite, éditeur) : AUCUNE couleur dans les pièces. Numéros affichés sur chaque panorama placé ; la pièce où l'on se trouve a un petit halo qui scintille autour de son numéro (décision du 22/11, remplace l'ancienne règle « pastilles masquées + pièce colorée »).
 - Sphères de destination : contour identique au mode édition (couleur et intensité de la sphère), panorama en 1024 px.
