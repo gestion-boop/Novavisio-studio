@@ -23,3 +23,8 @@ Source : affiche du 19/12/2026 (vitrine) + site souvenirsaugmentes.com. À lire 
 ## Pages déjà créées
 - `public/souvenirs-augmentes-intro/`, `public/souvenirs-augmentes-infos/`
 - `public/souvenirs-augmentes-affiche/` : l'affiche (lien Vercel à intégrer dans la visite) ; QR code vers souvenirsaugmentes.com.
+
+## Règle de nommage (recherche future)
+- Chaque fiche = une page séparée, avec son propre lien Vercel : `public/souvenirs-augmentes-<nom>/` → `https://novavisio-studio.vercel.app/souvenirs-augmentes-<nom>/`.
+- `<title>` toujours de la forme **« Souvenirs Augmentés – <Nom de la fiche> »** (avec accents), pour la retrouver dans l'onglet, les favoris et les recherches. Même nom dans le `<h1>` quand la page en a un.
+- Ajouter la fiche à la liste « Pages déjà créées » ci-dessus.
