@@ -36,7 +36,7 @@ import {attachSphereLayer} from './sphereLayer';
 import {setSphereNames,sphereLabelHtml,sphereNamesFor,createSphereNamesMemo} from './sphereLabel';
 import {cleanNavigationTitle,displaySceneName} from './sceneDisplayName';
 import {startPosterBounce} from './posterBounce';
-import {hasCabanePanoramaLayout,hasKotaPanoramaLayout,PanoramaGallery,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
+import {hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignaturePanoramaLayout,PanoramaGallery,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
@@ -740,7 +740,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       const raw=project.bottomBar?.find(b=>b.id===galleryId&&b.type==='gallery');
       if(!raw)return null;
       const item=resolveVrGalleryItem({...project,bottomBar:[raw,...(project.bottomBar??[]).filter(b=>b.id!==raw.id)]});
-      return <PanoramaGallery figurottaKota={hasKotaPanoramaLayout(project.scenes)} figurottaCabane={hasCabanePanoramaLayout(project.scenes)} figurottaTipi={!!tipiThumbs} warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={galleryVisible} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{if(tipiThumbs?.[id])return undefined;const sc=project.scenes.find(x=>x.id===id);if(!sc)return undefined;const light=thumbService.getLightSource(id)||localSceneUrl(id);return light?{dataUrl:light,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces,readyThumbs)}
+      return <PanoramaGallery figurottaKota={hasKotaPanoramaLayout(project.scenes)} figurottaSignature={hasSignaturePanoramaLayout(project.scenes)} figurottaCabane={hasCabanePanoramaLayout(project.scenes)} figurottaTipi={!!tipiThumbs} warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={galleryVisible} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{if(tipiThumbs?.[id])return undefined;const sc=project.scenes.find(x=>x.id===id);if(!sc)return undefined;const light=thumbService.getLightSource(id)||localSceneUrl(id);return light?{dataUrl:light,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces,readyThumbs)}
         entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||tipiThumbs?.[e.sceneId]||thumbService.get(e.sceneId)||localSceneUrl(e.sceneId)}))}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setGalleryId(null);}} onClose={()=>setGalleryId(null)}/>;
     })()}

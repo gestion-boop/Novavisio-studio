@@ -11,6 +11,7 @@ export const CHANGELOG:ChangelogEntry[] = [
     'Visites sur téléphone : le panneau « Paramètres » (son et langue) redevient compact sur mobile et tablette tactile. Il s’ouvrait en très grand et couvrait presque tout l’écran du téléphone (constaté sur la Cabane enchantée de Figurotta) ; il fait maintenant 300 px de large au maximum, avec des boutons à taille normale. Les couleurs du panneau gardent la charte de chaque visite, et sur ordinateur rien ne change.',
   ]},
   {date:'2026-12-17',items:[
+    'Panneau Panoramas du cottage Signature : fond bleu nuit et survol vert des vignettes comme sur le Kota et la Cabane ; vignettes des galeries plus légères (512 px, compression plus forte).',
     'Infos pratiques Figurotta : la barre bleue du haut (où se trouve la croix) est supprimée ; le choix de langue reste en petit bandeau flottant.',
     'Souvenirs Augmentés : nouvelle page de présentation vidéo (fond bleu avec cadres photo et bulles qui flottent, barres rose et jaune), lien Vercel à intégrer dans la visite.',
     'Nouvelle galerie photos du cottage Signature (6 personnes, jacuzzi privatif) : même ouverture compacte que les autres hébergements, sans bouton visite virtuelle.',

@@ -3,7 +3,7 @@
  * que verrait le visiteur à l'arrivée (projection en perspective, champ de 92°). Définition élevée (640×400).
  */
 export type ViewSource={dataUrl:string;yaw?:number;pitch?:number};
-const OUT_W=640,OUT_H=400,SRC_W=2560,SRC_H=1280,FOV=92*Math.PI/180;
+const OUT_W=512,OUT_H=320,SRC_W=2560,SRC_H=1280,FOV=92*Math.PI/180;
 const cache=new Map<string,string>();
 const MAX_CACHED_VIEWS=32;
 const MAX_CACHE_CHARS=8*1024*1024;
@@ -63,7 +63,7 @@ async function computeThumb(src:ViewSource,key:string):Promise<string>{
       }
     }
     octx.putImageData(img,0,0);
-    const url=out.toDataURL('image/jpeg',0.86);
+    const url=out.toDataURL('image/jpeg',0.74);
     remember(key,url);
     return url;
   }finally{bitmap.close();}
