@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {projectForSpaceExport,stripExcluded} from '../src/spaces';
+import {projectForSpaceExport,sceneForSpaceDisplay,stripExcluded} from '../src/spaces';
 import {roomNameVisible} from '../src/storage';
 
 const img='data:image/jpeg;base64,AAAA';
@@ -80,5 +80,32 @@ describe('panoramas décochés',()=>{
     const own=[{id:'own',kind:'photo',name:'A',provider:'local',url:'',data:img}];
     const p=project({mediaLibrary:[{id:'m1',kind:'photo',name:'B',provider:'local',url:'',data:img}],bottomBar:[{id:'ph',title:'Photos',type:'photos',target:'',photos:own}]});
     expect(projectForSpaceExport(p,null,true).bottomBar[0].photos?.map(m=>m.id)).toEqual(['own']);
+  });
+});
+
+describe('espace affiché dans l’éditeur',()=>{
+  it('isole la navigation de l’espace sans supprimer de sphères ni masquer les infos',()=>{
+    const p=project({
+      scenes:[
+        scene('a',{hotspots:[
+          {id:'in',type:'navigation',target:'b',sphere:true},
+          {id:'out',type:'navigation',target:'c',sphere:true},
+          {id:'other-space',type:'navigation',target:'b',targetSpaceId:'s2'},
+          {id:'info',type:'information'},{id:'draft',type:'navigation',target:''}
+        ]}),scene('b'),scene('c')
+      ],
+      spaces:[{id:'s1',name:'Tipi',sceneIds:['a','b']},{id:'s2',name:'Cabane',sceneIds:['b','c']}]
+    });
+    const main=p as import('../src/storage').StudioProject;
+    const source=main.scenes[0];
+    const visible=sceneForSpaceDisplay(main,source,main.spaces![0],false);
+    expect(visible.hotspots.map(h=>h.id)).toEqual(['in','info','draft']);
+    expect(sceneForSpaceDisplay(main,source,null,false)).toBe(source);
+    expect(source.hotspots).toHaveLength(5);
+  });
+  it('garde le panorama décoché disponible en édition, pas dans l’aperçu',()=>{
+    const p=project({scenes:[scene('a',{hotspots:[{id:'jump',type:'navigation',target:'b'}]}),scene('b',{excluded:true})]}) as import('../src/storage').StudioProject;
+    expect(sceneForSpaceDisplay(p,p.scenes[0],p.spaces![0],false).hotspots).toHaveLength(1);
+    expect(sceneForSpaceDisplay(p,p.scenes[0],p.spaces![0],true).hotspots).toHaveLength(0);
   });
 });

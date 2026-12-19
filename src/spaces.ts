@@ -62,6 +62,19 @@ export function resolveNavigationTarget(project:StudioProject,h:Pick<Hotspot,'ty
   return h.target&&project.scenes.some(sc=>sc.id===h.target)?h.target:undefined;
 }
 
+/** Affichage non destructif dans l'éditeur et son aperçu : ne traverse pas l'espace actif. */
+export function sceneForSpaceDisplay(project:StudioProject,scene:Scene,space:StudioSpace|null,preview:boolean):Scene{
+  if(!space&&!preview)return scene;
+  const ids=new Set(scenesInSpace(project,space).filter(s=>!preview||!s.excluded).map(s=>s.id));
+  const hotspots=scene.hotspots.filter(h=>{
+    if(h.type!=='navigation'||(!h.target&&!h.targetSpaceId))return true;
+    if(space&&h.targetSpaceId&&h.targetSpaceId!==space.id)return false;
+    const dest=resolveNavigationTarget(project,h);
+    return !!dest&&ids.has(dest);
+  });
+  return hotspots.length===scene.hotspots.length?scene:{...scene,hotspots};
+}
+
 /** Matérialise dans `target` le panorama d'entrée courant de chaque destination « espace »,
  * pour que tout ce qui lit target (sphères, vignettes, exports) montre la bonne destination.
  * Renvoie le projet inchangé (même référence) si rien n'a bougé. */
