@@ -1,7 +1,7 @@
 import {PlanModal} from './FloorPlan';
 import {Images} from 'lucide-react';
 import {useState,type ReactNode} from 'react';
-import {galleryEntries} from './gallery';
+import {FIGUROTTA_CARD_THEME,galleryEntries} from './gallery';
 import {reorderItems,useGripSort} from './gripSort';
 import type {BottomBarItem,GalleryItem,Scene,StudioProject} from './storage';
 import {XMark} from './XMark';
@@ -11,6 +11,7 @@ const CARD_THEMES:{name:string;normal:string;hover:string;pressed:string}[]=[
   {name:'Or',normal:'#d3a43e',hover:'#f2c14e',pressed:'#4a2c15'},
   {name:'Océan',normal:'#1f6f8b',hover:'#2fa4c7',pressed:'#0e3a4b'},
   {name:'Forêt',normal:'#3f7d58',hover:'#5fb27f',pressed:'#1d3d2b'},
+  {name:'Figurotta',...FIGUROTTA_CARD_THEME},
   {name:'Anthracite',normal:'#3a424d',hover:'#5b6674',pressed:'#14181d'},
   {name:'Bordeaux',normal:'#8c2f3c',hover:'#c0485a',pressed:'#46141c'},
   {name:'Blanc',normal:'#f2f4f7',hover:'#ffffff',pressed:'#b9c2cd'},
