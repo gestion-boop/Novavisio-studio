@@ -25,6 +25,7 @@ Source : affiche du 19/12/2026 (vitrine) + site souvenirsaugmentes.com. À lire 
 - `public/souvenirs-augmentes-affiche/` : l'affiche (lien Vercel à intégrer dans la visite) ; QR code vers souvenirsaugmentes.com.
 - `public/souvenirs-augmentes-illustravel/` : fiche « Souvenirs Augmentés – Illustravel (illustravel.app) » (couleur propre à l'app : terracotta `#c0542f`) ; QR code vers illustravel.app.
 - `public/souvenirs-augmentes-phygitalbum/` : fiche « Souvenirs Augmentés – PhygitALBUM (phygitalbum.app) » (violet `#7060b5`) ; QR code vers phygitalbum.app.
+- `public/souvenirs-augmentes-smartizana/` : fiche « Souvenirs Augmentés – SMARTIZANA (smartizana.app) » (bleu `#2f7fc9`) ; QR code vers smartizana.app.
 
 ## Règle de nommage (recherche future)
 - Chaque fiche = une page séparée, avec son propre lien Vercel : `public/souvenirs-augmentes-<nom>/` → `https://novavisio-studio.vercel.app/souvenirs-augmentes-<nom>/`.
