@@ -23,8 +23,9 @@ test('Mes projets Cloud : recherche par espace, filtres, regroupement et actions
     await route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   });
   await page.goto('/');
-  const prep=page.getByRole('button',{name:'Fermer la préparation'});
-  await expect(prep).toBeVisible(); await prep.click();
+  const assistant=page.getByRole('dialog',{name:'NovaStudio AI'});
+  await expect(assistant).toBeVisible();
+  await assistant.getByRole('button',{name:'Fermer',exact:true}).click();
   const cloud=page.getByRole('button',{name:'Cloud',exact:true});
   if(!(await cloud.first().isVisible()))await page.locator('.nv-menu-trigger').filter({hasText:'Cloud'}).evaluate((b:HTMLButtonElement)=>b.click());
   else await cloud.first().click();

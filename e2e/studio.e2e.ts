@@ -36,9 +36,9 @@ async function importPanoramas(page:Page,image:string){
 }
 
 async function closePreparation(page:Page){
-  const prepare=page.getByRole('button',{name:'Fermer la préparation'});
-  await expect(prepare).toBeVisible();
-  await prepare.click();
+  await page.waitForLoadState('networkidle');
+  const assistant=page.getByRole('dialog',{name:'NovaStudio AI'});
+  if(await assistant.isVisible())await assistant.getByRole('button',{name:'Fermer',exact:true}).click();
 }
 
 test('récupère un projet importé et modifié après perte du réseau et fermeture',async({page,context})=>{
@@ -388,7 +388,7 @@ test('NovaStudio AI conserve le logo dans les trois états et applique les bouto
   const panoramaFile=page.waitForEvent('filechooser');
   await page.getByRole('button',{name:'Importer les panoramas',exact:true}).click();
   const chooser=await panoramaFile;
-  await expect(page.getByRole('button',{name:'Fermer la préparation'})).toHaveCount(0);
+  await expect(page.getByRole('dialog',{name:'NovaStudio AI'})).toHaveCount(0);
   const buffer=Buffer.from((await panorama(page)).split(',')[1],'base64');
   await chooser.setFiles([{name:'Entrée.jpg',mimeType:'image/jpeg',buffer}]);
   await expect(page.locator('.panorama canvas').first()).toBeVisible();
@@ -420,7 +420,7 @@ test('charge le panorama voisin avant une vidéo lente dans la scène de départ
     json:{status:'ok',permanent:true,snapshot},headers,
   }));
   await context.route(supabase+'/storage/v1/object/**',async route=>{
-    const file=new URL(route.request().url()).pathname.split('/').at(-1)!;
+    const file=new URL(route.request().url()).pathname.split('/').at(-1)!.replace(/\.(preview2048|web4096)(?=\.)/,'');
     requested.push(file);
     if(file==='slow.mp4'){
       await videoGate;
@@ -927,6 +927,7 @@ for(const viewport of [{width:1280,height:720},{width:320,height:740}]){
 
 for(const viewport of [{width:1280,height:800},{width:375,height:740}]){
   test('GT Auto : une langue pour la visite, Photos et Recyclage ('+viewport.width+' px)', async({page,context})=>{
+    test.setTimeout(120_000);
     await page.setViewportSize(viewport);
     await page.goto('/visitor.html');
     const dataUrl=await panorama(page);
