@@ -75,17 +75,19 @@ try{
     const timeout=globalThis.setTimeout;globalThis.setTimeout=()=>0;
     try{await exportStaticTour(stripExcluded(multi));}finally{URL.createObjectURL=createURL;URL.revokeObjectURL=revokeURL;globalThis.setTimeout=timeout;}
     const zip=await JSZip.loadAsync(await archive.arrayBuffer());
-    const jsonPath=Object.keys(zip.files).find(path=>path.endsWith('/data/visite.json'));
+    const jsonPath=Object.keys(zip.files).find(path=>path==='data/visite.json'||path.endsWith('/data/visite.json'));
+    assert.ok(jsonPath,'ZIP includes visit data');
+    const root=jsonPath.slice(0,-'data/visite.json'.length);
     const exported=JSON.parse(await zip.file(jsonPath).async('string'));
     assert.equal(exported.floorPlan.imageDataUrl,'media/plan/plan.png');
-    assert.ok(zip.file('plan-test/media/plan/plan.png'),'ZIP includes actual plan image');
+    assert.ok(zip.file(root+'media/plan/plan.png'),'ZIP includes actual plan image');
     assert.deepEqual(exported.floorPlan.points.map(p=>p.sceneId),['a','b']);
     assert.equal(exported.floorPlans.length,2);
     assert.equal(exported.floorPlans[1].imageDataUrl,'media/plan/plan-002.png');
-    assert.ok(zip.file('plan-test/media/plan/plan-002.png'),'ZIP contains second plan image');
+    assert.ok(zip.file(root+'media/plan/plan-002.png'),'ZIP contains second plan image');
     assert.deepEqual(exported.floorPlans[1].points.map(p=>p.sceneId),['a','b']);
     assert.equal(exported.bottomBar[0].type,'plan');
-    assert.ok((await zip.file('plan-test/index.html').async('string')).includes('media/plan/plan.png'));
+    assert.ok((await zip.file(root+'index.html').async('string')).includes('media/plan/plan.png'));
     console.log('Multi-plan checks passed: legacy migration, independent markers, gallery JSON, Cloud media, filtering and ZIP export.');
   `},bundle:true,platform:'node',format:'esm',packages:'external',define:{'import.meta.env':'{}'},outfile:entry,logLevel:'silent'});
   await import(pathToFileURL(entry).href);
