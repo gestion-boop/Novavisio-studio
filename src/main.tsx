@@ -90,7 +90,7 @@ import {exportStaticTour} from './exportTour';
 import {useLiveSession,LiveOverlay,useLiveInvites,sendLiveInvite,sendLiveShot} from './liveSession';
 import {LiveShareDialog} from './LiveShareDialog';
 import {WriteHand} from './WriteHand';
-import {scenesInSpace,plansInSpace,updatePlansInSpace,projectForSpaceExport,stripExcluded,safeSpaceName,spaceEntryScene,spaceEntrySceneId,resolveNavigationTarget,withResolvedSpaceTargets,type StudioSpace} from './spaces';
+import {sceneForSpaceDisplay,scenesInSpace,plansInSpace,updatePlansInSpace,projectForSpaceExport,stripExcluded,safeSpaceName,spaceEntryScene,spaceEntrySceneId,resolveNavigationTarget,withResolvedSpaceTargets,type StudioSpace} from './spaces';
 import {IconStateVisual,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
 import {ContinuousMusic,SoundChoiceAppearance} from './continuousMusic';
 import {settingsGlyphs} from './settingsGlyph';
@@ -134,6 +134,7 @@ import {PrivatePanel} from './PrivatePanel';
 import {ProjectUsers} from './ProjectUsers';
 import {PanoramaGallery,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,preserveNarboGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
+import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
 import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
@@ -649,7 +650,6 @@ function App(){
   const [iconSection,setIconSection]=useState<'general'|'packs'|'bar'|'points'|'close'|'sound'|'settings'|'spheres'|'glossy'>('general');
   const [galleryOpen,setGalleryOpen]=useState<string|null>(null);
   const [pointGalleryId,setPointGalleryId]=useState<string|null>(null);   // point Information portant une galerie de panoramas
-  const sceneThumbs=useSceneThumbs(project.scenes,preview);
   const sortBusy=useRef(false);
   // Vue d'arrivée PAR FLÈCHE : on retient par quelle flèche on est arrivé dans le panorama affiché.
   const [arrivedVia,setArrivedVia]=useState<{sceneId:string;hotspotId:string;fromSceneId:string}|null>(null);
@@ -2194,7 +2194,9 @@ function App(){
     if(!creationFullscreen){setFullscreenGalleryOpen(false);setFullscreenToolsOpen(false);setFullscreenCommandDrawerOpen(false);setNavigationPickerOpen(false);}
   },[creationFullscreen]);
   const currentSpace:StudioSpace|null=(project.spaces??[]).find(sp=>sp.id===activeSpaceId)??null;
-  const visibleScenes=scenesInSpace(project,currentSpace);
+  const visibleScenes=useMemo(()=>scenesInSpace(project,currentSpace),[project.scenes,currentSpace]);
+  const tipiThumbs=tipiPanoramaThumbs(visibleScenes);
+  const sceneThumbs=useSceneThumbs(visibleScenes,preview,tipiThumbs);
   const filteredScenes=visibleScenes.filter(scene=>{
     const normalize=(v:string)=>v.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('fr');
     if(sceneSearch.trim()&&!normalize(scene.name).includes(normalize(sceneSearch.trim())))return false;
@@ -2223,12 +2225,7 @@ function App(){
   const devicePreviewData=useMemo(()=>devicePreviewProject?{
     project:devicePreviewProject,sceneId:activeId
   }:null,[devicePreviewProject,activeId]);
-  // Aperçu : les flèches vers les panoramas décochés disparaissent (ils ne font pas partie de la visite)
-  const tourActive=useMemo(()=>{
-    if(!active||!preview||!project.scenes.some(sc=>sc.excluded))return active;
-    const out=new Set(project.scenes.filter(sc=>sc.excluded).map(sc=>sc.id));
-    return {...active,hotspots:active.hotspots.filter(h=>!(h.type==='navigation'&&h.target&&out.has(h.target)))};
-  },[active,preview,project.scenes]);
+  const tourActive=useMemo(()=>active?sceneForSpaceDisplay(project,active,currentSpace,preview):null,[active,currentSpace,preview,project]);
   useEffect(()=>{
     if(activeSpaceId && !(project.spaces??[]).some(sp=>sp.id===activeSpaceId)){
       setActiveSpaceId(null);setSpaceManagerOpen(false);return;
@@ -4121,9 +4118,10 @@ function App(){
   function selectSpace(spaceId:string|null){
     const space=spaceId?(project.spaces??[]).find(item=>item.id===spaceId):null;
     if(spaceId&&!space)return;
-    const first=space?scenesInSpace(project,space)[0]:project.scenes[0];
+    const first=space?(spaceEntryScene(project,space)??scenesInSpace(project,space)[0]):project.scenes[0];
     setActiveSpaceId(space?.id??null);
     setActiveId(first?.id??'');
+    setSceneSearch('');setSceneFilter('all');setGalleryOpen(null);setPointGalleryId(null);
     setSelectedId('');setMode(null);setPreview(false);
     setArrivedVia(null);nextArrivalRef.current=null;
     setSpaceManagerOpen(false);
@@ -5690,10 +5688,10 @@ function App(){
           {preview&&galleryOpen&&(()=>{
             const raw=project.bottomBar.find(b=>b.id===galleryOpen&&b.type==='gallery');
             if(!raw)return null;
-            const item=resolveVrGalleryItem({...project,bottomBar:[raw,...project.bottomBar.filter(b=>b.id!==raw.id)]});
-            return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} lang={visitorLang} title={localizedGalleryTitle(item,visitorLang)} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
-              entries={localizedGalleryEntries(item,visibleScenes.filter(sc=>!sc.excluded),project.spaces,visitorLang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
-              onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setGalleryOpen(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setGalleryOpen(null)}/>;
+            const item=resolveVrGalleryItem({scenes:visibleScenes,spaces:currentSpace?[]:project.spaces,bottomBar:[raw]});
+            return <PanoramaGallery figurottaTipi={!!tipiThumbs} warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} lang={visitorLang} title={localizedGalleryTitle(item,visitorLang)} currentId={active?.id} background={galleryBackgroundSrc(item,project.scenes,project.spaces,sceneThumbs)}
+              entries={localizedGalleryEntries(item,visibleScenes.filter(sc=>!sc.excluded),currentSpace?[]:project.spaces,visitorLang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl??sceneThumbs[e.sceneId]}))}
+              onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setGalleryOpen(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{if(tipiThumbs?.[id])return undefined;const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setGalleryOpen(null)}/>;
           })()}
           {preview&&pointGalleryId&&(()=>{
             const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
