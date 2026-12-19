@@ -10,6 +10,7 @@ export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-19',items:[
     'Mode jour de l’éditeur : les derniers fonds bleu pétrole des panneaux, notifications et réglages passent au clair, avec des textes et boutons lisibles. Le mode nuit, les panoramas et les couleurs des visites ne changent pas.',
     'Survol des cartes de panoramas Figurotta : le fond devient vert comme sur le site, avec un texte foncé lisible. Les autres visites gardent leurs couleurs et leurs réglages.',
+    'Galerie des panoramas : dans un espace, les panoramas cochés réapparaissent au lieu de laisser le panneau vide. Le contenu suit maintenant le même périmètre que la visite publiée.',
   ]},
   {date:'2026-12-18',items:[
     'Visites sur téléphone : le panneau « Paramètres » (son et langue) redevient compact sur mobile et tablette tactile. Il s’ouvrait en très grand et couvrait presque tout l’écran du téléphone (constaté sur la Cabane enchantée de Figurotta) ; il fait maintenant 300 px de large au maximum, avec des boutons à taille normale. Les couleurs du panneau gardent la charte de chaque visite, et sur ordinateur rien ne change.',
