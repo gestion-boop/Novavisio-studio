@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-19',items:[
+    'Mode jour de l’éditeur : les derniers fonds bleu pétrole des panneaux, notifications et réglages passent au clair, avec des textes et boutons lisibles. Le mode nuit, les panoramas et les couleurs des visites ne changent pas.',
+  ]},
   {date:'2026-12-18',items:[
     'Visites sur téléphone : le panneau « Paramètres » (son et langue) redevient compact sur mobile et tablette tactile. Il s’ouvrait en très grand et couvrait presque tout l’écran du téléphone (constaté sur la Cabane enchantée de Figurotta) ; il fait maintenant 300 px de large au maximum, avec des boutons à taille normale. Les couleurs du panneau gardent la charte de chaque visite, et sur ordinateur rien ne change.',
   ]},

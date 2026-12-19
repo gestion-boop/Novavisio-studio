@@ -121,3 +121,57 @@
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(2)>svg{color:#7ad6ee}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(3)>svg{color:#7ad6ee}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn[aria-pressed="true"]>svg{color:inherit}
+
+:root:not([data-nv-editor-theme="night"]) :is(.nv-bell-menu.nv-pilot-bell,.nv-pilot-update,.nv-bar-uniform,.nv-novagen-videos,.scene-audio-settings,.photo-upload-dropzone,.photo-feedback,.nv-inspector-section,.nv-more,.nv-navigation-edit-card,.icon-state,.icon-set-picker,.icon-set,.element-inspector-header,.nv-context-rename){
+  background:var(--nv-editor-card,#f4f7f7)!important;color:var(--nv-editor-ink,#14272c)!important;border-color:var(--nv-editor-line,#d8e2e4)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-pilot-bell-head h2,.nv-pilot-update h2,.nv-bar-uniform h4,.nv-novagen-videos strong,.nv-inspector-section>summary,.nv-more>summary,.nv-navigation-edit-card label,.element-inspector-badge strong){
+  color:var(--nv-editor-heading,#0a2e37)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-pilot-bell-head small,.nv-pilot-update p,.nv-bar-uniform h4 small,.nv-bar-uniform-label,.nv-bar-uniform-actions button small,.nv-novagen-videos>small,.nv-novagen-video-grid small,.nv-novagen-videos summary,.scene-audio-settings small,.photo-upload-dropzone span:not(.photo-upload-icon),.nv-inspector-section-body small,.nv-inspector-section-body p,.nv-more>summary small,.nv-more .nv-media-display-control small,.nv-navigation-edit-card small,.icon-set-cell small,.element-inspector-badge small,.nv-context-rename>small){
+  color:var(--nv-editor-secondary,#5d7076)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-pilot-bell .nv-pilot-bell-head>.nv-pilot-bell-x,.nv-pilot-update button,.nv-bar-uniform-actions button,.nv-novagen-videos button,.scene-audio-settings button,.nv-navigation-edit-card select,.icon-set,.nv-context-rename>input,.nv-pilot-bell .nv-pilot-bell-content>button){
+  background:var(--nv-editor-surface,#fff)!important;color:var(--nv-editor-ink,#14272c)!important;border-color:var(--nv-editor-line,#d8e2e4)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-pilot-bell .nv-pilot-bell-x:hover,.nv-pilot-update button:hover:not(:disabled),.nv-bar-uniform-actions button:hover:not(:disabled),.nv-novagen-videos button:hover:not(:disabled),.scene-audio-settings button:hover:not(:disabled),.nv-pilot-bell .nv-pilot-bell-content>button:hover:not(:disabled)){
+  background:var(--nv-editor-hover,#e6f6f7)!important;color:var(--nv-editor-ink,#14272c)!important;border-color:var(--nv-editor-accent,#0b7f8a)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-pilot-update button.is-primary,.nv-more .nv-media-display-control button[aria-pressed="true"]){
+  background:var(--nv-editor-accent,#0b7f8a)!important;color:#fff!important;border-color:var(--nv-editor-accent,#0b7f8a)!important
+}
+:root:not([data-nv-editor-theme="night"]) .nv-pilot-bell .nv-bell-tabs{border-bottom-color:var(--nv-editor-line,#d8e2e4)!important}
+:root:not([data-nv-editor-theme="night"]) .nv-pilot-update header>span{background:var(--nv-editor-hover,#e6f6f7)!important;color:var(--nv-editor-accent,#0b7f8a)!important}
+:root:not([data-nv-editor-theme="night"]) .nv-novagen-video-grid article{background:var(--nv-editor-surface,#fff)!important;border-color:var(--nv-editor-line,#d8e2e4)!important;color:var(--nv-editor-ink,#14272c)!important}
+:root:not([data-nv-editor-theme="night"]) .photo-upload-dropzone:hover,
+:root:not([data-nv-editor-theme="night"]) .photo-upload-dropzone.drag-hover{background:var(--nv-editor-hover,#e6f6f7)!important;border-color:var(--nv-editor-accent,#0b7f8a)!important;color:var(--nv-editor-ink,#14272c)!important}
+:root:not([data-nv-editor-theme="night"]) .photo-upload-icon{color:var(--nv-editor-accent,#0b7f8a)!important}
+:root:not([data-nv-editor-theme="night"]) .nv-bar-recolor-field{color:var(--nv-editor-ink,#14272c)!important}
+:root:not([data-nv-editor-theme="night"]) .nv-bar-recolor-note{color:var(--nv-editor-secondary,#5d7076)!important}
+:root:not([data-nv-editor-theme="night"]) .nv-bar-recolor input[type=color]{background:var(--nv-editor-surface,#fff)!important;border-color:var(--nv-editor-line,#d8e2e4)!important}
+:root:not([data-nv-editor-theme="night"]) dialog.nv-pilot-tools,
+:root:not([data-nv-editor-theme="night"]) .nv-bell-menu.nv-pilot-bell,
+:root:not([data-nv-editor-theme="night"]) .nv-pilot-update{color-scheme:light}
+
+:root:not([data-nv-editor-theme="night"]) :is(.nv-studio-pro .editor-top,.nv-studio-pro .helper,.nv-studio-pro .left>.import,.nv-scene-search,.nv-scene-filter,.nv-studio-pro .scene-slot .scene.active,.nv-studio-pro .scene-slot .scene>.scene-thumb-ph,.nv-studio-pro .scene-slot .scene-grip,.nv-night-settings,.nv-close-current,.nv-quick-link-mode,.nv-gallery-layout-choice,.nv-navigation-gallery-picker,.nv-navigation-gallery-header,.nv-navigation-gallery-picker footer,.nv-inspector-search,.nv-tool-list,.nv-inspector-sizes){
+  background:var(--nv-editor-card,#f4f7f7)!important;color:var(--nv-editor-ink,#14272c)!important;border-color:var(--nv-editor-line,#d8e2e4)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-studio-pro .left>.section-title,.nv-scene-search,.nv-scene-filter,.nv-studio-pro .nv-scene-description small,.nv-studio-pro .helper p,.nv-night-settings .hint,.nv-close-current small,.nv-quick-link-mode small,.nv-navigation-gallery-header small,.nv-navigation-gallery-tip){
+  color:var(--nv-editor-secondary,#5d7076)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-studio-pro .nv-scene-description strong,.nv-studio-pro .helper strong,.nv-studio-pro .editor-top strong,.nv-close-current strong,.nv-navigation-gallery-header strong){
+  color:var(--nv-editor-heading,#0a2e37)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-studio-pro .left>.import,.nv-scene-filter,.nv-studio-pro .scene-slot .scene-grip,.nv-night-settings button,.nv-close-current-preview,.nv-quick-link-mode>button,.nv-gallery-layout-choice button,.nv-navigation-gallery-header button,.nv-navigation-gallery-picker footer button,.nv-inspector-sizes button,.nv-tool-list button,.nv-light-effects button,.nv-right-panorama-gallery .nv-gallery-reset,.nv-pilot-tools .nv-app-tile-icon,.nv-tools-organized .nv-app-tile-icon,.nv-studio-pro.nv-wide .right.panel .nv-hub-tile .nv-app-tile-icon){
+  background:var(--nv-editor-surface,#fff)!important;color:var(--nv-editor-ink,#14272c)!important;border-color:var(--nv-editor-line,#d8e2e4)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-studio-pro .left>.import:hover,.nv-studio-pro .scene-slot .scene-grip:hover,.nv-night-settings button:hover:not(:disabled),.nv-quick-link-mode>button:hover:not(:disabled),.nv-gallery-layout-choice button:hover:not(:disabled),.nv-navigation-gallery-header button:hover:not(:disabled),.nv-navigation-gallery-picker footer button:hover:not(:disabled),.nv-inspector-sizes button:hover:not(:disabled),.nv-tool-list button:hover:not(:disabled),.nv-light-effects button:hover:not(:disabled),.nv-right-panorama-gallery .nv-gallery-reset:hover){
+  background:var(--nv-editor-hover,#e6f6f7)!important;color:var(--nv-editor-ink,#14272c)!important;border-color:var(--nv-editor-accent,#0b7f8a)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-quick-link-mode>button.is-active,.nv-gallery-layout-choice button.is-active,.nv-light-effects button[aria-pressed="true"],.nv-inspector-sizes button.is-on,.nv-tool-list button.is-active){
+  background:var(--nv-editor-accent,#0b7f8a)!important;color:#fff!important;border-color:var(--nv-editor-accent,#0b7f8a)!important
+}
+:root:not([data-nv-editor-theme="night"]) :is(.nv-scene-search input,.nv-navigation-gallery-search,.nv-inspector-search input[type=search]){background:var(--nv-editor-surface,#fff)!important;color:var(--nv-editor-ink,#14272c)!important;border-color:var(--nv-editor-line,#d8e2e4)!important}
+:root:not([data-nv-editor-theme="night"]) .nv-scene-search input::placeholder{color:var(--nv-editor-placeholder,#687e85)!important}
+:root:not([data-nv-editor-theme="night"]) .nv-studio-pro .scene-slot .scene.active{border-color:var(--nv-editor-accent,#0b7f8a)!important}
+:root:not([data-nv-editor-theme="night"]) .nv-studio-pro .editor-top{border-bottom-color:var(--nv-editor-line,#d8e2e4)!important}
