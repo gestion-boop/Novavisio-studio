@@ -1,3 +1,4 @@
+import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
 import {StagingPicker} from './StagingPicker';
 import type {StagingStyle} from './staging';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
@@ -385,6 +386,13 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const [introEnding,setIntroEnding]=useState(false);
   const [introFrameReady,setIntroFrameReady]=useState(false);
   const [firstPanoramaReady,setFirstPanoramaReady]=useState(false);
+  const tipiThumbs=tipiPanoramaThumbs(project?.scenes);
+  useEffect(()=>{
+    if(!firstPanoramaReady||!tipiThumbs)return;
+    for(const src of Object.values(tipiThumbs)){
+      const img=new Image();img.fetchPriority='low';img.src=src;
+    }
+  },[firstPanoramaReady,tipiThumbs]);
   const introInitialised=useRef(Boolean(project));
   // Étape 1 du pilote Quest 3 : détection WebXR explicite et non bloquante.
   // Une visite 360° classique reste utilisable si le navigateur refuse immersive-vr.
@@ -570,7 +578,10 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     const url=project.scenes.find(s=>s.id===id)?.dataUrl;
     return isLocalMediaUrl(url)?url:undefined;
   };
-  const galleryVisible=(ids:string[])=>{onPreviewScenes?.(ids);requestThumbs(ids);};
+  const galleryVisible=(ids:string[])=>{
+    const missing=tipiThumbs?ids.filter(id=>!tipiThumbs[id]):ids;
+    if(missing.length){onPreviewScenes?.(missing);requestThumbs(missing);}
+  };
   const readyThumbs:Record<string,string>={};
   for(const sc of project.scenes){const t=thumbService.get(sc.id);if(t)readyThumbs[sc.id]=t;}
   const openPdfPoint=openPdfId?current.hotspots.find(h=>h.id===openPdfId&&h.type==='image'&&h.pdf):undefined;
@@ -729,16 +740,16 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       const raw=project.bottomBar?.find(b=>b.id===galleryId&&b.type==='gallery');
       if(!raw)return null;
       const item=resolveVrGalleryItem({...project,bottomBar:[raw,...(project.bottomBar??[]).filter(b=>b.id!==raw.id)]});
-      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={galleryVisible} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);if(!sc)return undefined;const light=thumbService.getLightSource(id)||localSceneUrl(id);return light?{dataUrl:light,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces,readyThumbs)}
-        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||thumbService.get(e.sceneId)||localSceneUrl(e.sceneId)}))}
+      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={galleryVisible} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{if(tipiThumbs?.[id])return undefined;const sc=project.scenes.find(x=>x.id===id);if(!sc)return undefined;const light=thumbService.getLightSource(id)||localSceneUrl(id);return light?{dataUrl:light,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces,readyThumbs)}
+        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||tipiThumbs?.[e.sceneId]||thumbService.get(e.sceneId)||localSceneUrl(e.sceneId)}))}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setGalleryId(null);}} onClose={()=>setGalleryId(null)}/>;
     })()}
     {pointGalleryId&&(()=>{
       const point=project.scenes.flatMap(sc=>sc.hotspots).find(h=>h.id===pointGalleryId&&hasPointGallery(h));
       if(!point)return null;
       const item=pointGalleryItem(point);
-      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={galleryVisible} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);if(!sc)return undefined;const light=thumbService.getLightSource(id)||localSceneUrl(id);return light?{dataUrl:light,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces,readyThumbs)}
-        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||thumbService.get(e.sceneId)||localSceneUrl(e.sceneId)}))}
+      return <PanoramaGallery warmSkin={hasAuBureauGallerySkin(project.name,item)} narboInfoSkin={hasNarboInfoGallerySkin(project.name,item)} cardTheme={item.galleryCardTheme} onVisibleScenes={galleryVisible} lang={lang} title={localizedGalleryTitle(item,lang)} currentId={current.id} viewSource={id=>{if(tipiThumbs?.[id])return undefined;const sc=project.scenes.find(x=>x.id===id);if(!sc)return undefined;const light=thumbService.getLightSource(id)||localSceneUrl(id);return light?{dataUrl:light,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} background={galleryBackgroundSrc(item,project.scenes,project.spaces,readyThumbs)}
+        entries={localizedGalleryEntries(item,project.scenes,project.spaces,lang).map(e=>({sceneId:e.sceneId,spaceId:e.spaceId,label:e.label,thumb:e.coverDataUrl||tipiThumbs?.[e.sceneId]||thumbService.get(e.sceneId)||localSceneUrl(e.sceneId)}))}
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setPointGalleryId(null);}} onClose={()=>setPointGalleryId(null)}/>;
     })()}
     {openPdfPoint?.pdf&&<PointPdfDialog pdf={openPdfPoint.pdf} title={pick(openPdfPoint.title,openPdfPoint.titleTranslations,lang)} variant="tour" closeLabel={ui('close',lang)} onClose={()=>setOpenPdfId(null)}/>}

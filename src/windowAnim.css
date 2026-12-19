@@ -359,3 +359,37 @@
 :is(.embed-shell,.tour-dialog):has(iframe:is([src^="https://novavisio-studio.vercel.app/narbovia-projet-galerie/"],[src^="/narbovia-projet-galerie/"])):not(#nv-x)>:is(.embed-header,header){
   background:#fffaf0;color:#221c18;border-color:#e4d7c3;
 }
+
+/* Camping Figurotta — galerie du Tipi uniquement : la fermeture flotte sur la photo. */
+:root:not(#nv-x)
+:is(.embed-shell,.tour-dialog):has(iframe:is(
+  [src="https://figurottagalerietipivercel.vercel.app"],
+  [src^="https://figurottagalerietipivercel.vercel.app/"],
+  [src^="https://novavisio-studio.vercel.app/campingfigurotta-tipi/"],
+  [src^="/campingfigurotta-tipi/"]
+)){position:relative}
+:root:not(#nv-x)
+:is(.embed-shell,.tour-dialog):has(iframe:is(
+  [src="https://figurottagalerietipivercel.vercel.app"],
+  [src^="https://figurottagalerietipivercel.vercel.app/"],
+  [src^="https://novavisio-studio.vercel.app/campingfigurotta-tipi/"],
+  [src^="/campingfigurotta-tipi/"]
+))>:is(.embed-header,header){
+  position:absolute!important;inset:0 0 auto;z-index:30;
+  display:flex;align-items:flex-start;justify-content:center;
+  height:0;min-height:0;padding:0;border:0;background:transparent;
+  box-shadow:none;pointer-events:none;
+}
+:root:not(#nv-x)
+:is(.embed-shell,.tour-dialog):has(iframe:is(
+  [src="https://figurottagalerietipivercel.vercel.app"],
+  [src^="https://figurottagalerietipivercel.vercel.app/"],
+  [src^="https://novavisio-studio.vercel.app/campingfigurotta-tipi/"],
+  [src^="/campingfigurotta-tipi/"]
+))>:is(.embed-header,header) :is(.embed-actions button,button:last-child){
+  position:absolute!important;inset:max(12px,env(safe-area-inset-top)) auto auto 50%!important;
+  translate:-50% 0!important;transform:none;
+  width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;
+  border:1px solid #ffffff99;background:#193b72!important;color:#fff!important;
+  box-shadow:0 4px 14px #0007;pointer-events:auto;
+}
