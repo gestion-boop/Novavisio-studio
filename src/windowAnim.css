@@ -393,3 +393,10 @@
   border:1px solid #ffffff99;background:#193b72!important;color:#fff!important;
   box-shadow:0 4px 14px #0007;pointer-events:auto;
 }
+
+/* Bleu nuit et doré relevés dans css-base.css du site Figurotta. */
+.nv-gallery.nv-gallery-tipi-charte:not(#nv-x){
+  color:#fff;background:#152F63;border:1px solid #E1C886;
+  box-shadow:0 24px 70px #080f2570;
+}
+.nv-gallery.nv-gallery-tipi-charte:not(#nv-x)>header h2{color:#E1C886;text-shadow:none}
