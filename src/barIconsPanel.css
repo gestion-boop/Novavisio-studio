@@ -1,0 +1,230 @@
+/* Panneau fusionné « Barre et icônes » — design blanc/bleu NovaTour (#305090),
+   cartes blanches, texte bleu nuit lisible. Aucun bloc sombre, aucun bordeaux.
+   Styles strictement scopés sous .nv-fused (et .nv-fused-toggle dans main.tsx). */
+
+.nv-fused{
+  --nv-fused-blue:#305090;
+  --nv-fused-ink:#16324a;
+  --nv-fused-muted:#5a7186;
+  --nv-fused-border:#d9e4f0;
+  --nv-fused-soft:#f4f8fc;
+  container-type:inline-size;
+  color:var(--nv-fused-ink);
+}
+.nv-fused-grid{
+  display:grid;
+  grid-template-columns:minmax(235px,290px) minmax(0,1fr);
+  gap:14px;
+  align-items:start;
+  margin-top:10px;
+}
+@container (max-width:900px){
+  .nv-fused-grid{grid-template-columns:1fr;}
+}
+.nv-fused-left,.nv-fused-center{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  min-width:0;
+}
+.nv-fused-card{
+  background:#fff;
+  border:1px solid var(--nv-fused-border);
+  border-radius:16px;
+  padding:14px;
+  box-shadow:0 1px 3px rgba(20,50,80,.05);
+}
+.nv-fused-card h4{
+  margin:0 0 10px;
+  font-size:15px;
+  font-weight:700;
+  color:var(--nv-fused-ink);
+}
+.nv-fused-card h4 small{
+  font-weight:500;
+  color:var(--nv-fused-muted);
+  font-size:12px;
+}
+.nv-fused-buttontitle{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  padding:2px 2px 0;
+}
+.nv-fused-buttontitle strong{font-size:19px;color:var(--nv-fused-ink);}
+.nv-fused-buttontitle span{font-size:12.5px;color:var(--nv-fused-muted);}
+.nv-fused-note{
+  font-size:12px;
+  color:var(--nv-fused-muted);
+  margin:8px 0 0;
+}
+/* La liste existante des boutons, contenue dans la carte de gauche. */
+.nv-fused-left .bar-items-list{max-height:46vh;overflow:auto;}
+/* Aperçu des 3 états */
+.nv-fused-states{
+  display:flex;
+  gap:22px;
+  justify-content:center;
+  flex-wrap:wrap;
+  padding:6px 0 2px;
+}
+.nv-fused-state{
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+}
+.nv-fused-state img{
+  width:84px;
+  height:84px;
+  object-fit:contain;
+}
+.nv-fused-state figcaption{
+  font-size:13px;
+  font-weight:600;
+  color:var(--nv-fused-ink);
+}
+.nv-fused-disc{
+  width:84px;
+  height:84px;
+  border-radius:50%;
+  border-style:solid;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  overflow:hidden;
+  flex:0 0 auto;
+}
+.nv-fused-disc svg{transform:scale(1.55);}
+.nv-fused-disc.is-hover::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:rgba(255,255,255,.16);
+}
+.nv-fused-disc.is-pressed::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:rgba(0,0,0,.22);
+}
+.nv-fused-disc.is-pressed{transform:translateY(2px);}
+/* Champs couleur pastille + hex */
+.nv-fused-color{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:8px;
+  cursor:pointer;
+}
+.nv-fused-color-label{font-size:13px;color:var(--nv-fused-ink);}
+.nv-fused-color-box{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  border:1px solid var(--nv-fused-border);
+  border-radius:10px;
+  padding:4px 9px 4px 5px;
+  background:#fff;
+}
+.nv-fused-color-box input[type='color']{
+  width:34px;
+  height:24px;
+  border:none;
+  border-radius:6px;
+  padding:0;
+  background:none;
+  cursor:pointer;
+}
+.nv-fused-color-box small{
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+  font-size:12px;
+  color:#40536b;
+  text-transform:uppercase;
+}
+.nv-fused-field{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:8px;
+  font-size:13px;
+}
+.nv-fused-field select{
+  border:1px solid var(--nv-fused-border);
+  border-radius:10px;
+  padding:6px 9px;
+  background:#fff;
+  color:var(--nv-fused-ink);
+  font-size:13px;
+}
+.nv-fused-skin{
+  width:100%;
+  margin-top:8px;
+  padding:9px 12px;
+  border-radius:11px;
+  border:1.5px solid var(--nv-fused-blue);
+  background:#fff;
+  color:var(--nv-fused-blue);
+  font-weight:600;
+  font-size:13.5px;
+  cursor:pointer;
+}
+.nv-fused-skin:hover{background:#eef3fa;}
+/* Réglages : couleurs | dimensions */
+.nv-fused-settings{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:16px;
+}
+.nv-fused-more{
+  margin-top:6px;
+  padding:0;
+  border:none;
+  background:none;
+  color:var(--nv-fused-blue);
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+  text-align:left;
+}
+.nv-fused-more:hover{text-decoration:underline;}
+.nv-fused-save{
+  width:100%;
+  margin-top:14px;
+  padding:12px;
+  border:none;
+  border-radius:12px;
+  background:var(--nv-fused-blue);
+  color:#fff;
+  font-size:14.5px;
+  font-weight:700;
+  cursor:pointer;
+}
+.nv-fused-save:hover{background:#284a7d;}
+/* L'éditeur existant du bouton, dans sa carte : on neutralise son éventuel fond propre. */
+.nv-fused-editorcard .nv-qe{margin:0;}
+/* Bascule Panneau fusionné / Écrans séparés (rendue par main.tsx au-dessus du panneau barre). */
+.nv-fused-toggle{
+  display:flex;
+  gap:6px;
+  margin:0 0 10px;
+}
+.nv-fused-toggle button{
+  flex:1;
+  padding:8px 10px;
+  border-radius:999px;
+  border:1.5px solid #305090;
+  background:#fff;
+  color:#305090;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+}
+.nv-fused-toggle button[aria-pressed='true']{
+  background:#305090;
+  color:#fff;
+}
