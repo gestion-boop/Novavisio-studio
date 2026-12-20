@@ -5,6 +5,10 @@ import type {IconSetImages} from './IconSetCreator';
 import {themeFromBarIcon} from './barIconTheme';
 import './generalIconLibrary.css';
 
+const V2_KEY='nvstudio-icon-ui-v2';
+function readV2():boolean{try{return localStorage.getItem(V2_KEY)==='1';}catch{return false;}}
+
+
 type IconState='normal'|'hover'|'pressed';
 const PACK_SUFFIX={normal:'normal',hover:'survol',pressed:'presse'} as const;
 const READY_PACKS=[
@@ -65,6 +69,8 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
     return ()=>{alive=false;};
   },[barIcon]);
   const barTheme=imageTheme?{...imageTheme,glossyOutlineWidth:barThemeProp?.glossyOutlineWidth}:barThemeProp;
+  const [v2,setV2Raw]=useState(readV2);
+  const setV2=(on:boolean)=>{setV2Raw(on);try{localStorage.setItem(V2_KEY,on?'1':'0');}catch{/* préférence non enregistrée */}};
   const [useBarColors,setUseBarColors]=useState(!!barThemeProp);
   const [design,setDesign]=useState<GeneralIconDesign>(()=>barTheme?{
     ...DEFAULT_GENERAL_ICON,
@@ -194,7 +200,66 @@ export function GeneralIconLibrary({onAdd,applyLabel,barTheme:barThemeProp,barIc
     finally{setBusy(false);}
   }
 
+  if(v2){
+    const swatchStyle={backgroundColor:design.finish==='clear'?'transparent':design.background,
+      borderWidth:design.outlineWidth===undefined?undefined:design.outlineWidth,borderColor:design.finish==='clear'?'transparent':design.outline,color:design.foreground};
+    const seg=<T extends string>(value:T,options:readonly (readonly [T,string])[],onPick:(v:T)=>void,disabled=false)=>
+      <div className="nv-gil2-seg" role="group">{options.map(([v,l])=><button type="button" key={v} disabled={disabled} aria-pressed={value===v} onClick={()=>onPick(v)}>{l}</button>)}</div>;
+    const swatch=(label:string,key:'background'|'outline'|'foreground',off=false)=><label className="nv-gil2-color"><input type="color" value={design[key]} disabled={off}
+      onChange={e=>{setUseBarColors(false);patch({[key]:e.target.value});}}/><span>{label}</span><code>{design[key].toUpperCase()}</code></label>;
+    return <div className="nv-general-icons nv-gil2">
+      <div className="nv-gil2-top">
+        <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un pictogramme : piscine, massage, accueil…" aria-label="Rechercher un pictogramme"/>
+        {barTheme&&<label className="nv-gil2-toggle"><input type="checkbox" checked={useBarColors} onChange={e=>{setUseBarColors(e.target.checked);if(e.target.checked)applyBarThemeNow();}}/><span>Appliquer les couleurs de la barre</span></label>}
+        <button type="button" className="nv-gil2-back" onClick={()=>setV2(false)}>Ancienne interface</button>
+      </div>
+      <div className="nv-gil2-chips" role="group" aria-label="Catégories">
+        <button type="button" aria-pressed={!category} onClick={()=>setCategory('')}>Toutes <small>{GENERAL_ICONS.length+READY_PACKS.length}</small></button>
+        {GENERAL_ICON_GROUPS.map(group=><button type="button" key={group.name} aria-pressed={category===group.name} onClick={()=>setCategory(group.name)}>{group.name}</button>)}
+      </div>
+      <div className="nv-gil2-body">
+        <div className="nv-gil2-grid" aria-label="Pictogrammes">
+          {visiblePacks.map(pack=><button type="button" key={pack.id} aria-pressed={selectedPack===pack} title={pack.label}
+            onClick={()=>{setPackId(pack.id);setState('normal');setStatus('');}} onDoubleClick={()=>void addReadyPack(pack,!!applyLabel)}>
+            <img src={packPath(pack,'normal')} alt="" width={46} height={46}/><span>{pack.label}</span></button>)}
+          {filtered.map(({label:itemLabel,Glyph})=><button type="button" key={itemLabel} aria-pressed={!selectedPack&&design.motif===itemLabel} title={itemLabel}
+            onClick={()=>{setPackId(undefined);patch({motif:itemLabel});}}
+            onDoubleClick={()=>{setPackId(undefined);patch({motif:itemLabel});void add(!!applyLabel,itemLabel);}}>
+            <span className={'nv-general-catalog-badge nv-gil2-badge '+design.shape+' '+design.finish} style={swatchStyle}><Glyph size={26} aria-hidden="true"/></span>
+            <span>{itemLabel}</span></button>)}
+          {!displayedCount&&<p className="hint">Aucun pictogramme trouvé.</p>}
+        </div>
+        <aside className="nv-gil2-side">
+          <h4>Personnaliser · {selectedPack?selectedPack.label:design.motif}</h4>
+          <div className="nv-gil2-states">
+            {(['normal','hover','pressed'] as const).map(st=><button type="button" key={st} className={state===st?'is-on':''} onClick={()=>setState(st)}>
+              {selectedPack?<img className="nv-general-pack-preview" src={packPath(selectedPack,st)} alt="" width={56} height={56}/>
+                :<span className={'nv-general-icon-swatch '+design.shape+' '+design.finish+' '+st} style={swatchStyle}><Selected size={26} strokeWidth={2} aria-hidden="true"/></span>}
+              <small>{st==='normal'?'Normal':st==='hover'?'Survol':'Pressé'}</small></button>)}
+          </div>
+          {selectedPack?<p className="hint">Les trois PNG d’origine sont conservés sans changement de couleurs.</p>:<>
+            <div className="nv-gil2-field"><span>Style</span>{seg(design.finish,[['glossy','Glossy'],['matte','Plat'],['clear','Sans fond']] as const,v=>patch({finish:v}))}</div>
+            <div className="nv-gil2-field"><span>Forme</span>{seg(design.shape,[['round','Rond'],['rounded','Carré arrondi'],['square','Carré']] as const,v=>patch({shape:v}),design.finish==='clear')}</div>
+            <div className="nv-gil2-colors">{swatch('Fond','background',design.finish==='clear')}{swatch('Contour','outline',design.finish==='clear')}{swatch('Pictogramme','foreground')}</div>
+            <label className="nv-gil2-field"><span>Nom du modèle</span><input value={name} maxLength={100} onChange={e=>setName(e.target.value)} placeholder={design.motif}/></label>
+          </>}
+          <div className="nv-gil2-actions">
+            <button type="button" className="primary" disabled={busy} onClick={()=>void(selectedPack?addReadyPack(selectedPack,!!applyLabel):add(!!applyLabel))}>
+              {applyLabel?'Appliquer '+applyLabel:'Ajouter à la visite'}</button>
+            {applyLabel&&<button type="button" className="import" disabled={busy} onClick={()=>void(selectedPack?addReadyPack(selectedPack,false):add(false))}>Ajouter sans appliquer</button>}
+            {!selectedPack&&<button type="button" className="import" onClick={()=>writeModels([{name:label,design},...models.filter(m=>m.name!==label)].slice(0,100))}>Enregistrer le modèle</button>}
+          </div>
+          {models.length>0&&<label className="nv-gil2-field"><span>Mes modèles</span><select value="" onChange={e=>{
+            const model=models.find(m=>m.name===e.target.value);if(model){setPackId(undefined);setUseBarColors(false);setDesign(model.design);setName(model.name);}
+          }}><option value="">Charger un modèle</option>{models.map(model=><option key={model.name}>{model.name}</option>)}</select></label>}
+          {status&&<p className="hint" role="status">{status}</p>}
+        </aside>
+      </div>
+    </div>;
+  }
+
   return <div className="nv-general-icons">
+    <button type="button" className="nv-gil2-try" onClick={()=>setV2(true)}>✨ Essayer la nouvelle interface (test)</button>
     {barTheme&&!selectedPack&&<div className="nv-general-bar-theme-banner">
       <label className="toggle-row">
         <input type="checkbox" checked={useBarColors} onChange={e=>{
