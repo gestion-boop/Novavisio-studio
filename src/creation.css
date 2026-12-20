@@ -214,6 +214,11 @@
 .nv-sp-pt{position:absolute;width:14px;height:14px;border-radius:50%;translate:-50% -50%;background:var(--nv-button-bg,#224A95);border:2px solid var(--nv-icon-color,#98C05B);box-shadow:0 1px 4px #0008}
 .nv-sp-pt.is-selected{width:20px;height:20px;outline:3px solid var(--nv-sphere-locator,#ffd166);outline-offset:2px;z-index:2}
 .nv-sp-screen{position:relative;flex:1;min-height:180px;border-radius:16px;border:1px solid #2f5668;background:linear-gradient(180deg,#1b3342,#0e1b24);overflow:hidden}
+/* L'écran d'aperçu est bleu nuit : ses titres et notes doivent être clairs
+   (avant : le titre du bouton héritait de l'encre sombre de l'éditeur,
+   illisible sur le fond bleu nuit). */
+.nv-sp-screen strong{color:#ffffff}
+.nv-sp-screen small{color:#d7e6f2}
 .nv-sp-bar{position:absolute;left:50%;bottom:16px;translate:-50% 0;max-width:calc(100% - 20px);display:flex;gap:8px;padding:7px 10px;border-radius:var(--nv-bar-roundness,999px);background:var(--nv-bar-bg,#d8d8da);border:var(--nv-bar-border-width,3px) solid var(--nv-bar-outline,#224A95)}
 .nv-sp-btn{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--nv-button-bg,#224A95);border:var(--nv-button-border-width,2px) solid var(--nv-button-outline,#98C05B);color:var(--nv-icon-color,#98C05B);overflow:hidden}
 .nv-sp-btn img{width:100%;height:100%;object-fit:contain}

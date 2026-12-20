@@ -853,13 +853,13 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid var(--nv-editor-lin
 .bar-item-symbol svg{height:22px;width:22px;color:#d6b37e;}
 .preset-button{
   font-size:11px;padding:10px 12px;
-  background:rgba(137,42,55,.16);
-  border:1px solid #794651;
-  border-radius:8px;color:#e2b7ac;text-align:center;
+  background:#eef3fa;
+  border:1px solid #305090;
+  border-radius:8px;color:#1E3A5F;text-align:center;font-weight:700;
   cursor:pointer;
   transition:transform .12s cubic-bezier(0.2, 0.8, 0.4, 1), background .15s, box-shadow .15s;
 }
-.preset-button:hover{background:rgba(145,45,57,.3);transform:translateY(-1px);}
+.preset-button:hover{background:#dde8f5;transform:translateY(-1px);}
 .preset-button:active:not(:disabled){transform:translateY(1.5px) scale(0.96) !important;box-shadow:inset 0 2px 4px #000a !important}
 .info-in-view{z-index:60;}
 @media(max-width:780px){

@@ -228,3 +228,10 @@
   background:#305090;
   color:#fff;
 }
+
+/* Contrastes hérités de l'ancien thème sombre (constatés en production
+   le 20/12/2026, build 09:57) : corrigés à la source, dans la feuille de
+   chaque élément partagé — .preset-button dans style.css (« Modèle 5
+   icônes »), button.quiet de la bibliothèque dans generalIconLibrary.css
+   (« Couleurs de la barre »), titres de l'écran d'aperçu dans creation.css
+   (.nv-sp-screen). Rien à surcharger ici. */

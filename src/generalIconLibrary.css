@@ -1,4 +1,12 @@
 .nv-general-icons{display:grid;gap:12px;padding:10px 0}
+/* Bouton « Couleurs de la barre » : le style global .quiet (style.css) est fait
+   pour les fonds sombres (texte #d2e4ec sur transparent). La bibliothèque
+   s'affiche toujours sur fond clair (panneau fusionné, module Icônes,
+   réglages popup) : on le rend lisible en bleu nuit NovaTour, partout où le
+   composant est rendu. */
+.nv-general-icons button.quiet{color:#1E3A5F;background:#eef3fa;border:1px solid #d9e4f0}
+.nv-general-icons button.quiet:hover:not(:disabled){color:#1E3A5F;background:#dde8f5;border-color:#305090}
+.nv-general-icons button.quiet:active:not(:disabled){color:#ffffff}
 .nv-general-bar-theme-banner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 11px;border-radius:10px;border:1px solid var(--nv-editor-line,#d8e2e4);background:var(--nv-editor-card,#f4f7f7)}
 .nv-general-bar-theme-banner .toggle-row{margin:0;flex:1;min-width:180px;font-weight:700;color:var(--nv-editor-ink,#14272c)}
 .nv-general-icon-filters,.nv-general-icon-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -130,7 +138,7 @@
 .nv-bar2-card summary small{font-size:12px}
 .nv-bar2-card .bar-item-row{color:#f2fafb}
 .nv-bar2-card .bar-item-row small{color:#bfdbe2;opacity:1;font-weight:600}
-.nv-bar2-card .preset-button{background:#fff;color:#7b1d2c;border:1px solid #c88b95;font-weight:700;opacity:1}
+.nv-bar2-card .preset-button{background:#fff;color:#1E3A5F;border:1px solid #305090;font-weight:700;opacity:1}
 .nv-bar2-card .preset-button:disabled{opacity:.7}
 .nv-bar2-card .style-color-field span,.nv-bar2-card .hint,.nv-bar2-card label{color:#14272c}
 .nv-bar2-card .nv-smart-card,.nv-bar2-card .nv-smart-card *{color:#e6f6f8}
