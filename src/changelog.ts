@@ -12,6 +12,7 @@ export const CHANGELOG:ChangelogEntry[] = [
   ]},
   {date:'2026-12-17',items:[
     'Bibliothèque d\'icônes : nouvelle interface en test (bouton « Essayer la nouvelle interface ») avec recherche, catégories en pastilles, aperçu Normal / Survol / Pressé et réglages Style, Forme, Couleurs. L\'ancienne interface reste disponible.',
+    'Nouvelle interface des icônes (test) : textes et fonds plus lisibles (réglages, états, couleurs).',
     'Nouvelle galerie photos « L\'Instant Narbonnais » (9 photos) aux couleurs du logo (gris perle, anthracite, doré), même format que les galeries Figurotta : ouverture compacte avec le logo, 4 langues, visionneuse.',
     'Panneau Panoramas du cottage Signature : fond bleu nuit et survol vert des vignettes comme sur le Kota et la Cabane ; vignettes des galeries plus légères (512 px, compression plus forte).',
     'Infos pratiques Figurotta : la barre bleue du haut (où se trouve la croix) est supprimée ; le choix de langue reste en petit bandeau flottant.',

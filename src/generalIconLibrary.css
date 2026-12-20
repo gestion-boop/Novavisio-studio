@@ -80,3 +80,20 @@
 .nv-gil2-actions{display:flex;flex-wrap:wrap;gap:6px}
 .nv-gil2-side .hint{color:#c9d6d8}
 @media(max-width:560px){.nv-gil2-body{grid-template-columns:1fr}}
+
+/* Nouvelle interface : couleurs explicites (fond sombre, textes clairs), indépendantes du thème du panneau */
+.nv-gil2{background:#10262d;color:#eef3f4;padding:12px;border-radius:14px}
+.nv-gil2 .nv-gil2-toggle,.nv-gil2 .nv-gil2-toggle span,.nv-gil2 .hint{color:#eef3f4}
+.nv-gil2-back{color:#eef3f4;border-color:#ffffff66;background:#ffffff14}
+.nv-gil2-chips small{color:inherit;opacity:.85}
+.nv-gil2-top input[type=search],.nv-gil2-side input:not([type=color]),.nv-gil2-side select{background:#fff;color:#14272c;border:1px solid #cfdcdf;border-radius:10px;min-height:36px;padding:0 10px}
+.nv-gil2-side{background:#1a323a;border:1px solid #ffffff2a}
+.nv-gil2-side h4,.nv-gil2-side label,.nv-gil2-side span,.nv-gil2-side small,.nv-gil2-side code,.nv-gil2-side p{color:#eef3f4}
+.nv-gil2-side .nv-gil2-seg button{color:#eef3f4}
+.nv-gil2-side .nv-gil2-seg button[aria-pressed=true]{color:#0d2a2a}
+.nv-gil2-states button small{font-weight:700;font-size:12px}
+.nv-gil2-states button:not(.is-on) small{opacity:.8}
+.nv-gil2-color span{font-weight:700;font-size:12px}
+.nv-gil2-color code{opacity:.85}
+.nv-gil2-actions .primary{background:#4bebde;color:#0d2a2a;border:0;font-weight:800}
+.nv-gil2-actions .import{background:#ffffff1a;color:#eef3f4;border:1px solid #ffffff55}
