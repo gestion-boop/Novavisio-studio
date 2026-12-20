@@ -12,6 +12,7 @@ export const CHANGELOG:ChangelogEntry[] = [
   ]},
   {date:'2026-12-17',items:[
     'Bibliothèque d\'icônes : nouvelle interface en test (bouton « Essayer la nouvelle interface ») avec recherche, catégories en pastilles, aperçu Normal / Survol / Pressé et réglages Style, Forme, Couleurs. L\'ancienne interface reste disponible.',
+    'Page Barre (test) : la liste des boutons et le réglage du bouton choisi sont côte à côte (plus de menus qui s\'ouvrent en cascade), textes plus lisibles, titres homogènes, import du logo rangé dans les réglages avancés.',
     'Page Barre : nouvelle version en test (bouton « Essayer la nouvelle page Barre ») en une seule page : Boutons, puis Style de la barre (palettes, 3 couleurs) avec réglages avancés repliés. Le lien du site n\'apparaît plus deux fois et les textes de la carte du bouton sont lisibles.',
     'Mode nuit : la barre du bas de l\'édition (Naviguer, Info, Lien, Auto, Photo, Vidéo, Outils) passe en fond sombre avec textes clairs.',
     'Nouvelle interface des icônes (test) : textes et fonds plus lisibles (réglages, états, couleurs).',

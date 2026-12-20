@@ -6514,11 +6514,11 @@ function App(){
             <SectionHub id="bar" open={hubOpen.bar??null} onOpenChange={k=>setHubOpen(h=>({...h,bar:k}))} forceOpen={null} sections={barSections}/></>;
           return <div className="nv-bar2">
             <div className="nv-bar2-head"><span>Tout se règle ici, l’aperçu à droite bouge en direct.</span><button type="button" onClick={()=>setBarV2(false)}>Ancienne page</button></div>
-            <section className="nv-bar2-card"><h3>Boutons <small>{project.bottomBar.length}</small></h3>{barSections.find(x=>x.key==='buttons')?.content}</section>
-            <section className="nv-bar2-card"><h3>Style de la barre</h3>
-              <ClientColorProposals project={project} onPick={style=>{setProject(p=>applyLogoBarPaletteToProject(p,style));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/>
+            <section className="nv-bar2-card"><h3 className="nv-bar2-title">Boutons <small>{project.bottomBar.length}</small></h3><div className="nv-bar2-split">{barSections.find(x=>x.key==='buttons')?.content}{!selectedBar&&<p className="nv-bar2-placeholder">← Choisis un bouton pour le modifier ici.</p>}</div></section>
+            <section className="nv-bar2-card"><h3 className="nv-bar2-title">Style de la barre</h3>
               <div className="style-colors nv-bar2-colors">{mainColors.map(colorField)}</div>
-              <details className="nv-bar2-adv"><summary>Réglages avancés <small>contours, arrondi, dimensions, harmoniser, croix</small></summary>
+              <details className="nv-bar2-adv"><summary>Réglages avancés <small>logo, contours, arrondi, dimensions, harmoniser, croix</small></summary>
+                <ClientColorProposals project={project} onPick={style=>{setProject(p=>applyLogoBarPaletteToProject(p,style));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/>
                 <div className="style-colors nv-bar2-colors">{advColors.map(colorField)}</div>
                 <label>Épaisseur du contour de la barre : {project.barStyle.outlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label>
                 <label>Épaisseur du contour des boutons : {project.barStyle.buttonOutlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.buttonOutlineWidth} onChange={e=>changeBarStyle({buttonOutlineWidth:Number(e.target.value)})}/></label>

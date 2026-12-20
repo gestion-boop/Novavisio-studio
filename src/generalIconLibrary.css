@@ -115,3 +115,23 @@
 
 /* Lisibilité : textes clairs dans la carte intelligente (fond sombre) */
 .nv-smart-card,.nv-smart-card label,.nv-smart-card label>span,.nv-smart-card small,.nv-smart-card p,.nv-smart-card strong{color:#e6f6f8}
+
+/* Page Barre (test) : mise en page en deux colonnes, textes lisibles, titres homogènes */
+.nv-bar2-split{display:grid;grid-template-columns:minmax(250px,340px) minmax(0,1fr);gap:8px 16px;align-items:start}
+.nv-bar2-split>.bar-items-list{grid-column:1;grid-row:1}
+.nv-bar2-split>.nv-qe-row{grid-column:1;grid-row:2;display:grid;gap:8px}
+.nv-bar2-split>.nv-qe,.nv-bar2-placeholder{grid-column:2;grid-row:1 / span 3}
+.nv-bar2-placeholder{margin:0;padding:24px;border:1px dashed var(--nv-editor-line,#c3d2d5);border-radius:12px;text-align:center;color:#33545f;font-weight:600}
+@media(max-width:900px){.nv-bar2-split{grid-template-columns:1fr}.nv-bar2-split>.nv-qe,.nv-bar2-placeholder{grid-column:1;grid-row:auto}}
+.nv-bar2-card{color:#14272c}
+.nv-bar2-card :is(h2,h3,h4){font-size:14px;line-height:1.3;margin:0}
+.nv-bar2-card h3.nv-bar2-title{font-size:18px}
+.nv-bar2-card summary{font-size:14px}
+.nv-bar2-card summary small{font-size:12px}
+.nv-bar2-card .bar-item-row{color:#f2fafb}
+.nv-bar2-card .bar-item-row small{color:#bfdbe2;opacity:1;font-weight:600}
+.nv-bar2-card .preset-button{background:#fff;color:#7b1d2c;border:1px solid #c88b95;font-weight:700;opacity:1}
+.nv-bar2-card .preset-button:disabled{opacity:.7}
+.nv-bar2-card .style-color-field span,.nv-bar2-card .hint,.nv-bar2-card label{color:#14272c}
+.nv-bar2-card .nv-smart-card,.nv-bar2-card .nv-smart-card *{color:#e6f6f8}
+.nv-bar2-card .nv-smart-card input,.nv-bar2-card .nv-smart-card textarea{color:#fff}
