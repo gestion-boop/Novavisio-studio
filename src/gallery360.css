@@ -46,7 +46,10 @@
   background:var(--nv-g360-blue)!important;border-color:var(--nv-g360-blue)!important;color:#ffffff!important}
 .nv-studio-pro.nv-wide .right.panel.nv-gallery360 .nv-right-tabs button{min-height:50px;font-size:14.5px}
 .nv-pano-tab-icon{display:inline-flex;align-items:center;flex:none}
-.nv-pano-tab-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Libellé toujours complet : retour à la ligne autorisé plutôt qu'une
+   troncature « Effets d'amb… » dans la colonne latérale étroite. */
+.nv-pano-tab-label{min-width:0;white-space:normal;overflow:visible;text-overflow:clip;
+  overflow-wrap:break-word;line-height:1.15}
 .nv-studio-pro .right.panel.nv-gallery360 .nv-right-tabs button .nv-pano-tab-badge{
   margin-left:auto;display:inline-grid;place-items:center;min-width:22px;height:22px;
   padding:0 6px;border-radius:999px;background:var(--nv-g360-blue);color:#ffffff;
@@ -104,47 +107,64 @@
 .nv-studio-pro .right.panel.nv-gallery360 .nv-scene-bulk button:last-child{
   margin-left:auto;background:var(--nv-g360-soft)}
 
-/* ---------- Cartes panoramas agrandies (grille) : bas pétrole, nom complet ---------- */
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid{gap:12px!important}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot{
+/* ---------- Cartes panoramas agrandies : bas pétrole, nom complet ----------
+   Portée : les DEUX affichages de la liste (.scenes porte la classe
+   nv-panorama-list-grid OU nv-panorama-list-list selon le bouton ▦/☷, et
+   l'affichage « liste » est celui par défaut). La première version ne visait
+   que -grid : en mode liste, aucun style de carte ne s'appliquait et les
+   anciens styles sombres de style.css restaient visibles (boutons foncés,
+   ligne « Scène… » grise, pas de bas pétrole). */
+.nv-studio-pro .right.panel.nv-gallery360 .scenes{
+  gap:12px!important;
+  /* La feuille ouverte impose sinon repeat(auto-fill,minmax(150px,1fr))
+     (style.css, .nv-sheet-open .right.panel .scenes, !important) : cartes
+     d'environ 150 px. La maquette veut de grandes cartes. */
+  grid-template-columns:repeat(auto-fill,minmax(250px,1fr))!important}
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .scene-slot{
   background:var(--nv-g360-petrol);border:1px solid var(--nv-g360-petrol);
   border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(10,40,55,.18)}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot:has(> .scene.active){
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .scene-slot:has(> .scene.active){
   box-shadow:0 0 0 2px var(--nv-g360-blue),0 2px 8px rgba(10,40,55,.18)}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot .scene{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .scene-slot .scene{
   padding:0!important;min-height:0!important;gap:0!important;border:0;border-radius:0;
   background:var(--nv-editor-surface,#ffffff);box-shadow:none}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot .scene>img,
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot .scene>.scene-thumb-ph{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .scene-slot .scene>img,
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .scene-slot .scene>.scene-thumb-ph{
   width:100%!important;height:124px!important;flex:0 0 124px!important;border:0;border-radius:0}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-description{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-description{
   display:block;background:var(--nv-g360-petrol);padding:10px 12px 12px}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-description strong{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-description strong{
   display:block;color:#ffffff;font-size:14.5px;font-weight:700;line-height:1.3;
-  white-space:normal;overflow:visible;text-overflow:clip}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-description small{
-  color:var(--nv-g360-petrol-line)!important;font-size:11.5px;line-height:1.35;
+  /* style.css impose white-space:nowrap + overflow:hidden + text-overflow:
+     ellipsis en !important (.nv-right-panorama-gallery … strong) : il faut
+     le même !important, à spécificité supérieure, pour le nom complet. */
+  white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+  overflow-wrap:anywhere}
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-description small{
+  /* #eaf4f8 sur pétrole #005060 : contraste ≈ 8,1:1 (l'ancien gris
+     #5d7076 de l'affichage liste tombait à ≈ 1,9:1 sur le fond foncé). */
+  color:#eaf4f8!important;font-size:12px;line-height:1.35;
   white-space:normal;overflow:visible;margin-top:3px}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-duplicate,
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-rename{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-duplicate,
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-rename{
   background:#ffffff;color:#14272c;border:1px solid #ffffff;border-radius:9px;
   min-height:34px;font-size:12.5px;margin-top:0;margin-bottom:10px;vertical-align:top}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-duplicate{
-  width:calc(50% - 15px);margin-left:10px;margin-right:5px}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-rename{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-duplicate{
+  width:calc(50% - 15px);margin-left:10px;margin-right:10px}
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-rename{
   width:calc(50% - 15px);margin-right:10px}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-duplicate:hover,
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-rename:hover{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-duplicate:hover,
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-rename:hover{
   background:var(--nv-g360-soft);border-color:var(--nv-g360-soft);color:#14272c}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-delete-project{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-delete-project{
   top:10px;right:58px;bottom:auto}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-360-preview-btn{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-360-preview-btn{
   background:#0a2e37;border-color:transparent;color:#ffffff;border-radius:999px;padding:5px 9px}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-include{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-include{
   width:30px;height:30px;font-size:18px}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-todo-pin{
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-todo-pin{
   top:9px;left:46px}
-.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-grip{display:none}
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .scene-grip{display:none}
 
 /* ---------- Aperçu en direct clair + carte « Panorama sélectionné » ---------- */
 .nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-live{
