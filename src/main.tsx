@@ -5973,7 +5973,7 @@ function App(){
             onClick={()=>openPanoModal(s.id)}>360°</button>}
           {!preview&&<button type="button" className="nv-scene-duplicate" title={'Dupliquer '+s.name+' : la copie est indépendante (aucun espace, aucun lien avec l’original)'} aria-label={'Dupliquer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();void duplicatePanorama(s.id);}}>⧉ Dupliquer</button>}
           {!preview&&<button type="button" className="nv-scene-rename" title={'Renommer '+s.name} aria-label={'Renommer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();setPickedSceneId(s.id);setPanoNightPreview(false);openPanoModal(s.id,true);}}>✎ Renommer</button>}
-          {!preview&&project.scenes.length>1&&<button type="button" className="nv-scene-delete-project" title="Supprimer définitivement" aria-label={'Supprimer définitivement '+s.name+' du projet'} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();deleteScene(s.id);}}><Trash2 size={15}/></button>}
+          {!preview&&<button type="button" className="nv-scene-delete-project" title="Supprimer définitivement" aria-label={'Supprimer définitivement '+s.name+' du projet'} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();deleteScene(s.id);}}><Trash2 size={15}/></button>}
           {currentSpace?<button type="button" className="nv-space-exclude" title={'Retirer '+s.name+' de cet espace uniquement'}
              aria-label={'Retirer '+s.name+' de cet espace'}
              onClick={()=>removeSceneFromSpace(currentSpace.id,s.id)}>Retirer de l’espace</button>:
@@ -6737,7 +6737,7 @@ function App(){
         {panel==='agencies'&&<div className="properties"><AgencyDirectoryPanel managementOpen={agentsOpen} onManage={()=>setAgentsOpen(true)}/></div>}
         {panel==='settings' && <div className="properties nv-settings-premium">
           <div className="nv-module-heading"><span className="nv-module-heading-icon"><SettingsIcon size={25}/></span><div><strong>Paramètres de la visite</strong><small>Réglages généraux · tous les panoramas</small></div></div>
-          <SettingsHub open={hubOpen.settings??null} onOpenChange={k=>setHubOpen(h=>({...h,settings:k}))} sections={[
+          <SettingsHub open={hubOpen.settings??null} onOpenChange={k=>setHubOpen(h=>({...h,settings:k}))} onSave={()=>{void manualSave();}} sections={[
 {key:'languages',title:"Langues de la visite",hint:"Langues et traductions",icon:<Globe size={26}/>,tone:'#387dc3',content:<>
 
             <p className="hint">Les visiteurs choisissent leur langue avec les drapeaux. Coche ici celles que tu proposes ; le texte traduit se saisit ensuite dans chaque point Information.</p>
@@ -6762,19 +6762,7 @@ function App(){
             <ProjectUsers onStatus={setStatus} onInvite={()=>setPrivateOpen(true)}/>
           
 </>},
-{key:'panoramas',title:"Panoramas du projet",hint:"Importer et gérer",icon:<Images size={26}/>,tone:'#189dc0',content:<>
-
-            <p className="hint">Ajoute ou supprime des panoramas sans réinitialiser les vues de caméra ni les éléments des autres scènes.</p>
-            <button type="button" className="primary" onClick={()=>upload.current?.click()}>＋ Ajouter des panoramas</button>
-            <div className="nv-settings-panorama-list">
-              {project.scenes.map(sc=><div key={sc.id} className="nv-settings-panorama-row">
-                <span title={sc.name}>{sc.name}</span>
-                <button type="button" title={'Ouvrir '+sc.name} onClick={()=>{setActiveId(sc.id);setPanel('panoramas');}}>Ouvrir</button>
-                <button type="button" title={'Supprimer '+sc.name} disabled={project.scenes.length<=1} onClick={()=>deleteScene(sc.id)}>Supprimer</button>
-              </div>)}
-            </div>
-          
-</>},
+{key:'panoramas',title:"Panoramas du projet",hint:"Ouvrir la Galerie 360°",icon:<Images size={26}/>,tone:'#189dc0',onClick:()=>setPanel('panoramas')},
 {key:'windows',title:"Animation des fenêtres (info, photo, vidéo, galeries, plan)",hint:"Ouverture et durée",icon:<Sparkles size={26}/>,tone:'#ef5b7b',content:<>
 
             <p className="hint">Ce style s’applique à toutes les fenêtres de la visite : informations, photos, vidéos, galeries et plan. Il s’applique aussi à l’aperçu.</p>
@@ -6807,6 +6795,7 @@ function App(){
 {key:'close',title:"Croix de fermeture (toutes les fenêtres)",hint:"Couleurs et icônes",icon:<X size={26}/>,tone:'#c35d8d',content:<>
 
             {closeColorControls()}
+            <button type="button" className="tool" onClick={()=>{setIconSection('close');setLibraryFor('global-close-icon');setPanel('icons');}}>Choisir l’icône de la croix (pack) — module Icônes</button>
           
 </>},
 {key:'button',title:"Personnaliser le bouton Paramètres",hint:"Packs, taille et couleurs",icon:<SettingsIcon size={26}/>,tone:'#637e95',content:<>
@@ -7046,10 +7035,8 @@ function App(){
             </>}
             {(t==='image'||t==='video')&&<button type="button" className="nv-tool-action" onClick={()=>setPanel('medialib')}>📚 Ouvrir ma bibliothèque Photos &amp; Vidéos</button>}
             {t!=='navigation'&&<>
-              <label>Animation d’ouverture (toute la visite)
-                <select value={project.windowAnimation??'fade'} onChange={e=>setProject(p=>({...p,windowAnimation:e.target.value as WindowAnimation}))}>{WINDOW_ANIMATIONS.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
-              <button type="button" className="nv-test-anim" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(false);window.setTimeout(()=>setWindowDemo(true),30);}}>▶ Tester l’animation</button>
-              <button type="button" className="nv-tool-action" onClick={()=>{setLibraryFor('global-close-icon');setPanel('icons');}}>✕ Croix de fermeture (couleur ou icône)</button>
+              <button type="button" className="nv-tool-action" onClick={()=>{setPanel('settings');setHubOpen(h=>({...h,settings:'windows'}));}}>🪟 Animation d’ouverture (toute la visite) : régler dans les Paramètres</button>
+              <button type="button" className="nv-tool-action" onClick={()=>{setPanel('settings');setHubOpen(h=>({...h,settings:'close'}));}}>✕ Croix de fermeture (couleur ou icône)</button>
             </>}
             <div className="section-title"><span>POINTS DE CE TYPE DANS CE PANORAMA ({list.length})</span></div>
             {!list.length&&<p className="hint">Aucun point de ce type ici. Clique l’outil « {names[t]} » puis dans le panorama pour en poser un.</p>}
@@ -7095,36 +7082,8 @@ function App(){
             </>}
           </div>}
           {iconSection==='settings'&&<div className="nv-close-config-box"><div className="section-title">ICÔNE PARAMÈTRES</div>
-          {settingsBurgerControls()}
-          {!editableBurger&&<>
-          {project.settingsIconId&&<div className="nv-settings-three-previews">
-            {([['Normal',project.settingsIconId],['Survol',project.settingsHoverIconId],['Pressé',project.settingsPressedIconId]] as const).map(([label,id])=>
-              <div key={label}><span>{id&&project.icons.some(i=>i.id===id)?<img src={project.icons.find(i=>i.id===id)!.dataUrl} alt={'Paramètres '+label}/>:<i>⚙</i>}</span><small>{label}</small></div>)}
-          </div>}
-          {generalLibraryBlock({settings:true},'au bouton Paramètres')}
-          <ExistingIconPackPicker project={project}
-            value={{iconId:project.settingsIconId,hoverIconId:project.settingsHoverIconId,pressedIconId:project.settingsPressedIconId}}
-            preferred="settings" label="Choisir un pack de 3 pour Paramètres"
-            onCreateGeneral={(name,images,apply)=>createLibraryIconSet(name,images,undefined,apply?{settings:true}:undefined)}
-            onSelect={pack=>{setProject(p=>({...p,settingsIconId:pack.iconId,settingsHoverIconId:pack.hoverIconId,settingsPressedIconId:pack.pressedIconId}));setStatus('Pack Paramètres appliqué : '+pack.name);}}/>
-          {iconStateEditor('settings-normal','Paramètres · Normal',project.settingsIconId,
-            id=>setProject(p=>({...p,settingsIconId:id})),'⚙')}
-          {iconStateEditor('settings-hover','Paramètres · Survol',project.settingsHoverIconId,
-            id=>setProject(p=>({...p,settingsHoverIconId:id})),'⚙')}
-          {iconStateEditor('settings-pressed','Paramètres · Clic',project.settingsPressedIconId,
-            id=>setProject(p=>({...p,settingsPressedIconId:id})),'⚙')}
-          </>}
-          <div className="section-title">{editableBurger?'TAILLE DU BOUTON':'TAILLE ET COULEURS'}</div>
-          <label className="nv-size-control">Taille du bouton : <b>{settingsSize(project)} px</b>
-            <input type="range" min="32" max="120" step="2" value={settingsSize(project)} onChange={e=>setProject(p=>({...p,settingsIconSize:Number(e.target.value)}))}/></label>
-          {settingsIconSrc&&<label className="nv-size-control">Zoom de l’icône : <b>{project.settingsIconZoom??100} %</b>
-            <input type="range" min="100" max="300" step="5" value={project.settingsIconZoom??100} onChange={e=>setProject(p=>({...p,settingsIconZoom:Number(e.target.value)}))}/>
-            <small className="hint-inline">Agrandit l’image dans le bouton si ton icône a des marges transparentes et paraît trop petite.</small></label>}
-          {!editableBurger&&!settingsIconSrc&&<div className="nv-vs-colors">
-            <label>Fond du bouton <input type="color" value={project.settingsColor??'#0b1826'} onChange={e=>setProject(p=>({...p,settingsColor:e.target.value}))}/></label>
-            <label>Roue crantée <input type="color" value={project.settingsIconColor??'#ffffff'} onChange={e=>setProject(p=>({...p,settingsIconColor:e.target.value}))}/></label>
-          </div>}
-          <button type="button" className="style-reset" onClick={()=>setProject(p=>editableBurger?{...p,settingsIconSize:undefined}:{...p,settingsIconSize:undefined,settingsIconZoom:undefined,settingsColor:undefined,settingsIconColor:undefined})}>{editableBurger?'Réinitialiser la taille':'Réinitialiser taille et couleurs'}</button>
+          <p className="hint">Le bouton Paramètres se personnalise à un seul endroit : Paramètres → Boutons et icônes → Bouton Paramètres (visibilité, menu burger, packs, taille et couleurs).</p>
+          <button type="button" className="tool" onClick={()=>{setPanel('settings');setHubOpen(h=>({...h,settings:'button'}));}}>Ouvrir le réglage du bouton Paramètres</button>
           </div>}
           {iconSection==='sound'&&<div className="nv-close-config-box"><div className="section-title">ICÔNES DU SON</div>
           <p className="hint">À la fin de l’introduction, le visiteur choisit « Avec le son » ou « Sans le son ». Les mêmes boutons sont utilisés dans les liens publics, privés et les exports. Ils peuvent être personnalisés depuis ta bibliothèque d’icônes.</p>
@@ -7170,8 +7129,8 @@ function App(){
           </details>}
           {iconSection==='close'&&<div className="nv-close-config-box">
             <div className="section-title"><span>COULEUR DE LA CROIX DE FERMETURE</span></div>
-            <p className="hint">Harmonise les croix de fermeture avec la charte graphique de cette visite.</p>
-            {closeColorControls()}
+            <p className="hint">La couleur des croix se règle à un seul endroit : Paramètres → Apparence → Croix de fermeture. Ici, juste en dessous, tu choisis l’icône (le pack) de la croix.</p>
+            <button type="button" className="tool" onClick={()=>{setPanel('settings');setHubOpen(h=>({...h,settings:'close'}));}}>Ouvrir le réglage de la croix de fermeture</button>
           </div>}
           {(iconSection==='packs'||iconSection==='bar'||iconSection==='points')&&<details className="nv-icons-library" open>
             <summary>Bibliothèque d’icônes · packs Normal / Survol / Pressé</summary>
@@ -7220,7 +7179,7 @@ function App(){
         </div>
         {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview nv-gallery-live"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{displaySceneName(sc.name)}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade showZones={editingFlightZones} liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}<small>Glisse pour tourner · molette pour zoomer</small>{(()=>{const idx=visibleScenes.findIndex(sc=>sc.id===active.id);const sp=(project.spaces??[]).find(s2=>s2.sceneIds.includes(active.id));const nav=active.hotspots.filter(h=>h.type==='navigation').length;return <div className="nv-pano-selected-card"><strong>Panorama sélectionné</strong><span>Scène {idx+1}{idx===0?' · Accueil':''}</span><span>{sp?'Espace : '+sp.name:'Projet complet'}</span><span>{nav} point{nav>1?'s':''} de navigation</span></div>;})()}</>:<p>Aucun panorama sélectionné.</p>}</section>}
         {wideNow&&panel==='tool'&&active&&<section className="nv-unified-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active.name)}</strong><div className="nv-unified-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div><small>Glisse pour tourner · molette pour zoomer</small><button type="button" className="primary" onClick={()=>{setMode(toolSettings);setRightHidden(false);}}>＋ Placer un point dans le panorama principal</button></section>}
-        {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active?.name??'Visite')}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{displaySceneName(active.name)}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview">{closeColorControls()}</div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
+        {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active?.name??'Visite')}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{displaySceneName(active.name)}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview"><div className="nv-close-demo"><div className="nv-close-demo-head"><span>Point info</span><span className="nv-close-demo-x">{closeIcon?<img src={closeIcon.dataUrl} alt=""/>:<span style={{color:project.closeButtonColor??'#f5b324'}}>✕</span>}</span></div><div className="nv-close-demo-lines"><i/><i/></div></div><small>La croix telle que le visiteur la voit, sur chaque fenêtre. Sa couleur et son icône se règlent dans la section « Croix de fermeture ».</small></div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
         {wideNow&&panel!=='panoramas'&&panel!=='tool'&&panel!=='settings'&&panel!=='agencies'&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:panel==='bar'&&barFused?'bar':undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined} onSelectBar={panel==='bar'?id=>{setSelectedBarId(id);setHubOpen(h=>({...h,bar:'buttons'}));}:panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
       </aside>
     </div>

@@ -1,0 +1,135 @@
+/* Paramètres en 4 familles (étape 3) — design blanc/bleu NovaTour (#305090),
+   cartes blanches, texte bleu nuit lisible, aucun fond sombre cachant un texte.
+   Styles scopés sous .nv-setfam ; la démo croix de l'aperçu large est sous
+   .nv-settings-live (colonne d'aperçu existante, hors du hub). */
+
+.nv-setfam{
+  --nv-set-blue:#305090;
+  --nv-set-ink:#16324a;
+  --nv-set-label:#1e3a5f;
+  --nv-set-muted:#5a7186;
+  --nv-set-border:#d9e4f0;
+  --nv-set-soft:#f4f8fc;
+  --nv-set-current:#eef3fa;
+  container-type:inline-size;
+  color:var(--nv-set-ink);
+}
+.nv-set-layout{
+  display:grid;
+  grid-template-columns:minmax(218px,262px) minmax(0,1fr);
+  gap:14px;
+  align-items:start;
+  margin-top:12px;
+}
+
+/* ---------- Colonne de gauche : familles et entrées ---------- */
+.nv-set-nav{display:flex;flex-direction:column;gap:12px;min-width:0}
+.nv-set-family{
+  background:#fff;
+  border:1px solid var(--nv-set-border);
+  border-radius:16px;
+  padding:12px;
+  box-shadow:0 1px 3px rgba(20,50,80,.05);
+}
+.nv-set-family.is-current{background:var(--nv-set-current);border-color:var(--nv-set-blue)}
+.nv-set-family-title{
+  appearance:none;background:none;border:0;padding:0;margin:0 0 8px;
+  font:inherit;font-size:15px;font-weight:700;color:var(--nv-set-ink);
+  cursor:pointer;text-align:left;
+}
+.nv-set-entries{display:flex;flex-direction:column;gap:2px}
+.nv-set-entry{
+  appearance:none;width:100%;display:flex;align-items:center;gap:9px;
+  background:transparent;border:0;border-radius:10px;padding:8px 10px;
+  font:inherit;font-size:13.5px;color:var(--nv-set-label);
+  cursor:pointer;text-align:left;
+}
+.nv-set-entry:hover{background:#fff}
+.nv-set-family.is-current .nv-set-entry:hover{background:#fff}
+.nv-set-entry.is-active{background:var(--nv-set-blue);color:#fff;font-weight:600}
+.nv-set-entry-icon{display:inline-flex;flex-shrink:0;color:var(--nv-set-blue)}
+.nv-set-entry.is-active .nv-set-entry-icon{color:#fff}
+.nv-set-entry-icon svg{width:19px;height:19px}
+.nv-set-entry-label{flex:1;min-width:0}
+.nv-set-entry-arrow{flex-shrink:0;color:var(--nv-set-muted)}
+.nv-set-entry.is-active .nv-set-entry-arrow{color:#fff}
+
+/* ---------- Centre : famille ouverte ---------- */
+.nv-set-detail{min-width:0;display:flex;flex-direction:column}
+.nv-set-back{
+  display:none;align-items:center;gap:4px;align-self:flex-start;
+  appearance:none;background:#fff;border:1px solid var(--nv-set-border);border-radius:999px;
+  padding:7px 13px 7px 9px;font:inherit;font-size:13px;font-weight:600;color:var(--nv-set-label);
+  cursor:pointer;margin-bottom:10px;
+}
+.nv-set-detail-head h3{margin:0;font-size:20px;font-weight:700;color:var(--nv-set-ink)}
+.nv-set-detail-head p{margin:3px 0 0;font-size:13px;color:var(--nv-set-muted)}
+.nv-set-sections{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.nv-set-row{
+  appearance:none;width:100%;display:flex;align-items:center;gap:10px;
+  background:#fff;border:1px solid var(--nv-set-border);border-radius:12px;
+  padding:12px 14px;font:inherit;color:var(--nv-set-label);cursor:pointer;text-align:left;
+}
+.nv-set-row:hover{border-color:var(--nv-set-blue)}
+.nv-set-row>svg{flex-shrink:0;color:var(--nv-set-muted)}
+.nv-set-row-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.nv-set-row-text strong{font-size:15px;font-weight:600;color:var(--nv-set-ink)}
+.nv-set-row-text small{font-size:12.5px;color:var(--nv-set-muted)}
+.nv-set-section{
+  background:var(--nv-set-soft);
+  border:1px solid var(--nv-set-border);
+  border-radius:12px;
+  padding:12px 14px 14px;
+}
+.nv-set-section-head{
+  appearance:none;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:none;border:0;padding:0;font:inherit;cursor:pointer;text-align:left;
+}
+.nv-set-section-head strong{font-size:15px;font-weight:700;color:var(--nv-set-ink)}
+.nv-set-section-head svg{flex-shrink:0;color:var(--nv-set-muted)}
+.nv-set-section-body{margin-top:10px}
+.nv-set-save{
+  appearance:none;width:100%;margin-top:14px;padding:13px;
+  background:var(--nv-set-blue);color:#fff;border:0;border-radius:12px;
+  font:inherit;font-size:15px;font-weight:700;cursor:pointer;
+}
+.nv-set-save:hover{background:#284a7d}
+
+/* ---------- Résultats de recherche ---------- */
+.nv-set-results{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.nv-set-result{
+  appearance:none;width:100%;display:flex;align-items:center;gap:10px;
+  background:#fff;border:1px solid var(--nv-set-border);border-radius:12px;
+  padding:10px 12px;font:inherit;color:var(--nv-set-label);cursor:pointer;text-align:left;
+}
+.nv-set-result:hover{border-color:var(--nv-set-blue)}
+.nv-set-result>svg{flex-shrink:0;color:var(--nv-set-muted)}
+.nv-set-result-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.nv-set-result-text strong{font-size:14px;font-weight:600;color:var(--nv-set-ink)}
+.nv-set-result-text small{font-size:12.5px;color:var(--nv-set-muted)}
+.nv-set-empty{color:var(--nv-set-muted);font-size:13.5px;margin:6px 0}
+
+/* ---------- Colonne latérale étroite : une seule colonne ---------- */
+@container (max-width:680px){
+  .nv-set-layout{grid-template-columns:1fr}
+  .nv-setfam.has-open .nv-set-nav{display:none}
+  .nv-set-back{display:inline-flex}
+}
+
+/* ---------- Aperçu large : démo statique de la croix (aucun contrôle) ---------- */
+.nv-settings-live .nv-close-demo{
+  background:#fff;border:1px solid #d9e4f0;border-radius:12px;
+  padding:10px 12px;display:flex;flex-direction:column;gap:9px;
+}
+.nv-settings-live .nv-close-demo-head{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:13px;font-weight:700;color:#16324a;
+}
+.nv-settings-live .nv-close-demo-x{
+  width:26px;height:26px;border-radius:50%;background:#eef3fa;
+  display:grid;place-items:center;font-size:14px;line-height:1;flex-shrink:0;
+}
+.nv-settings-live .nv-close-demo-x img{width:18px;height:18px;object-fit:contain}
+.nv-settings-live .nv-close-demo-lines{display:flex;flex-direction:column;gap:5px}
+.nv-settings-live .nv-close-demo-lines i{display:block;height:7px;border-radius:4px;background:#dbe5ef}
+.nv-settings-live .nv-close-demo-lines i:last-child{width:55%}
