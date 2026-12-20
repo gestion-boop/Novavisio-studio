@@ -1,0 +1,168 @@
+/* Écran « Galerie 360° » du module panoramas — restylage selon la maquette
+   validée par Sylvain le 2026-12-20 : menu blanc à icônes avec pastille bleue
+   pleine pour l'entrée active, carte claire pour « Libellé sous les sphères »,
+   cartes panoramas agrandies au bas pétrole, aperçu en direct clair avec carte
+   « Panorama sélectionné ». Charte blanc/bleu NovaTour (#305090, pétrole
+   #005060) ; chaque texte est vérifié sur son fond (jour et nuit).
+   Styles strictement scopés sous .nv-gallery360 (aside du module panoramas).
+   Aucune logique touchée : mêmes handlers, mêmes destinations de clic. */
+
+.nv-gallery360{
+  --nv-g360-blue:#305090;
+  --nv-g360-blue-hover:#284a7d;
+  --nv-g360-blue-text:#305090;
+  --nv-g360-ink:#1E3A5F;
+  --nv-g360-soft:#eef3fa;
+  --nv-g360-soft-hover:#e0ebf6;
+  --nv-g360-line:#c9d6e2;
+  --nv-g360-petrol:#005060;
+  --nv-g360-petrol-line:#d7e7ee;
+}
+:root[data-nv-editor-theme="night"] .nv-gallery360{
+  --nv-g360-blue-text:#a9c3e6;
+  --nv-g360-ink:#d7e7f5;
+  --nv-g360-soft:#1d3442;
+  --nv-g360-soft-hover:#264355;
+  --nv-g360-line:#435b65;
+}
+
+/* ---------- En-tête : vrai titre + nom du projet ---------- */
+.nv-gallery360-title{display:flex;flex-direction:column;gap:1px;min-width:0;margin-right:auto;line-height:1.2}
+.nv-gallery360-title strong{font-size:16px;font-weight:800;color:var(--nv-editor-ink,#14272c);white-space:nowrap}
+.nv-gallery360-title span{font-size:12px;color:var(--nv-editor-secondary,#5d7076);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-studio-pro.nv-wide .right.panel.nv-gallery360 .nv-inspector-top .nv-gallery360-title{
+  position:absolute;left:18px;top:50%;translate:0 -50%;margin:0}
+.nv-studio-pro.nv-wide .right.panel.nv-gallery360 .nv-inspector-top .nv-gallery360-title strong{font-size:19px}
+
+/* ---------- Menu de gauche : blanc, icônes, pastille bleue pleine ---------- */
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-tabs{
+  background:var(--nv-editor-surface,#ffffff)!important;
+  border:1px solid var(--nv-editor-line,#d8e2e4)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-tabs button{
+  color:var(--nv-g360-ink)!important;font-weight:600;gap:10px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-tabs button:hover:not(:disabled){
+  background:var(--nv-g360-soft)!important;border-color:var(--nv-g360-line)!important;color:var(--nv-g360-ink)!important}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-tabs button.is-active{
+  background:var(--nv-g360-blue)!important;border-color:var(--nv-g360-blue)!important;color:#ffffff!important}
+.nv-studio-pro.nv-wide .right.panel.nv-gallery360 .nv-right-tabs button{min-height:50px;font-size:14.5px}
+.nv-pano-tab-icon{display:inline-flex;align-items:center;flex:none}
+.nv-pano-tab-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-tabs button .nv-pano-tab-badge{
+  margin-left:auto;display:inline-grid;place-items:center;min-width:22px;height:22px;
+  padding:0 6px;border-radius:999px;background:var(--nv-g360-blue);color:#ffffff;
+  font-size:11.5px;font-weight:800}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-tabs button.is-active .nv-pano-tab-badge{
+  background:#ffffff;color:var(--nv-g360-blue)}
+
+/* ---------- « Libellé sous les sphères » : carte claire + interrupteur ---------- */
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-toggle{
+  display:flex;align-items:center;gap:12px;width:100%;margin:8px 0;padding:12px 14px;
+  border:1px solid var(--nv-g360-line);border-radius:14px;background:var(--nv-g360-soft);
+  color:var(--nv-g360-ink);font-family:inherit;text-align:left;cursor:pointer}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-toggle:hover{background:var(--nv-g360-soft-hover)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-toggle.is-active{border-color:var(--nv-g360-blue)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-texts{
+  display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;height:auto;
+  background:transparent;color:inherit;font-size:13px;font-weight:400;border-radius:0}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-texts strong{
+  font-size:14.5px;font-weight:700;color:var(--nv-g360-ink)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-texts small{font-size:12px;line-height:1.35}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-state{
+  display:block;height:auto;min-width:0;background:transparent;border-radius:0;
+  font-size:12.5px;font-weight:700;color:var(--nv-editor-secondary,#5d7076);white-space:nowrap}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-toggle.is-active .nv-sphere-label-state{
+  color:var(--nv-g360-blue-text)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-switch{
+  display:block;position:relative;flex:none;width:46px;min-width:46px;height:26px;
+  border-radius:999px;background:#b7c8d4;transition:background .15s}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-switch i{
+  position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:#ffffff;box-shadow:0 1px 3px rgba(10,40,55,.35);transition:transform .15s}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-toggle.is-active .nv-sphere-label-switch{
+  background:var(--nv-g360-blue)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-sphere-label-toggle.is-active .nv-sphere-label-switch i{
+  transform:translateX(20px)}
+
+/* ---------- Boutons d'action et ligne de sélection ---------- */
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-manage-actions{gap:8px;padding:10px 0 2px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-manage-actions button.primary{
+  background:var(--nv-g360-blue)!important;border-color:var(--nv-g360-blue)!important;color:#ffffff!important}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-manage-actions button.primary:hover:not(:disabled){
+  background:var(--nv-g360-blue-hover)!important;border-color:var(--nv-g360-blue-hover)!important}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-manage-actions button.quiet{
+  background:var(--nv-editor-surface,#ffffff)!important;color:var(--nv-g360-ink)!important;
+  border:1px solid var(--nv-g360-line)!important;border-radius:999px;padding:9px 14px;font-weight:600}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-manage-actions button.quiet:hover{
+  background:var(--nv-g360-soft)!important}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-manage-actions .hint{flex-basis:100%}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-bulk{
+  color:var(--nv-g360-blue-text);font-size:13px;margin:2px 0 10px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-bulk button{
+  background:var(--nv-editor-surface,#ffffff);border:1px solid var(--nv-g360-line);
+  color:var(--nv-g360-ink);border-radius:999px;padding:6px 13px;font-weight:600;cursor:pointer}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-bulk button:hover{background:var(--nv-g360-soft)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-bulk button:last-child{
+  margin-left:auto;background:var(--nv-g360-soft)}
+
+/* ---------- Cartes panoramas agrandies (grille) : bas pétrole, nom complet ---------- */
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid{gap:12px!important}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot{
+  background:var(--nv-g360-petrol);border:1px solid var(--nv-g360-petrol);
+  border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(10,40,55,.18)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot:has(> .scene.active){
+  box-shadow:0 0 0 2px var(--nv-g360-blue),0 2px 8px rgba(10,40,55,.18)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot .scene{
+  padding:0!important;min-height:0!important;gap:0!important;border:0;border-radius:0;
+  background:var(--nv-editor-surface,#ffffff);box-shadow:none}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot .scene>img,
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-slot .scene>.scene-thumb-ph{
+  width:100%!important;height:124px!important;flex:0 0 124px!important;border:0;border-radius:0}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-description{
+  display:block;background:var(--nv-g360-petrol);padding:10px 12px 12px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-description strong{
+  display:block;color:#ffffff;font-size:14.5px;font-weight:700;line-height:1.3;
+  white-space:normal;overflow:visible;text-overflow:clip}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-description small{
+  color:var(--nv-g360-petrol-line)!important;font-size:11.5px;line-height:1.35;
+  white-space:normal;overflow:visible;margin-top:3px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-duplicate,
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-rename{
+  background:#ffffff;color:#14272c;border:1px solid #ffffff;border-radius:9px;
+  min-height:34px;font-size:12.5px;margin-top:0;margin-bottom:10px;vertical-align:top}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-duplicate{
+  width:calc(50% - 15px);margin-left:10px;margin-right:5px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-rename{
+  width:calc(50% - 15px);margin-right:10px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-duplicate:hover,
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-rename:hover{
+  background:var(--nv-g360-soft);border-color:var(--nv-g360-soft);color:#14272c}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-delete-project{
+  top:10px;right:58px;bottom:auto}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-360-preview-btn{
+  background:#0a2e37;border-color:transparent;color:#ffffff;border-radius:999px;padding:5px 9px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-scene-include{
+  width:30px;height:30px;font-size:18px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .nv-todo-pin{
+  top:9px;left:46px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-panorama-list-grid .scene-grip{display:none}
+
+/* ---------- Aperçu en direct clair + carte « Panorama sélectionné » ---------- */
+.nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-live{
+  border:1px solid var(--nv-editor-line,#d8e2e4);border-radius:14px;padding:16px;gap:12px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-live>strong{
+  color:var(--nv-editor-secondary,#5d7076)!important;font-size:12px;letter-spacing:.06em}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-live select{
+  background:var(--nv-editor-surface,#ffffff)!important;color:var(--nv-editor-ink,#14272c)!important;
+  border:1px solid var(--nv-editor-line,#d8e2e4)!important;border-radius:10px;
+  min-height:38px;padding:0 10px;font-weight:600}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-live .nv-pano-live-view{
+  border-radius:12px;overflow:hidden}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-live>button{
+  background:var(--nv-editor-surface,#ffffff);border:1px solid var(--nv-editor-line,#d8e2e4);
+  color:var(--nv-editor-ink,#14272c);border-radius:999px;padding:7px 13px;
+  font-weight:600;align-self:flex-start;cursor:pointer}
+.nv-pano-selected-card{
+  background:var(--nv-editor-surface,#ffffff);border:1px solid var(--nv-editor-line,#d8e2e4);
+  border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.nv-pano-selected-card strong{font-size:13.5px;color:var(--nv-editor-ink,#14272c)}
+.nv-pano-selected-card span{font-size:12.5px;color:var(--nv-editor-secondary,#5d7076)}
