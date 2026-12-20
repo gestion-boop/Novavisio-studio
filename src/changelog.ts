@@ -11,7 +11,6 @@ export const CHANGELOG:ChangelogEntry[] = [
     'Visites sur téléphone : le panneau « Paramètres » (son et langue) redevient compact sur mobile et tablette tactile. Il s’ouvrait en très grand et couvrait presque tout l’écran du téléphone (constaté sur la Cabane enchantée de Figurotta) ; il fait maintenant 300 px de large au maximum, avec des boutons à taille normale. Les couleurs du panneau gardent la charte de chaque visite, et sur ordinateur rien ne change.',
   ]},
   {date:'2026-12-17',items:[
-    'Bibliothèque d\'icônes : nouvelle interface en test (bouton « Essayer la nouvelle interface ») avec recherche, catégories en pastilles, aperçu Normal / Survol / Pressé et réglages Style, Forme, Couleurs. L\'ancienne interface reste disponible.',
     'Nouvelle galerie photos « L\'Instant Narbonnais » (9 photos) aux couleurs du logo (gris perle, anthracite, doré), même format que les galeries Figurotta : ouverture compacte avec le logo, 4 langues, visionneuse.',
     'Panneau Panoramas du cottage Signature : fond bleu nuit et survol vert des vignettes comme sur le Kota et la Cabane ; vignettes des galeries plus légères (512 px, compression plus forte).',
     'Infos pratiques Figurotta : la barre bleue du haut (où se trouve la croix) est supprimée ; le choix de langue reste en petit bandeau flottant.',
