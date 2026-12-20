@@ -12,6 +12,7 @@ export const CHANGELOG:ChangelogEntry[] = [
   ]},
   {date:'2026-12-17',items:[
     'Bibliothèque d\'icônes : nouvelle interface en test (bouton « Essayer la nouvelle interface ») avec recherche, catégories en pastilles, aperçu Normal / Survol / Pressé et réglages Style, Forme, Couleurs. L\'ancienne interface reste disponible.',
+    'Page Barre : nouvelle version en test (bouton « Essayer la nouvelle page Barre ») en une seule page : Boutons, puis Style de la barre (palettes, 3 couleurs) avec réglages avancés repliés. Le lien du site n\'apparaît plus deux fois et les textes de la carte du bouton sont lisibles.',
     'Mode nuit : la barre du bas de l\'édition (Naviguer, Info, Lien, Auto, Photo, Vidéo, Outils) passe en fond sombre avec textes clairs.',
     'Nouvelle interface des icônes (test) : textes et fonds plus lisibles (réglages, états, couleurs).',
     'Nouvelle galerie photos « L\'Instant Narbonnais » (9 photos) aux couleurs du logo (gris perle, anthracite, doré), même format que les galeries Figurotta : ouverture compacte avec le logo, 4 langues, visionneuse.',

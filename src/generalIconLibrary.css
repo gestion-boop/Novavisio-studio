@@ -97,3 +97,21 @@
 .nv-gil2-color code{opacity:.85}
 .nv-gil2-actions .primary{background:#4bebde;color:#0d2a2a;border:0;font-weight:800}
 .nv-gil2-actions .import{background:#ffffff1a;color:#eef3f4;border:1px solid #ffffff55}
+
+/* Page Barre, nouvelle version (test) */
+.nv-bar2-try{justify-self:start;margin:0 0 10px;padding:6px 12px;border-radius:999px;border:1px dashed #0e9aa7;background:transparent;color:#0e9aa7;font:700 12px system-ui,sans-serif;cursor:pointer}
+.nv-bar2{display:grid;gap:14px}
+.nv-bar2-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--nv-editor-ink,#14272c)}
+.nv-bar2-head button{padding:5px 10px;border-radius:8px;border:1px solid var(--nv-editor-line,#d8e2e4);background:transparent;color:inherit;font-size:12px;cursor:pointer}
+.nv-bar2-card{padding:14px;border:1px solid var(--nv-editor-line,#d8e2e4);border-radius:16px;background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c);display:grid;gap:12px}
+.nv-bar2-card h3{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
+.nv-bar2-card h3 small{padding:1px 8px;border-radius:999px;background:#0e9aa7;color:#fff;font-size:12px}
+.nv-bar2-card label,.nv-bar2-card legend,.nv-bar2-card .hint,.nv-bar2-card .hint-inline,.nv-bar2-card small{color:inherit}
+.nv-bar2-colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.nv-bar2-adv{border:1px dashed var(--nv-editor-line,#c3d2d5);border-radius:12px;padding:8px 12px}
+.nv-bar2-adv>summary{cursor:pointer;font-weight:700}
+.nv-bar2-adv>summary small{font-weight:400;opacity:.7;margin-left:6px}
+.nv-bar2-adv>*:not(summary){margin-top:10px}
+
+/* Lisibilité : textes clairs dans la carte intelligente (fond sombre) */
+.nv-smart-card,.nv-smart-card label,.nv-smart-card label>span,.nv-smart-card small,.nv-smart-card p,.nv-smart-card strong{color:#e6f6f8}

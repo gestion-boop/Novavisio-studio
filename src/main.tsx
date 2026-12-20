@@ -758,6 +758,8 @@ function App(){
     return ()=>{window.clearTimeout(t);window.removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',fit);};
   },[toolsMenuOpen,creationFullscreen]);
   const [hubOpen,setHubOpen]=useState<Record<string,string|null>>({});
+  const [barV2,setBarV2Raw]=useState(()=>{try{return localStorage.getItem('nvstudio-bar-ui-v2')==='1';}catch{return false;}});
+  const setBarV2=(on:boolean)=>{setBarV2Raw(on);try{localStorage.setItem('nvstudio-bar-ui-v2',on?'1':'0');}catch{/* préférence non enregistrée */}};
   const [panelBack,setPanelBack]=useState<{panel:PanelTab;hub:Record<string,string|null>;barId:string;pointId:string}|null>(null);
   const prevPanelRef=useRef<PanelTab>('points');
   const [toolSettings,setToolSettings]=useState<'navigation'|'information'|'lien'|'image'|'video'>('navigation');
@@ -6389,7 +6391,7 @@ function App(){
         {panel==='bar' && <div className="properties nv-visitor-bar-settings">
           <div className="section-title">BARRE DE NAVIGATION <span className="counter">{project.bottomBar.length}</span></div>
           <p className="hint">Ces icônes apparaissent en bas de la visite. Clique sur un bouton dans le panorama ou dans la liste pour le modifier.</p>
-          <SectionHub id="bar" open={hubOpen.bar??null} onOpenChange={k=>setHubOpen(h=>({...h,bar:k}))} forceOpen={null} sections={[
+          {(()=>{const barSections=[
             {key:'buttons',title:'Boutons et actions',badge:project.bottomBar.length,hint:'Ajouter, modifier, ordonner, supprimer',icon:<PanelBottom size={26}/>,tone:'#9b68e0',content:<>
 
           <div className="bar-items-list" data-sort-scope="visit-bar">{project.bottomBar.map(item=><div key={item.id} {...barSort.itemProps(item.id)}><div className="nv-bar-list-sort">{barSort.grip(item.id,item.title)}<button className={'bar-item-row '+(selectedBarId===item.id?'current':'')} aria-expanded={selectedBarId===item.id} onClick={()=>{setHubOpen(h=>({...h,bar:'buttons'}));setSelectedBarId(current=>current===item.id?'':item.id);}}>
@@ -6501,7 +6503,36 @@ function App(){
             {key:'size',title:'Dimensions de la barre',hint:project.barStyle.height?project.barStyle.height+' px':'Taille automatique',icon:<Ruler size={26}/>,tone:'#2bb3d6',content:<><><BarDimensions style={project.barStyle} onChange={changeBarStyle} size={project.bottomBar.length?Math.max(...project.bottomBar.map(barIconSize)):48} onSize={size=>setProject(p=>withBarSize(p,size))}/><label className="toggle-row"><input type="checkbox" checked={project.barIconTrim===true} onChange={e=>setProject(p=>({...p,barIconTrim:e.target.checked}))}/> Remplir les boutons : rogner les marges transparentes des icônes (toutes à la même taille)</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.boutonsRelief3D===true} onChange={e=>changeBarStyle({boutonsRelief3D:e.target.checked})}/> Boutons en relief 3D : ombre portée et reflet accentués sur les boutons ronds de la barre</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.barrePilule===true} onChange={e=>changeBarStyle({barrePilule:e.target.checked})}/> Barre pilule : barre du bas blanche en pilule, libellés sous les boutons, bouton actif rempli de la couleur du skin</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.planHautDroite===true} onChange={e=>changeBarStyle({planHautDroite:e.target.checked})}/> Bouton Plan en haut à droite : le plan s’affiche en grand au clic et se referme au second clic</label></></>},
             {key:'uniform',title:'Harmoniser les boutons',hint:'Tailles, marges et styles communs',icon:<SlidersHorizontal size={26}/>,tone:'#12a99c',content:<BarUniformPanel project={project} selectedBar={selectedBar} setProject={setProject} onStyle={changeBarStyle} onMessage={setStatus} theme={effectiveBar}/>},
             {key:'skins',title:'Skins',hint:'Enregistrer ou appliquer',icon:<Layers size={26}/>,tone:'#2fbf8f',onClick:()=>setSkinsOpen(true)}
-          ]}/>
+          ];
+          const mainColors=barColorFields.filter(f=>f.key==='background'||f.key==='button'||f.key==='icon');
+          const advColors=barColorFields.filter(f=>!mainColors.includes(f));
+          const colorField=(field:typeof barColorFields[number])=><label className="style-color-field" key={field.key}>
+            <span>{field.label}</span>
+            <span className="style-picker"><input type="color" value={project.barStyle[field.key]} aria-label={field.label} onChange={e=>changeBarStyle({[field.key]:e.target.value})}/><small>{project.barStyle[field.key]}</small></span>
+          </label>;
+          if(!barV2)return <><button type="button" className="nv-bar2-try" onClick={()=>setBarV2(true)}>✨ Essayer la nouvelle page Barre (test)</button>
+            <SectionHub id="bar" open={hubOpen.bar??null} onOpenChange={k=>setHubOpen(h=>({...h,bar:k}))} forceOpen={null} sections={barSections}/></>;
+          return <div className="nv-bar2">
+            <div className="nv-bar2-head"><span>Tout se règle ici, l’aperçu à droite bouge en direct.</span><button type="button" onClick={()=>setBarV2(false)}>Ancienne page</button></div>
+            <section className="nv-bar2-card"><h3>Boutons <small>{project.bottomBar.length}</small></h3>{barSections.find(x=>x.key==='buttons')?.content}</section>
+            <section className="nv-bar2-card"><h3>Style de la barre</h3>
+              <ClientColorProposals project={project} onPick={style=>{setProject(p=>applyLogoBarPaletteToProject(p,style));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/>
+              <div className="style-colors nv-bar2-colors">{mainColors.map(colorField)}</div>
+              <details className="nv-bar2-adv"><summary>Réglages avancés <small>contours, arrondi, dimensions, harmoniser, croix</small></summary>
+                <div className="style-colors nv-bar2-colors">{advColors.map(colorField)}</div>
+                <label>Épaisseur du contour de la barre : {project.barStyle.outlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label>
+                <label>Épaisseur du contour des boutons : {project.barStyle.buttonOutlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.buttonOutlineWidth} onChange={e=>changeBarStyle({buttonOutlineWidth:Number(e.target.value)})}/></label>
+                <label>Arrondi de la barre : {project.barStyle.roundness} px<input type="range" min="0" max="60" step="1" value={project.barStyle.roundness} onChange={e=>changeBarStyle({roundness:Number(e.target.value)})}/></label>
+                {project.bottomBar.some(item=>item.iconId)&&<label className="toggle-row"><input type="checkbox" checked={project.barStyle.useBarGlyphs===true} onChange={e=>changeBarStyle({useBarGlyphs:e.target.checked})}/> Pictogrammes intégrés aux couleurs de la barre (décoche pour retrouver le pack)</label>}
+                <button type="button" className="tool" onClick={()=>{setPanel('icons');setLibraryFor('global-close-icon');}}>✕ Croix de fermeture des popups</button>
+                {generalLibraryBlock(selectedBar?{barId:selectedBar.id}:undefined,selectedBar?'au bouton « '+selectedBar.title+' »':'')}
+                {barSections.find(x=>x.key==='size')?.content}
+                {barSections.find(x=>x.key==='uniform')?.content}
+                <button type="button" className="tool" onClick={()=>setSkinsOpen(true)}>Skins : enregistrer ou appliquer</button>
+                <button type="button" className="style-reset" onClick={()=>changeBarStyle({...defaultBarStyle(),useBarGlyphs:true,logoPalette:false})}>Restaurer les couleurs d’origine</button>
+              </details>
+            </section>
+          </div>;})()}
         </div>}
         {panel==='medialib' && <div className="properties">
           <InspectorSection title="Photos, vidéos et PDF de cette visite" initiallyOpen>

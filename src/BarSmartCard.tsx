@@ -57,8 +57,7 @@ export function BarSmartCard({item,onPatch,onChooseGallery,library=[],onOpenLibr
     {kind==='phone'&&<label>Numéro de téléphone
       <input ref={ref} type="tel" inputMode="tel" value={tel} placeholder="06 12 34 56 78" onChange={e=>onPatch({type:'lien',url:toTel(e.target.value),linkMode:'tab'})}/>
       <small>Un clic dans la visite lance l’appel (format international ajouté automatiquement).</small></label>}
-    {kind==='web'&&<label>Adresse du site
-      <input ref={ref} type="url" value={item.url} placeholder="https://…" onChange={e=>onPatch({type:'lien',url:e.target.value})}/></label>}
+    {kind==='web'&&<small>L’adresse du site se règle dans le champ « Lien » ci-dessus.</small>}
     {kind==='info'&&<label>Texte d’information
       <textarea rows={4} value={item.text} placeholder="Horaires, description, informations utiles…" onChange={e=>onPatch({type:'information',text:e.target.value})}/></label>}
     {kind==='map'&&<>
