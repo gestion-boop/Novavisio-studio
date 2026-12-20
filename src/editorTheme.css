@@ -121,3 +121,12 @@
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(2)>svg{color:#7ad6ee}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn:nth-child(3)>svg{color:#7ad6ee}
 [data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 .mode-switch-group .mode-btn[aria-pressed="true"]>svg{color:inherit}
+
+/* Mode nuit : pilule du bas de l'édition (Naviguer, Info, Lien, Auto, Photo, Vidéo, Outils) sombre, textes clairs. */
+[data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row{background:rgba(16,38,46,.94);border-color:#2f5663;box-shadow:0 16px 44px #00000066,0 2px 8px #00000044}
+[data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-btn{color:#e3f1f4}
+[data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-icon{background:color-mix(in srgb,var(--nv-tone,#4bd3c0) 24%,#10262d);border-color:color-mix(in srgb,var(--nv-tone,#4bd3c0) 45%,#10262d);color:color-mix(in srgb,var(--nv-tone,#4bd3c0) 70%,#fff)}
+[data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-btn:hover{background:#1d3c47;border-color:#2f5663}
+[data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-divider:before{background:#2f5663}
+[data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-gear{background:#183947;color:#d5eff4;border-color:#3d6876}
+[data-nv-editor-theme="night"] .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only::after{box-shadow:none}
