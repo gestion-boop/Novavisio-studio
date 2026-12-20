@@ -1,7 +1,7 @@
 import type {CSSProperties} from 'react';
 import type {BarStyle,StudioProject} from './storage';
 
-export const DEFAULT_SETTINGS_BURGER={enabled:false,background:'#380608',ink:'#f4d69a'};
+export const DEFAULT_SETTINGS_BURGER={enabled:false,background:'#305090',ink:'#ffffff'};
 
 /** Réglages du bouton Paramètres (taille, zoom de l'icône, couleurs du bouton par défaut), partagés par le Studio et le lecteur public. */
 export const SETTINGS_SIZE_DEFAULT=56;

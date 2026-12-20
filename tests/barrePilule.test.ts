@@ -130,7 +130,7 @@ describe('barrePilule et planHautDroite : options par projet, désactivées par 
     // La capsule active doit remplir même les boutons à icône PNG, que media.css force
     // à « background:transparent !important » : d'où le !important côté pilule.
     const actif=css.match(/\.tour-app\.nv-barre-pilule \.tour-bar-button\.is-active\{[^}]*\}/)?.[0]??'';
-    expect(actif).toContain('background:var(--nv-button-bg,#5d131a)!important');
+    expect(actif).toContain('background:var(--nv-button-bg,#305090)!important');
   });
 
   it('les couleurs de la pilule viennent du skin (barStyle), jamais du thème échantillonné dans les icônes',()=>{

@@ -13,15 +13,15 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 .nv-frame-photo{width:100%;height:100%;display:block;position:absolute;left:0;top:0;object-fit:fill;transform-origin:top left;filter:drop-shadow(0 3px 4px #0008)}
 .nv-frame-placeholder{width:100%;height:100%;display:grid;place-items:center;background:#102935dc;border:2px dashed #a4ebe6;border-radius:6px;color:#fff;text-align:center}
 .tour-fullscreen{position:absolute;top:18px;right:18px;z-index:25;background:#241d1fdb;color:#f6e6bf;border:1px solid #e5c890;border-radius:12px;display:grid;place-items:center;width:46px;height:46px;box-shadow:0 4px 15px #0008}
-.tour-bottom-bar{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:24;display:flex;gap:17px;align-items:center;max-width:calc(100vw - 24px);min-height:82px;width:max-content;padding:8px 17px;overflow:auto;scrollbar-width:none;background:linear-gradient(165deg,color-mix(in srgb,var(--nv-bar-bg,#c2c5c6) 90%,white),var(--nv-bar-bg,#c2c5c6));border:var(--nv-bar-border-width,2px) solid var(--nv-bar-outline,#987974);border-radius:var(--nv-bar-roundness,60px);box-shadow:inset 0 2px 3px #fff9,inset 0 -2px 4px #52596944,0 8px 30px #0008}
+.tour-bottom-bar{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:24;display:flex;gap:17px;align-items:center;max-width:calc(100vw - 24px);min-height:82px;width:max-content;padding:8px 17px;overflow:auto;scrollbar-width:none;background:linear-gradient(165deg,color-mix(in srgb,var(--nv-bar-bg,#ffffff) 90%,white),var(--nv-bar-bg,#ffffff));border:var(--nv-bar-border-width,2px) solid var(--nv-bar-outline,#305090);border-radius:var(--nv-bar-roundness,60px);box-shadow:inset 0 2px 3px #fff9,inset 0 -2px 4px #52596944,0 8px 30px #0008}
 .tour-bottom-bar::-webkit-scrollbar{display:none}
-.tour-bar-button{position:relative;flex:0 0 58px;width:58px;height:58px;border-radius:50%;border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#4a1518);background:radial-gradient(ellipse at 42% 12%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 60%,white) 0%,var(--nv-button-bg,#5d131a) 43%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 60%,black) 94%);box-shadow:inset 0 3px 4px #ffe4c555,inset -3px -5px 9px #0008,0 2px 6px #0005;display:grid;place-items:center;transition:transform .17s}
+.tour-bar-button{position:relative;flex:0 0 58px;width:58px;height:58px;border-radius:50%;border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#224a95);background:radial-gradient(ellipse at 42% 12%,color-mix(in srgb,var(--nv-button-bg,#305090) 60%,white) 0%,var(--nv-button-bg,#305090) 43%,color-mix(in srgb,var(--nv-button-bg,#305090) 60%,black) 94%);box-shadow:inset 0 3px 4px #ffe4c555,inset -3px -5px 9px #0008,0 2px 6px #0005;display:grid;place-items:center;transition:transform .17s}
 .tour-bar-button:hover{transform:translateY(-3px)}
 /* Relief 3D accentué des boutons ronds — option par projet (barStyle.boutonsRelief3D, désactivée par défaut).
    Même esprit que le relief de base ci-dessus : dégradé radial dans la couleur du skin, reflet en haut,
    ombres internes plus profondes et ombre portée douce, détachée, sous chaque bouton.
    Sans la classe nv-relief-3d (posée par tour.tsx quand l'option est active), rien ne change. */
-.tour-app.nv-relief-3d .tour-bar-button{background:radial-gradient(ellipse at 42% 8%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 42%,white) 0%,var(--nv-button-bg,#5d131a) 44%,color-mix(in srgb,var(--nv-button-bg,#5d131a) 45%,black) 96%);box-shadow:inset 0 5px 7px #ffffff85,inset 0 -7px 11px #000a,inset -3px -5px 9px #0008,0 10px 20px #0007,0 3px 6px #0006}
+.tour-app.nv-relief-3d .tour-bar-button{background:radial-gradient(ellipse at 42% 8%,color-mix(in srgb,var(--nv-button-bg,#305090) 42%,white) 0%,var(--nv-button-bg,#305090) 44%,color-mix(in srgb,var(--nv-button-bg,#305090) 45%,black) 96%);box-shadow:inset 0 5px 7px #ffffff85,inset 0 -7px 11px #000a,inset -3px -5px 9px #0008,0 10px 20px #0007,0 3px 6px #0006}
 /* Barre pilule — option par projet (barStyle.barrePilule, désactivée par défaut).
    Reproduit la photo validée par Sylvain le 2026-12-15 (interface bleue « Séjour ») :
    le conteneur du bas est une pilule blanche compacte et les boutons deviennent des
@@ -65,7 +65,7 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
    rester lisible sur blanc (--nv-pill-picto, 80 % de la couleur du skin),
    libellé dans la teinte foncée de cette même couleur (--nv-pill-ink, 58 %),
    capsule active pleine couleur du skin, picto et texte blancs. */
-.tour-app.nv-barre-pilule .tour-bottom-bar{background:#fff;border-color:#e8e2d8;box-shadow:inset 0 1px 2px #fff,0 10px 30px #0006;padding:6px 8px;height:auto;min-height:0;align-items:center;gap:4px;--nv-pill-picto:color-mix(in srgb,var(--nv-button-bg,#5d131a) 80%,#16130f);--nv-pill-ink:color-mix(in srgb,var(--nv-button-bg,#5d131a) 58%,#16130f)}
+.tour-app.nv-barre-pilule .tour-bottom-bar{background:#fff;border-color:#e8e2d8;box-shadow:inset 0 1px 2px #fff,0 10px 30px #0006;padding:6px 8px;height:auto;min-height:0;align-items:center;gap:4px;--nv-pill-picto:color-mix(in srgb,var(--nv-button-bg,#305090) 80%,#16130f);--nv-pill-ink:color-mix(in srgb,var(--nv-button-bg,#305090) 58%,#16130f)}
 .tour-app.nv-barre-pilule .tour-bottom-bar.nv-logo-palette{background:var(--nv-bar-bg);border-color:var(--nv-bar-outline);box-shadow:0 10px 30px #0006}
 .tour-app.nv-barre-pilule .tour-bottom-bar.nv-logo-palette .tour-bar-button.is-active :is(.tour-bar-label,.tour-bar-icon){color:var(--nv-icon-color,#fff);stroke:var(--nv-icon-color,#fff)}
 .tour-app.nv-barre-pilule .tour-bottom-bar.nv-logo-palette .tour-bar-button.is-active .tour-bar-icon svg{color:var(--nv-icon-color,#fff);stroke:var(--nv-icon-color,#fff)}
@@ -75,27 +75,27 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 .tour-app.nv-barre-pilule .tour-bar-icon svg{width:24px;height:24px;stroke:var(--nv-pill-picto)}
 .tour-app.nv-barre-pilule .tour-bar-icon img{max-width:26px;max-height:26px}
 .tour-app.nv-barre-pilule .tour-bar-label{font:600 12px/1.15 system-ui,sans-serif;color:var(--nv-pill-ink);max-width:88px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tour-app.nv-barre-pilule .tour-bar-button.is-active{background:var(--nv-button-bg,#5d131a)!important;color:#fff}
+.tour-app.nv-barre-pilule .tour-bar-button.is-active{background:var(--nv-button-bg,#305090)!important;color:#fff}
 .tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-icon{color:#fff;stroke:#fff}
 .tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-icon svg{stroke:#fff;color:#fff}
 .tour-app.nv-barre-pilule .tour-bar-button.is-active .tour-bar-label{color:#fff}
 /* Combinaison pilule + relief 3D : le design plat de la photo prime pour la barre du bas ;
    le relief accentué reste réservé au mode barre classique (boutons ronds hors pilule). */
 .tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-button{background:none;box-shadow:none}
-.tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-button.is-active{background:var(--nv-button-bg,#5d131a);box-shadow:none}
+.tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-button.is-active{background:var(--nv-button-bg,#305090);box-shadow:none}
 .tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-icon{box-shadow:none}
 /* Bouton Plan en haut à droite — option par projet (barStyle.planHautDroite, désactivée par défaut).
    Pilule blanche, icône dans la couleur du skin (aucun doré). z-index au-dessus de la fenêtre du plan
    (.nv-plan-overlay, 100003) pour rester cliquable et refermer le plan au second clic.
    Placée à gauche du bouton plein écran (et du bouton VR quand il est visible, classe nv-after-vr). */
-.tour-plan-pill{position:absolute;top:18px;right:76px;z-index:100004;display:flex;align-items:center;gap:7px;padding:10px 16px;border-radius:999px;background:#fff;border:1px solid #e8e2d8;box-shadow:0 4px 14px #0005;color:var(--nv-icon-color,#f4d69a);font:600 14px/1 system-ui,sans-serif;cursor:pointer}
-.tour-plan-pill svg{stroke:var(--nv-icon-color,#f4d69a)}
+.tour-plan-pill{position:absolute;top:18px;right:76px;z-index:100004;display:flex;align-items:center;gap:7px;padding:10px 16px;border-radius:999px;background:#fff;border:1px solid #e8e2d8;box-shadow:0 4px 14px #0005;color:var(--nv-icon-color,#ffffff);font:600 14px/1 system-ui,sans-serif;cursor:pointer}
+.tour-plan-pill svg{stroke:var(--nv-icon-color,#ffffff)}
 .tour-plan-pill.nv-after-vr{right:278px}
-.tour-plan-pill.is-open{background:var(--nv-button-bg,#5d131a);color:#fff;border-color:transparent}
+.tour-plan-pill.is-open{background:var(--nv-button-bg,#305090);color:#fff;border-color:transparent}
 .tour-plan-pill.is-open svg{stroke:#fff}
 @media(max-width:700px){.tour-plan-pill{top:10px;right:62px;padding:8px 12px;font-size:13px}.tour-plan-pill.nv-after-vr{right:264px}.tour-app.nv-barre-pilule .tour-bottom-bar{padding:5px 6px;gap:2px}.tour-app.nv-barre-pilule .tour-bar-button{padding:6px 8px}.tour-app.nv-barre-pilule .tour-bar-icon{width:23px;height:23px}.tour-app.nv-barre-pilule .tour-bar-icon svg{width:21px;height:21px}.tour-app.nv-barre-pilule .tour-bar-label{font-size:10px;max-width:78px}}
-.tour-bar-icon{display:grid;place-items:center;color:var(--nv-icon-color,#f4d69a);stroke:var(--nv-icon-color,#f4d69a)}
-.tour-bar-icon svg{stroke:var(--nv-icon-color,#f4d69a)}
+.tour-bar-icon{display:grid;place-items:center;color:var(--nv-icon-color,#ffffff);stroke:var(--nv-icon-color,#ffffff)}
+.tour-bar-icon svg{stroke:var(--nv-icon-color,#ffffff)}
 .tour-bar-icon img{max-width:55px;max-height:55px;object-fit:contain}
 .tour-overlay,.tour-image-viewer{position:absolute;inset:0;z-index:90;display:flex;justify-content:center;align-items:center;padding:24px;background:rgba(0,7,14,.8);backdrop-filter:blur(5px)}
 .tour-dialog{width:min(100%,1050px);height:min(88vh,780px);display:flex;flex-direction:column;background:#f7f7f7;color:#15232c;border-radius:15px;overflow:hidden;border:1px solid #90a5b0;box-shadow:0 15px 90px #000d}
@@ -126,7 +126,7 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 .share-logo{font-size:34px;color:#4bebde}
 
 /* Bouton « Entrer en VR » (casque Meta Quest) */
-.tour-vr{position:absolute;top:14px;right:70px;z-index:30;border:0;border-radius:999px;padding:11px 18px;font:600 15px/1 system-ui,sans-serif;background:#5d131a;color:#f4d69a;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
+.tour-vr{position:absolute;top:14px;right:70px;z-index:30;border:0;border-radius:999px;padding:11px 18px;font:600 15px/1 system-ui,sans-serif;background:#305090;color:#ffffff;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
 .tour-vr:disabled{opacity:.6;cursor:default}
 .tour-vr-error{position:absolute;top:64px;right:14px;z-index:30;max-width:320px;padding:10px 14px;border-radius:12px;background:#fff;color:#7a1a22;font:14px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 
@@ -274,8 +274,8 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
 .nv-tour-room-heading{
   position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:29;
   max-width:min(62vw,760px);display:flex;align-items:center;gap:12px;
-  padding:9px 16px;border:var(--nv-bar-border-width,2px) solid var(--nv-bar-outline,#987974);border-radius:var(--nv-bar-roundness,60px);
-  background:var(--nv-bar-bg,#c2c5c6);box-shadow:0 5px 20px rgba(0,0,0,.24);
+  padding:9px 16px;border:var(--nv-bar-border-width,2px) solid var(--nv-bar-outline,#305090);border-radius:var(--nv-bar-roundness,60px);
+  background:var(--nv-bar-bg,#ffffff);box-shadow:0 5px 20px rgba(0,0,0,.24);
   color:#111;pointer-events:none;
 }
 /* Quand le bouton Plan haut droite est présent, le bandeau du nom de la pièce lui laisse la place (pas de chevauchement). */

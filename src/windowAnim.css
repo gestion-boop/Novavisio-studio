@@ -44,7 +44,7 @@
 :root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]) svg{color:var(--nv-close-ink)!important;stroke:var(--nv-close-ink)!important}
 /* Sans couleur choisie : le survol garde la couleur des boutons de la barre (au lieu du bleu NovaVisio global). */
 :root:not([data-close-color]):not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):not(.nv-custom-close *):hover{
-  background-color:var(--nv-button-bg,#4f202c)!important;border-color:var(--nv-button-outline,#d2b5af)!important;filter:brightness(1.22)}
+  background-color:var(--nv-button-bg,#305090)!important;border-color:var(--nv-button-outline,#224a95)!important;filter:brightness(1.22)}
 
 /* Le survol / clic bleu NovaVisio (règle globale de style.css) ne doit JAMAIS colorer une croix de fermeture :
    PNG choisi → on garde le PNG (états survol / enfoncé) ; sinon → couleurs des boutons de la barre. */
@@ -54,7 +54,7 @@
 :root:not(#nv-x) .nv-custom-close :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):active{
   background-image:var(--nv-close-icon-pressed-image,var(--nv-close-icon-hover-image,var(--nv-close-icon-image)))!important}
 :root:not([data-close-color]):not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):not(.nv-custom-close *):is(:hover,:active){
-  background-image:none!important;background-color:var(--nv-button-bg,#4f202c)!important;border-color:var(--nv-button-outline,#d2b5af)!important;
+  background-image:none!important;background-color:var(--nv-button-bg,#305090)!important;border-color:var(--nv-button-outline,#224a95)!important;
   color:var(--nv-icon-color,#fff)!important;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 
 /* Une croix de fermeture ne bouge JAMAIS au clic ni au survol (la règle globale « bouton enfoncé » la décalait de quelques pixels : elle descendait et scintillait). */
@@ -64,15 +64,15 @@
 
 /* Paramètres visiteur : contraste stable sur tous les panoramas et toutes les chartes. */
 .nv-visitor-settings-panel:not(#nv-x){
-  --nv-settings-surface:#380608;--nv-settings-control:#f4d69a;--nv-settings-line:#b98455;
-  --nv-settings-ink:#fff5e0;--nv-settings-accent:#f4d69a;
+  --nv-settings-surface:#224a95;--nv-settings-control:#ffffff;--nv-settings-line:#accedc;
+  --nv-settings-ink:#ffffff;--nv-settings-accent:#ffffff;
   box-sizing:border-box;width:min(380px,calc(100vw - 32px));min-width:0;
   max-height:calc(100dvh - 105px);overflow-y:auto;padding:16px;border-radius:20px;
   background:var(--nv-settings-custom-surface,var(--nv-settings-surface));border:1px solid var(--nv-settings-custom-line,var(--nv-settings-line));color:var(--nv-settings-custom-ink,var(--nv-settings-ink));
   box-shadow:0 12px 30px #0007;gap:10px;overscroll-behavior:contain
 }
 .nv-visitor-settings-panel:not(#nv-x) .nv-vs-heading{
-  margin:0;padding:0 0 9px;border-bottom:1px solid var(--nv-settings-custom-line,#7f463c);color:var(--nv-settings-custom-ink,var(--nv-settings-ink));
+  margin:0;padding:0 0 9px;border-bottom:1px solid var(--nv-settings-custom-line,#accedc);color:var(--nv-settings-custom-ink,var(--nv-settings-ink));
   font:750 19px/1.2 system-ui,sans-serif;overflow-wrap:normal
 }
 .nv-visitor-settings-panel:not(#nv-x) strong{color:var(--nv-settings-custom-ink,var(--nv-settings-accent));font-weight:750}
@@ -83,13 +83,13 @@
   overflow-wrap:normal
 }
 .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan):hover{
-  background:var(--nv-settings-custom-control,#ffe9bb);color:var(--nv-settings-custom-control-ink,var(--nv-settings-surface));transform:none
+  background:var(--nv-settings-custom-control,#dde8f5);color:var(--nv-settings-custom-control-ink,var(--nv-settings-surface));transform:none
 }
 .nv-visitor-settings-panel:not(#nv-x) :is(.nv-vs-row button,.nv-open-floor-plan):focus-visible{
   outline:2px solid var(--nv-settings-custom-control-ink,var(--nv-settings-surface));outline-offset:-4px
 }
 .nv-visitor-settings-panel:not(#nv-x) .nv-vs-row button.is-on{
-  border-color:var(--nv-settings-custom-control-ink,#fff5e0);box-shadow:0 0 0 1px var(--nv-settings-custom-control-ink,#fff5e0);color:var(--nv-settings-custom-control-ink,var(--nv-settings-surface));opacity:1
+  border-color:var(--nv-settings-custom-control-ink,#ffffff);box-shadow:0 0 0 1px var(--nv-settings-custom-control-ink,#ffffff);color:var(--nv-settings-custom-control-ink,var(--nv-settings-surface));opacity:1
 }
 .nv-visitor-settings-panel:not(#nv-x) .nv-vs-row button.is-on::after{
   content:"✓";position:static;flex:none;margin-inline-start:4px;
@@ -309,7 +309,7 @@
 
 /* Croix de la galerie : sans réglage « Croix de fermeture », mêmes couleurs que les boutons de la barre du bas (fond, contour, pictogramme). */
 :root:not([data-close-color]):not(#nv-x) .nv-gallery .nv-gallery-close:not(.nv-custom-close *){
-  background-color:var(--nv-button-bg,#4f202c)!important;border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#d2b5af)!important;color:var(--nv-icon-color,#fff)!important}
+  background-color:var(--nv-button-bg,#305090)!important;border:var(--nv-button-border-width,1px) solid var(--nv-button-outline,#224a95)!important;color:var(--nv-icon-color,#fff)!important}
 
 /* Maquette ivoire et laiton, galerie Espaces Au Bureau uniquement. */
 :root:not(#nv-x) .nv-gallery.nv-gallery-warm{

@@ -31,7 +31,7 @@ const carteItem:BottomBarItem={
 
 describe('règle de rendu partagée (cas de Sylvain)',()=>{
   it('barre re-thémée manuellement : le pack affecté n’est plus rendu, le pictogramme intégré l’est',()=>{
-    // defaultBarStyle démarre en bordeaux/or (#5d131a / #f4d69a) : c’est l’ancien thème.
+    // Le bouton garde un ancien pack bordeaux/or affecté ; re-thémer la barre doit le masquer.
     const rethemed=updateBarStyle(defaultBarStyle(),{button:'#bcd8f6',icon:'#224a95'});
     expect(rethemed.useBarGlyphs).toBe(true);
     expect(barUsesIconImage(rethemed,carteItem)).toBe(false);

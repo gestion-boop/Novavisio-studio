@@ -177,7 +177,7 @@ export async function harmonizeWithBar(project: StudioProject): Promise<StudioPr
   // Si la barre correspond à un thème connu (ex. Immosphera), on reprend exactement son style glossy.
   const known = GLOSSY_THEMES.find(t => t.bar.button.toLowerCase() === bar.button?.toLowerCase());
   if (known) return applyGlossyTheme(project, known, {defaults: true});
-  const base = /^#[0-9a-f]{6}$/i.test(bar.button) ? bar.button : '#c79c5a';
+  const base = /^#[0-9a-f]{6}$/i.test(bar.button) ? bar.button : '#305090';
   const theme: GlossyTheme = {
     id: 'harmonise', name: 'Couleur de la barre',
     bar: {background: bar.background, outline: bar.outline, button: bar.button, buttonOutline: bar.buttonOutline, icon: bar.icon},

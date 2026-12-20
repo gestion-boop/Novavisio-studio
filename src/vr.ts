@@ -1,5 +1,5 @@
 import {BackSide, CanvasTexture, Color, CylinderGeometry, LinearFilter, DoubleSide, Group, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, ShaderMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene as ThreeScene, SphereGeometry, SRGBColorSpace, Vector3, VideoTexture, WebGLRenderer, RepeatWrapping, type Object3D, type Texture, LinearMipmapLinearFilter} from 'three';
-import {getFloorPlans,plansByLevel,planLevelLabel,roomNameVisible,type StudioProject,type Scene,type Hotspot,type BottomBarItem} from './storage';
+import {defaultBarStyle,getFloorPlans,plansByLevel,planLevelLabel,roomNameVisible,type StudioProject,type Scene,type Hotspot,type BottomBarItem} from './storage';
 import {galleryEntries} from './gallery';
 import {displaySceneName} from './sceneDisplayName';
 import {trimIcon} from './iconFit';
@@ -498,18 +498,19 @@ export async function startVr(opts:VrOptions):Promise<()=>void>{
   // Le nouveau design ne s'active QUE dans le casque par A ou B.
   let referenceMode=false;
   const theme=project().barStyle;
-  let panelBg=theme?.background??'#c2c5c6',
-    panelLine=theme?.outline??'#987974',
-    btnBg=theme?.button??'#5d131a',
-    btnLine=theme?.buttonOutline??'#4a1518',
-    iconColor=theme?.icon??'#f4d69a';
+  const barDefaults=defaultBarStyle();
+  let panelBg=theme?.background??barDefaults.background,
+    panelLine=theme?.outline??barDefaults.outline,
+    btnBg=theme?.button??barDefaults.button,
+    btnLine=theme?.buttonOutline??barDefaults.buttonOutline,
+    iconColor=theme?.icon??barDefaults.icon;
   const updateVrPalette=()=>{
     const gold=pictoGold();
-    panelBg=referenceMode?'rgba(37,38,42,.87)':theme?.background??'#c2c5c6';
-    panelLine=referenceMode?gold:theme?.outline??'#987974';
-    btnBg=referenceMode?'#1c1d20':theme?.button??'#5d131a';
-    btnLine=referenceMode?gold:theme?.buttonOutline??'#4a1518';
-    iconColor=referenceMode?gold:theme?.icon??'#f4d69a';
+    panelBg=referenceMode?'rgba(37,38,42,.87)':theme?.background??barDefaults.background;
+    panelLine=referenceMode?gold:theme?.outline??barDefaults.outline;
+    btnBg=referenceMode?'#1c1d20':theme?.button??barDefaults.button;
+    btnLine=referenceMode?gold:theme?.buttonOutline??barDefaults.buttonOutline;
+    iconColor=referenceMode?gold:theme?.icon??barDefaults.icon;
   };
   // Les commandes gauche/droite et le contenu central sont dans LE MÊME
   // repère spatial. Déplacer le groupe parent déplace l'ensemble sans décalage.

@@ -40,13 +40,13 @@ export function SettingsBurgerControls({value,onChange,panelColor,onPanelChange,
         <label>Fond du menu burger <input type="color" value={burger.background} onChange={event=>onChange({...burger,background:event.target.value})}/><small>{burger.background}</small></label>
         <label>Traits et contour du menu burger <input type="color" value={burger.ink} onChange={event=>onChange({...burger,ink:event.target.value})}/><small>{burger.ink}</small></label>
       </div>
-      <button type="button" className="style-reset" onClick={()=>onChange({...burger,background:DEFAULT_SETTINGS_BURGER.background,ink:DEFAULT_SETTINGS_BURGER.ink})}>Remettre le bordeaux et le doré</button></>}
+      <button type="button" className="style-reset" onClick={()=>onChange({...burger,background:DEFAULT_SETTINGS_BURGER.background,ink:DEFAULT_SETTINGS_BURGER.ink})}>Remettre les couleurs par défaut</button></>}
     </>}
     {!follows&&<div className="nv-vs-colors nv-settings-panel-color">
       <label>Fond du panneau <input type="color" value={panelColor??DEFAULT_SETTINGS_BURGER.background} onChange={event=>onPanelChange(event.target.value)}/>
         <small>{panelColor??DEFAULT_SETTINGS_BURGER.background}</small></label>
-      <label>Couleur des cases du menu <input type="color" value={burger.menuControl??'#f4d69a'}
-        onChange={event=>onChange({...burger,menuControl:event.target.value})}/><small>{burger.menuControl??'#f4d69a'}</small></label>
+      <label>Couleur des cases du menu <input type="color" value={burger.menuControl??'#305090'}
+        onChange={event=>onChange({...burger,menuControl:event.target.value})}/><small>{burger.menuControl??'#305090'}</small></label>
       {(panelColor||burger.menuControl)&&<button type="button" className="style-reset" onClick={()=>{onPanelChange();onChange({...burger,menuControl:undefined});}}>Remettre le menu d’origine</button>}
     </div>}
   </fieldset>;

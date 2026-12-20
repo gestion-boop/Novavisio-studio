@@ -139,8 +139,8 @@ export type BarStyle = {
 };
 export const defaultBarStyle = ():BarStyle => ({
   useBarGlyphs:false,
-  background:'#c2c5c6', outline:'#987974',button:'#5d131a',
-  buttonOutline:'#4a1518',icon:'#f4d69a',dayNightColor:'#2f72b4',
+  background:'#ffffff', outline:'#305090',button:'#305090',
+  buttonOutline:'#224a95',icon:'#ffffff',dayNightColor:'#2f72b4',
   outlineWidth:2,buttonOutlineWidth:1,roundness:60
 });
 /** Une couleur sélectionnée manuellement utilise les pictogrammes intégrés.
@@ -552,7 +552,7 @@ export function validateProject(value:unknown):StudioProject {
         throw new Error('Médias ou notes NovaGen invalides : '+field);
     }
   }
-  // Les projets antérieurs à V0.4 reprennent automatiquement le thème Bordeaux.
+  // Les projets antérieurs à V0.4 reprennent automatiquement le thème par défaut.
   const barStyle = {...defaultBarStyle(),...(p.barStyle ?? {})};
   const isColor = (v:unknown)=>typeof v==='string' && /^#[0-9a-fA-F]{6}$/.test(v);
   if (!isColor(barStyle.background) || !isColor(barStyle.outline) ||

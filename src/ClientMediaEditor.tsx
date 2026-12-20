@@ -1,11 +1,11 @@
 import {useState} from 'react';
 import {Check,Image as ImageIcon,LoaderCircle,Palette as PaletteIcon,Plus,Search,Star,X} from 'lucide-react';
-import type {BarStyle,ClientProfile} from './storage';
+import {defaultBarStyle,type BarStyle,type ClientProfile} from './storage';
 import {fetchSocialImages} from './socialImages';
 import {proposalsFromImages,PRESET_PROPOSALS,type SkinProposal} from './skinPalette';
 
 export type Palette=Pick<BarStyle,'background'|'outline'|'button'|'buttonOutline'|'icon'>;
-const FALLBACK:Palette={background:'#c2c5c6',outline:'#987974',button:'#5d131a',buttonOutline:'#4a1518',icon:'#f4d69a'};
+const FALLBACK:Palette=defaultBarStyle();
 const COLOR_FIELDS:[keyof Palette,string][]=[['background','Fond de la barre'],['outline','Contour de la barre'],['button','Boutons'],['buttonOutline','Contour des boutons'],['icon','Pictogrammes']];
 const https=(u?:string)=>{try{const x=new URL((u||'').trim());return x.protocol==='https:'&&x.href.length<=2048?x.href:'';}catch{return '';}};
 

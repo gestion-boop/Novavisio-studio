@@ -12,7 +12,6 @@ function readV2():boolean{try{return localStorage.getItem(V2_KEY)==='1';}catch{r
 type IconState='normal'|'hover'|'pressed';
 const PACK_SUFFIX={normal:'normal',hover:'survol',pressed:'presse'} as const;
 const READY_PACKS=[
-  {id:'burger-bordeaux',label:'Burger bordeaux et or',category:'Commandes et accessibilité',keywords:'menu paramètres'},
   {id:'inaya-video',label:'Vidéo INAYA.B',category:'Photos, vidéo et son',keywords:'vidéo inaya b terracotta lecture'},
 ] as const;
 type ReadyPack=typeof READY_PACKS[number];

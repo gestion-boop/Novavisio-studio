@@ -186,3 +186,70 @@
   border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
 .nv-pano-selected-card strong{font-size:13.5px;color:var(--nv-editor-ink,#14272c)}
 .nv-pano-selected-card span{font-size:12.5px;color:var(--nv-editor-secondary,#5d7076)}
+
+/* ---------- Lot de nettoyage (validé le 2026-12-20) ----------
+   1) Recherche, filtres et choix d'affichage Grille/Liste réaffichés :
+   le bloc « Galerie épurée » de style.css les masque en display:none
+   !important (spécificité 0,2,0) ; les règles scopées ci-dessous (0,6,0)
+   les réaffichent dans la charte blanc/bleu, au-dessus des cartes.
+   Le titre « PANORAMAS » + compteur de cet ancien en-tête reste masqué :
+   il doublonne le titre « Galerie 360° » et le badge compteur du menu.
+   Le bouton « ↑ Remonter » reste masqué lui aussi (hors périmètre). */
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-panorama-gallery>.nv-gallery-heading{
+  display:flex!important;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 8px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-panorama-gallery>.nv-gallery-heading .section-title{
+  display:none!important}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-layout-choice{
+  display:flex!important;gap:3px;padding:3px;border-radius:9px;
+  background:var(--nv-editor-surface,#ffffff);border:1px solid var(--nv-g360-line)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-layout-choice button{
+  border:0;border-radius:6px;background:transparent;color:var(--nv-g360-ink);
+  padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-gallery-layout-choice button.is-active{
+  background:var(--nv-g360-blue);color:#ffffff}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-panorama-gallery>.nv-scene-discovery{
+  display:flex!important}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-discovery>.nv-video360-settings{
+  flex:1;min-width:0}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-search{
+  background:var(--nv-editor-surface,#ffffff);border:1px solid var(--nv-g360-line);
+  color:var(--nv-editor-secondary,#5d7076);border-radius:9px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-search:focus-within{
+  border-color:var(--nv-g360-blue);color:var(--nv-g360-blue-text)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-search input{
+  color:var(--nv-g360-ink);font-size:12.5px;padding:8px 0}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-search input::placeholder{
+  color:var(--nv-editor-secondary,#5d7076)}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-scene-filter{
+  width:auto;background:var(--nv-editor-surface,#ffffff);
+  border:1px solid var(--nv-g360-line);color:var(--nv-g360-ink);
+  border-radius:9px;font-size:12px;padding:8px 6px}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-panorama-gallery>.nv-scene-discovery small{
+  color:var(--nv-editor-secondary,#5d7076);font-size:12px;align-self:center;white-space:nowrap}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-panorama-gallery>.nv-scene-discovery>button{
+  background:var(--nv-editor-surface,#ffffff);border:1px solid var(--nv-g360-line);
+  color:var(--nv-g360-ink);border-radius:999px;padding:6px 12px;
+  font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-panorama-gallery>.nv-scene-discovery>button:hover{
+  background:var(--nv-g360-soft)}
+
+/* 2) Onglet désactivé (« Vidéo 360° » quand le panorama actif est une
+   photo) : grisé lisible plutôt qu'une impasse après clic. Texte
+   secondaire de l'éditeur (#5d7076 sur blanc ≈ 4,9:1 en jour). */
+.nv-studio-pro .right.panel.nv-gallery360 .nv-right-tabs button:disabled{
+  color:var(--nv-editor-secondary,#5d7076)!important;background:transparent!important;
+  border-color:transparent!important;cursor:not-allowed}
+
+/* 3) Les deux actions destructrices de la carte, différenciées :
+   suppression définitive = icône corbeille (centrée dans son bouton) ;
+   retrait de l'espace = libellé explicite en pastille dans le bas
+   pétrole (blanc sur #005060 ≈ 8,4:1), sous Dupliquer/Renommer. */
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-delete-project{
+  display:grid;place-items:center}
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-space-exclude{
+  position:static;top:auto;right:auto;transform:none;display:block;
+  width:calc(100% - 20px);height:auto;margin:0 10px 10px;padding:7px 10px;
+  background:transparent;color:#ffffff;border:1px solid #ffffff;border-radius:9px;
+  font-size:12.5px;font-weight:600;text-align:center;cursor:pointer}
+.nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-space-exclude:hover{
+  background:rgba(255,255,255,.16);color:#ffffff}
