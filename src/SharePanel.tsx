@@ -14,8 +14,8 @@ import type {ProgressCounts} from './progress';
 
 const fmt=(iso:string)=>new Date(iso).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'long',hour:'2-digit',minute:'2-digit'});
 
-type Props={project:StudioProject;space?:StudioSpace|null;onClose:()=>void;onStatus:(message:string)=>void};
-export function SharePanel({project,space,onClose,onStatus}:Props){
+type Props={project:StudioProject;space?:StudioSpace|null;onClose:()=>void;onStatus:(message:string)=>void;onShowNew?:()=>void};
+export function SharePanel({project,space,onClose,onStatus,onShowNew}:Props){
   // Échap ferme la fenêtre (audit visuel 2026-12-14 : Échap ne la fermait pas),
   // sauf si une boîte native (confirmation, annuaire…) est ouverte au-dessus.
   useEffect(()=>{
@@ -140,6 +140,7 @@ export function SharePanel({project,space,onClose,onStatus}:Props){
   return <div className="overlay nv-share-overlay" {...overlayClose(onClose)}><div className="modal cloud-panel share-panel nv-share-cloud" onClick={e=>e.stopPropagation()}>
     <button className="close" onClick={onClose}><XMark/></button>
     <h2>Lien public · {space?space.name:'Projet complet'}</h2>
+    {onShowNew&&<p className="hint-inline"><button type="button" className="quiet" onClick={onShowNew}>← Nouvel écran « Partage » (état, lien permanent, publier, accès)</button></p>}
     {space?
       <p className="hint-inline"><b>Espace publié : {space.name}</b> — {project.scenes.length} panoramas uniquement. Aucun autre espace ne figure dans ce lien. Les médias et icônes inutilisés sont exclus. Les publications précédentes du projet complet restent distinctes.</p>:
       <p className="warning-inline"><b>Attention : tu publies le projet complet ({project.scenes.length} panoramas).</b> Pour envoyer une visite de 3 ou 4 panoramas seulement, ferme cette fenêtre, sélectionne l’espace correspondant dans la barre « Espaces », puis ouvre à nouveau « Lien public ».</p>}

@@ -1,0 +1,195 @@
+/* Écran unique « Partage » (étape 5 de la refonte) — design blanc/bleu
+   NovaTour (#305090), cartes blanches, texte bleu nuit lisible.
+   Aucun fond trop foncé. Styles strictement scopés sous .nv-share-screen. */
+
+.modal.nv-share-screen{
+  --nv-share-blue:#305090;
+  --nv-share-ink:#16324a;
+  --nv-share-muted:#526b82;
+  --nv-share-border:#d9e4f0;
+  --nv-share-soft:#f4f8fc;
+  --nv-share-danger:#b3261e;
+  width:min(1280px,97vw);
+  max-height:min(94dvh,1000px);
+  overflow-y:auto;
+  background:#fff;
+  color:var(--nv-share-ink);
+  border-radius:20px;
+  padding:20px 22px 24px;
+  box-sizing:border-box;
+}
+.nv-share-screen *{box-sizing:border-box}
+
+/* ----- En-tête ----- */
+.nv-share-head{
+  display:flex;align-items:flex-start;gap:16px;
+  padding-bottom:14px;margin-bottom:16px;
+  border-bottom:1px solid var(--nv-share-border);
+}
+.nv-share-head-text{flex:1;min-width:0}
+.nv-share-screen .nv-share-head-text h2{margin:0;font-size:26px;font-weight:800;color:var(--nv-share-ink)}
+.nv-share-screen .nv-share-head-text p{margin:3px 0 0;font-size:13px;color:var(--nv-share-muted)}
+.nv-share-switch{
+  display:flex;gap:4px;padding:4px;border-radius:999px;
+  background:var(--nv-share-soft);border:1px solid var(--nv-share-border);
+}
+.nv-share-switch button{
+  border:0;background:transparent;color:var(--nv-share-muted);
+  font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;
+}
+.nv-share-switch button.is-on{background:var(--nv-share-blue);color:#fff}
+.nv-share-head .close{
+  position:static;flex:none;width:40px;height:40px;min-height:40px;
+  border-radius:12px;border:1px solid var(--nv-share-border);
+  background:#fff;color:var(--nv-share-ink);cursor:pointer;
+  display:grid;place-items:center;
+}
+
+/* ----- Grille 3 colonnes ----- */
+.nv-share-grid{
+  display:grid;
+  grid-template-columns:264px minmax(0,1fr) 318px;
+  gap:14px;align-items:start;
+}
+@media(max-width:1120px){
+  .nv-share-grid{grid-template-columns:240px minmax(0,1fr);}
+  .nv-share-right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+}
+@media(max-width:760px){
+  .nv-share-grid{grid-template-columns:1fr}
+  .nv-share-right{display:flex;flex-direction:column}
+  .nv-share-screen{padding:14px 12px 18px}
+}
+.nv-share-left,.nv-share-center,.nv-share-right{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* ----- Cartes ----- */
+.nv-share-card{
+  background:#fff;border:1px solid var(--nv-share-border);border-radius:16px;
+  padding:14px;box-shadow:0 1px 3px rgba(20,50,80,.05);
+  scroll-margin-top:8px;
+}
+.nv-share-card.is-highlight{outline:3px solid var(--nv-share-blue);outline-offset:2px}
+.nv-share-screen .nv-share-card h3{margin:0 0 8px;font-size:16.5px;font-weight:800;color:var(--nv-share-ink)}
+.nv-share-card-label{
+  font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--nv-share-muted);margin-bottom:8px;
+}
+.nv-share-screen .nv-share-text{font-size:13px;line-height:1.5;color:var(--nv-share-muted);margin:6px 0}
+.nv-share-text b{color:var(--nv-share-ink)}
+
+/* ----- État de la visite ----- */
+.nv-share-state-title{
+  display:flex;align-items:center;gap:9px;
+  font-size:19px;font-weight:800;color:var(--nv-share-ink);margin:2px 0 6px;
+}
+.nv-share-dot{width:11px;height:11px;border-radius:50%;background:#9db4c8;flex:none}
+.nv-share-dot.is-on{background:#1f8f4e}
+.nv-share-dot.is-late{background:#e07b24}
+.nv-share-state-line{font-size:12.5px;color:var(--nv-share-muted);margin:3px 0;line-height:1.45}
+.nv-share-state-warn{
+  font-size:12.5px;line-height:1.45;color:#7a4a12;background:#fdf3e0;
+  border:1px solid #ecd9ae;border-radius:10px;padding:8px 10px;margin:8px 0 0;
+}
+.nv-share-open-visit{
+  display:inline-flex;margin-top:9px;padding:7px 13px;border-radius:999px;
+  border:1.5px solid var(--nv-share-blue);color:var(--nv-share-blue);
+  font-size:13px;font-weight:700;text-decoration:none;background:#fff;
+}
+.nv-share-open-visit:hover{background:var(--nv-share-soft)}
+
+/* ----- Navigation interne ----- */
+.nv-share-nav{display:flex;flex-direction:column;gap:2px}
+.nv-share-nav button{
+  text-align:left;border:0;background:transparent;cursor:pointer;
+  padding:8px 10px;border-radius:10px;font-size:13.5px;font-weight:650;color:var(--nv-share-ink);
+}
+.nv-share-nav button:hover{background:var(--nv-share-soft)}
+
+/* ----- Encadrés d'information ----- */
+.nv-share-note{background:var(--nv-share-soft)}
+.nv-share-note strong{font-size:13.5px;color:var(--nv-share-ink)}
+.nv-share-note ul{margin:8px 0 0;padding-left:16px;font-size:12.5px;line-height:1.55;color:var(--nv-share-muted)}
+
+/* ----- Blocs centraux ----- */
+.nv-share-block-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.nv-share-block-head h3{margin:0}
+.nv-share-block-sub{font-size:13px;color:var(--nv-share-muted)}
+.nv-share-online{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#1f8f4e}
+.nv-share-url{
+  margin:10px 0;padding:11px 13px;border:1px solid var(--nv-share-border);border-radius:12px;
+  background:var(--nv-share-soft);color:var(--nv-share-ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;
+  word-break:break-all;cursor:text;user-select:text;
+}
+.nv-share-url:focus-visible{outline:2px solid var(--nv-share-blue);outline-offset:1px}
+.nv-share-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.nv-share-screen button.primary{
+  min-height:44px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;
+  background:var(--nv-share-blue);color:#fff;font-size:14px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
+}
+.nv-share-screen button.primary:disabled{opacity:.45;cursor:not-allowed}
+.nv-share-screen button.quiet,.nv-share-screen a.quiet{
+  min-height:44px;padding:0 15px;border-radius:12px;cursor:pointer;
+  background:#fff;color:var(--nv-share-blue);border:1.5px solid var(--nv-share-blue);
+  font-size:13.5px;font-weight:700;
+  display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
+}
+.nv-share-screen button.quiet:disabled{opacity:.45;cursor:not-allowed}
+.nv-share-stop{
+  margin-left:auto;border:0;background:transparent;cursor:pointer;
+  color:var(--nv-share-danger);font-size:13px;font-weight:700;text-decoration:underline;
+  text-underline-offset:3px;padding:8px 4px;
+}
+.nv-share-stop:disabled{opacity:.45;cursor:not-allowed}
+.nv-share-state-lines{display:grid;gap:6px;margin:10px 0;padding:10px 12px;border:1px solid var(--nv-share-border);border-radius:12px;background:#fff}
+.nv-share-state-lines>div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.nv-share-state-lines>div span{color:var(--nv-share-muted)}
+.nv-share-state-lines>div b{text-align:right;color:var(--nv-share-ink)}
+.nv-share-state-lines p{margin:4px 0 0}
+.nv-share-screen .toggle-row{color:var(--nv-share-ink);font-weight:650;font-size:13.5px}
+.nv-share-screen .hint-inline{color:var(--nv-share-muted);font-size:12px}
+.nv-share-screen .warning-inline{color:#9a4a12;font-size:12.5px}
+.nv-share-screen .warning{color:var(--nv-share-danger)}
+
+/* ----- QR code ----- */
+.nv-share-qr-row{display:flex;gap:14px;align-items:flex-start;margin-top:12px;padding-top:12px;border-top:1px solid var(--nv-share-border)}
+.nv-share-qr{flex:none;border:1px solid var(--nv-share-border);border-radius:10px}
+.nv-share-qr-row strong{font-size:14px;color:var(--nv-share-ink)}
+
+/* ----- Lien temporaire ----- */
+.nv-share-days{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.nv-share-day{
+  min-height:48px;padding:6px 16px;border-radius:13px;cursor:pointer;
+  background:#fff;color:var(--nv-share-blue);border:1.5px solid var(--nv-share-blue);
+  display:flex;flex-direction:column;align-items:center;line-height:1.15;
+}
+.nv-share-day strong{font-size:16px}
+.nv-share-day small{font-size:11px;color:var(--nv-share-muted)}
+.nv-share-day.is-on{background:var(--nv-share-blue);color:#fff;border-color:var(--nv-share-blue)}
+.nv-share-day.is-on small{color:#d7e6f5}
+.nv-share-result{border:1px solid var(--nv-share-border);border-radius:13px;background:var(--nv-share-soft);padding:12px 13px;margin-top:10px}
+.nv-share-list-title{font-size:14px;font-weight:800;color:var(--nv-share-ink);margin:14px 0 8px}
+.nv-share-list{display:flex;flex-direction:column;gap:9px;padding:0;margin:0;list-style:none}
+.nv-share-list>li{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:11px 13px;border:1px solid var(--nv-share-border);border-radius:13px;background:#fff;
+  font-size:13px;color:var(--nv-share-ink);
+}
+.nv-share-list small{color:var(--nv-share-muted);display:block;margin-top:2px}
+.nv-share-row-actions{display:flex;gap:7px;flex-wrap:wrap}
+.nv-share-row-actions .quiet{min-height:38px;padding:0 12px;font-size:12.5px}
+
+/* ----- Aperçu visiteur ----- */
+.nv-share-preview{
+  width:100%;height:250px;border:1px solid var(--nv-share-border);border-radius:13px;
+  background:var(--nv-share-soft);display:block;
+}
+.nv-share-preview-empty{
+  height:auto;min-height:120px;padding:16px;font-size:13px;line-height:1.5;color:var(--nv-share-muted);
+  display:flex;align-items:center;
+}
+
+/* ----- Pied ----- */
+.nv-share-foot{font-size:12.5px;color:var(--nv-share-muted);margin:0 2px}
+.nv-share-screen :is(button,a,input):focus-visible{outline:2px solid var(--nv-share-blue);outline-offset:2px}

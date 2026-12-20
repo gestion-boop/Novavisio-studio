@@ -28,13 +28,13 @@ export function studioUrl():string{
 }
 
 const friendly=(message:string)=>
-  /nvstudio_publish|nvstudio_unpublish|nvstudio_publications/i.test(message)?'La publication permanente n’est pas encore installée : exécute le fichier SQL « 20261110040000_nvstudio_publication » dans Supabase.':
-  /not_owner/.test(message)?'Tu n’as pas le droit de publier cette visite : demande au propriétaire ou à un administrateur de te donner le droit de publication (fenêtre « Lien privé »).':
+  /nvstudio_publish|nvstudio_unpublish|nvstudio_publications/i.test(message)?'La publication n’est pas encore activée sur le serveur : c’est une installation unique à faire dans Supabase (fichier « 20261110040000_nvstudio_publication »).':
+  /not_owner/.test(message)?'Tu n’as pas le droit de publier cette visite : demande au propriétaire ou à un administrateur de te donner le droit de publication (écran « Partage », bouton « Inviter une personne »).':
   /not_authenticated/.test(message)?'Connecte-toi d’abord.':
   /unknown_revision/.test(message)?'Cette révision n’existe pas dans le cloud.':
   /invalid_duration/.test(message)?'Durée non autorisée (3, 5, 7 ou 10 jours).':
   /nvstudio_(create|get|revoke)_share|schema cache|Could not find the function/i.test(message)?
-    'Les liens publics ne sont pas encore activés : exécute le fichier SQL « 20261110010000_nvstudio_share_links » dans Supabase.':
+    'Les liens temporaires ne sont pas encore activés sur le serveur : c’est une installation unique à faire dans Supabase (fichier « 20261110010000_nvstudio_share_links »).':
   message;
 
 /**

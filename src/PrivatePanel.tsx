@@ -19,7 +19,8 @@ type Outcome={email:string;password:string;result:'created'|'confirm'|'exists'|'
 const fmt=(iso:string)=>new Date(iso).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 
 /**
- * Lien privé : donner accès à la visite à une autre personne (e-mail + mot de passe) pour qu'elle travaille dessus.
+ * Inviter : donner accès à la visite à une autre personne (e-mail + mot de passe) pour qu'elle travaille dessus.
+ * (Anciennement nommé « Lien privé » : ce n'est pas un lien, mais la gestion des accès — renommé à l'étape 5.)
  * Règle de sauvegarde : la dernière personne qui agit a la main (sa sauvegarde remplace la précédente, qui est archivée).
  */
 export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,syncState}:{project:StudioProject;space?:StudioSpace|null;onClose:()=>void;onStatus:(m:string)=>void;onShared?:(email:string,spaces:string[])=>void;syncNow:()=>Promise<boolean>;syncState:SyncState}){
@@ -185,7 +186,7 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
 
   return <div className="overlay nv-share-overlay" {...overlayClose(onClose)}><div className="modal cloud-panel private-panel nv-share-cloud nv-private-cloud" onClick={e=>e.stopPropagation()}>
     <button className="close" onClick={onClose}><XMark/></button>
-    <h2>Lien privé{space?' · '+space.name:''}</h2>
+    <h2>Inviter{space?' · '+space.name:''}</h2>
     {space&&<p className="hint-inline"><b>Espace actuellement ouvert : {space.name}</b>. Tu peux choisir plusieurs espaces ci-dessous ; seuls ceux que tu coches seront transmis.</p>}
     {!cloudConfigured?<p className="warning">Supabase n’est pas configuré sur ce déploiement : le travail à plusieurs est indisponible.</p>
     :!userEmail?<LoginBox intro="Connecte-toi d’abord : c’est ton compte qui est propriétaire de la visite et qui donne les accès."/>
@@ -241,7 +242,7 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
           <small>Tu restes propriétaire. Les liens publics restent attachés au projet, pas à la personne qui les crée.</small>
         </fieldset>
         {!space&&shareWholeProject&&<label className="toggle-row"><input type="checkbox" checked={giveHand} onChange={e=>setGiveHand(e.target.checked)}/> Donner aussi la main pour enregistrer (vous ne pourrez plus enregistrer tant que vous ne l'avez pas reprise)</label>}
-        <button className="primary" type="submit" disabled={!!busy||!email.includes('@')||(!chosenKnown&&password.length<8)||(!shareWholeProject&&!selectedSpaceIds.length)}>{chosenKnown?'Partager avec cet utilisateur':'Créer l’accès privé'}</button>
+        <button className="primary" type="submit" disabled={!!busy||!email.includes('@')||(!chosenKnown&&password.length<8)||(!shareWholeProject&&!selectedSpaceIds.length)}>{chosenKnown?'Partager avec cet utilisateur':'Créer l’accès'}</button>
       </form>
       {outcome&&<div className="share-result">
         <div className="icon-state-label">ACCÈS CRÉÉ POUR {outcome.email.toUpperCase()}</div>

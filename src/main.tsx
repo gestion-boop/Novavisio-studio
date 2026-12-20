@@ -129,15 +129,15 @@ import {BarUniformPanel} from './BarUniformPanel';
 import {BarIconsPanel} from './BarIconsPanel';
 import {PointsPanel} from './PointsPanel';
 import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
-import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl,wrapperHtml} from './share';
+import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl} from './share';
 import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
 import {SharePanel} from './SharePanel';
+import {ShareScreen,type ShareScreenFocus} from './ShareScreen';
 import {PrivatePanel} from './PrivatePanel';
-import {ProjectUsers} from './ProjectUsers';
 import {PanoramaGallery,hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignaturePanoramaLayout,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,preserveNarboGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
-import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Lock,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
+import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
@@ -638,6 +638,10 @@ function App(){
     window.history.replaceState(null,'',window.location.pathname+window.location.search);
   },[]);
   const [shareOpen,setShareOpen]=useState(false);
+  // Écran unique « Partage » (étape 5) : bloc mis en avant à l'ouverture (raccourcis) et bascule vers l'ancienne fenêtre.
+  const [shareFocus,setShareFocus]=useState<ShareScreenFocus|null>(null);
+  const [shareLegacy,setShareLegacy]=useState(false);
+  const [shareAccessTick,setShareAccessTick]=useState(0);
   const [clientOpen,setClientOpen]=useState(false);
   const [privateOpen,setPrivateOpen]=useState(false);
   const [photoFeedback,setPhotoFeedback]=useState('');
@@ -754,6 +758,9 @@ function App(){
   function backFrom(){const r=returnTo.current;returnTo.current=null;if(r==='tools')setToolsMenuOpen(true);else if(r==='share')setShareMenuOpen(true);}
   function leaveTools(){returnTo.current='tools';setToolsMenuOpen(false);}
   function leaveShare(){returnTo.current='share';setShareMenuOpen(false);}
+  // Écran unique « Partage » : point d'entrée par défaut du partage (menus, tuiles, Paramètres).
+  function openShare(focusTo:ShareScreenFocus|null=null){setShareFocus(focusTo);setShareLegacy(false);setShareOpen(true);}
+  function closeShare(){setShareOpen(false);setShareLegacy(false);setShareFocus(null);backFrom();}
   const [notesOpen,setNotesOpen]=useState(false);
   // Le rideau des outils descend TOUJOURS jusqu'à la ligne du haut de la barre du bas (ou du pied de page si elle est absente), quelle que soit la vue ou son contenu.
   useEffect(()=>{
@@ -1677,16 +1684,17 @@ function App(){
                 {!savingManually&&hasUnsavedWork&&<i aria-hidden="true" className="nv-unsaved-dot"/>}
               </button></div>
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-app-tile" disabled={savingManually||!ready||!!lock||!project.scenes.length}
-                onClick={()=>{setToolsMenuOpen(false);setPublishConfirm(true);}} style={{'--tile-tone':'#e05d44'} as CSSProperties}>
+                title="Raccourci : ouvrir l’écran Partage sur le bloc « Publier / mettre à jour » (contrôle automatique et rapport inclus)"
+                onClick={()=>{setToolsMenuOpen(false);openShare('publish');}} style={{'--tile-tone':'#e05d44'} as CSSProperties}>
                 <span className="nv-app-tile-icon"><Upload size={22}/></span><span className="nv-app-tile-label">Publier</span></button></div>
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-app-tile" disabled={exporting||!visibleScenes.length}
                 title="Exporter un dossier HTML / ZIP : tu choisis le projet complet ou un seul espace"
                 onClick={()=>{setToolsMenuOpen(false);setExportDialog({spaceId:currentSpace?.id??null});}} style={{'--tile-tone':'#3aa0d8'} as CSSProperties}>
                 <span className="nv-app-tile-icon"><Download size={22}/></span><span className="nv-app-tile-label">{exporting?'Export…':'Exporter ZIP'}</span></button></div>
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className="nv-app-tile" disabled={!ready}
-                title="Télécharger uniquement le fichier HTML NovaVisio : il affiche toujours la dernière version publiée"
-                onClick={()=>{setToolsMenuOpen(false);void exportNovaVisioHtml();}} style={{'--tile-tone':'#1fb5a8'} as CSSProperties}>
-                <span className="nv-app-tile-icon"><Globe size={22}/></span><span className="nv-app-tile-label">HTML NovaVisio</span></button></div>
+                title="Raccourci : ouvrir l’écran Partage sur le bloc « Intégrer la visite » (lien permanent, code iFrame et fichier index.html pour NovaTour, au même endroit)"
+                onClick={()=>{setToolsMenuOpen(false);openShare('integrate');}} style={{'--tile-tone':'#1fb5a8'} as CSSProperties}>
+                <span className="nv-app-tile-icon"><Globe size={22}/></span><span className="nv-app-tile-label">Intégrer</span></button></div>
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className={'nv-app-tile'+(liveProjectId?' is-active':'')}
                 onClick={()=>{leaveTools();setRightHidden(true);if(liveProjectId)void toggleLive();else setLiveDialogOpen(true);}} style={{'--tile-tone':'#27ae60'} as CSSProperties}
                 title="Travailler à deux sur le même projet : voir la souris de l’autre et se passer la main">
@@ -2109,7 +2117,7 @@ function App(){
         savedRef.current=snapshot;
         recoveryOwner.current??=cloud.getUserId();
         recovery.confirmSaved(snapshot,recoveryDocument,projectRef.current===snapshot);
-        // Enregistrer met aussi à jour les liens permanents DÉJÀ actifs (réglable dans « Lien public ») ; jamais de nouveau lien, jamais les liens temporaires.
+        // Enregistrer met aussi à jour les liens permanents DÉJÀ actifs (réglable dans l’écran « Partage ») ; jamais de nouveau lien, jamais les liens temporaires.
         const autoRefresh=refreshPublished&&!publishing&&autoPublishOn()&&!(silent&&Date.now()-lastAutoPublish.current<45_000);
         if(autoRefresh)lastAutoPublish.current=Date.now();
         if(publishing||autoRefresh){
@@ -2133,7 +2141,7 @@ function App(){
         // Chaque cible (projet complet, espaces) est un projet Cloud distinct : on les envoie 4 par 4 au lieu d'une par une, et en actualisation automatique on saute celles dont le contenu n'a pas changé depuis leur dernière publication.
         const runTarget=async(target:typeof targets[number])=>{
           if(!target.link&&target.space){
-            if(publishing)report.push({ok:false,text:'Espace « '+target.name+' » : ignoré, aucun lien public enregistré sur cet appareil (publie-le une fois depuis « Lien public » avec cet espace ouvert).'});
+            if(publishing)report.push({ok:false,text:'Espace « '+target.name+' » : ignoré, aucun lien public enregistré sur cet appareil (publie-le une fois depuis l’écran « Partage » avec cet espace ouvert).'});
             return;
           }
           try{
@@ -2154,7 +2162,7 @@ function App(){
               else throw err;
             }
             if(!result){
-              if(publishing)report.push({ok:false,text:target.name+' : aucune publication active à mettre à jour (clique sur « Publier la visite » dans « Lien public »).'});
+              if(publishing)report.push({ok:false,text:target.name+' : aucune publication active à mettre à jour (clique sur « Publier la visite » dans l’écran « Partage »).'});
               return;
             }
             if(pubFpKey)try{localStorage.setItem(pubFpKey,pubFp);}catch{/* stockage indisponible */}
@@ -2382,7 +2390,7 @@ function App(){
   useEffect(()=>{
     if(!pendingSpaceIntent||activeSpaceId!==pendingSpaceIntent.spaceId||!currentSpace)return;
     const {intent}=pendingSpaceIntent;setPendingSpaceIntent(null);
-    if(intent==='share')setShareOpen(true);else void exportTour();
+    if(intent==='share')openShare();else void exportTour();
   });
   async function addVideo(file?:File,placement?:{sceneId:string;hotspotId:string}){
     const sceneId=placement?.sceneId??activeId,hotspotId=placement?.hotspotId??selectedId;
@@ -4267,24 +4275,6 @@ function App(){
     setSelectedId('');setPreview(false);setMode(null);setSpaceManagerOpen(false);setSpaceDelete(null);
     setStatus(target?'Espace supprimé · panoramas transférés vers « '+target.name+' ». Rien n\'est perdu.':'Espace supprimé. Tous les panoramas du projet principal sont conservés.');
   }
-  const currentSpaceView=currentSpace;
-  /** Fichier HTML « NovaVisio » : une seule page qui affiche toujours la dernière version publiée de LA visite affichée
-   *  (le projet complet, ou uniquement l'espace sélectionné : jamais les autres espaces). */
-  async function exportNovaVisioHtml(spaceId?:string|null){
-    const currentSpace=spaceId===undefined?currentSpaceView:(spaceId?(project.spaces??[]).find(sp=>sp.id===spaceId)??null:null);
-    const scopeName=currentSpace?currentSpace.name:project.name;
-    const link=currentSpace?readSpaceCloudLink(currentSpace.id,'public'):readLink();
-    if(!link){setStatus(currentSpace?'NovaVisio : l’espace « '+currentSpace.name+' » n’est pas encore publié. Ouvre Partager › Lien public avec cet espace sélectionné, ou clique sur Publier.':'NovaVisio : enregistre d’abord la visite dans le Cloud, puis clique sur Publier.');return;}
-    try{
-      const pub=await getPublication(link.projectId);
-      if(!pub||!publicationActive(pub)){setStatus('NovaVisio : « '+scopeName+' » n’est pas encore publié. Clique d’abord sur Publier, puis sur HTML NovaVisio.');return;}
-      const html=wrapperHtml(shareUrl(pub.token),scopeName||'Visite 360°',project.introEnabled?project.introUrl:'',project.introDuration??6);
-      const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));
-      const a=document.createElement('a');a.href=url;a.download=((scopeName||'visite').replace(/[^a-zA-Z0-9-]/g,'_')||'visite')+'-novavisio.html';
-      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-      setStatus('Fichier HTML de « '+scopeName+' » téléchargé. Il affiche toujours la dernière version publiée de cette visite : après une mise à jour, clique simplement sur Publier.');
-    }catch(e){setStatus('NovaVisio : '+(e instanceof Error?e.message:String(e)));}
-  }
   function download(){
     const blob=new Blob(projectJsonParts(project),{type:'application/json'}); // par morceaux : pas de limite de ~512 Mo
     const url=URL.createObjectURL(blob);
@@ -4995,11 +4985,8 @@ function App(){
               <span className="nv-drawer-item-label"><Link2 size={17}/> Partager</span><ChevronDown size={15}/>
             </button>
             {openTopMenu==='share'&&<div className="nv-menu-popover" role="menu" aria-label="Partager">
-              <button type="button" role="menuitem" onClick={()=>{setOpenTopMenu(null);setShareOpen(true);}}>
-                <Link2 size={16}/><span>Lien public et publication</span>
-              </button>
-              <button type="button" role="menuitem" onClick={()=>{setOpenTopMenu(null);setPrivateOpen(true);}}>
-                <Lock size={16}/><span>Invitations et lien privé</span>
+              <button type="button" role="menuitem" onClick={()=>{setOpenTopMenu(null);openShare();}}>
+                <Link2 size={16}/><span>Partage</span>
               </button>
             </div>}
           </div>
@@ -5089,8 +5076,7 @@ function App(){
           </button>
           {shareMenuOpen&&<div className="nv-share-menu" role="menu" aria-label="Partager">
             <div className="nv-share-group">Le projet</div>
-            <button type="button" role="menuitem" onClick={()=>{leaveShare();setShareOpen(true);}}>🔗 Lien public et publication</button>
-            <button type="button" role="menuitem" onClick={()=>{leaveShare();setPrivateOpen(true);}}>🔒 Inviter un membre (lien privé)</button>
+            <button type="button" role="menuitem" onClick={()=>{leaveShare();openShare();}}>🔗 Partage</button>
             <div className="nv-share-group">Les espaces</div>
             <button type="button" role="menuitem" onClick={()=>startSpaceAction()}>☑ Choisir plusieurs espaces</button>
             <button type="button" role="menuitem" onClick={()=>startSpaceAction('share')}>👥 Partager des espaces avec un membre</button>
@@ -6831,11 +6817,7 @@ function App(){
               }}/>
           
 </>},
-{key:'users',title:"Utilisateurs de la visite",hint:"Accès et invitations",icon:<Users size={26}/>,tone:'#4f7cff',content:<>
-
-            <ProjectUsers onStatus={setStatus} onInvite={()=>setPrivateOpen(true)}/>
-          
-</>},
+{key:'users',title:"Utilisateurs de la visite",hint:"Accès et invitations — écran Partage",icon:<Users size={26}/>,tone:'#4f7cff',onClick:()=>openShare('access')},
 {key:'panoramas',title:"Panoramas du projet",hint:"Ouvrir la Galerie 360°",icon:<Images size={26}/>,tone:'#189dc0',onClick:()=>setPanel('panoramas')},
 {key:'windows',title:"Animation des fenêtres (info, photo, vidéo, galeries, plan)",hint:"Ouverture et durée",icon:<Sparkles size={26}/>,tone:'#ef5b7b',content:<>
 
@@ -7313,7 +7295,7 @@ function App(){
         </div>
         <div className="nv-banner-actions">
           <button type="button" className="quiet" onClick={()=>setExportDialog(null)}>Annuler</button>
-          <button type="button" className="quiet" title="Petit fichier index.html à envoyer à NovaTour (la visite doit être publiée)" onClick={()=>{const id=exportDialog.spaceId;setExportDialog(null);void exportNovaVisioHtml(id);}}>Fichier léger pour NovaTour</button>
+          <button type="button" className="quiet" title="Le fichier index.html pour NovaTour se télécharge à un seul endroit : l’écran Partage, bloc « Intégrer la visite »" onClick={()=>{setExportDialog(null);openShare('integrate');}}>Intégrer la visite (Partage)</button>
           <button type="button" className="primary" disabled={exporting} onClick={()=>{const id=exportDialog.spaceId;setExportDialog(null);void exportTour(id);}}>Exporter le dossier ZIP</button>
         </div>
       </section>
@@ -7357,7 +7339,7 @@ function App(){
       canPlace={!!activeId&&cameraRef.current.sceneId===activeId} onClose={()=>setInterestOpen(false)} onPlace={placeInterestPoint}
       onPatch={patch=>setProject(p=>({...p,...(patch.category!==undefined?{interestCategory:patch.category}:{}),...(patch.info!==undefined?{interestInfo:patch.info}:{}),...(patch.points!==undefined?{interestPoints:patch.points}:{})}))}/>}
     {summaryOpen&&<ProjectSummaryDialog project={project} onClose={()=>setSummaryOpen(false)} onPatch={fn=>{setProject(p=>({...p,...fn(p)}));setStatus('Traductions mises à jour · enregistre avec la disquette.');}}/>}
-    {publishConfirm&&<div className="nv-publish-overlay"><section role="alertdialog" aria-modal="true" aria-label="Publier sur NovaVisio" className="nv-publish-warning"><h2>⚠ Attention : publication sur NovaVisio</h2><p>La mise à jour va s’appliquer sur NovaVisio. Le projet et les espaces déjà publiés seront actualisés pour les visiteurs. Les liens publics restent identiques.</p><p>Enregistrer seul ne publie plus les modifications.</p>
+    {publishConfirm&&<div className="nv-publish-overlay"><section role="alertdialog" aria-modal="true" aria-label="Publier sur NovaVisio" className="nv-publish-warning"><h2>⚠ Attention : publication sur NovaVisio</h2><p>La mise à jour va s’appliquer sur NovaVisio. Le projet et les espaces déjà publiés seront actualisés pour les visiteurs. Les liens publics restent identiques.</p><p>Publier actualise tout de suite les liens publics actifs. Et si la case « Mettre à jour ce lien à chaque enregistrement » est cochée dans l’écran Partage, chaque enregistrement actualise aussi le lien permanent automatiquement.</p>
       {publishIssues.length===0?<p className="nv-publish-ok">✓ Contrôle automatique : rien d’anormal détecté.</p>:<>
         <p><b>Contrôle automatique : {publishIssues.length} point{publishIssues.length>1?'s':''} à vérifier</b></p>
         <ul className="nv-publish-check">{publishIssues.slice(0,40).map((is,i)=><li key={i} className={'is-'+is.level}><span>{is.level==='error'?'⛔':'⚠️'}</span><span>{is.text}</span>
@@ -7396,8 +7378,13 @@ function App(){
     <input ref={videoInput} hidden type="file" accept="video/mp4,video/webm" onChange={e=>void addVideo(e.target.files?.[0])}/>
     <input ref={nightInput} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void importNightPanorama(e.target.files?.[0])}/>
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
-    {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);backFrom();}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
-    {shareOpen&&<SharePanel project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} onClose={()=>{setShareOpen(false);backFrom();}} onStatus={setStatus}/>}
+    {shareOpen&&!shareLegacy&&<ShareScreen project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick}
+      onClose={closeShare} onStatus={setStatus}
+      onPublishFlow={()=>{setShareOpen(false);setShareLegacy(false);setShareFocus(null);setPublishConfirm(true);}}
+      onInvite={()=>setPrivateOpen(true)}
+      onShowLegacy={()=>setShareLegacy(true)}/>}
+    {shareOpen&&shareLegacy&&<SharePanel project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} onClose={closeShare} onStatus={setStatus} onShowNew={()=>setShareLegacy(false)}/>}
+    {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);setShareAccessTick(t=>t+1);}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
     {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={hasUnsavedWork} onStatus={setStatus}
       autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} localDraftOn={localDraftOn} onLocalDraftChange={changeLocalDraft} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
       onOpen={(p:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export')=>{

@@ -113,7 +113,7 @@ export function SpacesActions({mode,project,spaces,onClose,onStatus,onMoved}:{
             <span className="nv-liveshare-check" aria-hidden="true">{chosen.has(p.email)?'✓':''}</span><span><b>{p.email.split('@')[0]}</b><small>{p.email}</small></span><em>{p.role}</em></button>)}
         </div>
         <label className="nv-spacesact-extra">Ou une autre adresse e-mail<input type="email" value={extra} placeholder="prenom@exemple.fr" onChange={e=>setExtra(e.target.value)}/></label>
-        <p className="nv-spacesact-info small">La personne doit avoir un compte NovaStudio (créé via Menu › Partager › Invitations et lien privé).</p>
+        <p className="nv-spacesact-info small">La personne doit avoir un compte NovaStudio (créé via l’écran Partager, bouton « Inviter une personne »).</p>
       </>:<>
         <p className="nv-spacesact-info"><b>Envoi direct (recommandé)</b> : choisis le projet du Cloud qui doit recevoir ces espaces. Les panoramas, points et icônes sont copiés tout seuls, sans fichier à télécharger.</p>
         <div className="nv-spacesact-people" role="radiogroup" aria-label="Projet de destination">

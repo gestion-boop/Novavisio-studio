@@ -57,7 +57,7 @@ export function LiveShareDialog({onStart,onClose}:{onStart:(emails:string[])=>vo
           <span><b>{name(p.email)}</b><small>{p.email}</small></span><em>{p.role}</em>
         </button>)}
       </div>}
-      {people&&people.length===0&&!error&&<p className="nv-liveshare-info">Personne d’autre n’est invité sur ce projet. Invite d’abord quelqu’un depuis Menu › Partager › Invitations.</p>}
+      {people&&people.length===0&&!error&&<p className="nv-liveshare-info">Personne d’autre n’est invité sur ce projet. Invite d’abord quelqu’un depuis l’écran Partager, bouton « Inviter une personne ».</p>}
       <div className="nv-liveshare-actions">
         <button type="button" className="nv-liveshare-start" disabled={!people} onClick={()=>onStart([...chosen])}>
           {chosen.size?'Partager et inviter '+chosen.size+' personne'+(chosen.size>1?'s':''):'Démarrer sans inviter'}

@@ -1,17 +1,20 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {cloudConfigured,getWriteState,readLink,removeMember,setMemberRole,supabase,type WriteState} from './cloud';
+import {cloudConfigured,getWriteState,listMembers,readLink,removeMember,setMemberRole,supabase,type WriteState} from './cloud';
 import {confirmAsk} from './confirmDialog';
 
 /**
- * « Utilisateurs de cette visite » (Paramètres de la visite) : liste des personnes qui ont accès à la visite dans le Cloud.
+ * « Utilisateurs de cette visite » : liste des personnes qui ont accès à la visite dans le Cloud.
+ * Affichée dans l'écran Partage (carte « Qui a accès à cette visite », avec le droit de publication
+ * quand `showPublishRight` est demandé) ; la section des Paramètres n'est plus qu'un raccourci vers cet écran.
  * Le propriétaire et les administrateurs peuvent donner / retirer l'accès admin et supprimer un utilisateur ;
  * les autres voient seulement la liste. Les contrôles réels sont faits côté Supabase (fonctions nvstudio_*).
  */
-const roleLabel=(p:{owner:boolean;role?:'admin'|'collaborator'})=>p.owner?'Propriétaire':p.role==='admin'?'Admin':'Collaborateur';
+const roleLabel=(p:{owner:boolean;role?:'admin'|'collaborator'},canPublish?:boolean)=>p.owner?'Propriétaire':p.role==='admin'?'Admin':canPublish?'Peut publier':'Collaborateur';
 
-export function ProjectUsers({onStatus,onInvite}:{onStatus:(m:string)=>void;onInvite:()=>void}){
+export function ProjectUsers({onStatus,onInvite,showPublishRight}:{onStatus:(m:string)=>void;onInvite:()=>void;showPublishRight?:boolean}){
   const [projectId,setProjectId]=useState<string|null>(()=>readLink()?.projectId??null);
   const [state,setState]=useState<WriteState|null>(null);
+  const [publishRights,setPublishRights]=useState<Record<string,boolean>>({});
   const [busy,setBusy]=useState('');
   const [error,setError]=useState('');
   const alive=useRef(true);
@@ -26,8 +29,18 @@ export function ProjectUsers({onStatus,onInvite}:{onStatus:(m:string)=>void;onIn
       if(!data.session){setState(null);return;}
       const next=await getWriteState(id);
       if(alive.current&&readLink()?.projectId===id)setState(next);
+      if(showPublishRight){
+        // Droit de publication (stocké avec les membres, pas dans l'état d'écriture) :
+        // il complète le rôle affiché — propriétaire / admin / peut publier / collaborateur.
+        try{
+          const members=await listMembers(id);
+          const map:Record<string,boolean>={};
+          for(const m of members)map[m.email]=!!m.can_publish;
+          if(alive.current&&readLink()?.projectId===id)setPublishRights(map);
+        }catch{/* le rôle de base reste affiché */}
+      }
     }catch(e){if(alive.current)setError(e instanceof Error?e.message:String(e));}
-  },[]);
+  },[showPublishRight]);
   useEffect(()=>{
     void refresh();
     const onFocus=()=>void refresh();
@@ -69,7 +82,7 @@ export function ProjectUsers({onStatus,onInvite}:{onStatus:(m:string)=>void;onIn
         const holder=p.email===state.holderEmail;
         return <li key={p.email}>
           <span className="nv-users-who"><b>{p.email.split('@')[0]}{isMe?' (moi)':''}</b><small>{p.email}{holder?' · a la main':''}</small></span>
-          <em className={'nv-role nv-role-'+(p.owner||p.role==='admin'?'admin':'collab')}>{roleLabel(p)}</em>
+          <em className={'nv-role nv-role-'+(p.owner||p.role==='admin'?'admin':'collab')}>{roleLabel(p,showPublishRight?publishRights[p.email]:undefined)}</em>
           {canManage&&!p.owner&&!isMe&&<span className="nv-users-actions">
             <button type="button" disabled={!!busy} onClick={()=>void toggleAdmin(p.email,p.role!=='admin')}>{p.role==='admin'?'Retirer admin':'Donner admin'}</button>
             <button type="button" className="danger" disabled={!!busy} onClick={()=>void remove(p.email)}>Supprimer</button>
