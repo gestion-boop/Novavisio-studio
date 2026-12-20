@@ -43,3 +43,40 @@
 .nv-sp-pt{padding:0}
 
 .nv-general-catalog-pack,.nv-general-pack-preview{display:block;max-width:100%;height:auto;object-fit:contain}
+
+/* Nouvelle interface des icônes (test, activée par « Essayer la nouvelle interface ») */
+.nv-gil2-try{justify-self:start;padding:6px 12px;border-radius:999px;border:1px dashed #0e9aa7;background:transparent;color:#0e9aa7;font:700 12px system-ui,sans-serif;cursor:pointer}
+.nv-gil2{gap:10px}
+.nv-gil2-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nv-gil2-top input[type=search]{flex:1 1 220px;min-height:38px;border-radius:999px;padding:0 14px}
+.nv-gil2-toggle{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+.nv-gil2-back{padding:6px 10px;border-radius:8px;border:1px solid var(--nv-editor-line,#d8e2e4);background:transparent;color:inherit;font-size:12px;cursor:pointer}
+.nv-gil2-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.nv-gil2-chips button{flex:none;padding:5px 12px;border-radius:999px;border:1px solid var(--nv-editor-line,#d8e2e4);background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c);font:600 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.nv-gil2-chips button[aria-pressed=true]{background:#0e9aa7;border-color:#0e9aa7;color:#fff}
+.nv-gil2-chips small{opacity:.7;margin-left:4px}
+.nv-gil2-body{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);gap:12px;align-items:start}
+.nv-gil2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;max-height:420px;overflow:auto;padding:4px}
+.nv-gil2-grid>button{display:grid;justify-items:center;align-content:center;gap:6px;min-height:88px;padding:8px 5px;border:1px solid var(--nv-editor-line,#d8e2e4);border-radius:12px;background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c);font-size:.74rem;cursor:pointer;overflow-wrap:anywhere;transition:transform .14s,border-color .14s}
+.nv-gil2-grid>button:hover{transform:translateY(-1px);border-color:#0e9aa7}
+.nv-gil2-grid>button[aria-pressed=true]{border-color:#0e9aa7;box-shadow:0 0 0 2px rgba(14,154,167,.35)}
+.nv-gil2-badge{width:46px;height:46px}
+.nv-gil2-side{display:grid;gap:10px;padding:12px;border-radius:14px;background:#1d2428;color:#eef3f4}
+.nv-gil2-side h4{margin:0;font-size:13px}
+.nv-gil2-states{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.nv-gil2-states button{display:grid;justify-items:center;gap:5px;padding:8px 4px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff0d;color:inherit;cursor:pointer}
+.nv-gil2-states button.is-on{border-color:#4bebde;background:#4bebde1f}
+.nv-gil2-states .nv-general-icon-swatch{width:56px}
+.nv-gil2-field{display:grid;gap:4px;font-size:12px}
+.nv-gil2-field>span{opacity:.75;font-weight:700}
+.nv-gil2-seg{display:flex;border:1px solid #ffffff33;border-radius:999px;overflow:hidden}
+.nv-gil2-seg button{flex:1;padding:6px 4px;border:0;background:transparent;color:inherit;font:600 12px system-ui,sans-serif;cursor:pointer}
+.nv-gil2-seg button[aria-pressed=true]{background:#4bebde;color:#0d2a2a}
+.nv-gil2-seg button:disabled{opacity:.4;cursor:default}
+.nv-gil2-colors{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.nv-gil2-color{display:grid;justify-items:center;gap:3px;font-size:11px}
+.nv-gil2-color input{width:100%;height:34px;padding:2px;border-radius:8px;cursor:pointer}
+.nv-gil2-color code{font-size:10px;opacity:.7}
+.nv-gil2-actions{display:flex;flex-wrap:wrap;gap:6px}
+.nv-gil2-side .hint{color:#c9d6d8}
+@media(max-width:560px){.nv-gil2-body{grid-template-columns:1fr}}
