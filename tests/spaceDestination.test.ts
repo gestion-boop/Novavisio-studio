@@ -132,7 +132,7 @@ const tour=readFileSync(new URL('../src/tour.tsx',import.meta.url),'utf8');
 
 describe('surfaces de l’éditeur',()=>{
   it('inspecteur : deux boutons Panorama et Espace, tous les autres boutons conservés',()=>{
-    const start=main.indexOf('function navigationEditor()');
+    const start=main.indexOf('function navigationEditor(');
     const end=main.indexOf('function frameLoupe',start);
     const editor=main.slice(start,end);
     expect(start).toBeGreaterThan(0);

@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs';
 /**
  * Barre d'ÉDITION du bas de l'éditeur : logos ronds (demande de Sylvain,
  * 2026-12-14 23:31, précisée après une première confusion : c'est la pilule
- * blanche de l'éditeur — Naviguer, Info, Lien, Auto, Photo, Vidéo, Outils —
- * PAS la barre visiteur des visites, qui est une donnée de projet et ne
- * change pas).
+ * blanche de l'éditeur — Navigation, Information, Lien, Auto, Photo, Vidéo,
+ * Outils — PAS la barre visiteur des visites, qui est une donnée de projet
+ * et ne change pas). Libellés unifiés le 2026-12-20 (étape 4 « Points ») :
+ * Navigation · Information · Lien · Photo · Vidéo partout dans le module.
  *
  * Chaque outil devient un logo rond : l'icône est contenue dans un cercle
  * (border-radius:50%) avec son fond teinté propre, le libellé reste affiché
@@ -35,7 +36,7 @@ describe('barre d’édition du bas : des logos ronds',()=>{
     ];
     for(const i of order)expect(i).toBeGreaterThan(-1);
     expect(order).toEqual([...order].sort((a,b)=>a-b));
-    for(const label of ['Naviguer','Info','Lien','Auto','Photo','Vidéo','Outils'])
+    for(const label of ['Navigation','Information','Lien','Auto','Photo','Vidéo','Outils'])
       expect(bar).toContain(label);
     // Chaque outil garde son conteneur d'icône et son libellé texte dessous.
     expect(bar).toContain('<span className="nv-dock-icon">');

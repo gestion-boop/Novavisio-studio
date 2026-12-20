@@ -1,0 +1,133 @@
+/* Panneau fusionné « Points » — design blanc/bleu NovaTour (#305090),
+   cartes blanches, texte bleu nuit lisible. Aucun fond trop foncé.
+   Styles strictement scopés sous .nv-pfused. */
+
+.nv-pfused{
+  --nv-pfused-blue:#305090;
+  --nv-pfused-ink:#16324a;
+  --nv-pfused-muted:#5a7186;
+  --nv-pfused-border:#d9e4f0;
+  --nv-pfused-soft:#f4f8fc;
+  container-type:inline-size;
+  color:var(--nv-pfused-ink);
+}
+.nv-pfused-grid{
+  display:grid;
+  grid-template-columns:minmax(240px,300px) minmax(0,1fr);
+  gap:14px;
+  align-items:start;
+  margin-top:10px;
+}
+.nv-pfused:has(.nv-pfused-right) .nv-pfused-grid{
+  grid-template-columns:minmax(240px,300px) minmax(0,1fr) minmax(260px,340px);
+}
+@container (max-width:1150px){
+  .nv-pfused:has(.nv-pfused-right) .nv-pfused-grid{grid-template-columns:minmax(230px,290px) minmax(0,1fr);}
+  .nv-pfused-right{grid-column:1/-1;}
+}
+@container (max-width:760px){
+  .nv-pfused-grid,.nv-pfused:has(.nv-pfused-right) .nv-pfused-grid{grid-template-columns:1fr;}
+}
+.nv-pfused-left,.nv-pfused-center,.nv-pfused-right{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  min-width:0;
+}
+.nv-pfused-card{
+  background:#fff;
+  border:1px solid var(--nv-pfused-border);
+  border-radius:16px;
+  padding:14px;
+  box-shadow:0 1px 3px rgba(20,50,80,.05);
+}
+.nv-pfused-card h4{
+  margin:0 0 10px;
+  font-size:15px;
+  font-weight:700;
+  color:var(--nv-pfused-ink);
+}
+.nv-pfused-card h4 small{
+  font-weight:500;
+  color:var(--nv-pfused-muted);
+  font-size:12px;
+}
+.nv-pfused-note{
+  font-size:12px;
+  color:var(--nv-pfused-muted);
+  margin:0;
+}
+.nv-pfused-save{
+  width:100%;
+  min-height:48px;
+  border:0;
+  border-radius:12px;
+  background:var(--nv-pfused-blue);
+  color:#fff;
+  font-size:15px;
+  font-weight:700;
+  cursor:pointer;
+}
+.nv-pfused-save:hover{background:#284a7d}
+
+/* Tuiles de création (bloc de main.tsx) : grandes tuiles blanc/bleu, icônes en grand. */
+.nv-pfused-create{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.nv-pfused-create button{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:52px;
+  padding:9px 11px;
+  border:1.5px solid var(--nv-pfused-border);
+  border-radius:12px;
+  background:#fff;
+  color:var(--nv-pfused-ink);
+  font-size:13.5px;
+  font-weight:600;
+  cursor:pointer;
+  text-align:left;
+}
+.nv-pfused-create button:hover{border-color:var(--nv-pfused-blue)}
+.nv-pfused-create button.is-active{
+  background:var(--nv-pfused-blue);
+  border-color:var(--nv-pfused-blue);
+  color:#fff;
+}
+.nv-pfused-create button:disabled{opacity:.45;cursor:not-allowed}
+.nv-pfused-create .nv-pfused-create-icon{
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  flex:0 0 auto;
+  border-radius:50%;
+  background:var(--nv-pfused-soft);
+  color:var(--nv-pfused-blue);
+}
+.nv-pfused-create button.is-active .nv-pfused-create-icon{background:#ffffff2b;color:#fff}
+
+/* Liste unique des points (bloc de main.tsx, classes .points-list / .nv-point-row existantes). */
+.nv-pfused .points-list{max-height:52vh;overflow:auto}
+.nv-pfused .nv-point-row.is-selected{outline:2px solid var(--nv-pfused-blue);outline-offset:-2px;border-radius:10px}
+.nv-pfused-list-tools{display:grid;gap:8px;margin-bottom:10px}
+.nv-pfused-list-tools label{display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--nv-pfused-muted)}
+.nv-pfused-list-tools input,.nv-pfused-list-tools select{
+  min-height:38px;
+  border:1px solid var(--nv-pfused-border);
+  border-radius:9px;
+  padding:6px 9px;
+  font-size:13.5px;
+  color:var(--nv-pfused-ink);
+  background:#fff;
+}
+
+/* Carte d'infos du point sélectionné (colonne de droite). */
+.nv-pfused-info{display:grid;gap:7px;font-size:13.5px}
+.nv-pfused-info .nv-pfused-info-row{display:flex;justify-content:space-between;gap:12px}
+.nv-pfused-info .nv-pfused-info-row span{color:var(--nv-pfused-muted)}
+.nv-pfused-info .nv-pfused-info-row strong{color:var(--nv-pfused-ink);text-align:right}
+.nv-pfused-arrival-note{font-size:12.5px;color:var(--nv-pfused-muted);margin:0}

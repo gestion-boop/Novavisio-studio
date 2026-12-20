@@ -1,6 +1,6 @@
 import {Image as ImageIcon, Info, Link2, Navigation, Sparkles, Video, Settings, LayoutGrid, type LucideIcon} from 'lucide-react';
 
-const definitions={navigation:{label:'Naviguer',Icon:Navigation},information:{label:'Info',Icon:Info},lien:{label:'Lien',Icon:Link2},image:{label:'Photo',Icon:ImageIcon},video:{label:'Vidéo',Icon:Video}} satisfies Record<string,{label:string;Icon:LucideIcon}>;
+const definitions={navigation:{label:'Navigation',Icon:Navigation},information:{label:'Information',Icon:Info},lien:{label:'Lien',Icon:Link2},image:{label:'Photo',Icon:ImageIcon},video:{label:'Vidéo',Icon:Video}} satisfies Record<string,{label:string;Icon:LucideIcon}>;
 export type CreationTool=keyof typeof definitions|'bar';
 export type DockModule='icons'|'plan'|'music'|'settings'|'medialib';
 export function CreationToolbar({selected,auto,onTool,onAuto,onToolSettings,onTools,toolsOpen}:{selected:CreationTool|null;auto:boolean;onTool:(tool:CreationTool)=>void;onAuto:()=>void;onPanoramaSettings?:()=>void;settingsOpen?:boolean;onModule?:(module:DockModule)=>void;activeModule?:DockModule;onToolSettings?:(tool:Exclude<CreationTool,'bar'>)=>void;onTools?:()=>void;toolsOpen?:boolean}){
