@@ -11,30 +11,26 @@
 body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;overflow-x:clip}
 @font-face{font-family:"NV Playfair";src:url(assets/fonts/playfair-display-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"NV Script";src:url(assets/fonts/great-vibes-latin-400-normal.woff2) format("woff2");font-display:swap}
-.hero{position:relative;display:grid;min-height:clamp(340px,64vh,650px);min-height:clamp(340px,64svh,650px);background:var(--navy);color:#fff;isolation:isolate;border-bottom:3px solid var(--green)}
-.hero::before,.hero::after{content:"";position:absolute;inset:0;pointer-events:none}
-.hero::before{background:url(assets/img/photos/p1.webp) 50% 60%/cover;z-index:-2}
-.hero::after{background:linear-gradient(90deg,rgba(18,18,20,.5),transparent 74%),linear-gradient(0deg,#141416ed 0%,rgba(20,20,22,.3) 76%,rgba(20,20,22,.5));z-index:-1}
-.hero .hin{max-width:1410px;width:100%;margin-inline:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:14px;padding:clamp(15px,3vw,34px) clamp(18px,5vw,70px) clamp(21px,3.8vw,48px)}
-.hlogo{display:block;width:clamp(104px,11vw,168px);height:auto;aspect-ratio:1;border-radius:50%;box-shadow:0 6px 24px #0007}
-.hero .kick{color:var(--gold);font-size:clamp(.65rem,1.3vw,.84rem);font-weight:700;letter-spacing:.19em;text-transform:uppercase;margin-bottom:8px}
-.hero h1{font:400 clamp(3.55rem,9vw,7.8rem)/.93 "NV Playfair",var(--serif);color:#fff}
-.hero .scr{margin:.04em 0 .04em;font:400 clamp(2.2rem,5.9vw,5.15rem)/1.13 "NV Script",cursive;color:var(--gold)}
-.hero .chips{display:flex;flex-wrap:wrap;gap:7px;list-style:none;padding:0}
-.hero .chips li{padding:5px 11px;border:1px solid #ffffff61;border-radius:999px;background:#ffffff25;color:#fff;font-size:clamp(.71rem,1vw,.92rem);font-weight:500;white-space:nowrap}
-@media(max-width:600px){
- .hero{min-height:clamp(310px,63vh,510px);min-height:clamp(310px,63svh,510px)}
- .hero::before{background-position:49% 53%}
- .hero .hin{gap:10px;padding-block:16px 21px}
- .hero h1{font-size:clamp(3.25rem,15vw,4.7rem)}
- .hero .scr{font-size:clamp(2rem,9.3vw,3rem)}
-}
-@media(max-height:500px){
- .hero{min-height:0}
- .hero .hin{gap:10px;padding-block:12px 16px}
- .hlogo{width:80px}
- .hero h1{font-size:clamp(2.65rem,8vw,4rem)}
- .hero .scr{font-size:clamp(1.7rem,5vw,2.7rem)}
+.hero{position:relative;overflow:hidden;color:var(--ink);background:radial-gradient(900px 420px at 88% 8%,rgba(231,195,135,.38),transparent 70%),linear-gradient(180deg,#f8f4eb,#f1f0ee);padding:clamp(30px,5vw,64px) 0 clamp(30px,4.5vw,58px);border-bottom:1px solid #e1d6bf}
+.hero .hin{max-width:1210px;margin:0 auto;padding:0 clamp(18px,5vw,40px);display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(22px,5vw,72px);align-items:center}
+.hlogo{display:block;width:clamp(86px,9vw,116px);height:auto;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 4px #fff,0 0 0 5px var(--green),0 12px 26px rgba(60,45,20,.22);margin-bottom:clamp(14px,2vw,24px)}
+.hero .kick{display:flex;align-items:center;gap:12px;color:#a27730;font-size:clamp(.68rem,1.2vw,.82rem);font-weight:700;letter-spacing:.22em;text-transform:uppercase;margin-bottom:10px}
+.hero .kick::after{content:"";height:1px;width:clamp(36px,7vw,84px);background:linear-gradient(90deg,var(--green),transparent)}
+.hero h1{font:400 clamp(2.9rem,6.8vw,5.8rem)/.98 "NV Playfair",var(--serif);color:#26241f;letter-spacing:-.01em}
+.hero .scr{margin:.1em 0 0;font:400 clamp(2rem,4.8vw,3.7rem)/1.15 "NV Script",cursive;color:#b98a3e}
+.hero .stack{position:relative;height:clamp(240px,35vw,410px)}
+.hero .stack img{position:absolute;display:block;height:auto;object-fit:cover;border:clamp(5px,.8vw,9px) solid #fff;border-radius:6px;box-shadow:0 18px 38px rgba(50,38,16,.28);animation:in .8s var(--ease) both}
+.hero .stack .s1{left:0;top:2%;width:58%;aspect-ratio:1.4;transform:rotate(-5deg)}
+.hero .stack .s2{right:0;top:0;width:50%;aspect-ratio:1.4;transform:rotate(4.5deg);animation-delay:.12s}
+.hero .stack .s3{left:20%;bottom:0;width:60%;aspect-ratio:1.4;transform:rotate(-1.2deg);z-index:2;animation-delay:.24s}
+@media(max-width:760px){
+ .hero{padding-block:70px 30px}
+ .hero .hin{grid-template-columns:1fr;gap:26px}
+ .hero .htx{text-align:center}
+ .hlogo{margin-inline:auto}
+ .hero .kick{justify-content:center}
+ .hero .kick::before{content:"";height:1px;width:34px;background:linear-gradient(270deg,var(--green),transparent)}
+ .hero .stack{height:clamp(210px,62vw,300px)}
 }
 .wrap{max-width:1210px;margin:0 auto;padding:28px clamp(12px,3vw,32px) 10px}
 .gal{columns:3 280px;column-gap:16px}
@@ -68,11 +64,16 @@ footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
 <body>
 <section class="hero">
   <div class="hin">
-    <img class="hlogo" src="assets/img/logo.webp" width="480" height="480" alt="L'Instant Narbonnais">
     <div class="htx">
+      <img class="hlogo" src="assets/img/logo.webp" width="480" height="480" alt="L'Instant Narbonnais">
       <p class="kick" data-i="loc">Appartement · Narbonne</p>
       <h1 data-i="h1">Galerie photos</h1>
       <p class="scr" data-i="tag">chez vous à Narbonne</p>
+    </div>
+    <div class="stack" aria-hidden="true">
+      <img class="s1" src="assets/img/photos/p1.webp" alt="" width="1400" height="788">
+      <img class="s2" src="assets/img/photos/p4.webp" alt="" width="1400" height="788">
+      <img class="s3" src="assets/img/photos/p9.webp" alt="" width="1400" height="788">
     </div>
   </div>
 </section>
