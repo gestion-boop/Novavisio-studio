@@ -17,3 +17,9 @@
 .nv-comparison-button-settings strong,.nv-comparison-button-settings small{grid-column:1/-1}
 .nv-comparison-button-settings strong{display:flex;align-items:center;gap:8px}
 @media(max-width:540px){.nv-comparison-grid{gap:6px}.nv-comparison-card{padding:6px}.nv-comparison-button-settings{grid-template-columns:1fr}}
+.nv-comparison-button-settings .nv-comparison-style-grid{
+  grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;
+}
+.nv-comparison-button-settings .nv-comparison-style-grid input[type="color"]{height:34px;padding:2px;cursor:pointer}
+.nv-comparison-button-settings .nv-comparison-reset-style{justify-self:start;grid-column:1/-1}
+.nv-comparison-button-settings:focus-visible{outline:2px solid #42a5b0;outline-offset:6px;border-radius:6px}
