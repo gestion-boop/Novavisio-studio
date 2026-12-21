@@ -229,6 +229,40 @@
   color:#fff;
 }
 
+/* Charte du client : logo à côté des couleurs, pastilles extraites et pipette. */
+.nv-fused-logo{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-top:10px;
+}
+.nv-fused-logo-img{
+  width:100%;
+  max-height:92px;
+  object-fit:contain;
+  background:#fff;
+  border:1px solid #d7dee9;
+  border-radius:10px;
+  padding:6px;
+  cursor:crosshair;
+  box-sizing:border-box;
+}
+.nv-fused-logo-swatches{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.nv-fused-logo-swatch{
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  border:2px solid #fff;
+  box-shadow:0 0 0 1px #c3cede,0 2px 6px rgba(20,40,80,.18);
+  cursor:pointer;
+  padding:0;
+}
+.nv-fused-logo-swatch:hover{transform:scale(1.12)}
+
 /* Contrastes hérités de l'ancien thème sombre (constatés en production
    le 20/12/2026, build 09:57) : corrigés à la source, dans la feuille de
    chaque élément partagé — .preset-button dans style.css (« Modèle 5

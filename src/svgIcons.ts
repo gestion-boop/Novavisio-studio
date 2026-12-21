@@ -149,3 +149,52 @@ export function paletteFromLogo(url:string):Promise<{primary:string;accent:strin
     image.src=url;
   });
 }
+
+/**
+ * Pastilles de charte : jusqu'à `max` couleurs dominantes du logo, mêmes
+ * regroupements que logoPixelPalette (fond blanc et transparence ignorés),
+ * colorées d'abord, puis neutres, chacune assez éloignée des précédentes.
+ */
+export function logoPaletteSwatches(rgba: ArrayLike<number>, max=6): string[] {
+  type Sample={count:number;rgb:number[]};
+  const colorful=new Map<string,Sample>(), neutral=new Map<string,Sample>();
+  for(let i=0;i+3<rgba.length;i+=4){
+    const rgb=[rgba[i],rgba[i+1],rgba[i+2]];
+    if(rgba[i+3]<180)continue;
+    const mx=Math.max(...rgb),mn=Math.min(...rgb);
+    if(mn>242)continue; // fond blanc fréquent, pas une couleur d'identité à lui seul
+    const groups=mx-mn>=22?colorful:neutral;
+    const key=rgb.map(v=>Math.floor(v/24)).join(',');
+    const group=groups.get(key);
+    if(group) group.count++;
+    else groups.set(key,{count:1,rgb});
+  }
+  const rank=(pool:Map<string,Sample>)=>[...pool.values()].sort((a,b)=>b.count-a.count);
+  const pool=[...rank(colorful).filter(g=>g.count>=3),...rank(neutral)];
+  const hex=(rgb:number[])=>'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+  const picked:Sample[]=[];
+  for(const group of pool){
+    if(picked.length>=max)break;
+    if(picked.every(p=>p.rgb.reduce((sum,v,idx)=>sum+(v-group.rgb[idx])**2,0)>2304))picked.push(group);
+  }
+  return picked.map(p=>hex(p.rgb));
+}
+
+export function paletteSwatchesFromLogo(url:string):Promise<string[]> {
+  return new Promise((resolve,reject)=>{
+    const image=new Image();
+    image.crossOrigin='anonymous';
+    image.onload=()=>{
+      try{
+        const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        if(!ctx)throw Error('Canvas indisponible');
+        const ratio=Math.min(96/image.naturalWidth,96/image.naturalHeight);
+        ctx.drawImage(image,0,0,image.naturalWidth*ratio,image.naturalHeight*ratio);
+        resolve(logoPaletteSwatches(ctx.getImageData(0,0,96,96).data));
+      }catch(error){reject(error);}
+    };
+    image.onerror=()=>reject(Error('Impossible de lire le logo : accès externe bloqué'));
+    image.src=url;
+  });
+}

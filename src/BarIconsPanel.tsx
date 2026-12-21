@@ -1,6 +1,7 @@
-import type {ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {barUsesIconImage,type BarStyle,type BottomBarItem,type CustomIcon,type StudioProject} from './storage';
 import {BarGlyph} from './EditorPanorama';
+import {paletteSwatchesFromLogo} from './svgIcons';
 import './barIconsPanel.css';
 
 /**
@@ -51,6 +52,78 @@ function ColorField({label,value,onChange}:{label:string;value:string;onChange:(
   </label>;
 }
 
+type LogoColorTarget='background'|'button'|'buttonOutline'|'icon';
+const LOGO_TARGETS:Array<[LogoColorTarget,string]>=[
+  ['background','Fond de barre'],
+  ['button','Fond des boutons'],
+  ['buttonOutline','Contour'],
+  ['icon','Pictogramme'],
+];
+
+/**
+ * Logo du client à côté des couleurs : pastilles extraites du logo et pipette
+ * directement dans le logo, appliquées au champ choisi — la charte graphique
+ * se reprend à l'œil, sans jongler entre deux fenêtres (demande de Sylvain,
+ * 2026-12-21). Le logo est celui de l'introduction du projet.
+ */
+function LogoPalette({logo,onChangeBarStyle}:{logo?:string;onChangeBarStyle:(patch:Partial<BarStyle>)=>void}){
+  const [target,setTarget]=useState<LogoColorTarget>('background');
+  const [swatches,setSwatches]=useState<string[]>([]);
+  const [note,setNote]=useState('');
+  const sampleRef=useRef<HTMLCanvasElement|null>(null);
+  useEffect(()=>{
+    setSwatches([]);
+    if(!logo)return;
+    let live=true;
+    paletteSwatchesFromLogo(logo).then(colors=>{if(live)setSwatches(colors);}).catch(()=>{if(live)setSwatches([]);});
+    const image=new Image();
+    image.crossOrigin='anonymous';
+    image.onload=()=>{
+      const k=Math.min(1,512/Math.max(image.naturalWidth||1,image.naturalHeight||1));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round((image.naturalWidth||1)*k));
+      canvas.height=Math.max(1,Math.round((image.naturalHeight||1)*k));
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      if(ctx){ctx.drawImage(image,0,0,canvas.width,canvas.height);sampleRef.current=canvas;}
+    };
+    image.src=logo;
+    return ()=>{live=false;};
+  },[logo]);
+  if(!logo)return <p className="nv-fused-note">Charte graphique : ajoute le logo du client dans l’écran d’introduction, il apparaîtra ici à côté des couleurs, avec ses couleurs prêtes à appliquer.</p>;
+  const targetLabel=LOGO_TARGETS.find(([key])=>key===target)?.[1]??'';
+  const apply=(hex:string,origin:string)=>{
+    onChangeBarStyle({[target]:hex} as Partial<BarStyle>);
+    setNote(origin+' '+hex+' → '+targetLabel);
+  };
+  const pickFromLogo=(e:React.MouseEvent<HTMLImageElement>)=>{
+    const canvas=sampleRef.current,img=e.currentTarget;
+    if(!canvas)return;
+    const rect=img.getBoundingClientRect();
+    const scale=Math.min(rect.width/img.naturalWidth,rect.height/img.naturalHeight);
+    const dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
+    const nx=(e.clientX-rect.left-(rect.width-dw)/2)/scale,ny=(e.clientY-rect.top-(rect.height-dh)/2)/scale;
+    if(nx<0||ny<0||nx>=img.naturalWidth||ny>=img.naturalHeight)return;
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    const kx=canvas.width/img.naturalWidth,ky=canvas.height/img.naturalHeight;
+    const px=ctx.getImageData(Math.min(canvas.width-1,Math.floor(nx*kx)),Math.min(canvas.height-1,Math.floor(ny*ky)),1,1).data;
+    if(px[3]<128){setNote('Zone transparente du logo : choisis une partie pleine.');return;}
+    const hex='#'+[px[0],px[1],px[2]].map(v=>v.toString(16).padStart(2,'0')).join('');
+    apply(hex,'Couleur prélevée');
+  };
+  return <div className="nv-fused-logo">
+    <span className="nv-fused-color-label">Charte du client (logo)</span>
+    <img className="nv-fused-logo-img" src={logo} alt="Logo du client — clique pour prélever une couleur" title="Clique dans le logo pour prélever cette couleur" onClick={pickFromLogo}/>
+    <div className="nv-fused-toggle" role="group" aria-label="Appliquer les couleurs du logo à">
+      {LOGO_TARGETS.map(([key,label])=><button type="button" key={key} aria-pressed={target===key} onClick={()=>setTarget(key)}>{label}</button>)}
+    </div>
+    {swatches.length>0&&<div className="nv-fused-logo-swatches">
+      {swatches.map(hex=><button type="button" key={hex} className="nv-fused-logo-swatch" style={{background:hex}} title={hex+' → '+targetLabel} aria-label={'Appliquer '+hex+' à '+targetLabel} onClick={()=>apply(hex,'Pastille')}/>)}
+    </div>}
+    <small className="nv-fused-note">{note||'Clique une pastille, ou directement dans le logo, pour appliquer la couleur au champ choisi.'}</small>
+  </div>;
+}
+
 export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,generalLibrary,packsLibrary,dimensions,onChangeBarStyle,onPatchProject,onOpenSkins,onOpenClassic,onSaveProject}:{
   project:StudioProject;
   selectedBar:BottomBarItem|null;
@@ -83,6 +156,7 @@ export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,gener
         <section className="nv-fused-card">
           <h4>La barre <small>(tous les boutons)</small></h4>
           <ColorField label="Fond de barre" value={style.background} onChange={value=>onChangeBarStyle({background:value})}/>
+          <LogoPalette logo={project.introDesign?.logoDataUrl} onChangeBarStyle={onChangeBarStyle}/>
           <label className="nv-fused-field">
             <span>Disposition</span>
             <select value={style.barrePilule?'pilule':'classique'} onChange={e=>onChangeBarStyle({barrePilule:e.target.value==='pilule'})}>
