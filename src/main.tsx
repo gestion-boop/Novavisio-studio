@@ -2445,6 +2445,61 @@ function App(){
       scenes:p.scenes.map(sc=>sc.musicTrackId===trackId?{...sc,musicTrackId:undefined}:sc)
     }));
   }
+  // Décode une photo choisie par l'utilisateur et la convertit en data URL légère (WebP, repli JPEG).
+  // Utilise le décodage natif du navigateur : accepte aussi les HEIC/HEIF lorsque le navigateur les décode.
+  async function decodePointPhoto(file:File):Promise<string>{
+    const imageUrl=URL.createObjectURL(file);
+    let img:HTMLImageElement;
+    try {
+      img=new Image();
+      img.decoding='async';
+      await new Promise<void>((resolve,reject)=>{
+        img.onload=()=>resolve();
+        img.onerror=()=>reject(new Error('Image incompatible avec ce navigateur. Utilise JPG, PNG ou WebP.'));
+        img.src=imageUrl;
+      });
+    } finally {URL.revokeObjectURL(imageUrl);}
+    if(!img.naturalWidth||!img.naturalHeight)throw Error('Dimensions d’image incorrectes');
+    const scale=Math.min(1,2560/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext('2d');
+    if(!ctx)throw Error('Conversion de la photo non disponible');
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    // WebP préserve les transparences des PNG et réduit sensiblement le poids du projet.
+    let data=canvas.toDataURL('image/webp',0.88);
+    if(!isSafeFrameImage(data)||data.length>12_000_000){
+      data=canvas.toDataURL('image/jpeg',0.78);
+    }
+    if(!isSafeFrameImage(data)||data.length>12_000_000)throw Error('Image trop lourde après conversion. Réduis sa résolution.');
+    return data;
+  }
+  // Photo alternative (« ouverte ») du point Photo sélectionné : bascule Ouvrir/Fermer côté visiteur.
+  async function addAltFrameImage(file?:File){
+    if(!file)return;
+    const sceneId=activeId,hotspotId=selectedId;
+    if(!sceneId||!hotspotId){setPhotoFeedback('Sélectionne un point Photo avant d’importer la photo « ouverte ».');return;}
+    setPhotoFeedback('Import de la photo « ouverte »…');
+    if(file.size>40*1024*1024){
+      setPhotoFeedback('Photo trop volumineuse (40 Mo maximum).');
+      return;
+    }
+    try {
+      const data=await decodePointPhoto(file);
+      if(!canRememberPointMedia(projectRef.current,'photo',data))throw Error('Bibliothèque pleine (300 médias). Libère une place avant l’import.');
+      setProject(p=>({...rememberPointMedia(p,'photo',file.name,data),scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{
+        ...sc,hotspots:sc.hotspots.map(h=>h.id===hotspotId?{...h,altImageDataUrl:data,altImageUrl:undefined}:h)
+      })}));
+      setPhotoFeedback('Photo « ouverte » importée avec succès.');
+      setStatus('Photo « ouverte » ajoutée au point');
+      void rememberMedia('image',file.name.replace(/\.[^.]+$/,''),data).then(()=>setMediaVersion(v=>v+1));
+    }catch(e){
+      const message=e instanceof Error?e.message:'Impossible de lire cette photo.';
+      setPhotoFeedback(message);
+      setStatus('Import photo « ouverte » : '+message);
+    }
+  }
   async function addFrameImage(file?:File,placement?:{sceneId:string;hotspotId:string}){
     if(!file)return;
     const sceneId=placement?.sceneId??activeId,hotspotId=placement?.hotspotId??selectedId;
@@ -2455,33 +2510,7 @@ function App(){
       return;
     }
     try {
-      // Utilise le décodage natif du navigateur : accepte aussi les HEIC/HEIF
-      // lorsque le navigateur les décode. Limite la taille pour une sauvegarde fiable.
-      const imageUrl=URL.createObjectURL(file);
-      let img:HTMLImageElement;
-      try {
-        img=new Image();
-        img.decoding='async';
-        await new Promise<void>((resolve,reject)=>{
-          img.onload=()=>resolve();
-          img.onerror=()=>reject(new Error('Image incompatible avec ce navigateur. Utilise JPG, PNG ou WebP.'));
-          img.src=imageUrl;
-        });
-      } finally {URL.revokeObjectURL(imageUrl);}
-      if(!img.naturalWidth||!img.naturalHeight)throw Error('Dimensions d’image incorrectes');
-      const scale=Math.min(1,2560/Math.max(img.naturalWidth,img.naturalHeight));
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
-      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-      const ctx=canvas.getContext('2d');
-      if(!ctx)throw Error('Conversion de la photo non disponible');
-      ctx.drawImage(img,0,0,canvas.width,canvas.height);
-      // WebP préserve les transparences des PNG et réduit sensiblement le poids du projet.
-      let data=canvas.toDataURL('image/webp',0.88);
-      if(!isSafeFrameImage(data)||data.length>12_000_000){
-        data=canvas.toDataURL('image/jpeg',0.78);
-      }
-      if(!isSafeFrameImage(data)||data.length>12_000_000)throw Error('Image trop lourde après conversion. Réduis sa résolution.');
+      const data=await decodePointPhoto(file);
       if(!canRememberPointMedia(projectRef.current,'photo',data))throw Error('Bibliothèque pleine (300 médias). Libère une place avant l’import.');
       setProject(p=>({...rememberPointMedia(p,'photo',file.name,data),scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{
         ...sc,hotspots:sc.hotspots.map(h=>h.id===hotspotId?{...h,imageDataUrl:data,...(placement?{title:file.name.replace(/\.[^.]+$/,'').slice(0,120)}:{})}:h)
@@ -4693,6 +4722,28 @@ function App(){
                   {iconSizeControl()}
                   {applyAllButton()}
                 </div>}
+                {isPopupMedia(selected)&&<div className="nv-mask-tool">
+                  <b>Photo « ouverte » et bouton de bascule</b>
+                  <p className="hint">Ajoute la même vue avec le panneau ouvert : le visiteur passe d’une photo à l’autre avec un seul bouton, en haut de la photo, aux couleurs de la barre du bas.</p>
+                  <label className="photo-upload-dropzone" onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag-hover');}}
+                    onDragLeave={e=>{e.currentTarget.classList.remove('drag-hover');}}
+                    onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-hover');void addAltFrameImage(e.dataTransfer.files[0]);}}>
+                    <span className="photo-upload-icon">＋</span>
+                    <strong>{(selected.altImageDataUrl||selected.altImageUrl)?'Changer la photo « ouverte »':'Ajouter la photo « ouverte »'}</strong>
+                    <span>Cliquer ici ou déposer la photo · JPG, PNG, WebP</span>
+                    <input type="file" accept="image/*,.heic,.heif" onChange={e=>{void addAltFrameImage(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/>
+                  </label>
+                  {(selected.altImageDataUrl||selected.altImageUrl)&&<>
+                    <img className="photo-preview-uploaded" src={selected.altImageDataUrl||selected.altImageUrl} alt="Photo « ouverte »"/>
+                    <label>Texte du bouton (photo fermée)
+                      <input type="text" placeholder="Ouvrir" maxLength={40} value={selected.toggleOpenLabel??''} onChange={e=>patchPoint({toggleOpenLabel:e.target.value||undefined})}/>
+                    </label>
+                    <label>Texte du bouton (photo ouverte)
+                      <input type="text" placeholder="Fermer" maxLength={40} value={selected.toggleCloseLabel??''} onChange={e=>patchPoint({toggleCloseLabel:e.target.value||undefined})}/>
+                    </label>
+                    <button type="button" className="tool" onClick={()=>{patchPoint({altImageDataUrl:undefined,altImageUrl:undefined});setStatus('Photo « ouverte » retirée du point.');}}>Retirer la photo « ouverte »</button>
+                  </>}
+                </div>}
                 <details className="nv-more"><summary>Plus d’options <small>cadre, taille, effets</small></summary><div className="nv-more-body">
                 {frameLoupe(selected)}
                 <PhotoFramePicker value={selected.imageFrameStyle} onChange={imageFrameStyle=>patchPoint({imageFrameStyle})}/>
@@ -6225,7 +6276,7 @@ function App(){
               onPick={(id,spaceId)=>{if(spaceId){selectSpace(spaceId);setPreview(true);}else selectScene(id);setPointGalleryId(null);}} renderPreview={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:null;}} viewSource={id=>{const sc=project.scenes.find(x=>x.id===id);return sc?{dataUrl:sc.dataUrl,yaw:sc.arrivalYaw,pitch:sc.arrivalPitch}:undefined;}} onClose={()=>setPointGalleryId(null)}/>;
           })()}
           {pointPdfModal&&<PointPdfDialog pdf={pointPdfModal.pdf} title={pointPdfModal.title} variant="studio" onClose={()=>setPointPdfModal(null)}/>}
-          {(imageZoom?.imageDataUrl||imageZoom?.imageUrl) && (zoomFrom?.immersive&&imageZoom.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={imageZoom.immersiveZoom} alt={imageZoom.title} closeTheme={barCss} customClose={!!closeIcon} onClose={()=>setImageZoom(null)}/>:<ZoomImage canDownload variant="studio" animation={imageZoom.openAnimation??project.windowAnimation} frameStyle={imageZoom.imageFrameStyle} closeShiftY={imageZoom.closeShiftY} src={(imageZoom.imageDataUrl||imageZoom.imageUrl)!} alt={imageZoom.title} origin={zoomFrom} animate={imageZoom.fadeOnClick!==false} onClose={()=>setImageZoom(null)}/>)}
+          {(imageZoom?.imageDataUrl||imageZoom?.imageUrl) && (zoomFrom?.immersive&&imageZoom.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={imageZoom.immersiveZoom} alt={imageZoom.title} closeTheme={barCss} customClose={!!closeIcon} onClose={()=>setImageZoom(null)}/>:<ZoomImage canDownload variant="studio" animation={imageZoom.openAnimation??project.windowAnimation} frameStyle={imageZoom.imageFrameStyle} closeShiftY={imageZoom.closeShiftY} src={(imageZoom.imageDataUrl||imageZoom.imageUrl)!} altSrc={imageZoom.altImageDataUrl||imageZoom.altImageUrl||undefined} openLabel={imageZoom.toggleOpenLabel} closeLabel={imageZoom.toggleCloseLabel} alt={imageZoom.title} origin={zoomFrom} animate={imageZoom.fadeOnClick!==false} onClose={()=>setImageZoom(null)}/>)}
           {frame && <div className="embed-overlay" role="presentation">
             <section className={'embed-shell'+(frame.full?' is-full':'')} aria-label={'Contenu intégré : '+frame.title} onClick={event=>event.stopPropagation()}>
               <div className="embed-header">

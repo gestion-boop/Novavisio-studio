@@ -61,6 +61,10 @@ export type Hotspot = LinkPlaybackOptions & {
   mediaDisplay?:'popup'|'inline';
   fontFamily?:string;linkMode?:'embed'|'tab';
   imageDataUrl?:string;
+  /** Photo alternative du point Photo (ex. panneau ouvert) : le visiteur bascule entre les deux photos par un seul bouton en haut de la fenêtre, aux couleurs de la barre du bas. */
+  altImageDataUrl?:string;altImageUrl?:string;
+  /** Textes du bouton de bascule (défauts : « Ouvrir » / « Fermer »). */
+  toggleOpenLabel?:string;toggleCloseLabel?:string;
   /** Document volontairement affiché au clic sur ce point Photo (lecture Web). */
   pdf?:PointPdf;
   imageBounce?:boolean;
@@ -106,7 +110,7 @@ export type Hotspot = LinkPlaybackOptions & {
   galleryCardTheme?:{normal:string;hover:string;pressed:string;ink?:string};
 };
 /** Lien vers une photo ou une vidéo hébergée hors Supabase (Google Drive, kDrive…). */
-export type MediaLinkItem = {id:string;kind:'photo'|'video'|'pdf';name:string;url:string;provider:'local'|'gdrive'|'kdrive'|'web';pointArchive?:true;/** Espace d’origine du média ; absent pour les anciens imports. */spaceId?:string;/** Catégorie de la galerie photos de la visite (voir StudioProject.photoCategories) ; absent = sans catégorie. */categoryId?:string;/** Fichier importé depuis l'ordinateur (provider « local ») : données du média. */data?:string};
+export type MediaLinkItem = {id:string;kind:'photo'|'video'|'pdf';name:string;url:string;provider:'local'|'gdrive'|'kdrive'|'web';pointArchive?:true;/** Catégorie de la galerie photos de la visite (voir StudioProject.photoCategories) ; absent = sans catégorie. */categoryId?:string;/** Fichier importé depuis l'ordinateur (provider « local ») : données du média. */data?:string};
 /** Une catégorie de la galerie photos d'une visite (créée dans la bibliothèque de la visite, propre à cette visite). */
 export type PhotoCategory = {id:string;name:string};
 export type CustomIcon = { id: string; name: string; dataUrl: string };
@@ -508,7 +512,7 @@ export function validateProject(value:unknown):StudioProject {
   }
   if(p.mediaLibrary!==undefined){
 
-    if(!Array.isArray(p.mediaLibrary)||p.mediaLibrary.length>300||!p.mediaLibrary.every(item=>isSafeMediaLinkItem(item)&&(item.spaceId===undefined||(typeof item.spaceId==='string'&&item.spaceId.length>0&&item.spaceId.length<=100))))
+    if(!Array.isArray(p.mediaLibrary)||p.mediaLibrary.length>300||!p.mediaLibrary.every(isSafeMediaLinkItem))
       throw new Error('Bibliothèque Photos et Vidéos invalide');
   }
   if(p.photoCategories!==undefined){
@@ -655,6 +659,10 @@ export function validateProject(value:unknown):StudioProject {
         (h.videoEmbed !== undefined && h.videoEmbed !== '' && !isSafeMediaUrl(h.videoEmbed)) ||
         (h.url !== undefined && (typeof h.url !== 'string' || h.url.length > 2048)) ||
         (h.imageDataUrl !== undefined && (h.imageDataUrl.length > 12_000_000 || !isSafeFrameImage(h.imageDataUrl))) ||
+        (h.altImageUrl !== undefined && h.altImageUrl !== '' && !isSafeMediaUrl(h.altImageUrl)) ||
+        (h.altImageDataUrl !== undefined && (h.altImageDataUrl.length > 12_000_000 || !isSafeFrameImage(h.altImageDataUrl))) ||
+        (h.toggleOpenLabel !== undefined && (typeof h.toggleOpenLabel !== 'string' || h.toggleOpenLabel.length > 40)) ||
+        (h.toggleCloseLabel !== undefined && (typeof h.toggleCloseLabel !== 'string' || h.toggleCloseLabel.length > 40)) ||
         (h.pdf !== undefined && (h.type!=='image'||!h.pdf||typeof h.pdf!=='object'||
           typeof h.pdf.name!=='string'||!h.pdf.name.trim()||h.pdf.name.length>120||(!isSafePdfData(h.pdf.data)&&!isCloudMediaRef(h.pdf.data)))) ||
         (h.fontFamily!==undefined&&(typeof h.fontFamily!=='string'||h.fontFamily.length>50)) ||

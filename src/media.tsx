@@ -233,13 +233,18 @@ export function DownloadButton({source,title,kind}:{source:string;title:string;k
     <Download size={18}/><span>{busy?'Téléchargement…':'Télécharger'}</span>
   </button>;
 }
-export function ZoomImage({src,alt,origin,animate,variant,frameStyle='none',animation,closeShiftY,onClose,canDownload}:{canDownload?:boolean;closeShiftY?:number;animation?:string;frameStyle?:ImageFrameStyle;src:string;alt:string;origin?:ZoomOrigin|null;animate:boolean;variant:'studio'|'tour';onClose:()=>void}) {
+export function ZoomImage({src,alt,origin,animate,variant,frameStyle='none',animation,closeShiftY,onClose,canDownload,altSrc,openLabel,closeLabel}:{canDownload?:boolean;closeShiftY?:number;animation?:string;frameStyle?:ImageFrameStyle;src:string;alt:string;origin?:ZoomOrigin|null;animate:boolean;variant:'studio'|'tour';onClose:()=>void;altSrc?:string;openLabel?:string;closeLabel?:string}) {
   const z=useZoomTransition(origin,animate,onClose,animation);
+  // Bascule entre la photo principale et la photo alternative (ex. panneau fermé / ouvert) : un seul bouton, en haut de la photo.
+  const [showAlt,setShowAlt]=useState(false);
+  useEffect(()=>{setShowAlt(false);},[src,altSrc]);
+  const shownSrc=showAlt&&altSrc?altSrc:src;
   // La croix est collée au coin supérieur droit de l'image (et suit son animation), pas au coin de l'écran.
   const wrap=(close:ReactNode)=><div ref={z.body as never} data-win-anim={z.anim} className={('nv-zoom-wrap'+z.bodyClass).trim()} style={closeShiftY?{'--nv-close-dy':closeShiftY+'px'} as React.CSSProperties:undefined} onClick={e=>e.stopPropagation()}>
-    <ImageLoupe src={src} alt={alt} frameStyle={frameStyle}/>
+    <ImageLoupe src={shownSrc} alt={alt} frameStyle={frameStyle}/>
+    {altSrc&&<button type="button" className="nv-photo-toggle" aria-pressed={showAlt} onClick={()=>setShowAlt(v=>!v)}>{showAlt?(closeLabel?.trim()||'Fermer'):(openLabel?.trim()||'Ouvrir')}</button>}
     {close}
-    {canDownload&&<DownloadButton source={src} title={alt} kind="photo"/>}
+    {canDownload&&<DownloadButton source={shownSrc} title={alt} kind="photo"/>}
   </div>;
   if(variant==='tour')return <div ref={z.overlay} className={'tour-image-viewer'+z.overlayClass} onClick={z.requestClose}>
     {wrap(<button className="tour-close-image" onClick={z.requestClose} type="button" aria-label="Fermer"><X/></button>)}
