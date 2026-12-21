@@ -3,6 +3,7 @@ import {Image,Link2,Save,SlidersHorizontal,Video,X,Crosshair,ScanEye,Check,Navig
 import {PlanButtonAppearance} from './PlanButtonAppearance';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
 import {StudioDockWave} from './StudioDockWave';
+import {PreviewDestinationThumb} from './PreviewDestinationThumb';
 import {safeLink} from './EditorPanorama';
 import {visitMedia} from './visitMedia';
 import {displaySceneName} from './sceneDisplayName';
@@ -79,8 +80,9 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const library=useMemo(()=>tool==='image'||tool==='video'?visitMedia(project,tool,selection).filter(item=>!item.pdf):[],[project,tool,selection]);
   const destinations=data.project.scenes.filter(s=>!s.excluded&&s.id!==(viewRef.current?.sceneId??data.sceneId)&&
     (!selection||selection.sceneIds.includes(s.id)));
+  const destination=destinations.find(s=>s.id===targetId);
   const isMedia=tool==='image'||tool==='video';
-  const sourceReady=tool==='lien'?!!safeLink(url):tool==='navigation'?!!file||destinations.some(s=>s.id===targetId):!!(file||mediaKey);
+  const sourceReady=tool==='lien'?!!safeLink(url):tool==='navigation'?!!file||!!destination:!!(file||mediaKey);
   const viewAfter=!!viewRef.current?.night&&!!(scene?.comparison||scene?.pairMode==='beforeafter');
   const stopPicking=()=>{currentRequest.current=undefined;setPickRequest(undefined);};
   const arm=()=>{
@@ -173,6 +175,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
             const id=e.currentTarget.value;setTargetId(id);setFile(undefined);stopPicking();setMessage('');
             const input=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(input)input.value='';
           }}><option value="">Choisir un panorama…</option>{destinations.map(s=><option key={s.id} value={s.id}>{displaySceneName(s.name)}</option>)}</select></label>
+          {destination&&<PreviewDestinationThumb key={destination.id} scene={destination}/>}
           <label>Ou importer une photo 360°<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{
             setFile(e.currentTarget.files?.[0]);setTargetId('');stopPicking();setMessage('');
           }}/></label>

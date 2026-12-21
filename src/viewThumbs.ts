@@ -2,7 +2,7 @@
  * Vignettes « vue » des panoramas : au lieu de l'image 360° aplatie (déformée), on calcule la vue
  * que verrait le visiteur à l'arrivée (projection en perspective, champ de 92°). Définition élevée (640×400).
  */
-export type ViewSource={dataUrl:string;yaw?:number;pitch?:number};
+export type ViewSource={dataUrl:string;yaw?:number;pitch?:number;sceneId?:string;/** Champ vertical en degrés pour la vue d’arrivée exacte. */fov?:number};
 const OUT_W=512,OUT_H=320,SRC_W=2560,SRC_H=1280,FOV=92*Math.PI/180;
 const cache=new Map<string,string>();
 const MAX_CACHED_VIEWS=32;
@@ -21,7 +21,7 @@ function remember(key:string,url:string){
 }
 
 export function renderViewThumb(src:ViewSource):Promise<string>{
-  const key=src.dataUrl.length+':'+src.dataUrl.slice(0,64)+':'+src.dataUrl.slice(-64)+':'+(src.yaw??0).toFixed(2)+':'+(src.pitch??0).toFixed(2);
+  const key=(src.sceneId??'')+':'+src.dataUrl.length+':'+src.dataUrl.slice(0,64)+':'+src.dataUrl.slice(-64)+':'+(src.yaw??0).toFixed(2)+':'+(src.pitch??0).toFixed(2)+':'+(src.fov?.toFixed(2)??'galerie');
   const hit=cache.get(key);if(hit){cache.delete(key);cache.set(key,hit);return Promise.resolve(hit);}
   const active=inFlight.get(key);if(active)return active;
   const job=decodeQueue.then(()=>computeThumb(src,key)).finally(()=>inFlight.delete(key));
@@ -43,8 +43,10 @@ async function computeThumb(src:ViewSource,key:string):Promise<string>{
     const out=document.createElement('canvas');out.width=OUT_W;out.height=OUT_H;
     const octx=out.getContext('2d');if(!octx)throw new Error('canvas');
     const img=octx.createImageData(OUT_W,OUT_H),od=img.data;
-    const yaw=src.yaw??0,pitch=Math.max(-0.6,Math.min(0.6,src.pitch??0));
-    const tanH=Math.tan(FOV/2),tanV=tanH*OUT_H/OUT_W;
+    const pitchLimit=src.fov===undefined?0.6:Math.PI/2;
+    const yaw=src.yaw??0,pitch=Math.max(-pitchLimit,Math.min(pitchLimit,src.pitch??0));
+    const tanV=src.fov===undefined?Math.tan(FOV/2)*OUT_H/OUT_W:Math.tan(src.fov*Math.PI/360);
+    const tanH=tanV*OUT_W/OUT_H;
     const cp=Math.cos(pitch),sp=Math.sin(pitch);
     for(let j=0;j<OUT_H;j++){
       const y=(1-2*(j+.5)/OUT_H)*tanV;

@@ -48,7 +48,7 @@ test('éditeur : comparaison depuis la visite sans import de fichiers ni créati
   await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test · Avant et Après',{timeout:15000});
   const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});
   if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).press('Enter');
-  await page.getByRole('button',{name:/Tous les outils : panoramas/}).first().press('Enter');
+  await page.getByRole('toolbar',{name:'Actions de création dans le panorama'}).getByRole('button',{name:'Outils',exact:true}).press('Enter');
   await page.locator('[data-tool-key="panoramas"] button').press('Enter');
   await page.getByRole('navigation',{name:'Rubriques des panoramas'}).getByRole('button',{name:'Jour / Nuit',exact:true}).press('Enter');
   const nightBoard=page.getByRole('region',{name:'Réglages Jour / Nuit'});
@@ -119,6 +119,7 @@ test('éditeur : comparaison depuis la visite sans import de fichiers ni créati
 
 test('lecteur exporté : un bouton reprend la palette et masque toutes les sphères seulement en Après',async({page})=>{
   test.setTimeout(75_000);
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/visitor.html');
   const before=await image(page,'#af5a4a'),after=await image(page,'#377694');
   const snapshot=fixture(before,after);
@@ -138,7 +139,26 @@ test('lecteur exporté : un bouton reprend la palette et masque toutes les sphè
   await expect(back).toBeVisible();
   await expect(button).toHaveAttribute('aria-pressed','true');
   await expect(day).toHaveCount(0);await expect(both).toHaveCount(0);await expect(night).toHaveCount(0);
+  const pano=page.locator('.tour-panorama');
+  await expect(pano).not.toHaveAttribute('aria-busy','true');
   await page.setViewportSize({width:390,height:844});await expect(back).toBeInViewport();
-  await back.click();
-  await expect(day).toHaveCount(1);await expect(both).toHaveCount(1);
+  // Observe every marker mutation during the real, animated transition, not just
+  // the final DOM. Before the fix a Before sphere flashed on the After photo.
+  await pano.evaluate(root=>{
+    const violations:string[]=[];
+    const observer=new MutationObserver(()=>{
+      if(root.getAttribute('aria-busy')==='true'){
+        for(const m of root.querySelectorAll('[id^="psv-marker-sphere"]'))violations.push(m.id);
+      }
+    });
+    observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-busy']});
+    (window as Window&{comparisonFlashes?:string[]}).comparisonFlashes=violations;
+  });
+  await back.evaluate(el=>(el as HTMLButtonElement).click());
+  await expect(pano).toHaveAttribute('aria-busy','true',{timeout:1500});
+  await expect(day).toHaveCount(0);await expect(both).toHaveCount(0);await expect(night).toHaveCount(0);
+  await expect(pano).not.toHaveAttribute('aria-busy','true');
+  await expect(day).toHaveCount(1);await expect(both).toHaveCount(1);await expect(night).toHaveCount(1);
+  expect(await page.evaluate(()=>(window as Window&{comparisonFlashes?:string[]}).comparisonFlashes)).toEqual([]);
+
 });

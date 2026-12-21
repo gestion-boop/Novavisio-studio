@@ -188,12 +188,24 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
   const currentTexture=useRef(scene.dataUrl);
+  const comparisonLoad=useRef<{sceneId:string;texture:string}|null>(null);
   const reportViewRef=useRef<(committed?:boolean)=>void>();
-  const handlers=useRef({sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,night,nightTexture});
-  handlers.current={sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,night,nightTexture};
+  const handlers=useRef({sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,night,nightTexture,stagingTexture});
+  handlers.current={sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,night,nightTexture,stagingTexture};
   // Mode nuit : le panorama est montré seul, en lecture, sans aucun bouton ni point.
   const nightOnly=()=>!!(handlers.current.night&&handlers.current.nightTexture);
   const dayView=useRef<{yaw:number;pitch:number;zoom:number}|null>(null);
+  const refreshMarkers=(instance:Viewer)=>{
+    const current=handlers.current;
+    if(loadedScene.current!==current.scene.id||transition.current?.pending||comparisonLoad.current)return;
+    const isNight=nightOnly();
+    if((current.scene.comparison||legacyComparison(current.scene))&&
+      currentTexture.current!==(isNight?current.nightTexture:current.stagingTexture||current.scene.dataUrl))return;
+    syncMarkers(instance,visibleVideoFrames(current.scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,isNight)).flatMap(h=>[
+      publicMarker(h,current.icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,current.scene.hotspots),
+      ...occluderMarkers(h,isNight?undefined:current.scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[]),
+    ]));
+  };
   useEffect(()=>{
     if(!container.current)return;
     const initialTexture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
@@ -222,7 +234,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     let ready=false;
     const reportView=(committed=false)=>{
       const a=handlers.current;
-      if(!ready||!a.onView||loadedScene.current!==a.scene.id||(!committed&&transition.current?.pending))return;
+      if(!ready||!a.onView||loadedScene.current!==a.scene.id||(!committed&&(transition.current?.pending||comparisonLoad.current)))return;
       const {yaw,pitch}=instance.getPosition();
       a.onView({sceneId:a.scene.id,yaw,pitch,zoom:panoramaZoomFromViewerLevel(instance.getZoomLevel()),night:!!(a.night&&a.nightTexture)});
     };
@@ -235,7 +247,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     });
     instance.addEventListener('click',({data})=>{
       const a=handlers.current;
-      if(ready&&!data.rightclick&&loadedScene.current===a.scene.id&&!transition.current?.pending)
+      if(ready&&!data.rightclick&&loadedScene.current===a.scene.id&&!transition.current?.pending&&!comparisonLoad.current)
         a.onPickPosition?.({yaw:data.yaw,pitch:data.pitch});
     });
     instance.addEventListener('position-updated',()=>reportView());
@@ -249,7 +261,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     plugin.addEventListener('select-marker',({marker})=>{
       const a=handlers.current;
       const hid=marker.id.endsWith(':occ')?marker.id.slice(0,-4):marker.id;   // le calque de découpe représente son écran
-      if(a.onPickPosition||loadedScene.current!==a.scene.id||transition.current?.pending)return;
+      if(a.onPickPosition||loadedScene.current!==a.scene.id||transition.current?.pending||comparisonLoad.current)return;
       const h=a.scene.hotspots.find(x=>x.id===hid);
       if(!h||(h.type==='information'&&directionArrowFor(h)))return;
       if(h.type==='navigation'){if(h.target)a.navigate(h.target,h);}
@@ -260,26 +272,18 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
       else if(h.url && checkedLink(h.url))a.linked(h.title,h.url,h.linkMode,undefined,h);
       else if(h.type==='information')a.info(h);
     });
-    const refreshMarkers=()=>{
-      const viewHeight=container.current?.clientHeight||550;
-      const current=handlers.current;
-      if(loadedScene.current!==current.scene.id||transition.current?.pending)return;
-      syncMarkers(instance,visibleVideoFrames(current.scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
-        publicMarker(h,current.icons,viewHeight,instance.getZoomLevel(),langRef.current,current.scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:current.scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
-    };
-    refreshMarkers();
     let pending=0;
     instance.addEventListener('zoom-updated',()=>{
       if(pending)cancelAnimationFrame(pending);
-      pending=requestAnimationFrame(refreshMarkers);
+      pending=requestAnimationFrame(()=>refreshMarkers(instance));
     });
     // Fullscreen and mobile orientation changes both resize the panorama viewport.
-    const observer=new ResizeObserver(refreshMarkers);
+    const observer=new ResizeObserver(()=>refreshMarkers(instance));
     if(container.current)observer.observe(container.current);
     // Léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
     const stopRecovery=watchWebGL(container.current,()=>instance.needsUpdate());
-    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;sphereLayer.detach();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;comparisonLoad.current=null;sphereLayer.detach();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
   useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
   useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
@@ -299,6 +303,11 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     if(!instance||!controller)return;
     const returning=loadedScene.current===scene.id;
     if(returning&&!controller.pending)return;
+    if(comparisonLoad.current){
+      comparisonLoad.current=null;
+      container.current?.removeAttribute('aria-busy');
+    }
+    if(!returning)dayView.current=null;
     const arrivalFor=arrival?.sceneId===scene.id?arrival:null;
     const position=returning?instance.getPosition():{yaw:arrivalFor?.yaw??scene.arrivalYaw??0,pitch:arrivalFor?.pitch??scene.arrivalPitch??0};
     const zoom=returning?instance.getZoomLevel():panoramaViewerZoomLevel(arrivalFor?.zoom??panoramaArrivalZoom(scene));
@@ -329,7 +338,18 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     const instance=viewer.current;
     if(!instance||loadedScene.current!==scene.id)return;
     const texture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
-    if(currentTexture.current===texture){reportViewRef.current?.();return;}
+    const comparing=!!(scene.comparison||legacyComparison(scene));
+    const interrupted=comparisonLoad.current;
+    if(currentTexture.current===texture&&!interrupted){reportViewRef.current?.();return;}
+    // The label changes immediately, but the outgoing photo can still be on
+    // screen while the new texture decodes or blends. No points may belong
+    // to that mixed/pre-commit frame, including a fast reversal of the toggle.
+    const request=comparing?{sceneId:scene.id,texture}:null;
+    if(request){
+      comparisonLoad.current=request;
+      container.current?.setAttribute('aria-busy','true');
+      syncMarkers(instance,[]);
+    }
     let disposed=false;
     const here=instance.getPosition(),hereZoom=instance.getZoomLevel();
     const goingNight=!!(night&&nightTexture);
@@ -337,20 +357,34 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     let position=here,zoom=hereZoom;
     if(goingNight){
       const target=variantView(scene);
-      if(!scene.comparison||target)dayView.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
+      if((!scene.comparison||target)&&!interrupted)dayView.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
       if(target){position={yaw:target.yaw,pitch:target.pitch};zoom=target.zoom??zoom;}
-    }else if(dayView.current){position={yaw:dayView.current.yaw,pitch:dayView.current.pitch};zoom=dayView.current.zoom;dayView.current=null;}
-    void instance.setPanorama(texture,{showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom})
-      .then(success=>{if(success&&!disposed){currentTexture.current=texture;reportViewRef.current?.();}})
-      .catch(()=>{/* Conserve la version précédente si la photo de nuit ne charge pas. */});
+    }else if(dayView.current){position={yaw:dayView.current.yaw,pitch:dayView.current.pitch};zoom=dayView.current.zoom;if(!request)dayView.current=null;}
+    const settled=(success:boolean)=>{
+      if(disposed||loadedScene.current!==scene.id||(request&&comparisonLoad.current!==request))return;
+      if(request){
+        comparisonLoad.current=null;
+        container.current?.removeAttribute('aria-busy');
+      }
+      if(success){
+        currentTexture.current=texture;
+        if(request){if(!goingNight)dayView.current=null;refreshMarkers(instance);}
+        reportViewRef.current?.();
+      }else if(request){
+        // Keep only points matching the texture that actually stayed visible.
+        if(currentTexture.current===texture)refreshMarkers(instance);
+        instance.hideError();
+      }
+    };
+    void instance.setPanorama(texture,{showLoader:false,
+      transition:currentTexture.current===texture||window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom})
+      .then(settled,()=>settled(false));
     return ()=>{disposed=true;};
   },[scene.id,night,nightTexture,stagingTexture,scene.dataUrl]);
   useEffect(()=>{
     const instance=viewer.current;
-    if(!instance||loadedScene.current!==scene.id||transition.current?.pending)return;
     // Images, icon files and screen videos may arrive after the main panorama.
-    syncMarkers(instance,visibleVideoFrames(scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,nightOnly())).flatMap(h=>[
-      publicMarker(h,icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,scene.hotspots),...occluderMarkers(h,nightOnly()?undefined:scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[])]));
+    if(instance)refreshMarkers(instance);
   },[scene.id,scene.hotspots,icons,lang,night,nightTexture,occTick,sphereNames]);
   // Retouche de la photo du panorama (exposition, contraste, couleur…), seule : les incrustations ne sont pas touchées.
   useEffect(()=>{if(loadedScene.current===scene.id)gradeRef.current?.set(scene.grade??null);},[scene.id,scene.grade]);

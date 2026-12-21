@@ -2,7 +2,7 @@ import {expect, test} from '@playwright/test';
 import {newProject,type Hotspot,type StudioProject} from '../src/storage';
 
 test('Navigation en aperçu : sphère stylée, destination choisie ou importée, brouillon seulement',async({page,context})=>{
-  test.setTimeout(80000);
+  test.setTimeout(110000);
   await context.route('https://novastudioe2e.supabase.co/**',route=>route.abort());
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:1280,height:840});
@@ -12,10 +12,17 @@ test('Navigation en aperçu : sphère stylée, destination choisie ou importée,
     const c=canvas.getContext('2d')!;c.fillStyle='#267656';c.fillRect(0,0,768,384);
     c.fillStyle='#eed3ad';c.fillRect(20,250,740,130);return canvas.toDataURL('image/jpeg');
   });
+  const destinationMedia=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=384;
+    const c=canvas.getContext('2d')!;
+    c.fillStyle='#ca2020';c.fillRect(0,0,500,384);
+    c.fillStyle='#155de0';c.fillRect(500,0,268,384);
+    return canvas.toDataURL('image/jpeg');
+  });
   const original:Hotspot={id:'modele',type:'navigation',sphere:true,title:'Ancien accès',text:'',target:'p2',
     yaw:2,pitch:.6,arrivalYaw:1,arrivalCustom:true,isReturn:true,sphereRimColor:'#3cab72',sphereZoom:55,sphereBounce:20,iconSize:49};
   const project={...newProject(),name:'Nav et import e2e',introEnabled:false,preparationComplete:true,vrEnabled:false,bottomBar:[],
-    scenes:[{id:'p1',name:'Entrée',dataUrl:media,hotspots:[original]},{id:'p2',name:'Salon',dataUrl:media,hotspots:[]},
+    scenes:[{id:'p1',name:'Entrée',dataUrl:media,hotspots:[original]},{id:'p2',name:'Salon',dataUrl:destinationMedia,arrivalYaw:1.75,arrivalPitch:.25,arrivalZoom:80,arrivalZoomModel:'wide' as const,hotspots:[]},{id:'p4',name:'Couloir',dataUrl:media,hotspots:[]},
       {id:'p3',name:'Exclu',dataUrl:media,hotspots:[],excluded:true}]};
   await page.evaluate(async snapshot=>{
     const db=await new Promise<IDBDatabase>((ok,fail)=>{
@@ -36,10 +43,30 @@ test('Navigation en aperçu : sphère stylée, destination choisie ou importée,
   await opener.click();
   const panel=page.getByRole('complementary',{name:'Navigation',exact:true});
   const dest=panel.getByLabel('Panorama de destination');
-  await expect(dest.getByRole('option')).toHaveCount(2);
+  await expect(dest.getByRole('option')).toHaveCount(3);
   await expect(dest.getByRole('option',{name:'Salon',exact:true})).toHaveCount(1);
-  await dest.selectOption('p2');
   const frame=page.frameLocator('iframe[title="Visite 360° · Ordinateur"]');
+  await expect(panel.locator('.nv-preview-destination')).toHaveCount(0);
+  await dest.selectOption('p2');
+  const thumb=panel.getByRole('img',{name:'Vue d’arrivée : Salon',exact:true});
+  await expect(thumb).toBeVisible({timeout:15000});
+  const center=await thumb.evaluate(async (img:HTMLImageElement)=>{
+    await img.decode();
+    const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+    const ctx=canvas.getContext('2d')!;
+    ctx.drawImage(img,img.naturalWidth/2,img.naturalHeight/2,1,1,0,0,1,1);
+    return {size:[img.naturalWidth,img.naturalHeight],pixel:Array.from(ctx.getImageData(0,0,1,1).data)};
+  });
+  expect(center.size).toEqual([512,320]);
+  // The target has a red default orientation, but its stored arrival points at the blue half.
+  expect(center.pixel[2]).toBeGreaterThan(150);
+  expect(center.pixel[0]).toBeLessThan(80);
+  await dest.selectOption('p4');
+  await expect(thumb).toHaveCount(0);
+  await expect(panel.getByRole('img',{name:'Vue d’arrivée : Couloir',exact:true})).toBeVisible({timeout:15000});
+  await expect(frame.locator('main.tour-app')).toHaveAttribute('data-scene','p1');
+  await dest.selectOption('p2');
+  await expect(thumb).toBeVisible();
   const place=async(x:number,y:number)=>{
     await panel.getByRole('button',{name:'Placer la sphère'}).click();
     const pano=frame.locator('.tour-panorama[data-studio-pick=true]');
@@ -49,6 +76,7 @@ test('Navigation en aperçu : sphère stylée, destination choisie ou importée,
   };
   await place(.4,.42);
   await expect(panel.getByRole('status')).toContainText('Sphère ajoutée');
+  await expect(panel.locator('.nv-preview-destination')).toHaveCount(0);
   await panel.getByLabel('Ou importer une photo 360°').setInputFiles({
     name:'Terrasse.jpg',mimeType:'image/jpeg',buffer:Buffer.from(media.split(',')[1],'base64'),
   });
