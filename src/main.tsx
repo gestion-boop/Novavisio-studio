@@ -1,3 +1,6 @@
+import {PanoramaComparisonSettings} from './PanoramaComparisonSettings';
+import {PanoramaComparisonControl} from './PanoramaComparisonControl';
+import {comparisonScene} from './panoramaComparison';
 import {ProgressBar} from './ProgressBar';
 import type {ProgressCounts} from './progress';
 import type {FlightKind,FlightZone} from './flightZone';
@@ -2302,6 +2305,10 @@ function App(){
   const nightSource=project.scenes.find(sc=>sc.id===active?.nightSourceSceneId);
   const nightTexture=active?.nightDataUrl??nightSource?.dataUrl;
   const nightActive=nightSceneId===activeId && !!nightTexture;
+  const renderScene=useMemo(()=>tourActive?comparisonScene(tourActive,nightActive):active?comparisonScene(active,nightActive):null,[tourActive,active,nightActive]);
+  useEffect(()=>{
+    if(nightSceneId&&nightSceneId!==activeId&&projectRef.current.scenes.some(scene=>scene.id===nightSceneId&&scene.comparison))setNightSceneId(null);
+  },[activeId,nightSceneId]);
   const selectedBar=project.bottomBar.find(b=>b.id===selectedBarId) ?? null;
   useEffect(()=>{
     if(!selectedBarId||panel!=='bar')return;
@@ -2960,10 +2967,37 @@ function App(){
       </div>)}
     </details>;
   }
+  async function importComparisonView(sceneId:string,side:'before'|'after',file:File){
+    const visit=mediaVisit.current;
+    try{
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>40*1024*1024)throw Error('Choisis un panorama JPG, PNG ou WebP de 40 Mo maximum.');
+      const data=await readPanorama(file);
+      if(visit!==mediaVisit.current)return;
+      setProject(p=>visit!==mediaVisit.current?p:({...p,scenes:p.scenes.map(s=>s.id!==sceneId||!s.comparison?s:
+        side==='before'?{...s,dataUrl:data}:{...s,nightDataUrl:data,nightSourceSceneId:undefined})}));
+      setStatus(side==='before'?'Panorama Avant remplacé, les points sont conservés.':'Panorama Après ajouté à cette scène.');
+    }catch(error){if(visit===mediaVisit.current)setStatus(error instanceof Error?error.message:'Import du panorama impossible.');}
+  }
   function nightSceneControls(scene:Scene,open=false){
     const source=project.scenes.find(other=>other.id===scene.nightSourceSceneId);
     const configured=!!(scene.nightDataUrl||source);
+    if(scene.kind==='video360')return <p className="hint">Les variantes Jour / Nuit et Avant / Après utilisent des photos 360°.</p>;
+    const variantChoice=<div className="nv-variant-mode" role="group" aria-label="Type de comparaison panoramique">
+      <button type="button" aria-pressed={!scene.comparison} onClick={()=>{patchScene(s=>({...s,comparison:undefined}));setNightSceneId(null);}}>Jour / Nuit</button>
+      <button type="button" aria-pressed={!!scene.comparison} onClick={()=>{patchScene(s=>({...s,comparison:s.comparison??{}}));setNightSceneId(null);}}>Avant / Après</button>
+    </div>;
+    if(scene.comparison)return <InspectorSection title="Mode Avant / Après" initiallyOpen={open}><div className="nv-night-settings">
+      {variantChoice}
+      <PanoramaComparisonSettings key={mediaVisitAtRender+':'+scene.id} scene={scene} after={scene.nightDataUrl??source?.dataUrl}
+        thumb={sceneThumbs[scene.id]} afterThumb={source?sceneThumbs[source.id]:undefined}
+        afterChoices={visibleScenes.filter(other=>other.id!==scene.id&&other.kind!=='video360'&&!!other.dataUrl)}
+        onImport={(side,file)=>importComparisonView(scene.id,side,file)}
+        onChoose={id=>{patchScene(s=>({...s,nightSourceSceneId:id,nightDataUrl:undefined}));setNightSceneId(null);}}
+        onRemove={()=>{patchScene(s=>({...s,nightDataUrl:undefined,nightSourceSceneId:undefined}));setNightSceneId(null);}}
+        onSettings={comparison=>patchScene(s=>({...s,comparison}))}/>
+    </div></InspectorSection>;
     return <InspectorSection title="Mode jour / nuit" initiallyOpen={open}><div className="nv-night-settings">
+      {variantChoice}
       <p className="hint">Associe un panorama de nuit au panorama actuel. Les deux vues gardent les mêmes points et un fondu assure la transition.</p>
       <div className="nv-night-dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void importNightPanorama(e.dataTransfer.files[0]);}}>
         <button type="button" className="import" onClick={()=>nightInput.current?.click()}>
@@ -5638,7 +5672,7 @@ function App(){
           {devicePreviewData&&previewDevice!=='desktop'?<DevicePreviewFrame device={previewDevice} data={devicePreviewData}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
           {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {displaySceneName(active.name)}</span></div>}
-          {active?<Panorama flightDraw={editingFlightZones&&flightDraw?.sceneId===active.id&&(!tourActive||tourActive.id===active.id)?flightDraw.kind:undefined} onFlightDraw={finishFlightZone} showZones={editingFlightZones} photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={tourActive??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation&&!preview} night={nightActive} nightTexture={nightTexture} stagingTexture={preview&&staging?.sceneId===active.id?active.stagingViews?.[staging.id]:undefined} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
+          {active?<Panorama flightDraw={editingFlightZones&&flightDraw?.sceneId===active.id&&(!tourActive||tourActive.id===active.id)?flightDraw.kind:undefined} onFlightDraw={finishFlightZone} showZones={editingFlightZones} photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={renderScene??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation&&!preview} night={nightActive} nightTexture={nightTexture} stagingTexture={preview&&staging?.sceneId===active.id?active.stagingViews?.[staging.id]:undefined} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
             onWorldFrameChange={(id,corners,center)=>patchScene(sc=>({...sc,hotspots:sc.hotspots.map(h=>h.id===id?
               {...h,frameSphericalCorners:corners,yaw:center?.yaw??h.yaw,pitch:center?.pitch??h.pitch}:h)}))}
             onSceneError={id=>{if(visibleIds.has(id))selectScene(id);setStatus('Impossible de charger ce panorama.');}}
@@ -5742,7 +5776,9 @@ function App(){
           {preview&&active&&active.kind!=='video360'&&<StagingPicker key={active.id} views={active.stagingViews} current={staging?.sceneId===active.id?staging.id:undefined} belowNight={!!nightTexture} night={nightActive} lang={visitorLang} choose={async(id)=>{
             setNightSceneId(null);setStaging(id?{sceneId:active.id,id}:undefined);return true;
           }}/>}
-          {nightTexture&&<div className="nv-daynight-switch" role="group" aria-label="Mode jour et nuit">
+          {nightTexture&&active?.comparison&&<PanoramaComparisonControl settings={active.comparison} after={nightActive} lang={visitorLang}
+            onChange={after=>{setStaging(undefined);setNightSceneId(after?active.id:null);}}/>}
+          {nightTexture&&!active?.comparison&&<div className="nv-daynight-switch" role="group" aria-label="Mode jour et nuit">
             <button type="button" className={!nightActive?'is-active':''} aria-pressed={!nightActive} onClick={()=>setNightSceneId(null)}>☀ <span>Jour</span></button>
             <button type="button" className={nightActive?'is-active':''} aria-pressed={nightActive} onClick={()=>setNightSceneId(activeId)}>☾ <span>Nuit</span></button>
           </div>}
@@ -7298,7 +7334,7 @@ function App(){
           </div>}
         </div>}
         </div>
-        {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview nv-gallery-live"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{displaySceneName(sc.name)}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade showZones={editingFlightZones} liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}<small>Glisse pour tourner · molette pour zoomer</small>{(()=>{const idx=visibleScenes.findIndex(sc=>sc.id===active.id);const sp=(project.spaces??[]).find(s2=>s2.sceneIds.includes(active.id));const nav=active.hotspots.filter(h=>h.type==='navigation').length;return <div className="nv-pano-selected-card"><strong>Panorama sélectionné</strong><span>Scène {idx+1}{idx===0?' · Accueil':''}</span><span>{sp?'Espace : '+sp.name:'Projet complet'}</span><span>{nav} point{nav>1?'s':''} de navigation</span></div>;})()}</>:<p>Aucun panorama sélectionné.</p>}</section>}
+        {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview nv-gallery-live"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{displaySceneName(sc.name)}</option>)}</select>{panoSection==='daynight'&&active.comparison?<p className="hint">Les deux aperçus 360° sont côte à côte dans les réglages.</p>:<><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade showZones={editingFlightZones} liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}</>}<small>Glisse pour tourner · molette pour zoomer</small>{(()=>{const idx=visibleScenes.findIndex(sc=>sc.id===active.id);const sp=(project.spaces??[]).find(s2=>s2.sceneIds.includes(active.id));const nav=active.hotspots.filter(h=>h.type==='navigation').length;return <div className="nv-pano-selected-card"><strong>Panorama sélectionné</strong><span>Scène {idx+1}{idx===0?' · Accueil':''}</span><span>{sp?'Espace : '+sp.name:'Projet complet'}</span><span>{nav} point{nav>1?'s':''} de navigation</span></div>;})()}</>:<p>Aucun panorama sélectionné.</p>}</section>}
         {wideNow&&panel==='tool'&&active&&<section className="nv-unified-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active.name)}</strong><div className="nv-unified-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div><small>Glisse pour tourner · molette pour zoomer</small><button type="button" className="primary" onClick={()=>{setMode(toolSettings);setRightHidden(false);}}>＋ Placer un point dans le panorama principal</button></section>}
         {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active?.name??'Visite')}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{displaySceneName(active.name)}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview"><div className="nv-close-demo"><div className="nv-close-demo-head"><span>Point info</span><span className="nv-close-demo-x">{closeIcon?<img src={closeIcon.dataUrl} alt=""/>:<span style={{color:project.closeButtonColor??'#f5b324'}}>✕</span>}</span></div><div className="nv-close-demo-lines"><i/><i/></div></div><small>La croix telle que le visiteur la voit, sur chaque fenêtre. Sa couleur et son icône se règlent dans la section « Croix de fermeture ».</small></div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
         {wideNow&&panel!=='panoramas'&&panel!=='tool'&&panel!=='settings'&&panel!=='agencies'&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:panel==='bar'&&barFused?'bar':undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='points'||panel==='icons'?selectedId:undefined} onSelectBar={panel==='bar'?id=>{setSelectedBarId(id);setHubOpen(h=>({...h,bar:'buttons'}));}:panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:panel==='points'&&pointsFused?id=>{selectPointForEditing(id);}:undefined}/>}
