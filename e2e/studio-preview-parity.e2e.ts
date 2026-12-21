@@ -69,7 +69,7 @@ test('Aperçu ordinateur : vrai lecteur, Plan en haut, Éditer en bas et styles 
   await expect(plan).toBeVisible({timeout:15000});
   expect((await plan.boundingBox())!.x).toBeGreaterThan(1100);
   expect((await plan.boundingBox())!.y).toBeLessThan(80);
-  expect((await edit.boundingBox())!.y).toBeGreaterThan(860);
+  expect((await edit.boundingBox())!.y).toBeGreaterThan(825);
   await reader.getByRole('button',{name:'Plan',exact:true}).click();
   await expect(reader.locator('.nv-minimap-pill.is-zoomed')).toBeVisible();
   await plan.click();

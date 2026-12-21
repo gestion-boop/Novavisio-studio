@@ -14,7 +14,7 @@
   padding:12px;background:var(--nv-editor-card,#f4f7f7);
 }
 .nv-device-preview-label{margin:0;text-align:center;color:var(--nv-editor-secondary,#5d7076);font:600 12px/1.35 system-ui}
-.nv-device-preview-viewport{position:relative;display:grid;place-items:center;min-width:0;min-height:0}
+.nv-device-preview-viewport{position:relative;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);place-items:center;min-width:0;min-height:0}
 .nv-device-preview-shell{position:relative;overflow:hidden;border-radius:12px;background:#071219;box-shadow:0 0 0 1px #477080,0 12px 40px #0009}
 .nv-device-preview-shell iframe{display:block;position:absolute;inset:0;max-width:none;max-height:none;border:0;transform-origin:top left;transform:scale(var(--nv-device-scale,1))}
 .nv-device-preview-error{position:absolute;inset:auto 0 0;text-align:center;background:#182f3a;color:white;padding:8px}
@@ -73,3 +73,56 @@
 .nv-preview-footer button:hover{background:#234651}
 .nv-preview-footer button:focus-visible{outline:2px solid #9deafa;outline-offset:-3px}
 .nv-studio-pro .nv-preview-footer .nv-device-switch{border:0;padding:0;margin:0}
+
+/* The Studio-only editing dock takes its own space. It never overlays the
+   actual visitor controls or changes the emulated device's CSS dimensions. */
+.nv-device-preview-tuning:not(.nv-device-preview-full){grid-template-rows:auto minmax(0,1fr) auto}
+.nv-preview-dock{min-width:0;background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14323c)}
+.nv-preview-dock>.nv-preview-footer{color:inherit;border-color:var(--nv-editor-line,#cadbe0)}
+.nv-preview-dock>.nv-preview-footer>button{color:inherit}
+.nv-preview-dock>.nv-preview-footer>button:hover{background:var(--nv-editor-hover,#e2f2f3)}
+.nv-preview-dock>.nv-preview-footer>button:focus-visible{outline-color:var(--nv-editor-accent,#087580)}
+.nv-studio-pro .nv-preview-dock .nv-device-icon:not([aria-pressed=true]){color:var(--nv-editor-ink,#14323c)}
+.nv-studio-pro .nv-preview-dock .nv-device-icon:not([aria-pressed=true]):hover{background:var(--nv-editor-hover,#e2f2f3)}
+
+/* One anchored footer, with a low rise behind the central tabs. */
+.nv-device-preview.nv-device-preview-full,.nv-device-preview:not(.nv-device-preview-full){
+  grid-template-rows:minmax(0,1fr) auto;gap:0;padding:0;
+}
+.nv-device-preview-viewport{box-sizing:border-box}
+.nv-preview-dock{
+  position:relative;display:block;min-width:0;min-height:0;padding:0;border:0;background:linear-gradient(to bottom,transparent 74%,var(--nv-editor-surface,#fff) 74%);
+}
+.nv-studio-dock-wave{
+  position:absolute;inset:auto 0 0;width:100%;height:100%;display:block;pointer-events:none;
+}
+.nv-preview-dock>.nv-preview-footer{
+  isolation:isolate;position:relative;width:100%;justify-content:center;gap:clamp(3px,1vw,12px);height:64px;box-sizing:border-box;
+  padding:6px 9px max(3px,env(safe-area-inset-bottom));border:0;
+}
+.nv-preview-footer>.nv-studio-dock-wave{z-index:-1}
+.nv-preview-actions{display:flex;align-items:center;gap:2px}
+.nv-preview-footer .nv-preview-action,.nv-preview-footer .nv-preview-exit{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 10px;
+  border-radius:8px;border:1px solid transparent;white-space:nowrap;color:var(--nv-editor-ink,#14323c);
+}
+.nv-preview-footer .nv-preview-action[aria-expanded=true]{background:var(--nv-editor-hover,#e2f2f3);border-color:var(--nv-editor-accent,#087580)}
+.nv-preview-footer .nv-preview-action:hover{background:var(--nv-editor-hover,#e2f2f3)}
+.nv-preview-footer .nv-preview-action svg{color:var(--nv-tool-tone,#087580);flex:none}
+.nv-preview-tone-lien{--nv-tool-tone:#7564c6}.nv-preview-tone-image{--nv-tool-tone:#ad5e24}.nv-preview-tone-video{--nv-tool-tone:#a54571}
+[data-nv-editor-theme="night"] .nv-preview-action svg{color:color-mix(in srgb,var(--nv-tool-tone) 55%,white)}
+.nv-studio-pro .nv-preview-dock .nv-device-switch{
+  padding-inline-start:7px;margin:0;border-inline-start:1px solid var(--nv-editor-line,#cadbe0)
+}
+.nv-preview-footer .nv-preview-exit{min-width:38px;border-inline-start-color:var(--nv-editor-line,#cadbe0)}
+@media(max-width:600px){
+  .nv-preview-footer .nv-preview-action,.nv-preview-footer .nv-preview-exit{width:33px;padding:0;min-width:33px}
+  .nv-preview-footer :is(.nv-preview-action,.nv-preview-exit) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .nv-preview-dock>.nv-preview-footer{height:56px;padding-inline:0;gap:3px}
+  .nv-preview-actions{gap:1px}
+  .nv-studio-pro .nv-preview-dock .nv-device-switch{padding-inline-start:2px;gap:1px}
+}
+@media(max-width:410px){
+  .nv-preview-dock .nv-studio-dock-wave{width:124%;left:-12%;right:auto}
+  .nv-preview-dock{overflow:hidden}
+}

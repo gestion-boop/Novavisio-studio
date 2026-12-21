@@ -1,10 +1,10 @@
 import {useCallback,useLayoutEffect,useRef,useState,type CSSProperties,type Ref,type ReactNode} from 'react';
-import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,previewDevices,type DevicePreviewData,type PreviewDevice} from './devicePreview';
+import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,DEVICE_PREVIEW_VIEW,DEVICE_PREVIEW_PICK,isPreviewView,isPreviewPick,previewDevices,type PreviewView,type PreviewPick,type DevicePreviewData,type PreviewDevice} from './devicePreview';
 import './devicePreview.css';
 
 const previewSource='./visitor.html?studio_preview=1';
 
-export function DevicePreviewFrame({device,data,onExit,exitRef,deviceControls}:{device:PreviewDevice;data:DevicePreviewData;onExit?:()=>void;exitRef?:Ref<HTMLButtonElement>;deviceControls?:ReactNode}){
+export function DevicePreviewFrame({device,data,onView,onExit,onEscape,exitRef,deviceControls,tools,panel,onPick}:{device:PreviewDevice;data:DevicePreviewData;onView?:(view:PreviewView)=>void;onExit?:()=>void;onEscape?:()=>void;exitRef?:Ref<HTMLButtonElement>;deviceControls?:ReactNode;tools?:ReactNode;panel?:ReactNode;onPick?:(pick:PreviewPick)=>void}){
   const desktop=device==='desktop';
   const viewport=useRef<HTMLDivElement>(null);
   const frame=useRef<HTMLIFrameElement>(null);
@@ -12,7 +12,7 @@ export function DevicePreviewFrame({device,data,onExit,exitRef,deviceControls}:{
   const lastSent=useRef<DevicePreviewData>();
   const [failed,setFailed]=useState(false);
   const {label,width,height}=desktop?{label:'Ordinateur',width:1,height:1}:previewDevices[device];
-  const scale=Math.min(1,size.width/width,size.height/height);
+  const scale=Math.min(1,Math.max(0,size.width-20)/width,Math.max(0,size.height-20)/height);
   const send=useCallback(()=>{
     const target=frame.current?.contentWindow;
     try{
@@ -33,17 +33,37 @@ export function DevicePreviewFrame({device,data,onExit,exitRef,deviceControls}:{
     observer.observe(el);
     return ()=>observer.disconnect();
   },[]);
+  useLayoutEffect(()=>{
+    const iframe=frame.current;if(!iframe)return;
+    const receive=(event:Event)=>{
+      try{
+        if(iframe.contentWindow?.location.href!==new URL(previewSource,document.baseURI).href)return;
+        const view=(event as CustomEvent<unknown>).detail;
+        if(isPreviewView(view))onView?.(view);
+      }catch{/* Aucun état importé depuis une page externe. */}
+    };
+    const receivePick=(event:Event)=>{
+      try{
+        if(iframe.contentWindow?.location.href!==new URL(previewSource,document.baseURI).href)return;
+        const pick=(event as CustomEvent<unknown>).detail;
+        if(isPreviewPick(pick))onPick?.(pick);
+      }catch{/* La visite ne transmet que depuis le lecteur Studio. */}
+    };
+    iframe.addEventListener(DEVICE_PREVIEW_VIEW,receive);
+    iframe.addEventListener(DEVICE_PREVIEW_PICK,receivePick);
+    return ()=>{iframe.removeEventListener(DEVICE_PREVIEW_VIEW,receive);iframe.removeEventListener(DEVICE_PREVIEW_PICK,receivePick);};
+  },[onView,onPick]);
   useLayoutEffect(()=>{if(lastSent.current)send();},[send]);
   useLayoutEffect(()=>{
-    if(!onExit)return;
+    if(!onEscape)return;
     const escape=(event:MessageEvent)=>{
-      if(event.origin===location.origin&&event.source===frame.current?.contentWindow&&event.data===DEVICE_PREVIEW_EXIT)onExit();
+      if(event.origin===location.origin&&event.source===frame.current?.contentWindow&&event.data===DEVICE_PREVIEW_EXIT)onEscape();
     };
     window.addEventListener('message',escape);
     return ()=>window.removeEventListener('message',escape);
-  },[onExit]);
-  return <section className={'nv-device-preview'+(desktop?' nv-device-preview-full':'')} aria-label={'Aperçu de la visite · '+label}>
-    {!desktop&&<p className="nv-device-preview-label">{label} · {width} × {height}</p>}
+  },[onEscape]);
+  return <section className={'nv-device-preview'+(desktop?' nv-device-preview-full':'')+(panel?' nv-device-preview-panel-open':'')} aria-label={'Aperçu de la visite · '+label}>
+    <div className="nv-preview-stage">
     <div className="nv-device-preview-viewport" ref={viewport}>
       <div className="nv-device-preview-shell" style={desktop?undefined:{width:width*scale,height:height*scale}}>
         <iframe ref={frame} src={previewSource} title={'Visite 360° · '+label}
@@ -54,11 +74,15 @@ export function DevicePreviewFrame({device,data,onExit,exitRef,deviceControls}:{
       </div>
       {failed&&<p className="nv-device-preview-error" role="status">Impossible de charger l’aperçu. Revenez en mode Éditer, puis réessayez.</p>}
     </div>
-    {desktop&&<footer className="nv-preview-footer">
-      <span>Aperçu visiteur</span>
-      {deviceControls}
-      <button ref={exitRef} type="button" className="nv-no-fx" onClick={onExit}
-        aria-label="Éditer : revenir à l’éditeur" aria-keyshortcuts="Escape">↩ Éditer</button>
-    </footer>}
+    {panel}
+    </div>
+    <footer className="nv-preview-dock">
+      <div className="nv-preview-footer">
+        {tools}
+        {deviceControls}
+        <button ref={exitRef} type="button" className="nv-preview-exit nv-no-fx" onClick={onExit}
+          aria-label="Éditer : revenir à l’éditeur" aria-keyshortcuts="Escape" title="Revenir à l’éditeur">↩ <span>Éditer</span></button>
+      </div>
+    </footer>
   </section>;
 }

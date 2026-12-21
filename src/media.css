@@ -497,3 +497,8 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 @media(forced-colors:active){
   :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:focus-visible{outline-color:Highlight}
 }
+
+.nv-comparison-switch>button{justify-content:center;min-width:64px}
+:root:not(#nv-x) .nv-comparison-switch button.is-active{
+  border-color:var(--nv-comparison-outline,var(--nv-icon-color,#fff))!important;
+}

@@ -1,3 +1,4 @@
+import {variantView} from './panoramaComparison';
 import {drawFlightZone,showFlightGuides,type FlightKind,type FlightZone} from './flightZone';
 import {cleanNavigationTitle} from './sceneDisplayName';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
@@ -162,10 +163,11 @@ export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,sel
 /** Lightweight, read-only spherical preview for a hovered gallery entry.
  * Only one instance exists, and it never changes the editor's active scene.
  */
-export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGrade=false,liveNight=false,showZones=false}:{scene:Scene;thumb?:string;liveGrade?:boolean;liveNight?:boolean;showZones?:boolean;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
+export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGrade=false,liveNight=false,showZones=false,onLiveViewer}:{scene:Scene;thumb?:string;liveGrade?:boolean;liveNight?:boolean;showZones?:boolean;onLiveViewer?:(viewer:Viewer|null)=>void;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
   const host=useRef<HTMLDivElement>(null);
   const [ready,setReady]=useState(false);
   const liveGradeRef=useRef<GradeHandle|null>(null);
+  const liveReady=useRef(onLiveViewer);liveReady.current=onLiveViewer;
   const liveViewerRef=useRef<Viewer|null>(null);
   const liveSunRef=useRef<SunFlareHandle|null>(null);
   const currentGrade=useRef(scene.grade);currentGrade.current=scene.grade;
@@ -192,11 +194,11 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
       liveViewerRef.current=instance;
       if(liveGrade){liveSunRef.current=createSunFlare(instance);liveSunRef.current.set(scene.sunFlare);liveGradeRef.current=installPhotoGrade(instance);liveGradeRef.current.set(currentGrade.current??null);}
       const report=()=>{if(alive&&instance)orientationRef.current?.({yaw:instance.getPosition().yaw,pitch:instance.getPosition().pitch,zoom:panoramaZoomFromViewerLevel(instance.getZoomLevel())});};
-      instance.addEventListener('ready',()=>{if(alive){setReady(true);report();}});
+      instance.addEventListener('ready',()=>{if(alive&&instance){setReady(true);liveReady.current?.(instance);report();}});
       instance.addEventListener('position-updated',report);
       instance.addEventListener('zoom-updated',report);
     }catch{/* A thumbnail fallback stays visible if WebGL cannot load. */}
-    return ()=>{alive=false;liveSunRef.current?.destroy();liveSunRef.current=null;liveGradeRef.current=null;liveViewerRef.current=null;instance?.destroy();};
+    return ()=>{alive=false;liveReady.current?.(null);liveSunRef.current?.destroy();liveSunRef.current=null;liveGradeRef.current=null;liveViewerRef.current=null;instance?.destroy();};
   },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade]);
   useEffect(()=>{liveSunRef.current?.set(scene.sunFlare);},[scene.sunFlare]);
   useEffect(()=>{if(!liveGrade||liveNight)return;return subscribeSunFlare(scene.id,next=>liveSunRef.current?.set(next));},[scene.id,liveGrade,liveNight]);
@@ -251,13 +253,14 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
   useEffect(()=>{
     if (!box.current) return;
     const initialTexture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
+    const initialArrival=arrival?.sceneId===scene.id?arrival:null;
     const viewer = new Viewer({
       container:box.current, panorama:initialTexture,
       // Le bouton plein écran natif n'agrandit que le lecteur 360° et cache les éléments personnalisés.
       // La vue complète (lecteur + barre) est désormais gérée par App.
       navbar:[],mousemove:true,mousewheel:true,touchmoveTwoFingers:false,
-      moveSpeed:1,defaultZoomLvl:panoramaViewerZoomLevel(panoramaArrivalZoom(scene)),
-      defaultYaw:scene.arrivalYaw??0,defaultPitch:scene.arrivalPitch??0,
+      moveSpeed:1,defaultZoomLvl:panoramaViewerZoomLevel(initialArrival?.zoom??panoramaArrivalZoom(scene)),
+      defaultYaw:initialArrival?.yaw??scene.arrivalYaw??0,defaultPitch:initialArrival?.pitch??scene.arrivalPitch??0,
       minFov:PANORAMA_MIN_FOV,maxFov:PANORAMA_MAX_FOV,fisheye:false,loadingTxt:'',
       defaultTransition:{speed:260,rotation:false,effect:'fade'},
       plugins:[MarkersPlugin]
@@ -278,6 +281,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     const photoGradeHandle=installPhotoGrade(viewer);gradeRef.current=photoGradeHandle;photoGradeHandle.set(gradeNow.current??null);
     loadedSceneRef.current=scene.id;
     const reportCamera=()=>{
+      if(loadedSceneRef.current!==actions.current.scene.id||transition.current?.pending)return;
       const camera=viewer.getPosition();
       actions.current.onCameraChange(camera.yaw,camera.pitch,panoramaZoomFromViewerLevel(viewer.getZoomLevel()));
     };
@@ -387,8 +391,9 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     const goingNight=!!(night&&nightTexture);
     let position=here,zoom=hereZoom;
     if(goingNight){
-      dayViewRef.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
-      if(scene.nightYaw!==undefined&&scene.nightPitch!==undefined){position={yaw:scene.nightYaw,pitch:scene.nightPitch};if(scene.nightZoom!==undefined)zoom=scene.nightZoom;}
+      const target=variantView(scene);
+      if(!scene.comparison||target)dayViewRef.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
+      if(target){position={yaw:target.yaw,pitch:target.pitch};zoom=target.zoom??zoom;}
     }else if(dayViewRef.current){position={yaw:dayViewRef.current.yaw,pitch:dayViewRef.current.pitch};zoom=dayViewRef.current.zoom;dayViewRef.current=null;}
     void viewer.setPanorama(texture,{
       showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom

@@ -6827,3 +6827,24 @@ input[type=color].nv-rim-color{width:44px!important;min-width:44px;max-width:44p
 .nv-pair-labels input{padding:8px 10px;border:1px solid #c3cede;border-radius:8px;font:inherit;font-weight:400}
 .nv-pair-button-preview{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;font-size:12.5px;color:#44546c}
 @media(max-width:560px){.nv-pair-grid,.nv-pair-labels{grid-template-columns:1fr}}
+
+/* Espace → brouillon indépendant : aucun changement tant que le nom et la
+   destination ne sont pas validés. Ce dialogue ne change pas la visite ouverte. */
+.nv-space-tab-copy:disabled{opacity:.35;cursor:not-allowed}
+.nv-duplicate-space{border:1px solid #8aadb5;border-radius:17px;width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);
+  padding:22px;background:#f7fbfb;color:#123440;box-shadow:0 24px 80px #102f4295;font:15px/1.5 system-ui}
+.nv-duplicate-space::backdrop{background:#102e3ab8;backdrop-filter:blur(4px)}
+.nv-duplicate-space>header{display:flex;justify-content:space-between;align-items:start;gap:14px}
+.nv-duplicate-space h2{margin:2px 0 8px;color:#143944}
+.nv-duplicate-space small{display:block;color:#426574;font-weight:650}
+.nv-duplicate-space p{margin:6px 0 14px}
+.nv-duplicate-space label{display:grid;gap:5px;font-weight:700;margin-bottom:12px}
+.nv-duplicate-space input{box-sizing:border-box;width:100%;background:#fff;color:#123440;border:1px solid #81a8b1;border-radius:8px;padding:8px 10px}
+.nv-duplicate-space button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:5px 11px;background:#e7f2f4;color:#154652;border:1px solid #a7c3ca;border-radius:8px;font:700 14px system-ui}
+.nv-duplicate-space button.primary{background:#086f75;border-color:#086f75;color:#fff}
+.nv-duplicate-space button:focus-visible,.nv-duplicate-space input:focus-visible{outline:2px solid #08788a;outline-offset:3px}
+.nv-duplicate-space button:disabled{opacity:.55}
+.nv-duplicate-space [role=alert]{color:#8f2f2c}
+.nv-duplicate-space .nv-duplicate-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding-top:10px}
+.nv-duplicate-space .nv-duplicate-result{padding:10px 12px;border-radius:10px;background:#e5f4f3}
+.nv-duplicate-space .nv-duplicate-result p:last-child{margin-bottom:0}

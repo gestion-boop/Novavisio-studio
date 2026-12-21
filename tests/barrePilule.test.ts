@@ -83,15 +83,13 @@ describe('barrePilule et planHautDroite : options par projet, désactivées par 
     const tour=read('tour.tsx');
     // La pilule bascule son propre état, distinct de la fenêtre plein écran (floorPlanOpen,
     // qui reste la destination du bouton Plan de la barre du bas).
-    expect(tour).toContain("className={'tour-plan-pill'+(planPillOpen?' is-open':'')");
+    expect(tour).toContain("className={'tour-plan-pill nv-plan-palette-button'+(planPillOpen?' is-open':'')");
     expect(tour).toContain('onClick={()=>setPlanPillOpen(o=>!o)}');
     expect(tour).toContain('aria-pressed={planPillOpen}');
     // Et elle pilote la mini-carte en mode commandé (pillMode), qui réutilise le dépliage du survol.
     expect(tour).toContain('<PlanMiniMap pillMode expanded={planPillOpen} onExpandedChange={setPlanPillOpen}');
-    // La pilule Plan prend les couleurs du SKIN (barStyle), pas les couleurs échantillonnées
-    // dans les images d'icônes (popupThemeVars, pensées pour les panneaux) : avec des icônes
-    // sombres, l'état ouvert sortait noir au lieu de la couleur du skin (capture de Sylvain).
-    expect(tour).toContain("'--nv-button-bg':theme.button,'--nv-icon-color':theme.icon");
+    // La pilule reprend la palette réelle de la barre, avec une surcharge par état.
+    expect(tour).toContain("planButtonVars(viewTheme,project.bottomBar?.find(item=>item.type==='plan')?.buttonColors)");
     const plan=read('FloorPlan.tsx');
     expect(plan).toContain('pillMode?:boolean;expanded?:boolean;onExpandedChange?:(open:boolean)=>void');
     // Le dépliage demandé par le parent passe par le même unfold que le survol.

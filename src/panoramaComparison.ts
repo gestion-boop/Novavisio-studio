@@ -37,8 +37,9 @@ export function comparisonLabels(settings:PanoramaComparison,lang='fr'){
   return {after:settings.showAfter?.trim()||after,before:settings.showBefore?.trim()||before,title};
 }
 const NO_POINTS:Scene['hotspots']=[];
+export const legacyComparison=(scene:Scene|undefined)=>!!scene&&!scene.comparison&&scene.pairMode==='beforeafter';
 export function comparisonScene(scene:Scene,after:boolean):Scene{
-  if(!scene.comparison)return scene;
+  if(!scene.comparison)return after&&legacyComparison(scene)?{...scene,hotspots:NO_POINTS}:scene;
   // Les anciennes sphères affectées à la Nuit restent disponibles dans l’Avant
   // si cette scène a été convertie en comparaison ; l’Après ne reprend aucun point.
   const hotspots=after?NO_POINTS:scene.hotspots.some(p=>p.type==='navigation'&&p.phase==='night')
