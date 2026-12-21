@@ -1,3 +1,4 @@
+import {VIDEO_FILE_ACCEPT} from './videoImport';
 import {useEffect,useId,useMemo,useRef,useState,type ReactNode} from 'react';
 import {Image,Info,Link2,Save,SlidersHorizontal,Video,X,Crosshair,ScanEye,Check,Navigation} from 'lucide-react';
 import {PlanButtonAppearance} from './PlanButtonAppearance';
@@ -11,7 +12,7 @@ import type {PreviewPick,PreviewView,DevicePreviewData,PreviewDevice} from './de
 import type {BarButtonColors,BarStyle,Hotspot,StudioProject} from './storage';
 import './previewQuickSettings.css';
 
-export type PreviewPointInput={type:'navigation'|'information'|'lien'|'image'|'video';title:string;text?:string;url?:string;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick};
+export type PreviewPointInput={type:'navigation'|'information'|'lien'|'image'|'video';title:string;text?:string;url?:string;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick;onConversionProgress?:(percent:number)=>void};
 type Tool=PreviewPointInput['type']|'settings';
 type WorkspaceProps={
   device:PreviewDevice;
@@ -121,7 +122,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const submit=async(placement:PreviewPick)=>{
     if(!tool||tool==='settings'||!sourceReady||busy||viewAfter)return;
     const label=tool==='navigation'?title.trim():tool==='information'?title.trim()||'Information':title.trim()||file?.name.replace(/\.[^.]+$/,'')||library.find(item=>item.key===mediaKey)?.name||tools.find(item=>item[0]===tool)?.[1]||'';
-    const input={type:tool,title:label.slice(0,120),text:tool==='information'?information.trim():undefined,url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,targetId,placement};
+    const input={type:tool,title:label.slice(0,120),text:tool==='information'?information.trim():undefined,url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,targetId,placement,onConversionProgress:(percent:number)=>setMessage('Conversion MOV… '+percent+' %')};
     setBusy(true);setMessage('Ajout en cours…');
     try{
       await onAdd(input);
@@ -187,7 +188,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
           <p className="nv-preview-panel-hint">La nouvelle sphère reprend l’apparence de la dernière sphère disponible dans cet espace.</p>
         </>}
         {isMedia&&<>
-          <label>{tool==='image'?'Fichier photo':'Fichier vidéo'}<input type="file" accept={tool==='image'?'image/*,.heic,.heif':'video/mp4,video/webm'} onChange={e=>{const f=e.currentTarget.files?.[0];setFile(f);setMediaKey('');if(f)arm();else stopPicking();}}/></label>
+          <label>{tool==='image'?'Fichier photo':'Fichier vidéo'}<input type="file" accept={tool==='image'?'image/*,.heic,.heif':VIDEO_FILE_ACCEPT} onChange={e=>{const f=e.currentTarget.files?.[0];setFile(f);setMediaKey('');if(f)arm();else stopPicking();}}/></label>
           {library.length>0&&<label>ou média de cet espace<select value={mediaKey} onChange={e=>{
             const key=e.target.value;setMediaKey(key);setFile(undefined);if(key)arm();else stopPicking();const input=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(input)input.value='';
           }}><option value="">Choisir un média existant…</option>{library.map(item=><option key={item.key} value={item.key}>{item.name}</option>)}</select></label>}

@@ -1,3 +1,4 @@
+import {isMovFile,isVideoImport,prepareVideoFile,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
 import {PreviewWorkspace,type PreviewPointInput} from './PreviewQuickSettings';
 import {lastPreviewSphere,previewSphereStyle} from './previewNavigation';
 import {planButtonVars} from "./planButtonTheme";
@@ -2430,19 +2431,15 @@ function App(){
     const visit=mediaVisit.current;
     const sceneId=placement?.sceneId??activeId,hotspotId=placement?.hotspotId??selectedId;
     if(!file||!sceneId||!hotspotId)return;
-    if(!['video/mp4','video/webm'].includes(file.type)||file.size>VIDEO_MAX_BYTES){
-      setStatus('Vidéo : MP4/WebM, 250 Mo maximum');return;
-    }
     try{
-      const data=await readImage(file);
-      if(!isSafeVideoData(data))throw Error('Fichier vidéo incompatible');
+      const data=await readImportedVideo(file,percent=>{if(visit===mediaVisit.current)setStatus('Conversion MOV… '+percent+' %');});
       if(visit!==mediaVisit.current||!hasMediaTarget(projectRef.current,sceneId,hotspotId))return;
       if(!canRememberPointMedia(projectRef.current,'video',data)){setStatus('Bibliothèque pleine (300 médias). Libère une place avant l’import.');return;}
       setProject(p=>visit!==mediaVisit.current||!hasMediaTarget(p,sceneId,hotspotId)?p:({...rememberPointMedia(p,'video',file.name,data),scenes:p.scenes.map(scene=>scene.id===sceneId?{...scene,hotspots:scene.hotspots.map(h=>h.id===hotspotId?{...h,videoDataUrl:data,videoUrl:'',...(placement?{title:file.name.replace(/\.[^.]+$/,'').slice(0,120)}:{})}:h)}:scene)}));
       setStatus('Vidéo ajoutée à l’écran');
       {const added=project.scenes.find(sc=>sc.id===sceneId)?.hotspots.find(h=>h.id===hotspotId);if(!added||!isPopupMedia(added))requestLoupeFull(hotspotId);}   // incrustation : loupe en plein écran tout de suite
       setMediaPicker(null);
-    }catch{if(visit===mediaVisit.current)setStatus('Impossible de lire la vidéo');}
+    }catch(error){if(visit===mediaVisit.current)setStatus(error instanceof Error?error.message:'Impossible de lire la vidéo');}
     if(videoInput.current)videoInput.current.value='';
   }
   async function addAudio(file?:File){
@@ -2511,7 +2508,7 @@ function App(){
     return data;
   }
   // Photo alternative (« ouverte ») du point Photo sélectionné : bascule Ouvrir/Fermer côté visiteur.
-  async function addPreviewPoint({type,title,text,url,file,mediaKey,targetId,placement}:PreviewPointInput){
+  async function addPreviewPoint({type,title,text,url,file,mediaKey,targetId,placement,onConversionProgress}:PreviewPointInput){
     const visit=mediaVisit.current;
     const spaceId=placement.spaceId??currentSpace?.id??null;
     const scope=(p:StudioProject)=>p.spaces?.find(sp=>sp.id===spaceId)??null;
@@ -2578,9 +2575,7 @@ function App(){
           if(file.size>40*1024*1024)throw Error('Photo : 40 Mo maximum.');
           imported=await decodePointPhoto(file);point.imageDataUrl=imported;
         }else{
-          if(!['video/mp4','video/webm'].includes(file.type)||file.size>VIDEO_MAX_BYTES)throw Error('Vidéo : MP4 ou WebM, 250 Mo maximum.');
-          imported=await readImage(file);
-          if(!isSafeVideoData(imported))throw Error('Fichier vidéo incompatible.');
+          imported=await readImportedVideo(file,onConversionProgress);
           point.videoDataUrl=imported;
         }
       }else{
@@ -2680,7 +2675,7 @@ function App(){
     if(!mediaPicker)return;
     pendingMediaPlacement.current={sceneId:mediaPicker.sceneId,hotspotId:mediaPicker.hotspotId,type:mediaPicker.type};
     const input=placedMediaInput.current;
-    if(input){input.accept=mediaPicker.type==='image'?'image/*,.heic,.heif':'video/mp4,video/webm';input.value='';input.click();}
+    if(input){input.accept=mediaPicker.type==='image'?'image/*,.heic,.heif':VIDEO_FILE_ACCEPT;input.value='';input.click();}
   }
   function pickFromLibrary(item:{name:string;dataUrl?:string;url?:string;pdf?:PointPdf}){
     const target=mediaPicker;if(!target)return;
@@ -4210,10 +4205,10 @@ function App(){
     let imported=0;
     for(const file of Array.from(list)){
       if(visit!==mediaVisit.current)return;
-      if(['video/mp4','video/webm'].includes(file.type)||/\.(mp4|webm)$/i.test(file.name)){
+      if(isVideoImport(file)){
         imported++;setStatus('Préparation de la vidéo 360° '+imported+'/'+list.length+' : '+file.name+'…');
         try{
-          if(file.size>VIDEO_MAX_BYTES){
+          if(file.size>VIDEO_MAX_BYTES&&!isMovFile(file)){
             // Trop lourde pour être embarquée : image fixe extraite (devient un panorama normal), la vidéo n'est pas chargée en mémoire.
             const still=await readVideoStill(file,1);
             if(visit!==mediaVisit.current)return;
@@ -4221,7 +4216,7 @@ function App(){
             registerLocalVideo(id,file);   // la vidéo se lance au clic sur Aperçu, depuis le fichier (cette session)
             next.push({id,name:file.name.replace(/\.[^.]+$/,'').slice(0,100),hotspots:[],dataUrl:still.dataUrl});
             stills.push(file.name+' ('+Math.round(file.size/1048576)+' Mo)');
-          }else next.push({id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100),hotspots:[],...await readVideo360(file)});
+          }else next.push({id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100),hotspots:[],...await readVideo360(await prepareVideoFile(file,percent=>{if(visit===mediaVisit.current)setStatus('Vidéo 360° : conversion MOV… '+percent+' %');}))});
         }catch(e){errors.push(file.name+' : '+(e instanceof Error?e.message:'lecture impossible'));}
         continue;
       }
@@ -4944,7 +4939,7 @@ function App(){
                 <div className="nv-qe-row">
                 <button type="button" className="import" onClick={()=>{setPanel('medialib');setRightHidden(false);}}>📚 Bibliothèque</button>
                 <button type="button" className="import" onClick={()=>{setMediaPicker({sceneId:activeId,hotspotId:selectedId,type:'video',fresh:false});}}>🎞 Déjà utilisée</button>
-                <button type="button" className="import" onClick={()=>videoInput.current?.click()}>{selected.videoDataUrl?'Remplacer la vidéo':'＋ Importer MP4 / WebM'}</button>
+                <button type="button" className="import" onClick={()=>videoInput.current?.click()}>{selected.videoDataUrl?'Remplacer la vidéo':'＋ Importer MOV / MP4 / WebM'}</button>
                 </div>
                 <small className="hint-inline">250 Mo max en local, ou renseigne une URL HTTPS directe :</small>
                 <label>Ou URL HTTPS de la vidéo
@@ -5489,7 +5484,7 @@ function App(){
           onDragLeave={e=>e.currentTarget.classList.remove('drag-hover')}
           onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-hover');void addImages(e.dataTransfer.files,currentSpace.id);}}>
           <strong>⬆ Glisse ici tous tes panoramas 360°</strong>
-          <small>Ou clique pour choisir · Photos 40 Mo · MP4/WebM 360° 250 Mo</small>
+          <small>Ou clique pour choisir · Photos 40 Mo · MOV/MP4/WebM 360° 250 Mo</small>
         </div>
         <p>Les panoramas déjà affectés à un autre espace restent séparés. Pour les réutiliser, utilise l'action de copie ou de transfert entre espaces.</p>
         <p>Le <strong>panorama d’entrée</strong> (★) est celui où arrive le visiteur quand une flèche vise cet espace. Par défaut, c’est le premier panorama de l’espace ; désigne-en un autre avec « Définir comme entrée ».</p>
@@ -6172,7 +6167,7 @@ function App(){
                           onChange={e=>patchPoint({videoUrl:e.target.value,videoDataUrl:undefined})}/>
                       </label>
                       <label className="nv-quick-upload">▶ Importer une vidéo
-                        <input type="file" accept="video/mp4,video/webm" onChange={e=>{
+                        <input type="file" accept={VIDEO_FILE_ACCEPT} onChange={e=>{
                           void addVideo(e.target.files?.[0]);e.currentTarget.value='';
                         }}/>
                       </label>
@@ -6577,7 +6572,7 @@ function App(){
           onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-hover');addImages(e.dataTransfer.files);}}>
           <Plus size={15} style={{marginRight:6,verticalAlign:'-2px'}}/> Importer des panoramas
         </button>
-        <small>Photos : 40 Mo · MP4/WebM 360° : 250 Mo · Exporte en équirectangulaire (2:1).</small>
+        <small>Photos : 40 Mo · MOV/MP4/WebM 360° : 250 Mo · Exporte en équirectangulaire (2:1).</small>
         {active&&(active.kind==='video360'||!!localVideoFor(active.id))&&<div className="nv-scene-discovery">{video360Settings(active)}</div>}
         <div className="nv-scene-discovery">
           <label className="nv-scene-search">
@@ -6680,7 +6675,7 @@ function App(){
           <button className="help" onClick={()=>setHelp(true)}>Guide de démarrage →</button>
         </div>
         </div>}
-        {panel==='panoramas'&&panoSection==='import'&&<div className="properties"><div className="section-title">IMPORTER DES PANORAMAS</div><button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace?.id??null;if(currentSpace)spacePanoramasInput.current?.click();else upload.current?.click();}}>＋ Importer des panoramas</button><p className="hint">Photos : 40 Mo · MP4/WebM : 250 Mo · format équirectangulaire 2:1.</p></div>}
+        {panel==='panoramas'&&panoSection==='import'&&<div className="properties"><div className="section-title">IMPORTER DES PANORAMAS</div><button type="button" className="primary" onClick={()=>{spacePanoramasTarget.current=currentSpace?.id??null;if(currentSpace)spacePanoramasInput.current?.click();else upload.current?.click();}}>＋ Importer des panoramas</button><p className="hint">Photos : 40 Mo · MOV/MP4/WebM : 250 Mo · format équirectangulaire 2:1.</p></div>}
         {panel==='panoramas'&&panoSection==='spaces'&&<div className="properties"><div className="section-title">ESPACES</div><p>Les espaces utilisent les panoramas du projet complet sans modifier les originaux.</p><button type="button" className="primary" onClick={createSpace}>＋ Créer un espace</button><label>Espace<select value={currentSpace?.id??''} onChange={e=>selectSpace(e.target.value||null)}><option value="">Projet complet</option>{(project.spaces??[]).map(sp=><option key={sp.id} value={sp.id}>{sp.name} ({sp.sceneIds.length})</option>)}</select></label>{currentSpace&&<><button type="button" onClick={()=>setSpaceManagerOpen(true)}>Gérer les panoramas de cet espace</button><button type="button" onClick={()=>setSpaceDelete({id:currentSpace.id,target:''})}>Supprimer cet espace…</button></>}{currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}</div>}
         {panel==='points'&&pointsFused&&active&&<div className="properties nv-points-fused-properties">
           {pointsFusedToggle}
@@ -7637,19 +7632,19 @@ function App(){
       pendingMediaPlacement.current=null;e.currentTarget.value='';if(!placement)return;
       if(placement.type==='image')void addFrameImage(file,placement);else void addVideo(file,placement);
     }}/>
-    <input ref={galleryImportInput} hidden type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm" multiple
+    <input ref={galleryImportInput} hidden type="file" accept={`image/jpeg,image/png,image/webp,${VIDEO_FILE_ACCEPT}`} multiple
       onChange={event=>{const files=Array.from(event.currentTarget.files??[]);event.currentTarget.value='';if(files.length)void importOrReplacePanoramas(files,galleryImportTarget.current);}}/>
     <input ref={replacementPanoramasInput} hidden type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple
       onChange={event=>{const files=Array.from(event.currentTarget.files??[]);event.currentTarget.value='';void replacePanoramaImages(files);}}/>
-    <input ref={upload} hidden type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm" multiple onChange={e=>void addImages(e.target.files)}/>
-    <input ref={spacePanoramasInput} hidden type="file" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm"
+    <input ref={upload} hidden type="file" accept={`image/jpeg,image/png,image/webp,${VIDEO_FILE_ACCEPT}`} multiple onChange={e=>void addImages(e.target.files)}/>
+    <input ref={spacePanoramasInput} hidden type="file" multiple accept={`.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,${VIDEO_FILE_ACCEPT}`}
       aria-label="Importer plusieurs panoramas dans cet espace"
       onChange={e=>{const files=e.currentTarget.files;const spaceId=spacePanoramasTarget.current;spacePanoramasTarget.current=null;void addImages(files,spaceId);}}/>
     <input ref={stateIconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void importStateIcon(e.target.files?.[0])}/>
     <input ref={projectInput} hidden type="file" accept=".json,.nvstudio.json,application/json" onChange={e=>void openProject(e.target.files?.[0])}/>
     <input ref={iconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={e=>void addIconFiles(e.target.files)}/>
     <input ref={replaceIconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void replaceIconEverywhere(e.target.files?.[0])}/>
-    <input ref={videoInput} hidden type="file" accept="video/mp4,video/webm" onChange={e=>void addVideo(e.target.files?.[0])}/>
+    <input ref={videoInput} hidden type="file" accept={VIDEO_FILE_ACCEPT} onChange={e=>void addVideo(e.target.files?.[0])}/>
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
     {shareOpen&&!shareLegacy&&<ShareScreen project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick}
       onClose={closeShare} onStatus={setStatus}

@@ -1,7 +1,8 @@
+import {isVideoImport,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
 import {confirmAsk} from './confirmDialog';
 import {useRef,useState} from 'react';
 import {ExternalLink,FileText,Trash2,Copy,Images,Image,Video,Upload,Link2,Search,Tags,Plus,Check} from 'lucide-react';
-import {uid,readImage,VIDEO_MAX_BYTES,type Hotspot,type MediaLinkItem,type PhotoCategory} from './storage';
+import {uid,readImage,type Hotspot,type MediaLinkItem,type PhotoCategory} from './storage';
 import {addPhotoCategory,assignPhotoCategory,detachPhotoCategory,removePhotoCategory,renamePhotoCategory} from './photoCategories';
 import {detectProvider,providerLabel,resolveLink} from './mediaLinks';
 import {assertPdfFile} from './pdfMedia';
@@ -83,12 +84,10 @@ export function MediaLibraryPanel({items,onChange,selected,onApply,categories,on
           next.push({id:uid(),kind:'pdf',name:base,url:'',provider:'local',data:await readImage(new File([file],file.name,{type:'application/pdf'}))});
         }else if(/^image\/(jpeg|png|webp|heic|heif|gif)$/.test(file.type)||/\.(jpe?g|png|webp)$/i.test(file.name)){
           next.push({id:uid(),kind:'photo',name:base,url:'',provider:'local',data:await shrinkPhoto(file)});
-        }else if(['video/mp4','video/webm'].includes(file.type)){
-          if(file.size>VIDEO_MAX_BYTES){problems.push(file.name+' : vidéo trop lourde (250 Mo maximum).');continue;}
-          next.push({id:uid(),kind:'video',name:base,url:'',provider:'local',data:await readImage(file)});
-        }else if(/video\/quicktime/.test(file.type)||/\.mov$/i.test(file.name)){
-          problems.push(file.name+' : format MOV non pris en charge, exporte-le en MP4.');
-        }else problems.push(file.name+' : format non pris en charge (photos JPG, PNG, WebP ; vidéos MP4, WebM ; PDF).');
+        }else if(isVideoImport(file)){
+          const data=await readImportedVideo(file,p=>setBusy('Conversion MOV '+n+'/'+files.length+'… '+p+' %'));
+          next.push({id:uid(),kind:'video',name:base,url:'',provider:'local',data});
+        }else problems.push(file.name+' : format non pris en charge (photos JPG, PNG, WebP ; vidéos MOV, MP4, WebM ; PDF).');
       }catch(error){problems.push(file.name+' : '+(error instanceof Error?error.message:'lecture impossible.'));}
     }
     setBusy('');
@@ -111,8 +110,8 @@ export function MediaLibraryPanel({items,onChange,selected,onApply,categories,on
       onDrop={e=>{if(e.dataTransfer?.files?.length){e.preventDefault();setDragHover(false);void importFiles(e.dataTransfer.files);}}}>
       <Upload size={23}/><strong>{busy||'Importer des photos, vidéos ou PDF'}</strong><small>Glisse tes fichiers ici ou clique pour les choisir</small>
     </button>
-    <input ref={fileInput} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf,.pdf,.jpg,.jpeg,.png,.webp,.mp4,.webm" onChange={e=>void importFiles(e.target.files)}/>
-    <small className="hint-inline">Photos : JPG, PNG, WebP (réduites à 2400 px). Vidéos : MP4 ou WebM, 250 Mo maximum. PDF : 5 Mo maximum par fichier.</small>
+    <input ref={fileInput} type="file" multiple hidden accept={`image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp,${VIDEO_FILE_ACCEPT}`} onChange={e=>void importFiles(e.target.files)}/>
+    <small className="hint-inline">Photos : JPG, PNG, WebP (réduites à 2400 px). Vidéos : MOV, MP4 ou WebM, 250 Mo maximum. PDF : 5 Mo maximum par fichier.</small>
     <details className="nv-medialib-link"><summary><Link2 size={17}/> Ajouter un média par lien</summary><div className="nv-medialib-add">
       <div className="nv-vs-row">
         <button type="button" className={kind==='photo'?'is-on':''} onClick={()=>setKind('photo')}>▣ Photo</button>
