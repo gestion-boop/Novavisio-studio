@@ -67,7 +67,8 @@ test('Aperçu ordinateur : vrai lecteur, Plan en haut, Éditer en bas et styles 
   const plan=reader.getByRole('button',{name:'Plan',exact:true});
   const edit=page.getByRole('button',{name:'Éditer : revenir à l’éditeur'});
   await expect(plan).toBeVisible({timeout:15000});
-  expect((await plan.boundingBox())!.x).toBeGreaterThan(1100);
+  const [canvasBounds,planBounds]=await Promise.all([iframe.boundingBox(),plan.boundingBox()]);
+  expect(Math.abs(planBounds!.x+planBounds!.width/2-canvasBounds!.x-canvasBounds!.width/2)).toBeLessThan(2);
   expect((await plan.boundingBox())!.y).toBeLessThan(80);
   expect((await edit.boundingBox())!.y).toBeGreaterThan(825);
   await reader.getByRole('button',{name:'Plan',exact:true}).click();

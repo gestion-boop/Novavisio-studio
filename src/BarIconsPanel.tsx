@@ -165,7 +165,7 @@ export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,gener
             </select>
           </label>
           <label className="toggle-row"><input type="checkbox" checked={style.boutonsRelief3D===true} onChange={e=>onChangeBarStyle({boutonsRelief3D:e.target.checked})}/> Boutons en relief 3D</label>
-          <label className="toggle-row"><input type="checkbox" checked={style.planHautDroite===true} onChange={e=>onChangeBarStyle({planHautDroite:e.target.checked})}/> Bouton Plan en haut à droite</label>
+          <label className="toggle-row"><input type="checkbox" checked={style.planHautDroite===true} onChange={e=>onChangeBarStyle({planHautDroite:e.target.checked})}/> Bouton Plan centré en haut</label>
           <label className="toggle-row"><input type="checkbox" checked={project.barIconTrim===true} onChange={e=>onPatchProject({barIconTrim:e.target.checked})}/> Remplir les boutons (rogner les marges)</label>
           <button type="button" className="nv-fused-skin" onClick={onOpenSkins}>Enregistrer comme skin</button>
           <p className="nv-fused-note">Un seul endroit pour ces réglages, plus de doublons avec les skins.</p>

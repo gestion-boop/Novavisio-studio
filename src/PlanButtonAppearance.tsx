@@ -11,7 +11,7 @@ export function PlanButtonAppearance({style,barButton,onChange}:{style:BarStyle;
   const palette=planButtonPalette(style,barButton);
   return <section id="nv-plan-button-appearance" tabIndex={-1} className="nv-plan-appearance" aria-label="Apparence du bouton Plan">
     <label className="toggle-row"><input type="checkbox" checked={style.planHautDroite===true}
-      onChange={event=>onChange({planHautDroite:event.target.checked})}/> Afficher le bouton Plan en haut à droite</label>
+      onChange={event=>onChange({planHautDroite:event.target.checked})}/> Afficher le bouton Plan centré en haut</label>
     {style.planHautDroite===true&&<>
       <div className="nv-plan-state-tabs" role="group" aria-label="État du bouton Plan">
         {PLAN_BUTTON_STATES.map(key=><button type="button" key={key} aria-pressed={state===key} onClick={()=>setState(key)}>{names[key]}</button>)}

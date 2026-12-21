@@ -99,16 +99,12 @@ html[data-nv-studio-desktop-preview] .tour-app:not(:fullscreen):not(.nv-tour-vie
 .tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-button{background:none;box-shadow:none}
 .tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-button.is-active{background:var(--nv-button-bg,#305090);box-shadow:none}
 .tour-app.nv-barre-pilule.nv-relief-3d .tour-bar-icon{box-shadow:none}
-/* Bouton Plan en haut à droite — option par projet (barStyle.planHautDroite, désactivée par défaut).
-   Pilule blanche, icône dans la couleur du skin (aucun doré). z-index au-dessus de la fenêtre du plan
-   (.nv-plan-overlay, 100003) pour rester cliquable et refermer le plan au second clic.
-   Placée à gauche du bouton plein écran (et du bouton VR quand il est visible, classe nv-after-vr). */
-.tour-plan-pill{position:absolute;top:18px;right:76px;z-index:100004;display:flex;align-items:center;gap:7px;padding:10px 16px;border-radius:999px;background:#fff;border:1px solid #e8e2d8;box-shadow:0 4px 14px #0005;color:var(--nv-icon-color,#ffffff);font:600 14px/1 system-ui,sans-serif;cursor:pointer}
+/* Plan reste centré sur le lecteur, indépendamment des commandes latérales. */
+.tour-plan-pill{position:absolute;top:calc(var(--nv-plan-top,18px) + env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%);z-index:100004;display:flex;align-items:center;gap:7px;min-height:44px;padding:8px 16px;border-radius:999px;background:#fff;border:1px solid #e8e2d8;box-shadow:0 4px 14px #0005;color:var(--nv-icon-color,#ffffff);font:600 14px/1 system-ui,sans-serif;cursor:pointer}
 .tour-plan-pill svg{stroke:var(--nv-icon-color,#ffffff)}
-.tour-plan-pill.nv-after-vr{right:278px}
 .tour-plan-pill.is-open{background:var(--nv-button-bg,#305090);color:#fff;border-color:transparent}
 .tour-plan-pill.is-open svg{stroke:#fff}
-@media(max-width:700px){.tour-plan-pill{top:10px;right:62px;padding:8px 12px;font-size:13px}.tour-plan-pill.nv-after-vr{right:264px}.tour-app.nv-barre-pilule .tour-bottom-bar{padding:5px 6px;gap:2px}.tour-app.nv-barre-pilule .tour-bar-button{padding:6px 8px}.tour-app.nv-barre-pilule .tour-bar-icon{width:23px;height:23px}.tour-app.nv-barre-pilule .tour-bar-icon svg{width:21px;height:21px}.tour-app.nv-barre-pilule .tour-bar-label{font-size:10px;max-width:78px}}
+@media(max-width:700px){.tour-plan-pill{--nv-plan-top:10px;padding-inline:12px;font-size:13px}.tour-app.nv-barre-pilule .tour-bottom-bar{padding:5px 6px;gap:2px}.tour-app.nv-barre-pilule .tour-bar-button{padding:6px 8px}.tour-app.nv-barre-pilule .tour-bar-icon{width:23px;height:23px}.tour-app.nv-barre-pilule .tour-bar-icon svg{width:21px;height:21px}.tour-app.nv-barre-pilule .tour-bar-label{font-size:10px;max-width:78px}}
 .tour-bar-icon{display:grid;place-items:center;color:var(--nv-icon-color,#ffffff);stroke:var(--nv-icon-color,#ffffff)}
 .tour-bar-icon svg{stroke:var(--nv-icon-color,#ffffff)}
 .tour-bar-icon img{max-width:55px;max-height:55px;object-fit:contain}
@@ -293,8 +289,6 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
   background:var(--nv-bar-bg,#ffffff);box-shadow:0 5px 20px rgba(0,0,0,.24);
   color:#111;pointer-events:none;
 }
-/* Quand le bouton Plan haut droite est présent, le bandeau du nom de la pièce lui laisse la place (pas de chevauchement). */
-.tour-app:has(.tour-plan-pill) .nv-tour-room-heading{max-width:min(62vw,calc(100vw - 380px))}
 .nv-tour-room-heading strong{font-size:clamp(13px,1.35vw,19px);font-weight:750;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nv-tour-room-heading span{flex:none;white-space:nowrap;font-size:clamp(12px,1.15vw,16px);font-weight:800;color:#111;padding-left:11px;border-left:1px solid rgba(0,0,0,.35)}
 @media(max-width:700px){
@@ -368,18 +362,40 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
     right:calc(max(10px,env(safe-area-inset-right)) + 52px);
     transform:none;width:auto;max-width:none;justify-content:center;
   }
-  /* Même réserve, côté droit, quand le bouton Plan haut droite est présent : le bandeau s'arrête avant la pilule Plan. */
-  .tour-app:has(.tour-plan-pill) .nv-tour-room-heading{
-    right:calc(max(10px,env(safe-area-inset-right)) + 148px);
-  }
 }
 
-/* Sur téléphone, le comparateur a sa propre ligne sous Plan / plein écran. */
+/* Le comparateur reste utilisable même sur les petits écrans. */
 @media(max-width:620px){
-  .tour-app:has(.tour-plan-pill) .nv-comparison-switch{top:calc(58px + env(safe-area-inset-top,0px))!important}
-  .tour-app:has(.tour-plan-pill):has(.nv-tour-room-heading) .nv-comparison-switch{top:calc(100px + env(safe-area-inset-top,0px))!important}
   .tour-app .nv-comparison-switch{max-width:calc(100% - 24px)}
   .tour-app .nv-comparison-switch>button{min-height:44px;min-width:64px;max-width:45vw}
   .tour-app .nv-comparison-switch>button>span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
-.tour-plan-pill.nv-editor-plan-palette{z-index:64;right:14px}
+/* Les autres éléments centrés prennent les lignes suivantes, sans masquer Plan. */
+.tour-app:has(>.tour-plan-pill){
+  --nv-plan-top:18px;
+  --nv-plan-next-row:calc(var(--nv-plan-top) + env(safe-area-inset-top,0px) + 52px);
+  --nv-plan-content-row:var(--nv-plan-next-row);
+}
+.tour-app:has(>.tour-plan-pill)>.nv-tour-room-heading{
+  top:var(--nv-plan-next-row);left:50%;right:auto;transform:translateX(-50%);
+  width:max-content;max-width:min(75%,760px);
+}
+.tour-app:has(>.tour-plan-pill):has(>.nv-tour-room-heading){--nv-plan-content-row:calc(var(--nv-plan-next-row) + 50px)}
+.tour-app:has(>.tour-plan-pill)>:is(.nv-daynight-switch,.nv-pair-toggle,.nv-staging){
+  top:var(--nv-plan-content-row)!important;
+}
+.tour-app:has(>.tour-plan-pill)>.nv-staging.below-night{top:calc(var(--nv-plan-content-row) + 59px)!important}
+/* Dans l’éditeur plein écran, la ligne des modes reste au-dessus du bouton. */
+.tour-plan-pill.nv-editor-plan-palette{z-index:64}
+.view-area:has(>.nv-fs-topbar)>.nv-editor-plan-palette{--nv-plan-top:62px}
+.view-area:has(>.nv-editor-plan-palette)>:is(.nv-daynight-switch,.nv-pair-toggle){top:calc(70px + env(safe-area-inset-top,0px))!important}
+.view-area:has(>.nv-fs-topbar):has(>.nv-editor-plan-palette)>:is(.nv-daynight-switch,.nv-pair-toggle){top:calc(114px + env(safe-area-inset-top,0px))!important}
+@media(max-width:700px){
+  .tour-app:has(>.tour-plan-pill){--nv-plan-top:10px}
+  .tour-app:has(>.tour-plan-pill)>.nv-tour-room-heading{max-width:85%}
+}
+@media(max-width:760px){
+  .tour-app:has(>.tour-plan-pill)>.tour-vr{min-height:43px;min-width:43px;padding:0 6px;font-size:12px}
+  .tour-app:has(>.tour-plan-pill)>.tour-vr .nv-tour-vr-label{display:none}
+}
+.tour-vr{white-space:nowrap}

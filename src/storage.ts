@@ -131,7 +131,7 @@ export type BarStyle = {
   boutonsRelief3D?: boolean;
   /** Barre visiteur du bas présentée en pilule blanche : conteneur blanc arrondi, boutons blancs/creux gardant l'aspect normal actuel (icône dans la couleur du skin, aucun médaillon doré), libellé affiché sous chaque bouton, et bouton actif/pressé rempli de la couleur du skin (icône blanche). Absent = barre actuelle inchangée. Option par projet, désactivée par défaut. */
   barrePilule?: boolean;
-  /** Bouton « Plan » en haut à droite de la visite (couleurs héritées de la barre sauf choix personnalisé) : un clic affiche le plan exactement comme l'affichage agrandi que la mini-carte montre au survol (même composant, même état déplié), un second clic sur ce même bouton le referme ; la mini-carte permanente n'est pas montrée quand l'option est active. Absent = aucun bouton en haut à droite, mini-carte actuelle conservée. Option par projet, désactivée par défaut. */
+  /** Bouton « Plan » centré en haut de la visite (couleurs héritées de la barre sauf choix personnalisé) : un clic affiche le plan exactement comme l'affichage agrandi que la mini-carte montre au survol (même composant, même état déplié), un second clic sur ce même bouton le referme ; la mini-carte permanente n'est pas montrée quand l'option est active. Absent = aucun bouton Plan en haut, mini-carte actuelle conservée. Option par projet, désactivée par défaut. */
   planHautDroite?: boolean;
   planButtonColors?: Partial<Record<typeof PLAN_BUTTON_STATES[number],BarButtonColors>>;
   buttonOutline: string;

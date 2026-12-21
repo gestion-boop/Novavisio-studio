@@ -23,7 +23,7 @@ async function exported(page:Page,snapshot:StudioProject){
   await page.reload();
 }
 
-test('Plan haut droit : héritage du bouton Plan, survol et état ouvert contrastés',async({page},info)=>{
+test('Plan centré : héritage du bouton Plan, survol et état ouvert contrastés',async({page},info)=>{
   const snapshot=await fixture(page);
   snapshot.bottomBar=[{id:'lower-plan',title:'Carte',type:'plan',target:'',text:'',url:'',buttonColors:{background:'#305090',ink:'#ffffff',outline:'#224a95'}}];
   await exported(page,snapshot);
@@ -41,7 +41,7 @@ test('Plan haut droit : héritage du bouton Plan, survol et état ouvert contras
   await expect(pill).toHaveCSS('background-color','rgb(48, 80, 144)');
 });
 
-test('Plan haut droit : couleurs personnalisées et texte lisible sans changer le bouton du bas',async({page},info)=>{
+test('Plan centré : couleurs personnalisées et texte lisible sans changer le bouton du bas',async({page},info)=>{
   const snapshot=await fixture(page);
   snapshot.barStyle.planButtonColors={normal:{background:'#d9eee8',ink:'#d9eee8'},hover:{background:'#b6dac7'},pressed:{background:'#104950',ink:'#ffffff',outline:'#117c72'}};
   snapshot.bottomBar=[{id:'lower-plan',title:'Carte',type:'plan',target:'',text:'',url:'',buttonColors:{background:'#305090',ink:'#ffffff',outline:'#224a95'}}];
@@ -75,3 +75,32 @@ test('un œil sur le plan ouvre le panorama qui lui correspond',async({page})=>{
   await expect(page.locator('main.tour-app')).toHaveAttribute('data-scene','chambre');
   await expect(page.locator('.nv-minimap.is-zoomed')).toHaveCount(0);
 });
+
+
+for(const width of [1440,390,320]){
+  test(`Plan reste tout en haut, au centre du lecteur (${width}px)`,async({page})=>{
+    const snapshot=await fixture(page);
+    snapshot.scenes[0].nightDataUrl=snapshot.scenes[0].dataUrl;
+    snapshot.scenes[0].comparison={};
+    await page.setViewportSize({width,height:800});
+    await exported(page,snapshot);
+    const plan=page.getByRole('button',{name:'Plan',exact:true});
+    const heading=page.locator('.nv-tour-room-heading');
+    const compare=page.locator('.nv-comparison-switch');
+    await expect(plan).toBeVisible();
+    await expect(compare).toBeVisible();
+    const [viewport,pill,room,switcher]=await Promise.all([
+      page.locator('.tour-app').boundingBox(),plan.boundingBox(),heading.boundingBox(),compare.boundingBox(),
+    ]);
+    expect(Math.abs(pill!.x+pill!.width/2-viewport!.x-viewport!.width/2)).toBeLessThan(2);
+    expect(pill!.y-viewport!.y).toBeLessThan(30);
+    expect(pill!.y+pill!.height).toBeLessThan(room!.y);
+    expect(room!.y+room!.height).toBeLessThan(switcher!.y);
+    await plan.click();
+    const map=page.locator('.nv-minimap-pill.is-zoomed .nv-minimap-body');
+    await expect(map).toBeVisible();
+    await expect.poll(async()=>(await map.boundingBox())!.y).toBeGreaterThan(pill!.y+pill!.height);
+    await plan.click();
+    await expect(map).toHaveCount(0);
+  });
+}

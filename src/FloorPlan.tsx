@@ -137,7 +137,7 @@ function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,
  * et le numéro de la pièce où l'on se trouve a son halo qui scintille. Le bouton « agrandir » ouvre le grand plan.
  */
 export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr',pillMode=false,expanded,onExpandedChange}:{plans:FloorPlan[];scenes:Scene[];currentId?:string;onPick:(id:string)=>void;onExpand?:()=>void;lang?:string;
-  /** Mode « bouton Plan en haut à droite » (barStyle.planHautDroite) : rien n'est montré au repos
+  /** Mode « bouton Plan centré en haut » (barStyle.planHautDroite) : rien n'est montré au repos
    *  (ni mini-carte ni œil) ; le clic sur la pilule Plan affiche EXACTEMENT l'état déplié du survol
    *  ci-dessous, et un second clic le referme. L'état déplié reste celui de ce composant : il est
    *  piloté par `expanded` et resynchronisé vers le parent par `onExpandedChange` (choix d’un
@@ -190,7 +190,8 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr',pi
     const top=Math.max(frame?.top??0,0);
     // Keep the Plan toggle clickable: reserve its own strip when the enlarged
     // map is taller than usual, without putting a control over the image.
-    const mapTop=top+(pillMode?(mobile?54:62):0);
+    const pill=frame?.width?root.current?.offsetParent?.querySelector(':scope > .tour-plan-pill'):null;
+    const mapTop=pillMode?Math.max(top+(mobile?54:62),(pill?.getBoundingClientRect().bottom??top)+6):top;
     const height=bottom-mapTop;
     const availableWidth=Math.max(1,width-(mobile?24:80));
     const availableHeight=Math.max(1,height-(pillMode?(mobile?30:14):(mobile?100:64)));
