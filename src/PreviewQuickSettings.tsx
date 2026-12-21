@@ -1,3 +1,6 @@
+import {PointGlyphIcon} from './PointStyleControls';
+import {pointGlyphs,type PointGlyph} from './pointIconPalette';
+import {linkIconCatalog,resolvePreviewLinkIcon,type PreviewLinkIcon} from './previewLinkIcon';
 import {VIDEO_FILE_ACCEPT} from './videoImport';
 import {useEffect,useId,useMemo,useRef,useState,type ReactNode} from 'react';
 import {Image,Info,Link2,Save,SlidersHorizontal,Video,X,Crosshair,ScanEye,Check,Navigation} from 'lucide-react';
@@ -12,7 +15,7 @@ import type {PreviewPick,PreviewView,DevicePreviewData,PreviewDevice} from './de
 import type {BarButtonColors,BarStyle,Hotspot,StudioProject} from './storage';
 import './previewQuickSettings.css';
 
-export type PreviewPointInput={type:'navigation'|'information'|'lien'|'image'|'video';title:string;text?:string;url?:string;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick;onConversionProgress?:(percent:number)=>void};
+export type PreviewPointInput={type:'navigation'|'information'|'lien'|'image'|'video';title:string;text?:string;url?:string;linkIcon?:PreviewLinkIcon;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick;onConversionProgress?:(percent:number)=>void};
 type Tool=PreviewPointInput['type']|'settings';
 type WorkspaceProps={
   device:PreviewDevice;
@@ -52,6 +55,8 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const [title,setTitle]=useState('');
   const [information,setInformation]=useState('');
   const [url,setUrl]=useState('');
+  const [linkIcon,setLinkIcon]=useState<PreviewLinkIcon>();
+  const iconCatalog=useMemo(()=>linkIconCatalog(project.icons),[project.icons]);
   const [pendingLink,setPendingLink]=useState<PreviewPick>();
   const linkField=useRef<HTMLInputElement>(null);
   const [file,setFile]=useState<File>();
@@ -75,9 +80,13 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     // project, until a valid address is confirmed.
     const pin:Hotspot={id:'nv-preview-link-anchor:'+linkAnchor.request,type:'lien',title:'Lien à compléter',
       target:'',text:'',yaw:linkAnchor.yaw,pitch:linkAnchor.pitch,...(linkAnchor.night?{phase:'night' as const}:{})};
-    return {...data,pickRequest,project:{...data.project,scenes:data.project.scenes.map(s=>
-      s.id===linkAnchor.sceneId?{...s,hotspots:[...s.hotspots,pin]}:s)}};
-  },[data,pickRequest,linkAnchor]);
+    let marker=pin;
+    let icons=data.project.icons;
+    if(linkIcon){try{const resolved=resolvePreviewLinkIcon(data.project,pin,linkIcon);marker=resolved.point;icons=resolved.icons;}
+      catch{/* The provisional marker remains visible; submitting will explain the issue. */}}
+    return {...data,pickRequest,project:{...data.project,icons,scenes:data.project.scenes.map(s=>
+      s.id===linkAnchor.sceneId?{...s,hotspots:[...s.hotspots,marker]}:s)}};
+  },[data,pickRequest,linkAnchor,linkIcon]);
   const scene=project.scenes.find(sc=>sc.id===viewRef.current?.sceneId);
   const selection=project.spaces?.find(s=>s.id===(viewRef.current?.spaceId??spaceId))??null;
   const library=useMemo(()=>tool==='image'||tool==='video'?visitMedia(project,tool,selection).filter(item=>!item.pdf):[],[project,tool,selection]);
@@ -101,7 +110,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const show=(next:Tool,event:React.MouseEvent<HTMLButtonElement>)=>{
     if(tool===next){close();return;}
     launcher.current=event.currentTarget;
-    setTool(next);setTitle('');setInformation('');setUrl('');setFile(undefined);setMediaKey('');setTargetId('');
+    setTool(next);setTitle('');setInformation('');setUrl('');setLinkIcon(undefined);setFile(undefined);setMediaKey('');setTargetId('');
     setMessage('');setPendingLink(undefined);
     stopPicking();if(next==='lien')arm();
   };
@@ -122,12 +131,12 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const submit=async(placement:PreviewPick)=>{
     if(!tool||tool==='settings'||!sourceReady||busy||viewAfter)return;
     const label=tool==='navigation'?title.trim():tool==='information'?title.trim()||'Information':title.trim()||file?.name.replace(/\.[^.]+$/,'')||library.find(item=>item.key===mediaKey)?.name||tools.find(item=>item[0]===tool)?.[1]||'';
-    const input={type:tool,title:label.slice(0,120),text:tool==='information'?information.trim():undefined,url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,targetId,placement,onConversionProgress:(percent:number)=>setMessage('Conversion MOV… '+percent+' %')};
+    const input={type:tool,title:label.slice(0,120),text:tool==='information'?information.trim():undefined,url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,targetId,placement,linkIcon:tool==='lien'?linkIcon:undefined,onConversionProgress:(percent:number)=>setMessage('Conversion MOV… '+percent+' %')};
     setBusy(true);setMessage('Ajout en cours…');
     try{
       await onAdd(input);
       setMessage(tool==='navigation'?(file?'Panorama importé et sphère ajoutée. Enregistre le brouillon pour les conserver.':'Sphère ajoutée. Enregistre le brouillon pour la conserver.'):'Point ajouté à l’aperçu. Enregistre le brouillon pour le conserver.');
-      setTitle('');setInformation('');setUrl('');setFile(undefined);setMediaKey('');setTargetId('');setPendingLink(undefined);
+      setTitle('');setInformation('');setUrl('');setLinkIcon(undefined);setFile(undefined);setMediaKey('');setTargetId('');setPendingLink(undefined);
       const el=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(el)el.value='';
     }catch(error){setMessage(error instanceof Error?error.message:'Impossible d’ajouter ce point.');}
     finally{setBusy(false);}
@@ -176,6 +185,18 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
         }} onKeyDown={event=>{
           if(event.key==='Enter'&&linkAnchor&&sourceReady&&!pickRequest){event.preventDefault();void submit(linkAnchor);}
         }}/></label>:null}
+        {tool==='lien'&&<fieldset className="nv-preview-link-icons">
+          <legend>Icône du lien</legend>
+          <div className="nv-preview-link-icon-row" role="group" aria-label="Pictogrammes du lien">
+            <button type="button" aria-label="Icône par défaut" title="Par défaut" aria-pressed={!linkIcon} disabled={busy} onClick={()=>setLinkIcon(undefined)}>↗</button>
+            {(Object.keys(pointGlyphs) as PointGlyph[]).map(glyph=><button type="button" key={glyph}
+              aria-pressed={!!linkIcon&&'glyph' in linkIcon&&linkIcon.glyph===glyph} aria-label={'Icône '+pointGlyphs[glyph].label.toLowerCase()}
+              title={pointGlyphs[glyph].label} disabled={busy} onClick={()=>setLinkIcon({glyph})}><PointGlyphIcon glyph={glyph} size={17}/></button>)}
+          </div>
+          {iconCatalog.length>0&&<label>Icônes de ce projet<select value={linkIcon&&'asset' in linkIcon?linkIcon.asset:''} disabled={busy} onChange={event=>{
+            const asset=event.currentTarget.value;setLinkIcon(asset?{asset}:undefined);
+          }}><option value="">Choisir une icône importée…</option>{iconCatalog.map(icon=><option key={icon.primary.id} value={icon.primary.id}>{icon.name}</option>)}</select></label>}
+        </fieldset>}
         {tool==='navigation'&&<>
           <label>Panorama de destination<select value={targetId} onChange={e=>{
             const id=e.currentTarget.value;setTargetId(id);setFile(undefined);stopPicking();setMessage('');
@@ -199,7 +220,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
         </div>:<>
           {viewAfter?<p className="nv-preview-panel-hint" aria-live="polite">Reviens à « Avant » pour ajouter un point. La vue « Après » reste sans points.</p>:
             linkAnchor?<div className="nv-preview-quick-groups" role="group" aria-label="Icône à compléter">
-              <p className="nv-preview-panel-hint" aria-live="polite">Emplacement choisi. Ajoute l’adresse pour valider l’icône.</p>
+              <p className="nv-preview-panel-hint" aria-live="polite">Emplacement choisi. Tu peux changer l’icône avant d’ajouter le lien.</p>
               <button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={busy||!sourceReady} onClick={()=>void submit(linkAnchor)}>Ajouter le lien</button>
               <button type="button" className="nv-preview-panel-position nv-no-fx" disabled={busy} onClick={arm}>Replacer l’icône</button>
             </div>:

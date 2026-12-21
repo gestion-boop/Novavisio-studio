@@ -1,3 +1,4 @@
+import {resolvePreviewLinkIcon} from './previewLinkIcon';
 import {isMovFile,isVideoImport,prepareVideoFile,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
 import {PreviewWorkspace,type PreviewPointInput} from './PreviewQuickSettings';
 import {lastPreviewSphere,previewSphereStyle} from './previewNavigation';
@@ -2509,7 +2510,7 @@ function App(){
     return data;
   }
   // Photo alternative (« ouverte ») du point Photo sélectionné : bascule Ouvrir/Fermer côté visiteur.
-  async function addPreviewPoint({type,title,text,url,file,mediaKey,targetId,placement,onConversionProgress}:PreviewPointInput){
+  async function addPreviewPoint({type,title,text,url,file,mediaKey,targetId,placement,linkIcon,onConversionProgress}:PreviewPointInput){
     const visit=mediaVisit.current;
     const spaceId=placement.spaceId??currentSpace?.id??null;
     const scope=(p:StudioProject)=>p.spaces?.find(sp=>sp.id===spaceId)??null;
@@ -2591,12 +2592,13 @@ function App(){
     const p=projectRef.current;
     if(visit!==mediaVisit.current||!validScene(p)||!matchesPreview())throw Error('Le panorama a changé. Aucun point n’a été ajouté.');
     if(imported&&!canRememberPointMedia(p,kind,imported))throw Error('La bibliothèque est pleine (300 médias).');
+    const previewIcon=type==='lien'&&linkIcon?resolvePreviewLinkIcon(p,point,linkIcon):null;
     previewDraftOnlyRef.current=true;
     setProject(current=>{
       if(visit!==mediaVisit.current||!validScene(current))return current;
       const withMedia=imported?rememberPointMedia(current,kind,file?.name??title,imported):current;
-      let nextPoint=point,icons=withMedia.icons;
-      if(!point.iconId){try{const styled=addPointGlyph(withMedia,point,defaultPointGlyphs[point.type]);nextPoint=styled.point;icons=styled.icons;}catch{/* Full icon libraries retain the existing fallback. */}}
+      let nextPoint=previewIcon?.point??point,icons=previewIcon?.icons??withMedia.icons;
+      if(!previewIcon&&!point.iconId){try{const styled=addPointGlyph(withMedia,point,defaultPointGlyphs[point.type]);nextPoint=styled.point;icons=styled.icons;}catch{/* Full icon libraries retain the existing fallback. */}}
       return {...withMedia,icons,scenes:current.scenes.map(s=>s.id===placement.sceneId?{...s,hotspots:[...s.hotspots,nextPoint]}:s)};
     });
   }
