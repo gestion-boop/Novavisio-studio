@@ -519,36 +519,48 @@
 .right.panel .properties .nv-settings-search input[type=search]{
   background:transparent!important;border:0!important;box-shadow:none!important}
 
-/* Barre de création dans le flux : la vague occupe son propre espace,
-   sous le panorama et sa barre visiteur, jamais sur la photo. */
+/* Le blanc est découpé par le tracé bleu de NovaTour.
+   La photo reste visible autour ; la barre visiteur garde sa position. */
 .nv-studio-pro .editor{position:relative}
 .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only{
   position:relative;inset:auto;z-index:2;min-height:0;height:64px;flex:0 0 64px;
   padding:7px 0 0;border:0;overflow:hidden;
-  background:linear-gradient(to bottom,transparent 74%,var(--nv-editor-surface,#fff) 74%);
+  --nv-editor-ink:#14323c;--nv-editor-surface:#fff;--nv-editor-hover:#e2f2f3;
+  background:none;pointer-events:none;
+}
+.nv-studio-pro .editor:has(> .toolbar.nv-dock-creation-only)>.view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback){
+  margin-block-end:-64px;
 }
 .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only::after{display:none}
 .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only .nv-dock-row{
   position:relative;z-index:1;width:min(72%,740px);height:100%;gap:3px;
-  padding:1px 0 3px;background:none;border:0;border-radius:0;box-shadow:none;
+  padding:1px 0 3px;background:none;border:0;border-radius:0;box-shadow:none;pointer-events:auto;
 }
 .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only .nv-dock-btn{min-height:0;height:100%;gap:1px;padding:2px 3px;border-radius:8px}
+[data-nv-editor-theme="night"] .nv-studio-pro .toolbar.nv-dock-creation-only .nv-dock-row .nv-dock-btn:not(.is-active){color:#33545f}
+[data-nv-editor-theme="night"] .nv-studio-pro .toolbar.nv-dock-creation-only .nv-dock-row .nv-dock-btn:not(.is-active):hover{
+  background:#e2f2f3;border-color:#cadbe0
+}
 .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only .nv-dock-btn .nv-dock-icon{width:29px!important;height:29px!important}
 .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only .nv-dock-btn .nv-dock-icon svg{width:19px!important;height:19px!important}
-.nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only .nv-dock-btn .nv-dock-label{font-size:11px}
+.nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only .nv-dock-btn .nv-dock-label{
+  font-size:11px
+}
  .nv-studio-pro .toolbar.nv-dock .nv-device-switch{
   align-self:center;border-color:var(--nv-editor-line,#cadbe0);margin-inline-start:4px;padding-inline-start:4px;
 }
 .nv-studio-pro .toolbar.nv-dock .nv-dock-target-view{--nv-tone:#18758d}
 .nv-studio-pro .toolbar.nv-dock .nv-dock-target-view:disabled{opacity:.55}
-.nv-studio-pro .toolbar.nv-dock .nv-device-icon{color:var(--nv-editor-ink,#14323c)}
+.nv-studio-pro .toolbar.nv-dock .nv-device-icon{
+  color:var(--nv-editor-ink,#14323c);background:color-mix(in srgb,var(--nv-editor-surface,#fff) 82%,transparent)
+}
 .nv-studio-pro .toolbar.nv-dock .nv-device-icon:hover{background:var(--nv-editor-hover,#e2f2f3);color:var(--nv-editor-ink,#14323c)}
 @media(max-width:570px), (max-height:430px){
   .nv-studio-pro .toolbar.nv-dock .nv-device-switch{padding-inline-start:3px;margin-inline-start:1px;gap:0}
   .nv-studio-pro .toolbar.nv-dock .nv-device-icon{width:26px}
 }
-.nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .visitor-bottom-bar{bottom:max(14px,env(safe-area-inset-bottom))}
-.nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .mode-active-pill{bottom:max(12px,env(safe-area-inset-bottom))}
+.nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .visitor-bottom-bar{bottom:calc(64px + max(14px,env(safe-area-inset-bottom)))}
+.nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:not(:fullscreen):not(.nv-creation-fullscreen-fallback) .mode-active-pill{bottom:calc(64px + max(12px,env(safe-area-inset-bottom)))}
 .nv-studio-pro .editor:has(> .toolbar.nv-dock) .view-area:has(.mode-active-pill):not(:fullscreen):not(.nv-creation-fullscreen-fallback) .visitor-bottom-bar{visibility:hidden}
 @media(max-width:610px){
   .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only .nv-studio-dock-wave{width:124%;left:-12%;right:auto}

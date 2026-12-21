@@ -3091,6 +3091,25 @@ function App(){
     if(await manualSave(false,false,false))setStatus(nightActive?'Cadrage de la variante enregistré dans le brouillon.':
       viaHotspot?'Vue cible de cette flèche enregistrée dans le brouillon.':'Vue d’arrivée de ce panorama enregistrée dans le brouillon.');
   }
+  async function savePreviewTargetView(view:PreviewView){
+    if(!preview||savingManually||savingRef.current||lock||previewViewRef.current!==view)return false;
+    const draft=projectRef.current;
+    const scene=draft.scenes.find(s=>s.id===view.sceneId&&!s.excluded);
+    const spaceId=view.spaceId??currentSpace?.id;
+    if(!scene||(spaceId&&!draft.spaces?.find(space=>space.id===spaceId)?.sceneIds.includes(scene.id)))return false;
+    if(view.night&&!scene.nightDataUrl&&!draft.scenes.some(s=>s.id===scene.nightSourceSceneId))return false;
+    const zoom=panoramaViewerZoomLevel(view.zoom);
+    previewDraftOnlyRef.current=true;
+    flushSync(()=>{
+      setProject(p=>({...p,scenes:p.scenes.map(s=>{
+        if(s.id!==view.sceneId)return s;
+        if(!view.night)return {...s,arrivalYaw:view.yaw,arrivalPitch:view.pitch,arrivalZoom:view.zoom,arrivalZoomModel:'wide'};
+        return s.comparison?{...s,comparison:{...s.comparison,afterView:{yaw:view.yaw,pitch:view.pitch,zoom}}}:
+          {...s,nightYaw:view.yaw,nightPitch:view.pitch,nightZoom:zoom};
+      })}));
+    });
+    return manualSave(false,false,false);
+  }
   // Deleting an item is not a request to open the panorama settings sheet.
   function dismissDeletedPoint(id:string){
     if(selectedId!==id)return;
@@ -5735,7 +5754,7 @@ function App(){
           {devicePreviewData?<PreviewWorkspace key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} device={previewDevice} data={devicePreviewData}
             onView={rememberPreviewView} project={project} canEdit={!lock} spaceId={currentSpace?.id}
             onExit={()=>{leaveDesktopPreview(false);if(creationFullscreen)void toggleCreationFullscreen();}}
-            exitRef={desktopPreviewToolsRef} deviceControls={deviceModeSwitch()} onAdd={addPreviewPoint}
+            exitRef={desktopPreviewToolsRef} deviceControls={deviceModeSwitch()} onAdd={addPreviewPoint} onSaveTarget={savePreviewTargetView}
             planStyle={effectiveBar} barButton={project.bottomBar.find(item=>item.type==='plan')?.buttonColors}
             onChange={patch=>{previewDraftOnlyRef.current=true;changeBarStyle(patch);}} onSave={()=>manualSave(false,false,false)}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>

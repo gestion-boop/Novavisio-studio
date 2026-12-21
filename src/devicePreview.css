@@ -58,7 +58,7 @@
 @keyframes nv-device-shape-hold{0%,75%{opacity:1}100%{opacity:0}}
 
 .nv-device-preview.nv-device-preview-full{
-  grid-template-rows:minmax(0,1fr) auto;gap:0;padding:0;background:#101e29;
+  grid-template-rows:minmax(0,1fr) auto;gap:0;padding:0;background:var(--nv-editor-card,#f3f8f8);
 }
 .nv-device-preview-full .nv-device-preview-shell{width:100%;height:100%;border-radius:0;box-shadow:none}
 .nv-preview-footer{
@@ -91,7 +91,8 @@
 }
 .nv-device-preview-viewport{box-sizing:border-box}
 .nv-preview-dock{
-  position:relative;display:block;min-width:0;min-height:0;padding:0;border:0;background:linear-gradient(to bottom,transparent 74%,var(--nv-editor-surface,#fff) 74%);
+  --nv-editor-ink:#14323c;--nv-editor-hover:#e2f2f3;--nv-editor-line:#cadbe0;
+  position:relative;display:block;min-width:0;min-height:0;padding:0;border:0;background:none;color:var(--nv-editor-ink);
 }
 .nv-studio-dock-wave{
   position:absolute;inset:auto 0 0;width:100%;height:100%;display:block;pointer-events:none;
@@ -126,3 +127,6 @@
   .nv-preview-dock .nv-studio-dock-wave{width:124%;left:-12%;right:auto}
   .nv-preview-dock{overflow:hidden}
 }
+
+.nv-preview-target-view{--nv-tool-tone:#18758d}
+.nv-preview-target-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

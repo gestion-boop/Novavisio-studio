@@ -1,6 +1,8 @@
 import {expect,test} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {newProject,type BottomBarItem} from '../src/storage';
+import {newProject,type BottomBarItem,type StudioProject} from '../src/storage';
+import {DEVICE_PREVIEW_VIEW,type PreviewView} from '../src/devicePreview';
+import {panoramaViewerZoomLevel} from '../src/panoramaLens';
 
 test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteur',async({page,context})=>{
   test.setTimeout(100_000);
@@ -16,6 +18,11 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
       const c=canvas.getContext('2d')!;c.fillStyle='#426985';c.fillRect(0,0,768,384);
       c.fillStyle='#dfceaa';c.fillRect(20,240,740,144);return canvas.toDataURL('image/jpeg');
     });
+  const afterMedia=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=384;
+    const c=canvas.getContext('2d')!;c.fillStyle='#56776e';c.fillRect(0,0,768,384);
+    c.fillStyle='#d9bf9f';c.fillRect(0,220,768,164);return canvas.toDataURL('image/jpeg');
+  });
   const bar:BottomBarItem[]=[
     {id:'map',title:'Carte',type:'plan',builtinIcon:'map',target:'',text:'',url:''},
     {id:'pics',title:'Photos',type:'photos',builtinIcon:'images',target:'',text:'',url:''},
@@ -24,7 +31,7 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   const sample=newProject();
   const project={...sample,mediaLibrary:[{id:'p-test-library',kind:'photo',name:'IMG_0349.JPG',provider:'local',url:'',data:media}],name:'NovaStudio · Réglages en direct',introEnabled:false,preparationComplete:true,vrEnabled:false,hideRoomNames:true,
     barStyle:{...sample.barStyle,background:'#ffffff',button:'#eaf4f5',icon:'#0c6370',buttonOutline:'#97b9c3',planHautDroite:true,barrePilule:true,useBarGlyphs:true},
-    bottomBar:bar,scenes:[{id:'salon-test',name:'Salon',dataUrl:media,hotspots:[],nightSourceSceneId:'salon-apres',comparison:{}},{id:'salon-apres',name:'Salon après',dataUrl:media,hotspots:[]}],
+    bottomBar:bar,scenes:[{id:'salon-test',name:'Salon',dataUrl:media,hotspots:[],nightSourceSceneId:'salon-apres',comparison:{}},{id:'salon-apres',name:'Salon après',dataUrl:afterMedia,hotspots:[]}],
     floorPlans:[{id:'plan',name:'Plan',imageDataUrl:media,points:[]}]};
   await page.evaluate(async snapshot=>{
     const db=await new Promise<IDBDatabase>((ok,fail)=>{
@@ -44,7 +51,16 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   await expect(page.locator('.nv-app-footer')).toHaveCount(0);
   const dockAtBottom=(await editorDock.boundingBox())!;
   expect(dockAtBottom.y+dockAtBottom.height).toBeGreaterThanOrEqual(909);
-  expect((await editorDock.boundingBox())!.y).toBeGreaterThanOrEqual((await page.locator('.view-area').boundingBox())!.y+(await page.locator('.view-area').boundingBox())!.height-1);
+  const visitorArea=(await page.locator('.view-area').boundingBox())!;
+  expect(dockAtBottom.y).toBeLessThan(visitorArea.y+visitorArea.height-45);
+  await expect(editorDock).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  const wave=editorDock.locator('svg.nv-studio-dock-wave > [data-wave-outline]');
+  await expect(wave).toHaveCount(1);
+  await expect(wave).toHaveCSS('stroke','rgb(39, 130, 153)');
+  await expect(wave).toHaveCSS('fill','none');
+  await expect(editorDock.locator('svg.nv-studio-dock-wave > [data-wave-fill]')).toHaveCSS('fill','rgb(255, 255, 255)');
+  const visitorBar=await page.getByRole('navigation',{name:'Barre interactive de la visite'}).boundingBox();
+  expect(visitorBar!.y+visitorBar!.height).toBeLessThan(dockAtBottom.y);
   const editorPanorama=page.locator('.nv-viewer-host .psv-canvas').first();
   await expect(editorPanorama).toBeVisible({timeout:20000});
   const editorView=(await editorPanorama.boundingBox())!;
@@ -54,14 +70,61 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   await page.mouse.up();
   await editorDock.getByRole('button',{name:'Enregistrer la vue de cible'}).press('Enter');
   await expect(page.getByRole('status').filter({hasText:'Vue d’arrivée de ce panorama enregistrée dans le brouillon.'})).toBeVisible({timeout:15000});
-  const yaw=await page.evaluate(()=>new Promise<number>((resolve,reject)=>{
+  const localProject=()=>page.evaluate(()=>new Promise<StudioProject>((resolve,reject)=>{
     const db=indexedDB.open('novavisio-studio-v1',1);
     db.onerror=()=>reject(db.error);
     db.onsuccess=()=>{const req=db.result.transaction('projects').objectStore('projects').get('current');
-      req.onerror=()=>reject(req.error);req.onsuccess=()=>{resolve(req.result.scenes[0].arrivalYaw);db.result.close();};};
+      req.onerror=()=>reject(req.error);req.onsuccess=()=>{resolve(req.result);db.result.close();};};
   }));
+  const yaw=(await localProject()).scenes[0].arrivalYaw!;
   expect(Number.isFinite(yaw)&&Math.abs(yaw)>.05).toBe(true);
   const edit=pictures?await page.screenshot():undefined;
+  if(pictures)await page.screenshot({path:pictures+'/NovaStudio-Vague-Blanche-Lisere-Bleu.png',
+    clip:{x:0,y:dockAtBottom.y-112,width:1060,height:176}});
+  await page.evaluate(event=>{
+    document.addEventListener(event,e=>{if(e.target instanceof HTMLIFrameElement)document.body.dataset.testCamera=JSON.stringify((e as CustomEvent).detail);},true);
+  },DEVICE_PREVIEW_VIEW);
+  const pose=async():Promise<PreviewView|undefined>=>{
+    const v=await page.locator('body').getAttribute('data-test-camera');return v?JSON.parse(v):undefined;
+  };
+  await page.getByRole('button',{name:'Aperçu',exact:true}).press('Enter');
+  const desktop=page.frameLocator('iframe[title="Visite 360° · Ordinateur"]');
+  const desktopFooter=page.locator('.nv-preview-footer');
+  await desktop.getByRole('button',{name:'Après',exact:true}).click();
+  await expect.poll(async()=> (await pose())?.night).toBe(true);
+  const beforeDrag=(await pose())!;
+  const target=(await desktop.locator('.tour-panorama .psv-canvas').boundingBox())!;
+  await page.mouse.move(target.x+target.width*.42,target.y+target.height*.44);
+  await page.mouse.down();
+  await page.mouse.move(target.x+target.width*.63,target.y+target.height*.54,{steps:6});
+  await page.mouse.up();
+  await page.mouse.wheel(0,-195);
+  await expect.poll(async()=>Math.abs(((await pose())?.zoom??beforeDrag.zoom)-beforeDrag.zoom)).toBeGreaterThan(1);
+  // Photo Sphere Viewer continues panning briefly after the mouse is released.
+  await expect.poll(async()=>{
+    const first=(await pose())!;
+    await new Promise(resolve=>setTimeout(resolve,150));
+    const second=(await pose())!;
+    return Math.max(Math.abs(first.yaw-second.yaw),Math.abs(first.pitch-second.pitch));
+  }).toBeLessThan(.002);
+  const targetAtClick=(await pose())!;
+  const saveTarget=desktopFooter.getByRole('button',{name:'Enregistrer la vue de cible'});
+  await expect(saveTarget).toHaveAttribute('title','Enregistrer le cadrage de l’Après');
+  await saveTarget.press('Enter');
+  await expect(desktopFooter.getByRole('status')).toContainText('Vue Après enregistrée dans le brouillon.');
+  const saved=(await localProject()).scenes;
+  expect(saved[0].arrivalYaw).toBeCloseTo(yaw,3);
+  expect(saved[1].arrivalYaw).toBeUndefined();
+  expect(saved[0].comparison?.afterView?.yaw).toBeCloseTo(targetAtClick.yaw,2);
+  expect(saved[0].comparison?.afterView?.zoom).toBeCloseTo(panoramaViewerZoomLevel(targetAtClick.zoom),2);
+  await expect(desktop.getByRole('button',{name:'Enregistrer la vue de cible'})).toHaveCount(0);
+  await desktop.getByRole('button',{name:'Avant',exact:true}).click();
+  await expect.poll(async()=> (await pose())?.night).toBe(false);
+  await desktop.getByRole('button',{name:'Après',exact:true}).click();
+  await expect.poll(async()=> (await pose())?.night).toBe(true);
+  await expect.poll(async()=>Math.abs(((await pose())?.yaw??0)-targetAtClick.yaw)).toBeLessThan(.025);
+  await desktop.getByRole('button',{name:'Avant',exact:true}).click();
+  await expect.poll(async()=> (await pose())?.night).toBe(false);
   await page.getByRole('button',{name:'Aperçu Tablette',exact:true}).press('Enter');
   const visitor=page.frameLocator('iframe[title="Visite 360° · Tablette"]');
   const tabletBar=visitor.getByRole('navigation',{name:'Navigation de la visite'});
@@ -90,21 +153,36 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   expect(await page.locator('iframe[title="Visite 360° · Mobile"]').getAttribute('width')).toBe('390');
   await settings.getByRole('button',{name:'Bouton Plan',exact:true}).press('Enter');
   await settings.getByLabel('Fond · Normal',{exact:true}).fill('#d4efeb');
+  await page.mouse.move(4,4);
   await expect(mobile.getByRole('button',{name:'Plan',exact:true})).toHaveCSS('background-color','rgb(212, 239, 235)',{timeout:15000});
   await footer.getByRole('button',{name:'Ajouter un lien',exact:true}).press('Enter');
   const link=page.getByRole('complementary',{name:'Ajouter un lien'});
-  await link.getByLabel('Titre').fill('Guide de la visite');
-  await link.getByLabel('Adresse du lien').fill('https://example.com/guide');
   const pickAt=async(x:number)=>{
     const pano=mobile.locator('.tour-panorama[data-studio-pick=true]');
     await expect(pano).toBeVisible({timeout:15000});
     const box=(await pano.boundingBox())!;
     await page.mouse.click(box.x+box.width*x,box.y+box.height*.42);
   };
-  await link.getByRole('button',{name:'Placer le lien'}).press('Enter');
+  // Place first: the pin is visible immediately in the preview but not saved
+  // until the user completes the address.
   await pickAt(.35);
+  await expect(link.getByLabel('Adresse du lien')).toBeFocused();
+  await expect(mobile.locator('[id*="nv-preview-link-anchor"]')).toHaveCount(1);
+  await expect(link.getByRole('button',{name:'Ajouter le lien',exact:true})).toBeDisabled();
+  await link.getByRole('button',{name:'Enregistrer le brouillon'}).press('Enter');
+  await expect(link.getByRole('status')).toContainText('Brouillon enregistré');
+  expect((await localProject()).scenes[0].hotspots).toHaveLength(0);
+  await link.getByLabel('Titre').fill('Guide de la visite');
+  await link.getByLabel('Adresse du lien').fill('https://example.com/guide');
+  await link.getByRole('button',{name:'Ajouter le lien',exact:true}).press('Enter');
   await expect(link.getByText('Point ajouté à l’aperçu.',{exact:false})).toBeVisible();
+  await expect(mobile.locator('[id*="nv-preview-link-anchor"]')).toHaveCount(0);
   await expect(mobile.locator('.psv-marker')).toHaveCount(1,{timeout:15000});
+  // Paste first: a click in the panorama saves the point without an extra step.
+  await link.getByLabel('Adresse du lien').fill('https://example.com/cafe');
+  await pickAt(.28);
+  await expect(link.getByText('Point ajouté à l’aperçu.',{exact:false})).toBeVisible();
+  await expect(mobile.locator('.psv-marker')).toHaveCount(2,{timeout:15000});
   await footer.getByRole('button',{name:'Ajouter une photo',exact:true}).press('Enter');
   const photo=page.getByRole('complementary',{name:'Ajouter une photo'});
   await photo.getByLabel('Titre').fill('Le coin salon');
@@ -117,7 +195,7 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   const phone=pictures?await page.screenshot():undefined;
   await pickAt(.6);
   await expect(photo.getByText('Point ajouté à l’aperçu.',{exact:false})).toBeVisible();
-  await expect(mobile.locator('.psv-marker')).toHaveCount(2,{timeout:15000});
+  await expect(mobile.locator('.psv-marker')).toHaveCount(3,{timeout:15000});
   // Record a tiny, real video instead of relying on a third-party file in CI.
   const movie=await page.evaluate(async()=>{
     const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
@@ -132,9 +210,12 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   await expect(video.getByText('Clique dans le panorama',{exact:true})).toBeVisible();
   await pickAt(.7);
   await expect(video.getByText('Point ajouté à l’aperçu.',{exact:false})).toBeVisible();
-  await expect(mobile.locator('.psv-marker')).toHaveCount(3,{timeout:15000});
+  await expect(mobile.locator('.psv-marker')).toHaveCount(4,{timeout:15000});
   await video.getByRole('button',{name:'Enregistrer le brouillon'}).press('Enter');
   await expect(video.getByRole('status')).toContainText('Brouillon enregistré');
+  const final=(await localProject()).scenes[0].hotspots;
+  expect(final.filter(h=>h.type==='lien').map(h=>h.url)).toEqual(['https://example.com/guide','https://example.com/cafe']);
+  expect(final.every(h=>!h.id.startsWith('nv-preview-link-anchor'))).toBe(true);
   await video.getByRole('heading').press('Escape');
   await expect(video).toHaveCount(0);
   await expect(footer.getByRole('button',{name:'Ajouter une vidéo'})).toBeFocused();

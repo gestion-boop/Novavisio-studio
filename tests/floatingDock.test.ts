@@ -12,19 +12,24 @@ describe('barre en vague du Studio',()=>{
     expect(dock).toContain('position:relative');
     expect(dock).toContain('flex:0 0 64px');
     expect(dock).not.toContain('position:absolute');
+    expect(dock).toContain('background:none');
+    expect(css).toContain('margin-block-end:-64px');
   });
   it('utilise la même vague décorative, sans bloquer les clics',()=>{
     expect(read('CreationToolbar.tsx')).toContain('<StudioDockWave/>');
     expect(read('PreviewQuickSettings.tsx')).toContain('<StudioDockWave/>');
     expect(preview).toMatch(/\.nv-studio-dock-wave\{[^}]*pointer-events:none/);
     expect(read('StudioDockWave.tsx')).toContain('aria-hidden="true"');
+    expect(read('StudioDockWave.tsx')).toContain('fill="none" stroke="var(--nv-novatour-wave-blue,#278299)"');
+    expect(read('StudioDockWave.tsx')).toMatch(/data-wave-fill=""[^>]*fill="#fff"/);
+    expect(read('StudioDockWave.tsx')).not.toContain('<rect');
   });
   it('ne remet pas le liseré rectangulaire ni un fond de pilule flottante',()=>{
     expect(css).toMatch(/\.nv-studio-pro \.toolbar\.nv-dock\.nv-dock-creation-only::after\{display:none\}/);
     expect(css).toMatch(/\.nv-dock-creation-only \.nv-dock-row\{[^}]*background:none[^}]*box-shadow:none/);
   });
   it('conserve la barre visiteur au bas de la vraie vue',()=>{
-    expect(css).toMatch(/\.view-area:not\(:fullscreen\):not\(\.nv-creation-fullscreen-fallback\) \.visitor-bottom-bar\{bottom:max\(14px/);
+    expect(css).toMatch(/\.view-area:not\(:fullscreen\):not\(\.nv-creation-fullscreen-fallback\) \.visitor-bottom-bar\{bottom:calc\(64px \+ max\(14px/);
     expect(css).toMatch(/\.view-area:has\(\.mode-active-pill\)[^{]*\.visitor-bottom-bar\{visibility:hidden\}/);
   });
   it('maintient les commandes hors du lecteur de la visite',()=>{
