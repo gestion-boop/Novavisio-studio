@@ -12,6 +12,7 @@ export const CHANGELOG:ChangelogEntry[] = [
   ]},
   {date:'2026-12-17',items:[
     'Bibliothèque d\'icônes : nouvelle interface en test (bouton « Essayer la nouvelle interface ») avec recherche, catégories en pastilles, aperçu Normal / Survol / Pressé et réglages Style, Forme, Couleurs. L\'ancienne interface reste disponible.',
+    'Aperçu mobile et téléphone : le bouton Plan est centré en haut de la vue.',
     'Fenêtres de pages intégrées (galeries, infos) : la barre bleue du haut est supprimée, la croix reste en haut au milieu. Galerie L\'Instant Narbonnais : nouvel en-tête clair avec le logo et trois photos en cartes posées.',
     'Page Cafetière et dosettes : seul le drapeau de la langue en cours est affiché, un clic fait descendre les autres drapeaux en colonne.',
     'Nouvelle page « Cafetière et dosettes » de L\'Instant Narbonnais (Tassimo T DISC), en français, anglais, espagnol et allemand, sur novavisio-studio.vercel.app/instant-narbonnais-cafe/.',
