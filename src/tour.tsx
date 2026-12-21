@@ -611,6 +611,11 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     return ()=>window.clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[warmCurrentId]);
+  const vrPromptOpen=vrAllowed&&vrEntry&&!vrPromptDismissed&&!vrActive;
+  // Plan is a visit control, not a control of the foreground window.
+  // Unmounting it also takes it out of the keyboard tab order.
+  const planSuspended=Boolean(modal||photo||video||openPdfId||galleryId||pointGalleryId||photosId||floorPlanOpen||vrPromptOpen||vrActive);
+  useEffect(()=>{if(showIntro||planSuspended)setPlanPillOpen(false);},[showIntro,planSuspended]);
   if(!project || !Array.isArray(project.scenes)||!project.scenes.length)return <main className="tour-empty">Cette visite ne contient aucun panorama.</main>;
   const activeLanguages=project.languages??STUDIO_LANGUAGES.map(lang=>lang.code);
   const lang=effectiveLang(prefs,activeLanguages);
@@ -746,7 +751,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       <button type="button" className={nightActive?'is-active':''} aria-pressed={nightActive} onClick={()=>setNightSceneId(current.id)}>☾ <span>{ui('night',lang)}</span></button>
     </div>}
     {vrAllowed&&vrAvailable&&!vrEntry&&<button type="button" className="tour-vr" onClick={()=>void enterVr()} disabled={vrActive} aria-label="Passer de la visite 360° à l'immersion dans le casque"><span aria-hidden="true">🥽</span><span className="nv-tour-vr-label">{vrActive?' VR en cours…':' Mode immersif VR'}</span></button>}
-    {vrAllowed&&vrEntry&&!vrPromptDismissed&&!vrActive&&<div role="dialog" aria-label="Mode casque Immosphera360 VR" style={{position:'absolute',inset:0,zIndex:120,background:'rgba(4,19,28,.88)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+    {vrPromptOpen&&<div role="dialog" aria-label="Mode casque Immosphera360 VR" style={{position:'absolute',inset:0,zIndex:120,background:'rgba(4,19,28,.88)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
       <div style={{maxWidth:470,width:'100%',background:'#102f3d',border:'1px solid #79aab5',borderRadius:22,padding:28,textAlign:'center',color:'#f5fbfc',boxShadow:'0 16px 70px #0009'}}>
         <div style={{fontSize:44}}>🥽</div>
         <h2 style={{margin:'6px 0 14px',fontSize:26}}>Immosphera360 VR</h2>
@@ -798,9 +803,9 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       </section>
     </div>}
     {gallerySpace&&<button type="button" className="nv-return-project" onClick={()=>{setGallerySpace(null);const first=sourceProject?.scenes[0]?.id;if(first)onNeedScene?.(first);setSceneId(first??'');}}>← Projet complet</button>}
-    {!showIntro&&firstPanoramaReady&&theme.planHautDroite===true&&getFloorPlans(project).some(plan=>!!plan.imageDataUrl)&&<button type="button" className={'tour-plan-pill nv-plan-palette-button'+(planPillOpen?' is-open':'')} onClick={()=>setPlanPillOpen(o=>!o)} aria-pressed={planPillOpen} aria-label={ui('plan',lang)} title={ui('plan',lang)} style={planButtonVars(viewTheme,project.bottomBar?.find(item=>item.type==='plan')?.buttonColors)}><Map size={19}/><span>{ui('plan',lang)}</span></button>}
-    {!showIntro&&firstPanoramaReady&&theme.planHautDroite===true&&<PlanMiniMap pillMode expanded={planPillOpen} onExpandedChange={setPlanPillOpen} lang={lang} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onPick={id=>move(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
-    {!showIntro&&firstPanoramaReady&&!floorPlanOpen&&theme.planHautDroite!==true&&<PlanMiniMap lang={lang} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onPick={id=>move(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
+    {!showIntro&&firstPanoramaReady&&!planSuspended&&theme.planHautDroite===true&&getFloorPlans(project).some(plan=>!!plan.imageDataUrl)&&<button type="button" className={'tour-plan-pill nv-plan-palette-button'+(planPillOpen?' is-open':'')} onClick={()=>setPlanPillOpen(o=>!o)} aria-pressed={planPillOpen} aria-label={ui('plan',lang)} title={ui('plan',lang)} style={planButtonVars(viewTheme,project.bottomBar?.find(item=>item.type==='plan')?.buttonColors)}><Map size={19}/><span>{ui('plan',lang)}</span></button>}
+    {!showIntro&&firstPanoramaReady&&!planSuspended&&theme.planHautDroite===true&&<PlanMiniMap pillMode expanded={planPillOpen} onExpandedChange={setPlanPillOpen} lang={lang} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onPick={id=>move(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
+    {!showIntro&&firstPanoramaReady&&!planSuspended&&theme.planHautDroite!==true&&<PlanMiniMap lang={lang} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onPick={id=>move(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
     {floorPlanOpen&&<FloorPlanDialog lang={lang} shortcuts={project.planShortcuts!==false?(project.bottomBar??[]).filter(b=>b.type!=='plan').map(b=>({id:b.id,label:pick(b.title,b.titleTranslations,lang),icon:project.icons?.find(i=>i.id===b.iconId)?.dataUrl})):undefined} onShortcut={id=>{const item=project.bottomBar?.find(b=>b.id===id);if(item){setFloorPlanOpen(false);act(item);}}} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onClose={()=>setFloorPlanOpen(false)} onPick={id=>{move(id);setFloorPlanOpen(false);}}/>}
     {photosId&&(()=>{
       const item=project.bottomBar?.find(b=>b.id===photosId&&b.type==='photos');

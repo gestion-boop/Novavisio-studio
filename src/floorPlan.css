@@ -443,5 +443,4 @@
 .tour-app .tour-plan-pill.is-open{z-index:100006}
 .nv-minimap.is-zoomed{z-index:100007}
 .nv-plan-overlay:has(>.nv-plan-dialog-immersive){z-index:100008}
-.tour-app:has(.nv-photo-gallery) .tour-plan-pill{visibility:hidden}
 .nv-plan-point>.nv-plan-point-eye{width:63%;height:63%;stroke-width:2.4;pointer-events:none}

@@ -110,6 +110,7 @@ test('Le lecteur mobile garde les couleurs spécifiquement choisies pour une gal
   await expect(page.getByRole('button',{name:'Plan',exact:true})).toBeInViewport();
   await page.getByRole('button',{name:'Espaces',exact:true}).click();
   await expect(page.locator('.nv-gallery-card').first()).toHaveCSS('background-color','rgb(21, 53, 72)');
+  await expect(page.getByRole('button',{name:'Plan',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Fermer',exact:true})).toBeInViewport();
 });
 
@@ -178,4 +179,41 @@ test('Plan au premier plan sur desktop et mobile, sans collision avec Avant / Ap
   await expect(before).toHaveAttribute('aria-pressed','false');
   await before.click();
   await expect(before).toHaveAttribute('aria-pressed','true');
+});
+
+test('Aperçu NovaStudio : la croix reste libre et le portail ouvre un onglet public',async({page,context})=>{
+  test.setTimeout(75_000);
+  await page.setViewportSize({width:1440,height:940});
+  const snapshot=await fixture(page);
+  // A synthetic fragment tests exact forwarding without including a real invite.
+  const portal='https://instant-narbonnais-arrivee.vercel.app/portail/#invite=test-portal';
+  const pageUrl='https://example.com/content';
+  const link={type:'lien' as const,text:'',target:'',linkMode:'embed' as const};
+  await context.route('https://instant-narbonnais-arrivee.vercel.app/portail/',route=>route.fulfill({
+    contentType:'text/html',headers:{'content-security-policy':"frame-ancestors 'none'"},body:'<!doctype html><h1>Portail de test</h1>',
+  }));
+  await context.route(pageUrl,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><h1>Contenu de test</h1>'}));
+  await loadEditor(page,{...snapshot,bottomBar:[...snapshot.bottomBar,
+    {...link,id:'test-embed',title:'Contenu',url:pageUrl},
+    {...link,id:'test-portal',title:'Portail',url:portal},
+  ]});
+  await page.getByRole('button',{name:'Aperçu',exact:true}).first().click();
+  const reader=page.frameLocator('iframe[title="Visite 360° · Ordinateur"]');
+  const plan=reader.getByRole('button',{name:'Plan',exact:true});
+  await expect(plan).toBeVisible({timeout:20000});
+  await reader.getByRole('button',{name:'Contenu',exact:true}).click();
+  const window=reader.locator('.tour-dialog');
+  await expect(window.frameLocator('iframe').getByRole('heading',{name:'Contenu de test'})).toBeVisible();
+  await expect(plan).toHaveCount(0);
+  await window.getByRole('button',{name:'Fermer',exact:true}).click();
+  await expect(plan).toBeVisible();
+  const [tab]=await Promise.all([
+    page.waitForEvent('popup'),
+    reader.getByRole('button',{name:'Portail',exact:true}).click(),
+  ]);
+  await expect(tab).toHaveURL(portal);
+  await expect(tab.getByRole('heading',{name:'Portail de test'})).toBeVisible();
+  await expect(window).toHaveCount(0);
+  await expect(plan).toBeVisible();
+  await tab.close();
 });

@@ -954,7 +954,13 @@ export function roomNameGlobalPatch(project:Pick<StudioProject,'hideRoomNames'|'
 
 /** Sites qui interdisent d'être affichés dans une page intégrée (iframe) : leurs liens s'ouvrent toujours dans un nouvel onglet. */
 export const refusesEmbedding = (url: string): boolean => {
-  try { return /(^|\.)(instagram|facebook|fb|linkedin|x|twitter|tiktok|pinterest)\.com$/i.test(new URL(url).hostname); } catch { return false; }
+  try {
+    const {hostname,pathname}=new URL(url);
+    if(/(^|\.)(instagram|facebook|fb|linkedin|x|twitter|tiktok|pinterest)\.com$/i.test(hostname))return true;
+    // The arrival pages reject iframes, as does the destination of the old gateway link.
+    return hostname==='instant-narbonnais-arrivee.vercel.app'||
+      (hostname==='novavisio-studio.vercel.app'&&/^\/instant-narbonnais-digicode(?:\/|$)/.test(pathname));
+  } catch { return false; }
 };
 
 /** Default signal for embedded video screens is deliberately quiet; photos keep their historical gold outline. */
