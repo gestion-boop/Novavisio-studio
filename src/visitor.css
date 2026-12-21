@@ -358,3 +358,13 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
     right:calc(max(10px,env(safe-area-inset-right)) + 148px);
   }
 }
+
+/* Sur téléphone, le comparateur a sa propre ligne sous Plan / plein écran. */
+@media(max-width:620px){
+  .tour-app:has(.tour-plan-pill) .nv-comparison-switch{top:calc(58px + env(safe-area-inset-top,0px))!important}
+  .tour-app:has(.tour-plan-pill):has(.nv-tour-room-heading) .nv-comparison-switch{top:calc(100px + env(safe-area-inset-top,0px))!important}
+  .tour-app .nv-comparison-switch{max-width:calc(100% - 24px)}
+  .tour-app .nv-comparison-switch>button{min-height:44px;min-width:64px;max-width:45vw}
+  .tour-app .nv-comparison-switch>button>span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+.tour-plan-pill.nv-editor-plan-palette{z-index:64;right:14px}

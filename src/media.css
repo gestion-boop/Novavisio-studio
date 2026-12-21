@@ -490,11 +490,7 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
   :is(.visitor-bottom-bar .visitor-bar-button,.tour-bottom-bar .tour-bar-button).has-custom-png:focus-visible{outline-color:Highlight}
 }
 
-.nv-comparison-state{
-  display:flex;align-items:center;padding:0 7px 0 9px;border-radius:999px;
-  background:var(--nv-button-bg,#203649);color:var(--nv-icon-color,#fff);
-  font-size:11px;font-weight:700;white-space:nowrap;line-height:1;
-}
+.nv-comparison-switch>button{justify-content:center;min-width:64px}
 :root:not(#nv-x) .nv-comparison-switch button.is-active{
   border-color:var(--nv-comparison-outline,var(--nv-icon-color,#fff))!important;
 }

@@ -436,3 +436,12 @@
    visible et interactive — c'est exactement l'affichage agrandi du survol, rien d'autre. */
 .nv-minimap-pill .nv-minimap-body{visibility:hidden;pointer-events:none}
 .nv-minimap-pill.is-zoomed .nv-minimap-body{visibility:visible;pointer-events:auto}
+
+/* Le plan déplié couvre les commandes de la visite, y compris Avant / Après.
+   La pilule Plan peut fermer le panneau, mais reste en dessous de l’image. */
+.nv-minimap-backdrop{z-index:100005;pointer-events:auto}
+.tour-app .tour-plan-pill.is-open{z-index:100006}
+.nv-minimap.is-zoomed{z-index:100007}
+.nv-plan-overlay:has(>.nv-plan-dialog-immersive){z-index:100008}
+.tour-app:has(.nv-photo-gallery) .tour-plan-pill{visibility:hidden}
+.nv-plan-point>.nv-plan-point-eye{width:63%;height:63%;stroke-width:2.4;pointer-events:none}

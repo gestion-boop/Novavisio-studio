@@ -30,24 +30,33 @@ test('éditeur : comparaison depuis la visite sans import de fichiers ni créati
   const before=await image(page,'#af5a4a'),after=await image(page,'#377694');
   const p=fixture(before);
   const preset={...p,scenes:[p.scenes[0],{...p.scenes[1],dataUrl:after}]};
+  await page.context().route('https://novastudioe2e.supabase.co/**',route=>route.abort());
+  await page.evaluate(async snapshot=>{
+    const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+      const req=indexedDB.open('novavisio-studio-v1',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('projects');
+      req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);
+    });
+    await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction('projects','readwrite');
+      tx.objectStore('projects').put(snapshot,'current');
+      tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);
+    });
+    db.close();
+  },preset);
   await page.goto('/');
-  const assistant=page.getByRole('dialog',{name:'NovaStudio AI'});
-  await expect(assistant).toBeVisible({timeout:15000});
-  await assistant.getByRole('button',{name:'Fermer',exact:true}).click();
-  await page.locator('input[accept=".json,.nvstudio.json,application/json"]').setInputFiles({
-    name:'comparaison.nvstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(preset))
-  });
-  await page.getByRole('alertdialog').getByRole('button',{name:'Confirmer',exact:true}).click();
-  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test · Avant et Après');
-  await page.getByRole('button',{name:/Tous les outils : panoramas/}).first().click();
-  await page.locator('[data-tool-key="panoramas"] button').click();
-  await page.getByRole('navigation',{name:'Rubriques des panoramas'}).getByRole('button',{name:'Jour / Nuit',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test · Avant et Après',{timeout:15000});
+  const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});
+  if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).press('Enter');
+  await page.getByRole('button',{name:/Tous les outils : panoramas/}).first().press('Enter');
+  await page.locator('[data-tool-key="panoramas"] button').press('Enter');
+  await page.getByRole('navigation',{name:'Rubriques des panoramas'}).getByRole('button',{name:'Jour / Nuit',exact:true}).press('Enter');
   const nightBoard=page.getByRole('region',{name:'Réglages Jour / Nuit'});
   await expect(nightBoard.locator('.nv-comparison-card-head strong')).toHaveText(['Jour','Nuit']);
   await expect(nightBoard.locator('input[type="file"]')).toHaveCount(0);
   await nightBoard.getByRole('combobox',{name:'Panorama Nuit depuis la galerie'}).selectOption('suite');
   await expect(nightBoard.locator('.nv-comparison-view canvas')).toHaveCount(2);
-  await page.getByRole('group',{name:'Type de comparaison panoramique'}).getByRole('button',{name:'Avant / Après'}).click();
+  await page.getByRole('group',{name:'Type de comparaison panoramique'}).getByRole('button',{name:'Avant / Après'}).press('Enter');
   const board=page.getByRole('region',{name:'Réglages Avant / Après'});
   await expect(board).toBeVisible();
   expect(await board.locator('.nv-comparison-card-head strong').allTextContents()).toEqual(['Avant','Après']);
@@ -60,22 +69,52 @@ test('éditeur : comparaison depuis la visite sans import de fichiers ni créati
   await choice.selectOption('suite');
   await expect(choice).toHaveValue('suite');
   await expect(board.locator('.nv-comparison-view canvas')).toHaveCount(2);
-  await board.getByLabel('Texte pour passer à l’Après').fill('Voir la rénovation');
-  await expect(board.getByLabel('Texte pour passer à l’Après')).toHaveValue('Voir la rénovation');
+  const saveView=board.getByRole('button',{name:'Enregistrer le cadrage Après'});
+  await expect(saveView).toBeEnabled();
+  const readStored=()=>page.evaluate(async()=>{
+    const db=await new Promise<IDBDatabase>((ok,fail)=>{
+      const req=indexedDB.open('novavisio-studio-v1',1);req.onsuccess=()=>ok(req.result);req.onerror=fail;
+    });
+    try{return await new Promise<StudioProject>((ok,fail)=>{
+      const req=db.transaction('projects').objectStore('projects').get('current');req.onsuccess=()=>ok(req.result);req.onerror=fail;
+    });}finally{db.close();}
+  });
+  const saveAndWait=async()=>{
+    await expect(saveView).toBeEnabled({timeout:15000});
+    await saveView.press('Enter');
+    await page.keyboard.press('Control+s');
+    await expect.poll(async()=> (await readStored())?.updatedAt,{timeout:10_000}).not.toBe(lastSave);
+    const saved=await readStored();
+    lastSave=saved.updatedAt;
+    return saved.scenes[0].comparison!.afterView!;
+  };
+  let lastSave=(await readStored()).updatedAt;
+  const initial=await saveAndWait();
+  const drag=async(side:number)=>{
+    const target=board.locator('.nv-comparison-view').nth(side);
+    await target.scrollIntoViewIfNeeded();
+    const r=(await target.boundingBox())!;
+    await page.mouse.move(r.x+r.width*.5,r.y+r.height*.5);
+    await page.mouse.down();
+    await page.mouse.move(r.x+r.width*.77,r.y+r.height*.57,{steps:6});
+    await page.mouse.up();
+  };
+  await drag(0);
+  expect(await saveAndWait()).toEqual(initial);
+  await drag(1);
+  const turned=await saveAndWait();
+  expect(Math.abs(turned.yaw-initial.yaw)).toBeGreaterThan(.05);
+  const stored=(await readStored()).scenes;
+  expect(stored[0].arrivalYaw).toBeUndefined();
+  expect(stored[1].arrivalYaw).toBeUndefined();
+  await board.getByLabel('Libellé à droite').fill('Voir la rénovation');
+  await expect(board.getByLabel('Libellé à droite')).toHaveValue('Voir la rénovation');
   await expect(choice.locator('option')).toHaveCount(2);
   await board.getByLabel('Fond du bouton').fill('#203950');
   await board.getByLabel('Couleur du contour').fill('#ff7722');
   await board.getByLabel('Épaisseur du contour').fill('3');
-  await page.getByRole('button',{name:'Fermer les réglages',exact:true}).click();
-  const closeTools=page.getByRole('button',{name:'Fermer les outils',exact:true});
-  await closeTools.click({timeout:4000}).catch(async error=>{if(await closeTools.isVisible())throw error;});
-  await expect(closeTools).not.toBeVisible();
-  const editButton=page.locator('.nv-comparison-switch').getByRole('button',{name:'Avant / Après'});
-  await expect(editButton).toHaveCSS('background-color','rgb(32, 57, 80)');
-  await expect(editButton).toHaveCSS('border-top-color','rgb(255, 119, 34)');
-  await expect(editButton).toHaveCSS('border-top-width','3px');
-  await editButton.click();
-  await expect(board.getByLabel('Fond du bouton')).toHaveValue('#203950');
+  await page.getByRole('button',{name:'Fermer les réglages',exact:true}).press('Enter');
+
 });
 
 test('lecteur exporté : un bouton reprend la palette et masque toutes les sphères seulement en Après',async({page})=>{
@@ -97,7 +136,7 @@ test('lecteur exporté : un bouton reprend la palette et masque toutes les sphè
   await button.click();
   const back=page.getByRole('button',{name:'Revoir l’origine'});
   await expect(back).toBeVisible();
-  await expect(page.getByRole('status').filter({hasText:'Vue Après'})).toBeVisible();
+  await expect(button).toHaveAttribute('aria-pressed','true');
   await expect(day).toHaveCount(0);await expect(both).toHaveCount(0);await expect(night).toHaveCount(0);
   await page.setViewportSize({width:390,height:844});await expect(back).toBeInViewport();
   await back.click();

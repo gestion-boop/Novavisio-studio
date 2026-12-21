@@ -1,0 +1,22 @@
+/* Only the high/right pill, never the expanded plan, mini-map or level tabs. */
+.nv-plan-palette-button{
+  --nv-plan-bg:var(--nv-plan-normal-background,#305090);
+  --nv-plan-ink:var(--nv-plan-normal-ink,#fff);
+  --nv-plan-line:var(--nv-plan-normal-outline,#224a95);
+}
+.tour-app .tour-plan-pill.nv-plan-palette-button,.tour-plan-pill.nv-plan-palette-button,
+.nv-plan-appearance .nv-plan-mock.nv-plan-palette-button{
+  background:var(--nv-plan-bg);color:var(--nv-plan-ink);border-color:var(--nv-plan-line);
+}
+.tour-app .tour-plan-pill.nv-plan-palette-button svg,.tour-plan-pill.nv-plan-palette-button svg,.nv-plan-mock.nv-plan-palette-button svg{stroke:currentColor}
+.nv-plan-palette-button:is(:hover,:focus-visible,[data-plan-state="hover"]){
+  --nv-plan-bg:var(--nv-plan-hover-background);--nv-plan-ink:var(--nv-plan-hover-ink);--nv-plan-line:var(--nv-plan-hover-outline);
+}
+.nv-plan-palette-button:is(:active,.is-open,[data-plan-state="pressed"]){
+  --nv-plan-bg:var(--nv-plan-pressed-background);--nv-plan-ink:var(--nv-plan-pressed-ink);--nv-plan-line:var(--nv-plan-pressed-outline);
+}
+.tour-plan-pill.nv-plan-palette-button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.nv-plan-appearance{display:grid;gap:12px}
+.nv-plan-appearance .nv-plan-mock{display:inline-flex;align-items:center;gap:8px;justify-self:start;padding:9px 15px;border:1px solid;border-radius:999px;font-weight:650}
+.nv-plan-appearance .nv-plan-state-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.nv-plan-appearance .nv-plan-state-tabs button[aria-pressed=true]{box-shadow:inset 0 -3px #0e8498}

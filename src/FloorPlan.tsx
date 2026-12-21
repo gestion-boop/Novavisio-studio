@@ -55,10 +55,10 @@ function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,
   const [ripple,setRipple]=useState<{x:number;y:number;id:number}|null>(null);
   const [movingPointId,setMovingPointId]=useState<string|null>(null);
   const [hoveredSceneId,setHoveredSceneId]=useState<string|null>(null);
-  // Plus de pièces colorées : seuls les numéros sont affichés ; la pièce où l'on se trouve a un halo qui scintille.
+  // Plus de pièces colorées : seuls les repères sont affichés ; la pièce où l'on se trouve a un halo qui scintille.
   const rooms:Record<string,string>={};
   const roomCanvases=useRef<Record<string,HTMLCanvasElement>>({});
-  // Visite : on clique sur le numéro d'une pièce pour y aller.
+  // Visite : on clique sur l’œil d’une pièce pour y aller.
   const visitor=!onPlace&&!onMove;
   const roomAt=(clientX:number,clientY:number,rect:DOMRect):string|null=>{
     const nx=(clientX-rect.left)/rect.width,ny=(clientY-rect.top)/rect.height;
@@ -103,22 +103,21 @@ function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,
       <span className="nv-plan-reticle-label">Déposer ici</span>
     </div>}
     {ripple&&<div key={ripple.id} className="nv-plan-drop-ripple" style={{left:ripple.x+'%',top:ripple.y+'%'}}/>}
-    {visiblePoints(plan,scenes).map((point,index)=>{
+    {visiblePoints(plan,scenes).map(point=>{
       const scene=scenes.find(scene=>scene.id===point.sceneId)!;
       const current=scene.id===currentId;
       const isMoving=movingPointId===point.sceneId;
       const isHovered=hoveredSceneId===point.sceneId&&!movingPointId;
-      const showMarker=true;
       return <Fragment key={point.sceneId}>
-        {showMarker&&<button type="button" className={'nv-plan-point nv-no-fx'+(current?' is-current':'')+(isMoving?' is-moving':'')} style={{left:point.x+'%',top:point.y+'%'}}
-          aria-label={(onPlace?ui('select',lang):ui('goTo',lang))+visitorSceneName(pick(scene.name,scene.nameTranslations,lang))} aria-current={current?'location':undefined} title={visitorSceneName(pick(scene.name,scene.nameTranslations,lang))}
+        <button type="button" className={'nv-plan-point nv-no-fx'+(current?' is-current':'')+(isMoving?' is-moving':'')} style={{left:point.x+'%',top:point.y+'%'}}
+          aria-label={ui('goTo',lang)+visitorSceneName(pick(scene.name,scene.nameTranslations,lang))} aria-current={current?'location':undefined} title={visitorSceneName(pick(scene.name,scene.nameTranslations,lang))}
           onMouseEnter={()=>setHoveredSceneId(point.sceneId)}
           onMouseLeave={()=>setHoveredSceneId(id=>id===point.sceneId?null:id)}
-          onPointerDown={onMove?e=>{if(e.button!==0)return;e.stopPropagation();const rect=e.currentTarget.getBoundingClientRect();drag.current={x:e.clientX,y:e.clientY,moved:false,dx:e.clientX-rect.left-rect.width/2,dy:e.clientY-rect.top-rect.height/2};suppressClick.current=false;setMovingPointId(point.sceneId);e.currentTarget.setPointerCapture(e.pointerId);onPick(point.sceneId);}:undefined}
+          onPointerDown={onMove?e=>{if(e.button!==0)return;e.stopPropagation();const rect=e.currentTarget.getBoundingClientRect();drag.current={x:e.clientX,y:e.clientY,moved:false,dx:e.clientX-rect.left-rect.width/2,dy:e.clientY-rect.top-rect.height/2};suppressClick.current=false;setMovingPointId(point.sceneId);e.currentTarget.setPointerCapture(e.pointerId);}:undefined}
           onPointerMove={onMove?e=>{if(!drag.current)return;if(Math.hypot(e.clientX-drag.current.x,e.clientY-drag.current.y)>4)drag.current.moved=true;if(drag.current.moved){const p=position(e.clientX-drag.current.dx,e.clientY-drag.current.dy,e.currentTarget.parentElement!.getBoundingClientRect());e.currentTarget.style.left=p.x+'%';e.currentTarget.style.top=p.y+'%';}}:undefined}
           onPointerUp={onMove?e=>{if(!drag.current)return;const {moved,dx,dy}=drag.current;drag.current=null;setMovingPointId(null);suppressClick.current=moved;if(moved){const p=position(e.clientX-dx,e.clientY-dy,e.currentTarget.parentElement!.getBoundingClientRect());setRipple({x:p.x,y:p.y,id:Date.now()});onMove(point.sceneId,p.x,p.y);}}:undefined}
           onPointerCancel={e=>{drag.current=null;setMovingPointId(null);e.currentTarget.style.left=point.x+'%';e.currentTarget.style.top=point.y+'%';}}
-          onClick={e=>{e.stopPropagation();if(suppressClick.current){suppressClick.current=false;return;}onPick(point.sceneId);}}><span>{index+1}</span></button>}
+          onClick={e=>{e.stopPropagation();if(suppressClick.current){suppressClick.current=false;return;}onPick(point.sceneId);}}><Eye className="nv-plan-point-eye" aria-hidden="true"/></button>
         {onRemove&&<button type="button" className="nv-plan-remove nv-no-fx" style={{left:`calc(${point.x}% + 16px)`,top:`calc(${point.y}% - 16px)`}}
           aria-label={'Retirer le point : '+scene.name} title={'Retirer le point : '+scene.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();onRemove(point.sceneId);}}><X size={13}/></button>}
         {isHovered&&<div className="nv-plan-point-tooltip">
@@ -134,15 +133,15 @@ function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,
 /** Galerie publique de plans : l'étage actif est prioritaire si le panorama courant y figure. */
 /**
  * Mini-plan fixe, en haut à droite pendant la navigation (PC, tablette, téléphone).
- * Un œil sur le côté le masque ou le réaffiche ; le plan ne bouge pas. Un clic sur un numéro ouvre le panorama,
+ * Un œil sur le côté le masque ou le réaffiche ; le plan ne bouge pas. Un clic sur un œil ouvre le panorama,
  * et le numéro de la pièce où l'on se trouve a son halo qui scintille. Le bouton « agrandir » ouvre le grand plan.
  */
 export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr',pillMode=false,expanded,onExpandedChange}:{plans:FloorPlan[];scenes:Scene[];currentId?:string;onPick:(id:string)=>void;onExpand?:()=>void;lang?:string;
   /** Mode « bouton Plan en haut à droite » (barStyle.planHautDroite) : rien n'est montré au repos
    *  (ni mini-carte ni œil) ; le clic sur la pilule Plan affiche EXACTEMENT l'état déplié du survol
    *  ci-dessous, et un second clic le referme. L'état déplié reste celui de ce composant : il est
-   *  piloté par `expanded` et resynchronisé vers le parent par `onExpandedChange` (choix d'un
-   *  numéro, appui à l'extérieur, Échap ou changement de pièce referment aussi). */
+   *  piloté par `expanded` et resynchronisé vers le parent par `onExpandedChange` (choix d’un
+   *  repère, appui à l'extérieur, Échap ou changement de pièce referment aussi). */
   pillMode?:boolean;expanded?:boolean;onExpandedChange?:(open:boolean)=>void}){
   // Le mini-plan s'affiche dès qu'un plan existe (même si aucun panorama n'y est encore placé : on voit alors le plan sans numéros).
   const usable=plans.filter(plan=>!!plan.imageDataUrl);
@@ -189,13 +188,14 @@ export function PlanMiniMap({plans,scenes,currentId,onPick,onExpand,lang='fr',pi
     const bottom=Math.min(frame?.bottom??window.innerHeight,window.innerHeight);
     const mobile=width<=700;
     const top=Math.max(frame?.top??0,0);
-    const height=bottom-top;
-    // The expanded reading surface is centered, using the full available height.
-    // The map button remains in its original top-right position.
+    // Keep the Plan toggle clickable: reserve its own strip when the enlarged
+    // map is taller than usual, without putting a control over the image.
+    const mapTop=top+(pillMode?(mobile?54:62):0);
+    const height=bottom-mapTop;
     const availableWidth=Math.max(1,width-(mobile?24:80));
-    const availableHeight=Math.max(1,height-(mobile?100:64));
+    const availableHeight=Math.max(1,height-(pillMode?(mobile?30:14):(mobile?100:64)));
     const scale=Math.max(1,Math.min(availableWidth/rect.width,availableHeight/rect.height));
-    setOffset({x:left+width/2-(rect.right-rect.width*scale/2),y:top+height/2-(rect.top+rect.height*scale/2)});
+    setOffset({x:left+width/2-(rect.right-rect.width*scale/2),y:mapTop+height/2-(rect.top+rect.height*scale/2)});
     setZoom(scale);
   };
   unfoldRef.current=unfold;
@@ -385,7 +385,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
         <div className="nv-plan-edit-canvas">
           <div className="nv-plan-map-surface" style={{visibility:previewScene?'hidden':undefined}}>
             <PlanImage key={plan.id??index} plan={plan} scenes={available} currentId={selected?.id}
-              onPick={setSelectedId} onPlace={selected?place:undefined} onMove={movePoint}
+              onPick={id=>{setSelectedId(id);if(renderPreview)setPreviewId(id);}} onPlace={selected?place:undefined} onMove={movePoint}
               onRemove={removePoint} thumbs={thumbs}/>
           </div>
           {previewScene&&renderPreview&&<section className="nv-plan-inline-preview" role="dialog"
@@ -437,7 +437,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
           <small>Le nom et la superficie s’affichent dans la visite.</small>
         </div>}
         <div className="nv-plan-source-list" role="group">{available.map(scene=>{
-          const pointIndex=visiblePoints(plan,available).findIndex(point=>point.sceneId===scene.id);
+          const placed=plan.points.some(point=>point.sceneId===scene.id);
           return <div className="nv-plan-source-row" key={scene.id}>
             <button type="button" draggable aria-label={scene.name}
               className={'nv-plan-source-card'+(selected?.id===scene.id?' is-selected':'')+
@@ -451,7 +451,7 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
               {thumbs[scene.id]?<img src={thumbs[scene.id]} alt="" loading="lazy" draggable={false}/>:
                 <span className="nv-plan-thumb-placeholder">360°</span>}
               <span className="nv-plan-source-copy"><strong>{scene.name}</strong>
-                <small>{pointIndex>=0?'✓ Point '+(pointIndex+1):'À placer sur ce plan'}</small></span>
+                <small>{placed?'✓ Placé sur ce plan':'À placer sur ce plan'}</small></span>
             </button>
             {renderPreview&&<button type="button" className="nv-plan-preview-eye" aria-label={'Voir '+scene.name+' en 360°'}
               onClick={event=>{event.stopPropagation();setSelectedId(scene.id);setPreviewId(scene.id);}}>

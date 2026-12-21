@@ -130,8 +130,9 @@ export type BarStyle = {
   boutonsRelief3D?: boolean;
   /** Barre visiteur du bas présentée en pilule blanche : conteneur blanc arrondi, boutons blancs/creux gardant l'aspect normal actuel (icône dans la couleur du skin, aucun médaillon doré), libellé affiché sous chaque bouton, et bouton actif/pressé rempli de la couleur du skin (icône blanche). Absent = barre actuelle inchangée. Option par projet, désactivée par défaut. */
   barrePilule?: boolean;
-  /** Bouton « Plan » en pilule blanche en haut à droite de la visite (icône dans la couleur du skin, fond blanc) : un clic affiche le plan exactement comme l'affichage agrandi que la mini-carte montre au survol (même composant, même état déplié), un second clic sur ce même bouton le referme ; la mini-carte permanente n'est pas montrée quand l'option est active. Absent = aucun bouton en haut à droite, mini-carte actuelle conservée. Option par projet, désactivée par défaut. */
+  /** Bouton « Plan » en haut à droite de la visite (couleurs héritées de la barre sauf choix personnalisé) : un clic affiche le plan exactement comme l'affichage agrandi que la mini-carte montre au survol (même composant, même état déplié), un second clic sur ce même bouton le referme ; la mini-carte permanente n'est pas montrée quand l'option est active. Absent = aucun bouton en haut à droite, mini-carte actuelle conservée. Option par projet, désactivée par défaut. */
   planHautDroite?: boolean;
+  planButtonColors?: Partial<Record<typeof PLAN_BUTTON_STATES[number],BarButtonColors>>;
   buttonOutline: string;
   icon: string;
   dayNightColor?: string;
@@ -183,7 +184,11 @@ export const BAR_BUTTON_COLORS = [
   {key:'outline', label:'Contour du bouton', field:'buttonOutline', css:'--nv-button-outline'},
 ] as const;
 export type BarButtonColors = Partial<Record<typeof BAR_BUTTON_COLORS[number]['key'],string>>;
+export const PLAN_BUTTON_STATES=['normal','hover','pressed'] as const;
 const isHexColor=(value:unknown):value is string=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+function validBarButtonColors(value:unknown):value is BarButtonColors{
+  return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([key,color])=>BAR_BUTTON_COLORS.some(field=>field.key===key)&&isHexColor(color));
+}
 export const barButtonColorVars=(colors?:BarButtonColors):Record<string,string>=>Object.fromEntries(
   BAR_BUTTON_COLORS.flatMap(({key,css})=>isHexColor(colors?.[key])?[[css,colors[key]]]:[])
 );
@@ -569,6 +574,9 @@ export function validateProject(value:unknown):StudioProject {
       (barStyle.height!==undefined && (!Number.isInteger(barStyle.height)||barStyle.height<56||barStyle.height>160))) {
     throw new Error('Style de la barre non valide');
   }
+  const planColors=barStyle.planButtonColors;
+  if(planColors!==undefined&&(!planColors||typeof planColors!=='object'||Array.isArray(planColors)||
+    Object.entries(planColors).some(([state,colors])=>!PLAN_BUTTON_STATES.some(key=>key===state)||!validBarButtonColors(colors))))throw new Error('Couleurs du bouton Plan invalides');
   const introUrl = p.introUrl ?? '';
   const introEnabled = p.introEnabled ?? false;
   const introDuration = p.introDuration ?? 6;
@@ -596,7 +604,7 @@ export function validateProject(value:unknown):StudioProject {
       typeof item.target !== 'string' || typeof item.text !== 'string' || typeof item.url !== 'string' ||
       item.url.length > 2048 || item.text.length > 8000 ||
       (item.translations!==undefined && (typeof item.translations!=='object' || item.translations===null || Object.entries(item.translations).some(([lang,txt])=>!['en','es','de','nl'].includes(lang)||typeof txt!=='string'||txt.length>8000))) ||
-      (item.buttonColors!==undefined&&(!item.buttonColors||typeof item.buttonColors!=='object'||Array.isArray(item.buttonColors)||!Object.entries(item.buttonColors).every(([key,value])=>BAR_BUTTON_COLORS.some(field=>field.key===key)&&isHexColor(value)))) ||
+      (item.buttonColors!==undefined&&!validBarButtonColors(item.buttonColors)) ||
       (item.useCustomIcon!==undefined&&typeof item.useCustomIcon!=='boolean') ||
       (item.iconId !== undefined && (typeof item.iconId !== 'string' || !icons.some(icon => icon.id === item.iconId))) ||
       (item.hoverIconId !== undefined && (typeof item.hoverIconId !== 'string' || !icons.some(icon => icon.id === item.hoverIconId))) ||

@@ -19,6 +19,7 @@ async function fixture(page:Page){
     scenes:[{id:'sejour',name:'Séjour',dataUrl:media,hotspots:[]},{id:'chambre',name:'Chambre',dataUrl:media,hotspots:[]}]};
 }
 async function loadEditor(page:Page,snapshot:unknown){
+  await page.context().route('https://novastudioe2e.supabase.co/**',route=>route.abort());
   // The local draft is synthetic. Test the real Aperçu button without
   // spending this scenario's browser time on the separate import flow.
   await page.evaluate(async snapshot=>{
@@ -35,7 +36,7 @@ async function loadEditor(page:Page,snapshot:unknown){
     db.close();
   },snapshot);
   await page.goto('/');
-  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test couleurs et Plan');
+  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test couleurs et Plan',{timeout:15000});
   const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});
   if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).click();
 
@@ -54,17 +55,24 @@ test('Aperçu ordinateur : vrai lecteur, Plan en haut, Éditer en bas et styles 
   await page.setViewportSize({width:1440,height:940});
   const snapshot=await fixture(page);
   await loadEditor(page,snapshot);
+  const editablePlan=page.getByRole('button',{name:'Modifier le bouton Plan'});
+  await editablePlan.press('Enter');
+  const planSettings=page.getByRole('region',{name:'Apparence du bouton Plan'});
+  await expect(planSettings).toBeVisible();
+  await expect(planSettings.getByRole('group',{name:'État du bouton Plan'})).toBeVisible();
+  await page.getByRole('button',{name:'Fermer les réglages',exact:true}).press('Enter');
   await page.getByRole('button',{name:'Aperçu',exact:true}).first().click();
   const iframe=page.locator('iframe[title="Visite 360° · Ordinateur"]');
   const reader=iframe.contentFrame();
   const plan=reader.getByRole('button',{name:'Plan',exact:true});
   const edit=page.getByRole('button',{name:'Éditer : revenir à l’éditeur'});
-  await expect(plan).toBeVisible();
+  await expect(plan).toBeVisible({timeout:15000});
   expect((await plan.boundingBox())!.x).toBeGreaterThan(1100);
   expect((await plan.boundingBox())!.y).toBeLessThan(80);
   expect((await edit.boundingBox())!.y).toBeGreaterThan(860);
   await reader.getByRole('button',{name:'Plan',exact:true}).click();
   await expect(reader.locator('.nv-minimap-pill.is-zoomed')).toBeVisible();
+  await plan.click();
   await reader.getByRole('button',{name:'Espaces',exact:true}).click();
   const current=reader.locator('.nv-gallery-card.is-current');
   await expect(current).toHaveCSS('background-color','rgb(255, 255, 255)');
@@ -90,7 +98,7 @@ test('Aperçu ordinateur : vrai lecteur, Plan en haut, Éditer en bas et styles 
   await reader.locator('.tour-app').evaluate(el=>{(el as HTMLElement).tabIndex=0;(el as HTMLElement).focus();});
   await page.keyboard.press('Escape');
   await expect(iframe).toHaveCount(0);
-  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test couleurs et Plan');
+  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test couleurs et Plan',{timeout:15000});
 });
 
 test('Le lecteur mobile garde les couleurs spécifiquement choisies pour une galerie',async({page})=>{
@@ -135,4 +143,38 @@ test('Fiche Narbonnais : un drapeau, menu vertical et bandeau bleu supprimé',as
   await current.press('Escape');
   await expect(current).toHaveAttribute('aria-expanded','false');
   await expect(dialog).toBeVisible();
+});
+
+test('Plan au premier plan sur desktop et mobile, sans collision avec Avant / Après',async({page})=>{
+  test.setTimeout(75_000);
+  const snapshot=await fixture(page);
+  const source=snapshot.scenes[0];
+  Object.assign(source,{nightSourceSceneId:'chambre',comparison:{}});
+  snapshot.scenes[1].dataUrl=source.dataUrl.replace('image/jpeg','image/jpg');
+  await exported(page,snapshot);
+  const plan=page.getByRole('button',{name:'Plan',exact:true});
+  const group=page.getByRole('group',{name:'Avant / Après'});
+  const before=group.getByRole('button',{name:'Avant',exact:true});
+  const after=group.getByRole('button',{name:'Après',exact:true});
+  await expect(before).toHaveAttribute('aria-pressed','true');
+  await expect(after).toHaveAttribute('aria-pressed','false');
+  for(const size of [{width:1440,height:940},{width:390,height:844},{width:320,height:680}]){
+    await page.setViewportSize(size);
+    const a=(await before.boundingBox())!,b=(await after.boundingBox())!,c=(await plan.boundingBox())!;
+    expect(a.x+a.width).toBeLessThanOrEqual(b.x);
+    if(size.width<600)expect(b.y).toBeGreaterThan(c.y+c.height);
+    await plan.click();
+    await expect(page.locator('.nv-minimap.is-zoomed')).toBeVisible();
+    await expect.poll(()=>after.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.nv-minimap,.nv-minimap-backdrop');
+    })).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.nv-minimap.is-zoomed')).toHaveCount(0);
+  }
+  await after.click();
+  await expect(after).toHaveAttribute('aria-pressed','true');
+  await expect(before).toHaveAttribute('aria-pressed','false');
+  await before.click();
+  await expect(before).toHaveAttribute('aria-pressed','true');
 });

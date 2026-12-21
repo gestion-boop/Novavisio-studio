@@ -1,3 +1,5 @@
+import {planButtonVars} from "./planButtonTheme";
+import {PlanButtonAppearance} from './PlanButtonAppearance';
 import {PanoramaComparisonSettings} from './PanoramaComparisonSettings';
 import {PanoramaComparisonControl} from './PanoramaComparisonControl';
 import {comparisonScene} from './panoramaComparison';
@@ -117,7 +119,7 @@ import {ui,pick,visitLabel} from './i18n';
 import {TranslationInputs} from './TranslationFields';
 import {SunFlareEditor} from './SunFlareEditor';
 const SunGlyph=({size=24}:{size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
-import {panoramaArrivalZoom,panoramaViewerZoomLevel,arrowImposesArrival} from './panoramaLens';
+import {panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
 import {localDraftAllowed,setLocalDraftAllowed} from './localDraftPref';
 import {duplicateScene} from './duplicateScene';
 const CloudPanel=lazyNamed(()=>import('./CloudPanel'),'CloudPanel');
@@ -2967,27 +2969,20 @@ function App(){
     </div>;
     return <InspectorSection title={scene.comparison?'Mode Avant / Après':'Mode Jour / Nuit'} initiallyOpen={open}><div className="nv-night-settings">
       {variantChoice}
-      <PanoramaComparisonSettings mode={scene.comparison?'beforeAfter':'dayNight'} key={mediaVisitAtRender+':'+scene.id} scene={scene} after={scene.nightDataUrl??source?.dataUrl}
+      <PanoramaComparisonSettings mode={scene.comparison?'beforeAfter':'dayNight'} key={mediaVisitAtRender+':'+scene.id+':'+(scene.comparison?'after':'night')} scene={scene} after={scene.nightDataUrl??source?.dataUrl}
         thumb={sceneThumbs[scene.id]} afterThumb={source?sceneThumbs[source.id]:undefined}
         focusSignal={comparisonFocus} inheritedStyle={{background:effectiveBar.button,ink:effectiveBar.icon,outline:effectiveBar.buttonOutline,outlineWidth:effectiveBar.buttonOutlineWidth??1}}
         afterChoices={visibleScenes.filter(other=>other.id!==scene.id&&other.kind!=='video360'&&!!other.dataUrl)}
-        onChoose={id=>{if(!visibleScenes.some(other=>other.id===id&&id!==scene.id&&other.kind!=='video360'&&!!other.dataUrl))return;patchScene(s=>({...s,nightSourceSceneId:id,nightDataUrl:undefined}));setNightSceneId(null);}}
-        onRemove={()=>{patchScene(s=>({...s,nightDataUrl:undefined,nightSourceSceneId:undefined}));setNightSceneId(null);}}
+        onChoose={id=>{if(!visibleScenes.some(other=>other.id===id&&id!==scene.id&&other.kind!=='video360'&&!!other.dataUrl))return;if(scene.nightSourceSceneId===id&&!scene.nightDataUrl)return;patchScene(s=>({...s,nightSourceSceneId:id,nightDataUrl:undefined,nightYaw:undefined,nightPitch:undefined,nightZoom:undefined,comparison:s.comparison?{...s.comparison,afterView:undefined}:undefined}));setNightSceneId(null);}}
+        onRemove={()=>{patchScene(s=>({...s,nightDataUrl:undefined,nightSourceSceneId:undefined,nightYaw:undefined,nightPitch:undefined,nightZoom:undefined,comparison:s.comparison?{...s.comparison,afterView:undefined}:undefined}));setNightSceneId(null);}}
+        onSaveView={view=>{
+          patchScene(s=>s.comparison?{...s,comparison:{...s.comparison,afterView:view}}:{...s,nightYaw:view.yaw,nightPitch:view.pitch,nightZoom:view.zoom});
+          setStatus('Cadrage de destination défini · enregistre le projet.');
+        }}
+        onResetView={()=>patchScene(s=>s.comparison?{...s,comparison:{...s.comparison,afterView:undefined}}:{...s,nightYaw:undefined,nightPitch:undefined,nightZoom:undefined})}
         onSettings={comparison=>patchScene(s=>({...s,comparison}))}/>
       {!scene.comparison&&configured&&<>
-        <div className="nv-night-view">
-          <button type="button" className="style-reset" onClick={()=>{
-            const cam=cameraRef.current;
-            if(cam.sceneId!==scene.id){setStatus('Ouvre ce panorama et oriente la vue, puis enregistre-la.');return;}
-            // nightZoom est historiquement stocké dans les unités internes du lecteur et consommé tel quel
-            // (EditorPanorama / tour, effet jour-nuit) : on convertit donc la vue caméra (unités « projet ») ici,
-            // à la production, pour que les valeurs déjà enregistrées gardent exactement le même rendu.
-            setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===scene.id?{...sc,nightYaw:cam.yaw,nightPitch:cam.pitch,nightZoom:panoramaViewerZoomLevel(cam.zoom)}:sc)}));
-            setStatus('Vue enregistrée : la nuit s’ouvrira sur cette orientation.');
-          }}>📍 Enregistrer la vue actuelle pour la nuit</button>
-          {scene.nightYaw!==undefined&&<button type="button" className="style-reset" onClick={()=>setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===scene.id?{...sc,nightYaw:undefined,nightPitch:undefined,nightZoom:undefined}:sc)}))}>Effacer la vue nuit</button>}
-          <small className="hint-inline">En mode Nuit, le panorama s’affiche seul, sans bouton ni point : seul le choix Jour / Nuit reste.</small>
-        </div>
+        <p className="hint-inline">En mode Nuit, seul le choix Jour / Nuit reste affiché.</p>
         <label className="nv-night-color-picker">Couleur du bouton Nuit
           <input type="color" aria-label="Couleur du bouton Nuit" value={project.barStyle.dayNightColor??'#2f72b4'} onChange={e=>changeBarStyle({dayNightColor:e.target.value})}/>
         </label>
@@ -5735,6 +5730,14 @@ function App(){
           {preview&&active&&active.kind!=='video360'&&<StagingPicker key={active.id} views={active.stagingViews} current={staging?.sceneId===active.id?staging.id:undefined} belowNight={!!nightTexture} night={nightActive} lang={visitorLang} choose={async(id)=>{
             setNightSceneId(null);setStaging(id?{sceneId:active.id,id}:undefined);return true;
           }}/>}
+          {!preview&&active&&project.barStyle.planHautDroite===true&&getFloorPlans(project).some(plan=>!!plan.imageDataUrl)&&
+            <button type="button" className="tour-plan-pill nv-plan-palette-button nv-editor-plan-palette nv-no-fx"
+              aria-label="Modifier le bouton Plan" title="Modifier le bouton Plan"
+              style={planButtonVars(effectiveBar,project.bottomBar.find(item=>item.type==='plan')?.buttonColors)}
+              onClick={()=>{
+                setMode(null);setPanel('plan');setRightHidden(false);
+                requestAnimationFrame(()=>{const panel=document.getElementById('nv-plan-button-appearance');panel?.scrollIntoView({block:'nearest'});panel?.focus({preventScroll:true});});
+              }}><MapIcon size={19} aria-hidden="true"/><span>Plan</span></button>}
           {nightTexture&&active?.comparison&&<PanoramaComparisonControl settings={active.comparison} after={nightActive} lang={visitorLang}
             onChange={after=>{setStaging(undefined);setNightSceneId(after?active.id:null);}}
             onEdit={preview?undefined:()=>{setMode(null);setPanel('panoramas');setPanoSection('daynight');setRightHidden(false);setComparisonFocus(n=>n+1);}}/>}
@@ -6869,6 +6872,9 @@ function App(){
           <div className="nv-module-heading"><span className="nv-module-heading-icon"><MapIcon size={25}/></span><div><strong>Plans de la visite</strong><small>{currentSpace?currentSpace.name:'Projet principal'}</small></div></div>
           <div className="nv-module-stats"><span><b>{plansInSpace(project,currentSpace).length}</b> Plans</span><span><b>{visibleScenes.length}</b> Panoramas</span></div>
           <div className="nv-module-scope"><Layers size={16}/><span>{currentSpace?'Espace : '+currentSpace.name:'Projet principal'}</span><button type="button" onClick={()=>setSpacesDrawerOpen(v=>!v)}>Espaces</button></div>
+          <InspectorSection title="Bouton Plan en haut à droite" initiallyOpen>
+            <PlanButtonAppearance style={effectiveBar} barButton={project.bottomBar.find(item=>item.type==='plan')?.buttonColors} onChange={changeBarStyle}/>
+          </InspectorSection>
           <InspectorSection title={currentSpace?'Plans de l’espace « '+currentSpace.name+' »':'Plans du projet principal'} initiallyOpen>
             <p className="hint-inline">{currentSpace?'Ces plans et leurs repères sont propres à cet espace. Les autres espaces conservent leurs propres plans et panoramas.':'Ces plans appartiennent au projet principal. Choisis un espace pour lui attribuer ses propres plans.'}</p>
             <FloorPlanEditor renderPreview={id=>{const scene=project.scenes.find(sc=>sc.id===id);return scene?<FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[id]}/>:null;}} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} thumbs={sceneThumbs} onChange={plans=>setProject(p=>updatePlansInSpace(p,currentSpace,plans))}

@@ -1,5 +1,6 @@
+import {planButtonVars} from './planButtonTheme';
 import {PanoramaComparisonControl} from './PanoramaComparisonControl';
-import {comparisonScene} from './panoramaComparison';
+import {comparisonScene,variantView} from './panoramaComparison';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
 import {StagingPicker} from './StagingPicker';
 import type {StagingStyle} from './staging';
@@ -312,9 +313,10 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     const goingNight=!!(night&&nightTexture);
     // Vue enregistrée pour la nuit (si elle existe) ; au retour du jour, on retrouve la vue qu'on avait avant.
     let position=here,zoom=hereZoom;
-    if(goingNight&&!scene.comparison){
-      dayView.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
-      if(scene.nightYaw!==undefined&&scene.nightPitch!==undefined){position={yaw:scene.nightYaw,pitch:scene.nightPitch};if(scene.nightZoom!==undefined)zoom=scene.nightZoom;}
+    if(goingNight){
+      const target=variantView(scene);
+      if(!scene.comparison||target)dayView.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
+      if(target){position={yaw:target.yaw,pitch:target.pitch};zoom=target.zoom??zoom;}
     }else if(dayView.current){position={yaw:dayView.current.yaw,pitch:dayView.current.pitch};zoom=dayView.current.zoom;dayView.current=null;}
     void instance.setPanorama(texture,{showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom})
       .then(success=>{if(success&&!disposed)currentTexture.current=texture;})
@@ -734,7 +736,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       </section>
     </div>}
     {gallerySpace&&<button type="button" className="nv-return-project" onClick={()=>{setGallerySpace(null);const first=sourceProject?.scenes[0]?.id;if(first)onNeedScene?.(first);setSceneId(first??'');}}>← Projet complet</button>}
-    {!showIntro&&firstPanoramaReady&&theme.planHautDroite===true&&getFloorPlans(project).some(plan=>!!plan.imageDataUrl)&&<button type="button" className={'tour-plan-pill'+(planPillOpen?' is-open':'')+((vrAllowed&&vrAvailable&&!vrEntry)?' nv-after-vr':'')} onClick={()=>setPlanPillOpen(o=>!o)} aria-pressed={planPillOpen} aria-label={ui('plan',lang)} title={ui('plan',lang)} style={{'--nv-button-bg':theme.button,'--nv-icon-color':theme.icon} as CSSProperties}><Map size={19}/><span>{ui('plan',lang)}</span></button>}
+    {!showIntro&&firstPanoramaReady&&theme.planHautDroite===true&&getFloorPlans(project).some(plan=>!!plan.imageDataUrl)&&<button type="button" className={'tour-plan-pill nv-plan-palette-button'+(planPillOpen?' is-open':'')+((vrAllowed&&vrAvailable&&!vrEntry)?' nv-after-vr':'')} onClick={()=>setPlanPillOpen(o=>!o)} aria-pressed={planPillOpen} aria-label={ui('plan',lang)} title={ui('plan',lang)} style={planButtonVars(viewTheme,project.bottomBar?.find(item=>item.type==='plan')?.buttonColors)}><Map size={19}/><span>{ui('plan',lang)}</span></button>}
     {!showIntro&&firstPanoramaReady&&theme.planHautDroite===true&&<PlanMiniMap pillMode expanded={planPillOpen} onExpandedChange={setPlanPillOpen} lang={lang} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onPick={id=>move(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
     {!showIntro&&firstPanoramaReady&&!floorPlanOpen&&theme.planHautDroite!==true&&<PlanMiniMap lang={lang} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onPick={id=>move(id)} onExpand={()=>setFloorPlanOpen(true)}/>}
     {floorPlanOpen&&<FloorPlanDialog lang={lang} shortcuts={project.planShortcuts!==false?(project.bottomBar??[]).filter(b=>b.type!=='plan').map(b=>({id:b.id,label:pick(b.title,b.titleTranslations,lang),icon:project.icons?.find(i=>i.id===b.iconId)?.dataUrl})):undefined} onShortcut={id=>{const item=project.bottomBar?.find(b=>b.id===id);if(item){setFloorPlanOpen(false);act(item);}}} plans={getFloorPlans(project)} scenes={project.scenes} currentId={current.id} onClose={()=>setFloorPlanOpen(false)} onPick={id=>{move(id);setFloorPlanOpen(false);}}/>}

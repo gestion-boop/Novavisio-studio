@@ -54,7 +54,7 @@ export function PhotoGallery({title,items,categories,onClose}:{title:string;item
         <strong>{title}</strong>
       </div>
       <span className="nv-pg-count">{pad(count)} {photosOnly?(count>1?'photos':'photo'):(count>1?'médias':'média')}</span>
-      <button type="button" className="nv-pg-exit" onClick={onClose} aria-label="Fermer la galerie"><XMark/></button>
+      {!current&&<button type="button" className="nv-pg-exit" onClick={onClose} aria-label="Fermer la galerie"><XMark/></button>}
     </header>
     {tabs.length>0&&<nav className="nv-pg-tabs" aria-label="Catégories de la galerie">{tabs.map(t=><button key={t.id??'toutes'} type="button" className={'nv-pg-tab'+(activeTab===t.id?' is-on':'')} aria-pressed={activeTab===t.id} onClick={()=>{setTab(t.id);setIndex(null);}}>{t.name}</button>)}</nav>}
     {count===0?<p className="nv-pg-empty">Aucune photo dans cette galerie.</p>:

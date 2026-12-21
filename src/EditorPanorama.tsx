@@ -1,3 +1,4 @@
+import {variantView} from './panoramaComparison';
 import {drawFlightZone,showFlightGuides,type FlightKind,type FlightZone} from './flightZone';
 import {cleanNavigationTitle} from './sceneDisplayName';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
@@ -386,9 +387,10 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     const here=viewer.getPosition(),hereZoom=viewer.getZoomLevel();
     const goingNight=!!(night&&nightTexture);
     let position=here,zoom=hereZoom;
-    if(goingNight&&!scene.comparison){
-      dayViewRef.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
-      if(scene.nightYaw!==undefined&&scene.nightPitch!==undefined){position={yaw:scene.nightYaw,pitch:scene.nightPitch};if(scene.nightZoom!==undefined)zoom=scene.nightZoom;}
+    if(goingNight){
+      const target=variantView(scene);
+      if(!scene.comparison||target)dayViewRef.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
+      if(target){position={yaw:target.yaw,pitch:target.pitch};zoom=target.zoom??zoom;}
     }else if(dayViewRef.current){position={yaw:dayViewRef.current.yaw,pitch:dayViewRef.current.pitch};zoom=dayViewRef.current.zoom;dayViewRef.current=null;}
     void viewer.setPanorama(texture,{
       showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom

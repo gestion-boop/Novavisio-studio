@@ -1,5 +1,4 @@
 import type {CSSProperties} from 'react';
-import {ArrowLeftRight,Settings2} from 'lucide-react';
 import {comparisonLabels,type PanoramaComparison} from './panoramaComparison';
 
 export function PanoramaComparisonControl({settings,after,lang,onChange,onEdit}:{settings:PanoramaComparison;after:boolean;lang?:string;onChange:(after:boolean)=>void;onEdit?:()=>void}){
@@ -11,13 +10,12 @@ export function PanoramaComparisonControl({settings,after,lang,onChange,onEdit}:
     '--nv-bar-outline':local?.outline,'--nv-button-outline':local?.outline,'--nv-comparison-outline':local?.outline,
     '--nv-bar-border-width':width,'--nv-button-border-width':width,
   } as CSSProperties;
-  return <div className="nv-daynight-switch nv-comparison-switch" style={style}>
-    {!onEdit&&<span className="nv-comparison-state" role="status">{after?copy.afterState:copy.beforeState}</span>}
-    <button type="button" className={after?'is-active':''} data-view={after?'after':'before'}
-      onClick={onEdit??(()=>onChange(!after))}
+  return <div className="nv-daynight-switch nv-comparison-switch" role="group" aria-label={copy.title} style={style}>
+    {([false,true] as const).map(view=><button type="button" key={String(view)}
+      className={after===view?'is-active':''} data-view={view?'after':'before'}
+      aria-pressed={after===view} onClick={onEdit??(()=>{if(after!==view)onChange(view);})}
       title={onEdit?'Modifier le bouton Avant / Après':undefined}>
-      {onEdit?<Settings2 size={16} aria-hidden="true"/>:<ArrowLeftRight size={16} aria-hidden="true"/>}
-      <span>{onEdit?copy.title:after?copy.before:copy.after}</span>
-    </button>
+      <span>{view?copy.after:copy.before}</span>
+    </button>)}
   </div>;
 }

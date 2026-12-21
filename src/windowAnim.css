@@ -490,3 +490,32 @@
 :root:not(#nv-x) .nv-gallery-standard>header>.nv-gallery-close:not(.nv-custom-close *) svg{
   color:var(--nv-gs-ink,#edfafe)!important;stroke:currentColor!important;
 }
+
+/* Photos : les deux croix reprennent la palette lisible du projet, et non
+   la couleur des anciennes fermetures. Une vraie icône personnalisée prime. */
+:root:not(#nv-x) .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close):not(.nv-custom-close *){
+  --nv-close-bg:var(--nv-gs-card,#193744);
+  --nv-close-border:var(--nv-gs-line,#557c87);
+  --nv-close-ink:var(--nv-gs-ink,#edfafe);
+  --nv-close-hover:var(--nv-gs-hover,#244c59);
+  background:var(--nv-close-bg)!important;color:var(--nv-close-ink)!important;
+  border:1px solid var(--nv-close-border)!important;
+}
+:root:not(#nv-x) .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close):not(.nv-custom-close *):is(:hover,:focus-visible,:active){
+  background:var(--nv-close-hover)!important;color:var(--nv-close-ink)!important;
+  border-color:var(--nv-gs-focus,#9bdde8)!important;filter:none!important;
+}
+.nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close):focus-visible{
+  outline:2px solid var(--nv-gs-focus,#9bdde8);outline-offset:3px;
+}
+:root:not(#nv-x) .nv-custom-close .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close){
+  background:transparent var(--nv-close-icon-image,none) center/contain no-repeat!important;
+  border:0!important;box-shadow:none!important;
+}
+:root:not(#nv-x) .nv-custom-close .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close):is(:hover,:focus-visible){
+  background-image:var(--nv-close-icon-hover-image,var(--nv-close-icon-image))!important;
+}
+:root:not(#nv-x) .nv-custom-close .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close):active{
+  background-image:var(--nv-close-icon-pressed-image,var(--nv-close-icon-hover-image,var(--nv-close-icon-image)))!important;
+}
+.nv-custom-close .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close) svg{opacity:0}

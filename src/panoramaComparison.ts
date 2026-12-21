@@ -1,12 +1,23 @@
 import type {Scene} from './storage';
 
 export type ComparisonButtonStyle={background?:string;ink?:string;outline?:string;outlineWidth?:number};
-export type PanoramaComparison={showAfter?:string;showBefore?:string;buttonStyle?:ComparisonButtonStyle};
+// Zoom uses the reader's 0–100 units, as in the existing Night settings.
+export type VariantView={yaw:number;pitch:number;zoom:number};
+export type PanoramaComparison={showAfter?:string;showBefore?:string;buttonStyle?:ComparisonButtonStyle;afterView?:VariantView};
+export function variantView(scene:Scene):{yaw:number;pitch:number;zoom?:number}|undefined{
+  if(scene.comparison)return scene.comparison.afterView;
+  return scene.nightYaw!==undefined&&scene.nightPitch!==undefined
+    ?{yaw:scene.nightYaw,pitch:scene.nightPitch,zoom:scene.nightZoom}:undefined;
+}
 export const comparisonHex=(v:unknown):v is string=>typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v);
 export function validPanoramaComparison(value:unknown):value is PanoramaComparison{
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const v=value as PanoramaComparison;
   if(![v.showAfter,v.showBefore].every(s=>s===undefined||(typeof s==='string'&&s.length<=42)))return false;
+  const view=v.afterView;
+  if(view!==undefined&&(!view||typeof view!=='object'||Array.isArray(view)||
+    !Number.isFinite(view.yaw)||!Number.isFinite(view.pitch)||!Number.isFinite(view.zoom)||
+    Math.abs(view.pitch)>Math.PI/2||view.zoom<0||view.zoom>100))return false;
   const style=v.buttonStyle;
   return style===undefined||(
     !!style&&typeof style==='object'&&!Array.isArray(style)&&
@@ -15,15 +26,15 @@ export function validPanoramaComparison(value:unknown):value is PanoramaComparis
   );
 }
 const labels={
-  fr:['Voir après','Revenir avant','Avant / Après','Vue Avant','Vue Après'],
-  en:['See after','Back to before','Before / After','Before view','After view'],
-  es:['Ver después','Volver al antes','Antes / Después','Vista anterior','Vista posterior'],
-  de:['Nachher ansehen','Zurück zu Vorher','Vorher / Nachher','Vorher-Ansicht','Nachher-Ansicht'],
-  nl:['Bekijk na','Terug naar voor','Voor / Na','Weergave voor','Weergave na'],
+  fr:['Après','Avant','Avant / Après'],
+  en:['After','Before','Before / After'],
+  es:['Después','Antes','Antes / Después'],
+  de:['Nachher','Vorher','Vorher / Nachher'],
+  nl:['Na','Voor','Voor / Na'],
 } as const;
 export function comparisonLabels(settings:PanoramaComparison,lang='fr'){
-  const [after,before,title,beforeState,afterState]=labels[lang as keyof typeof labels]??labels.fr;
-  return {after:settings.showAfter?.trim()||after,before:settings.showBefore?.trim()||before,title,beforeState,afterState};
+  const [after,before,title]=labels[lang as keyof typeof labels]??labels.fr;
+  return {after:settings.showAfter?.trim()||after,before:settings.showBefore?.trim()||before,title};
 }
 const NO_POINTS:Scene['hotspots']=[];
 export function comparisonScene(scene:Scene,after:boolean):Scene{
