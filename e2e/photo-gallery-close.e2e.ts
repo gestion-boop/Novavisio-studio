@@ -9,7 +9,7 @@ async function openPhotoGallery(page:Page,custom=false){
     return canvas.toDataURL('image/png');
   });
   const project=newProject();
-  const snapshot={...project,vrEnabled:false,introEnabled:false,closeButtonColor:'#c09150',
+  const snapshot={...project,vrEnabled:false,introEnabled:false,closeButtonColor:'#ffffff',
     barStyle:{...project.barStyle,background:'#ffffff',button:'#e2e2e2'},
     ...(custom?{closeIconId:'close',icons:[{id:'close',name:'Croix',dataUrl:media}]}:{}),
     bottomBar:[{id:'photos',title:'Photos',type:'photos',target:'',text:'',url:'',
@@ -24,18 +24,18 @@ async function openPhotoGallery(page:Page,custom=false){
   await page.getByRole('button',{name:'Photos',exact:true}).click();
   return page.getByRole('dialog',{name:'Photos'});
 }
-test('croix de Photos : centrée et cohérente au repos et au survol, même avec une ancienne couleur dorée',async({page})=>{
+test('croix de Photos : centrée, fond blanc et croix noire (réglage de fermeture du projet), au repos et au survol',async({page})=>{
   const gallery=await openPhotoGallery(page);
   const close=gallery.getByRole('button',{name:'Fermer la galerie'});
   await expect(close).toHaveCSS('background-color','rgb(255, 255, 255)');
-  await expect(close).toHaveCSS('color','rgb(20, 51, 61)');
+  await expect(close).toHaveCSS('color','rgb(17, 17, 17)');
   const box=await close.boundingBox(), g=await gallery.boundingBox();
   expect(Math.abs((box!.x+box!.width/2)-(g!.x+g!.width/2))).toBeLessThan(3);
   await close.hover();
-  await expect(close).toHaveCSS('background-color','rgb(217, 238, 240)');
+  await expect(close).toHaveCSS('background-color','rgb(255, 255, 255)');
   await gallery.getByRole('button',{name:'Séjour'}).click();
   const back=gallery.getByRole('button',{name:'Retour à la galerie'});
-  await expect(back).toHaveCSS('color','rgb(20, 51, 61)');
+  await expect(back).toHaveCSS('color','rgb(17, 17, 17)');
   await back.click();await close.click();
   await expect(gallery).toHaveCount(0);
 });

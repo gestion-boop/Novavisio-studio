@@ -81,7 +81,7 @@
 /* L’Instant Narbonnais only: one slim neutral header, no second blue row. */
 :is(.tour-dialog,.embed-shell):has(>.nv-narbonnais-info-controls){
   --nv-narbonnais-paper:#e2e2e2;
-  --nv-close-bg:#fff;--nv-close-border:#a6a4a0;--nv-close-ink:#24252c;--nv-close-hover:#e8eff0;
+  /* La croix suit le réglage « Croix de fermeture » du projet, comme toutes les fenêtres. */
   background:var(--nv-narbonnais-paper);color:#24252c;
 }
 :root:not(#nv-x)
@@ -113,11 +113,5 @@
 }
 .nv-compact-language-list button{width:100%;border:0;background:transparent;text-align:start}
 .nv-compact-language-list button:hover{background:#e8eff0}
-:root:not(#nv-x) :is(.tour-dialog,.embed-shell):has(>.nv-narbonnais-info-controls):not(.nv-custom-close *) :is(header>button,.embed-actions button){
-  background:#fff!important;color:#24252c!important;border:1px solid #a6a4a0!important;box-shadow:none!important;
-}
-:root:not(#nv-x) :is(.tour-dialog,.embed-shell):has(>.nv-narbonnais-info-controls):not(.nv-custom-close *) :is(header>button,.embed-actions button) svg{
-  stroke:currentColor!important;color:#24252c!important;
-}
 /* The public Plan pill otherwise sits above the Info layer and intercepts the language button. */
 .tour-overlay:has(>.tour-dialog>.nv-narbonnais-info-controls){z-index:100010}

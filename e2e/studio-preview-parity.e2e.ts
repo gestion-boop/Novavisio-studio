@@ -79,7 +79,8 @@ test('Aperçu ordinateur : vrai lecteur, Plan en haut, Éditer en bas et styles 
   await expect(current).toHaveCSS('background-color','rgb(255, 255, 255)');
   await expect(current.locator('strong')).toHaveCSS('color','rgb(20, 51, 61)');
   const close=reader.getByRole('button',{name:'Fermer',exact:true});
-  await expect(close).toHaveCSS('background-color','rgb(255, 255, 255)');
+  /* La croix des Espaces suit la couleur de fermeture du projet (#c09150), comme toutes les fenêtres. */
+  await expect(close).toHaveCSS('background-color','rgb(192, 145, 80)');
   const second=reader.locator('.nv-gallery-card').filter({hasText:'Chambre'});
   await second.hover();
   await expect(second).toHaveCSS('background-color','rgb(217, 238, 240)');

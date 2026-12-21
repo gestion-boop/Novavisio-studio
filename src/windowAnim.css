@@ -35,13 +35,15 @@
 @media (prefers-reduced-motion:reduce){:root[data-window-anim] :is(.tour-dialog,.nv-photo-gallery,.nv-gallery,.nv-plan-dialog,.nv-zoom-wrap,.nv-video-dialog,.info-in-view .modal),:root[data-window-anim] :is(.tour-dialog,.nv-photo-gallery,.nv-gallery,.nv-plan-dialog,.nv-zoom-wrap,.nv-video-dialog,.info-in-view .modal)>*,.nv-zoom-wrap[data-win-anim],.nv-video-dialog[data-win-anim]{animation:none!important}}
 
 /* Croix de fermeture : une seule couleur pour TOUTES les fenêtres du projet (réglage « Croix de fermeture »). Le survol éclaircit la même couleur. */
-:root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]){
+:root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-pg-exit,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]){
   background:var(--nv-close-bg)!important;background-color:var(--nv-close-bg)!important;border-color:var(--nv-close-border)!important;color:var(--nv-close-ink)!important;
+  /* Un seul bouton partout : carré arrondi 36 px (la forme ne dépend plus de la fenêtre). */
+  width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;border-radius:10px!important;
   box-shadow:0 4px 14px rgba(0,0,0,.45);transition:background .18s ease,transform .18s ease,box-shadow .18s ease!important;filter:none!important}
-:root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):hover{
+:root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-pg-exit,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):hover{
   background:var(--nv-close-hover)!important;background-color:var(--nv-close-hover)!important;border-color:var(--nv-close-border)!important;scale:1.08;box-shadow:0 6px 20px var(--nv-close-bg)}
-:root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):active{scale:.94}
-:root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]) svg{color:var(--nv-close-ink)!important;stroke:var(--nv-close-ink)!important}
+:root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-pg-exit,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):active{scale:.94}
+:root[data-close-color]:not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-pg-exit,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]) svg{color:var(--nv-close-ink)!important;stroke:var(--nv-close-ink)!important}
 /* Sans couleur choisie : le survol garde la couleur des boutons de la barre (au lieu du bleu NovaVisio global). */
 :root:not([data-close-color]):not(#nv-x) :is(.lightbox-close,.tour-close-image,.nv-video-close,.nv-gallery-close,.nv-pg-close,.nv-gallery header>button,.nv-photo-gallery>header button,.tour-dialog header button,.info-in-view .modal>.close,.embed-shell .embed-actions button,.nv-plan-dialog button[aria-label^="Fermer"],.nv-plan-dialog header>button:last-child,.nv-gallery-overlay button[aria-label^="Fermer"],.tour-overlay button[aria-label^="Fermer"]):not(.nv-custom-close *):hover{
   background-color:var(--nv-button-bg,#305090)!important;border-color:var(--nv-button-outline,#224a95)!important;filter:brightness(1.22)}
@@ -447,10 +449,8 @@
 /* Standard gallery surfaces are independent of close buttons, icon packs and
    legacy gold defaults. Existing custom card themes and branded layouts win. */
 .nv-gallery-standard:not(#nv-x){
-  --nv-close-bg:var(--nv-gs-card,#193744);
-  --nv-close-border:var(--nv-gs-line,#557c87);
-  --nv-close-ink:var(--nv-gs-ink,#edfafe);
-  --nv-close-hover:var(--nv-gs-hover,#244c59);
+  /* La croix suit le réglage « Croix de fermeture » du projet (variables posées à la racine),
+     comme toutes les autres fenêtres : plus de palette propre à la galerie. */
   color:var(--nv-gs-ink,#edfafe);border-color:var(--nv-gs-line,#557c87);
   box-shadow:0 24px 76px #03101688;
 }
@@ -478,33 +478,9 @@
   box-shadow:0 0 0 2px var(--nv-gs-focus,#9bdde8);
 }
 .nv-gallery-standard .nv-gallery-card:focus-visible{outline:2px solid var(--nv-gs-focus,#9bdde8);outline-offset:3px}
-:root:not(#nv-x) .nv-gallery-standard>header>.nv-gallery-close:not(.nv-custom-close *){
-  background:var(--nv-gs-card,#193744)!important;
-  border-color:var(--nv-gs-line,#557c87)!important;color:var(--nv-gs-ink,#edfafe)!important;
-}
-:root:not(#nv-x) .nv-gallery-standard>header>.nv-gallery-close:not(.nv-custom-close *):is(:hover,:focus-visible,:active){
-  background:var(--nv-gs-hover,#244c59)!important;
-  border-color:var(--nv-gs-focus,#9bdde8)!important;color:var(--nv-gs-ink,#edfafe)!important;filter:none;
-}
-
-:root:not(#nv-x) .nv-gallery-standard>header>.nv-gallery-close:not(.nv-custom-close *) svg{
-  color:var(--nv-gs-ink,#edfafe)!important;stroke:currentColor!important;
-}
-
-/* Photos : les deux croix reprennent la palette lisible du projet, et non
-   la couleur des anciennes fermetures. Une vraie icône personnalisée prime. */
-:root:not(#nv-x) .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close):not(.nv-custom-close *){
-  --nv-close-bg:var(--nv-gs-card,#193744);
-  --nv-close-border:var(--nv-gs-line,#557c87);
-  --nv-close-ink:var(--nv-gs-ink,#edfafe);
-  --nv-close-hover:var(--nv-gs-hover,#244c59);
-  background:var(--nv-close-bg)!important;color:var(--nv-close-ink)!important;
-  border:1px solid var(--nv-close-border)!important;
-}
-:root:not(#nv-x) .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close):not(.nv-custom-close *):is(:hover,:focus-visible,:active){
-  background:var(--nv-close-hover)!important;color:var(--nv-close-ink)!important;
-  border-color:var(--nv-gs-focus,#9bdde8)!important;filter:none!important;
-}
+/* Photos : les deux boutons du haut (retour et fermeture) suivent le réglage
+   « Croix de fermeture » du projet, comme toutes les autres fenêtres.
+   Une vraie icône personnalisée prime. */
 .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close):focus-visible{
   outline:2px solid var(--nv-gs-focus,#9bdde8);outline-offset:3px;
 }

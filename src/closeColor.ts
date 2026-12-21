@@ -18,6 +18,8 @@ export function applyCloseColor(color?: string, ink?: string): void {
   root.dataset.closeColor = '1';
   root.style.setProperty('--nv-close-bg', color);
   root.style.setProperty('--nv-close-border', mix(color, 0, 0.35));
-  root.style.setProperty('--nv-close-ink', ink && HEX.test(ink) ? ink : luminance(color) > 0.55 ? '#1b1208' : '#ffffff');
+  /* Fond blanc pur : croix en noir franc (#111), pas le noir chaud dérivé des fonds clairs colorés. */
+  const derivedInk = luminance(color) <= 0.55 ? '#ffffff' : color.toLowerCase() === '#ffffff' ? '#111111' : '#1b1208';
+  root.style.setProperty('--nv-close-ink', ink && HEX.test(ink) ? ink : derivedInk);
   root.style.setProperty('--nv-close-hover', mix(color, 255, 0.28));
 }
