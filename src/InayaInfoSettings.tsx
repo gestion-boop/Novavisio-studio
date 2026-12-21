@@ -1,4 +1,5 @@
-import {Volume2,VolumeX} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
+import {ChevronDown,Volume2,VolumeX} from 'lucide-react';
 import {isRestaurantMenuButton,refusesEmbedding,STUDIO_LANGUAGES,type BottomBarItem,type StudioLanguage} from './storage';
 import {isDirectVideoLink} from './linkPlayback';
 import {ui} from './i18n';
@@ -8,12 +9,13 @@ import './inayaInfoSettings.css';
 const studioHost='novavisio-studio.vercel.app';
 const bureauHost='aubureaunarbonnepointinfo.vercel.app';
 const miozaHost='miozafinal-crm-novasphere.vercel.app';
-export type InfoSettingsTheme='standard'|'inaya'|'bureau'|'mioza'|'gaia'|'gt-auto'|'figurotta';
+export type InfoSettingsTheme='standard'|'inaya'|'bureau'|'mioza'|'gaia'|'gt-auto'|'figurotta'|'narbonnais';
 export function infoSettingsTheme(raw?:string):InfoSettingsTheme|undefined{
   if(!raw)return;
   try{
     const url=new URL(raw);
     if(url.origin==='https://'+studioHost&&/^\/inaya-b-infos-prestige(?:\/index\.html|\/)?$/.test(url.pathname))return 'inaya';
+    if(url.origin==='https://instant-narbonnais-info.vercel.app'&&/^\/(?:index\.html)?$/.test(url.pathname))return 'narbonnais';
     if(url.origin==='https://'+bureauHost&&/^\/(?:index\.html)?$/.test(url.pathname))return 'bureau';
     if(url.origin==='https://'+studioHost&&/^\/mioza-infos(?:\/index\.html|\/)?$/.test(url.pathname))return 'mioza';
     if(url.origin==='https://'+studioHost&&/^\/gaia-infos(?:\/index\.html|\/)?$/.test(url.pathname))return 'gaia';
@@ -77,22 +79,55 @@ function LanguageFlag({code,fallback}:{code:StudioLanguage;fallback:string}){
   return <span className="nv-inaya-flag-emoji" aria-hidden="true">{fallback}</span>;
 }
 
+function CompactLanguage({language,active}:{language:StudioLanguage;active:readonly StudioLanguage[]}){
+  const [open,setOpen]=useState(false);
+  const wrap=useRef<HTMLDivElement>(null);
+  const trigger=useRef<HTMLButtonElement>(null);
+  const choices=STUDIO_LANGUAGES.filter(lang=>active.includes(lang.code));
+  const selected=choices.find(lang=>lang.code===language)??choices[0];
+  useEffect(()=>{
+    if(!open)return;
+    const dismiss=(e:PointerEvent)=>{if(e.target instanceof Node&&!wrap.current?.contains(e.target))setOpen(false);};
+    document.addEventListener('pointerdown',dismiss,true);
+    return ()=>document.removeEventListener('pointerdown',dismiss,true);
+  },[open]);
+  if(!selected)return null;
+  const alternatives=choices.filter(lang=>lang.code!==selected.code);
+  return <div ref={wrap} className="nv-compact-language" onKeyDown={e=>{
+    if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();setOpen(false);trigger.current?.focus();}
+  }} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget as Node))setOpen(false);}}>
+    <button ref={trigger} type="button" className="nv-compact-language-active nv-no-fx"
+      aria-label={ui('language',language)+' : '+selected.name} aria-expanded={open} disabled={!alternatives.length}
+      onClick={()=>setOpen(!open)} title={selected.name}>
+      <LanguageFlag code={selected.code} fallback={selected.flag}/>
+      {alternatives.length>0&&<ChevronDown size={13} aria-hidden="true"/>}
+    </button>
+    {open&&<div className="nv-compact-language-list" role="group" aria-label={ui('language',language)}>
+      {alternatives.map(lang=><button type="button" key={lang.code} className="nv-no-fx" lang={lang.code}
+        onClick={()=>{setLang(lang.code);setOpen(false);trigger.current?.focus();}}>
+        <LanguageFlag code={lang.code} fallback={lang.flag}/><span>{lang.name}</span>
+      </button>)}
+    </div>}
+  </div>;
+}
+
 export function InfoSettings({language,active,sound,theme}:{
   language:StudioLanguage;active:readonly StudioLanguage[];sound:SoundChoice;theme:InfoSettingsTheme;
 }){
   const on=sound==='on', SoundIcon=on?Volume2:VolumeX;
-  return <div className={'nv-inaya-info-controls nv-centered-info-controls'+(theme==='bureau'?' nv-bureau-info-controls':theme==='mioza'?' nv-bureau-info-controls nv-mioza-info-controls':theme==='gaia'?' nv-bureau-info-controls nv-gaia-info-controls':theme==='gt-auto'?' nv-bureau-info-controls nv-gt-info-controls':theme==='figurotta'?' nv-figurotta-info-controls':'')} role="group" aria-label={ui('settings',language)}>
+  const compact=theme==='narbonnais';
+  return <div className={'nv-inaya-info-controls nv-centered-info-controls'+(compact?' nv-narbonnais-info-controls':theme==='bureau'?' nv-bureau-info-controls':theme==='mioza'?' nv-bureau-info-controls nv-mioza-info-controls':theme==='gaia'?' nv-bureau-info-controls nv-gaia-info-controls':theme==='gt-auto'?' nv-bureau-info-controls nv-gt-info-controls':theme==='figurotta'?' nv-figurotta-info-controls':'')} role="group" aria-label={ui('settings',language)}>
     <button type="button" className="nv-inaya-info-sound nv-no-fx" aria-label={ui('sound',language)} aria-pressed={on}
       title={ui('sound',language)+' · '+ui(on?'soundOn':'soundOff',language)}
       onClick={()=>setSound(on?'off':'on')}>
       <span className="nv-inaya-control-glyph"><SoundIcon size={16} aria-hidden="true"/></span>
     </button>
-    <div className="nv-inaya-info-flags" role="group" aria-label={ui('language',language)}>
+    {compact?<CompactLanguage language={language} active={active}/>:<div className="nv-inaya-info-flags" role="group" aria-label={ui('language',language)}>
       {STUDIO_LANGUAGES.filter(l=>active.includes(l.code)).map(l=>
         <button key={l.code} type="button" className="nv-inaya-info-flag-button nv-no-fx"
           lang={l.code} aria-label={l.name} title={l.name} aria-pressed={language===l.code} onClick={()=>setLang(l.code)}>
           <span className="nv-inaya-control-glyph"><LanguageFlag code={l.code} fallback={l.flag}/></span>
         </button>)}
-    </div>
+    </div>}
   </div>;
 }

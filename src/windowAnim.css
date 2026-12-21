@@ -447,6 +447,10 @@
 /* Standard gallery surfaces are independent of close buttons, icon packs and
    legacy gold defaults. Existing custom card themes and branded layouts win. */
 .nv-gallery-standard:not(#nv-x){
+  --nv-close-bg:var(--nv-gs-card,#193744);
+  --nv-close-border:var(--nv-gs-line,#557c87);
+  --nv-close-ink:var(--nv-gs-ink,#edfafe);
+  --nv-close-hover:var(--nv-gs-hover,#244c59);
   color:var(--nv-gs-ink,#edfafe);border-color:var(--nv-gs-line,#557c87);
   box-shadow:0 24px 76px #03101688;
 }

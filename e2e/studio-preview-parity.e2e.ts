@@ -19,12 +19,22 @@ async function fixture(page:Page){
     scenes:[{id:'sejour',name:'Séjour',dataUrl:media,hotspots:[]},{id:'chambre',name:'Chambre',dataUrl:media,hotspots:[]}]};
 }
 async function loadEditor(page:Page,snapshot:unknown){
+  // The local draft is synthetic. Test the real Aperçu button without
+  // spending this scenario's browser time on the separate import flow.
+  await page.evaluate(async snapshot=>{
+    const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+      const req=indexedDB.open('novavisio-studio-v1',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('projects');
+      req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);
+    });
+    await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction('projects','readwrite');
+      tx.objectStore('projects').put(snapshot,'current');
+      tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);
+    });
+    db.close();
+  },snapshot);
   await page.goto('/');
-  await page.getByRole('dialog',{name:'NovaStudio AI'}).getByRole('button',{name:'Fermer',exact:true}).click();
-  await page.locator('input[accept=".json,.nvstudio.json,application/json"]').setInputFiles({
-    name:'apercu.nvstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(snapshot))
-  });
-  await page.getByRole('alertdialog').getByRole('button',{name:'Confirmer',exact:true}).click();
   await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test couleurs et Plan');
   const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});
   if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).click();
@@ -92,4 +102,37 @@ test('Le lecteur mobile garde les couleurs spécifiquement choisies pour une gal
   await page.getByRole('button',{name:'Espaces',exact:true}).click();
   await expect(page.locator('.nv-gallery-card').first()).toHaveCSS('background-color','rgb(21, 53, 72)');
   await expect(page.getByRole('button',{name:'Fermer',exact:true})).toBeInViewport();
+});
+
+test('Fiche Narbonnais : un drapeau, menu vertical et bandeau bleu supprimé',async({page})=>{
+  const snapshot=await fixture(page);
+  await page.route('https://instant-narbonnais-info.vercel.app/**',route=>{
+    const lang=new URL(route.request().url()).searchParams.get('lang')??'fr';
+    return route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="'+lang+'"><body><h1>Fiche du logement</h1></body></html>'});
+  });
+  await exported(page,{...snapshot,languages:['fr','en','es','de','nl','it'],bottomBar:[...snapshot.bottomBar,{
+    id:'info',type:'information',title:'Informations',text:'',target:'',url:'https://instant-narbonnais-info.vercel.app/',linkMode:'embed'
+  }]});
+  await page.getByRole('button',{name:'Informations',exact:true}).click();
+  const dialog=page.locator('.tour-dialog');
+  const current=dialog.locator('.nv-compact-language-active');
+  await expect(current).toHaveAttribute('aria-expanded','false');
+  await expect(dialog.locator('.nv-compact-language-list button')).toHaveCount(0);
+  await expect(dialog.locator('header')).toHaveCSS('height','48px');
+  await expect(dialog.locator('.nv-narbonnais-info-controls')).toHaveCSS('position','absolute');
+  await current.click();
+  const row=dialog.locator('.nv-compact-language-list button');
+  await expect(row).toHaveCount(5);
+  const boxes=await row.evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect()));
+  expect(boxes.every((b,i)=>i===0||b.y>boxes[i-1].y)).toBe(true);
+  await row.filter({hasText:'English'}).click();
+  await expect(current).toHaveAttribute('aria-expanded','false');
+  await expect(dialog.locator('iframe')).toHaveAttribute('src',/lang=en/);
+  await page.setViewportSize({width:390,height:844});
+  await expect(current).toBeInViewport();
+  await current.click();
+  await expect(row.first()).toBeInViewport();
+  await current.press('Escape');
+  await expect(current).toHaveAttribute('aria-expanded','false');
+  await expect(dialog).toBeVisible();
 });

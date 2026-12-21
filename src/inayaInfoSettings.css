@@ -77,3 +77,47 @@
   .nv-centered-info-controls :is(.nv-inaya-info-sound,.nv-inaya-info-flag-button){flex-basis:39px;min-inline-size:39px}
   :is(.tour-dialog,.embed-shell,.info-in-view .modal)>.nv-centered-info-controls .nv-inaya-info-sound{margin-inline-end:1px}
 }
+
+/* L’Instant Narbonnais only: one slim neutral header, no second blue row. */
+:is(.tour-dialog,.embed-shell):has(>.nv-narbonnais-info-controls){
+  --nv-narbonnais-paper:#e2e2e2;
+  --nv-close-bg:#fff;--nv-close-border:#a6a4a0;--nv-close-ink:#24252c;--nv-close-hover:#e8eff0;
+  background:var(--nv-narbonnais-paper);color:#24252c;
+}
+:root:not(#nv-x)
+:is(.tour-dialog:has(>.nv-narbonnais-info-controls)>header,.embed-shell:has(>.nv-narbonnais-info-controls)>.embed-header){
+  display:flex!important;position:relative;min-height:48px;height:48px;flex:0 0 48px;
+  padding:0!important;background:var(--nv-narbonnais-paper)!important;border:0;box-shadow:none;
+}
+:is(.tour-dialog,.embed-shell):has(>.nv-narbonnais-info-controls)>.nv-narbonnais-info-controls{
+  position:absolute;z-index:30;inset:2px 6px auto auto;display:flex;flex-direction:row-reverse;
+  justify-content:flex-start;gap:3px;min-height:0;background:transparent;color:#24252c;
+}
+.nv-narbonnais-info-controls .nv-inaya-info-sound .nv-inaya-control-glyph,
+.nv-narbonnais-info-controls .nv-inaya-info-sound:hover .nv-inaya-control-glyph{
+  background:transparent;color:inherit;border:0;
+}
+.nv-narbonnais-info-controls .nv-inaya-info-sound[aria-pressed=false] svg{color:inherit}
+.nv-compact-language{position:relative}
+.nv-compact-language button{
+  display:flex;align-items:center;gap:8px;min-height:42px;padding:0 8px;
+  background:#fff;color:#24252c;border:1px solid #a6a4a0;border-radius:10px;cursor:pointer;font:600 13px system-ui;
+}
+.nv-compact-language button:focus-visible,.nv-narbonnais-info-controls .nv-inaya-info-sound:focus-visible{
+  outline:2px solid #28565d;outline-offset:-3px
+}
+.nv-compact-language button .nv-inaya-flag{width:24px;height:16px}
+.nv-compact-language-list{
+  position:absolute;inset:calc(100% + 6px) 0 auto auto;min-width:145px;max-height:calc(100dvh - 60px);overflow:auto;
+  padding:4px;background:#fff;border:1px solid #a6a4a0;border-radius:12px;box-shadow:0 10px 24px #151c2440;
+}
+.nv-compact-language-list button{width:100%;border:0;background:transparent;text-align:start}
+.nv-compact-language-list button:hover{background:#e8eff0}
+:root:not(#nv-x) :is(.tour-dialog,.embed-shell):has(>.nv-narbonnais-info-controls):not(.nv-custom-close *) :is(header>button,.embed-actions button){
+  background:#fff!important;color:#24252c!important;border:1px solid #a6a4a0!important;box-shadow:none!important;
+}
+:root:not(#nv-x) :is(.tour-dialog,.embed-shell):has(>.nv-narbonnais-info-controls):not(.nv-custom-close *) :is(header>button,.embed-actions button) svg{
+  stroke:currentColor!important;color:#24252c!important;
+}
+/* The public Plan pill otherwise sits above the Info layer and intercepts the language button. */
+.tour-overlay:has(>.tour-dialog>.nv-narbonnais-info-controls){z-index:100010}
