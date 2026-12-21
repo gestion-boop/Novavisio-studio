@@ -33,7 +33,7 @@ describe('barre en vague du Studio',()=>{
     expect(css).toMatch(/\.view-area:has\(\.mode-active-pill\)[^{]*\.visitor-bottom-bar\{visibility:hidden\}/);
   });
   it('maintient les commandes hors du lecteur de la visite',()=>{
-    expect(read('DevicePreviewFrame.tsx')).toContain('<footer className="nv-preview-dock">');
+    expect(read('DevicePreviewFrame.tsx')).toContain('<footer className="nv-preview-dock" ref={dock}>');
     expect(read('visitor.tsx')).not.toContain('StudioDockWave');
   });
 });

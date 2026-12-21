@@ -1,11 +1,11 @@
 import {expect,test} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {newProject,type BottomBarItem,type StudioProject} from '../src/storage';
+import {newProject,type BottomBarItem,type Hotspot,type StudioProject} from '../src/storage';
 import {DEVICE_PREVIEW_VIEW,type PreviewView} from '../src/devicePreview';
 import {panoramaViewerZoomLevel} from '../src/panoramaLens';
 
 test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteur',async({page,context})=>{
-  test.setTimeout(100_000);
+  test.setTimeout(150_000);
   const pictures=process.env.NV_CAPTURE_PATH;
   await context.route('https://novastudioe2e.supabase.co/**',route=>route.abort());
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -27,11 +27,15 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
     {id:'map',title:'Carte',type:'plan',builtinIcon:'map',target:'',text:'',url:''},
     {id:'pics',title:'Photos',type:'photos',builtinIcon:'images',target:'',text:'',url:''},
     {id:'info',title:'Infos',type:'information',builtinIcon:'info',target:'',text:'Bienvenue',url:''},
+    {id:'go-entry',title:'Vers l’entrée',type:'navigation',builtinIcon:'navigation',target:'entree-test',text:'',url:''},
   ];
+  const sphere:Hotspot={id:'sphere-vers-salon',title:'Vers le salon',type:'navigation',sphere:true,
+    target:'salon-test',text:'',yaw:0,pitch:0,arrivalYaw:1.04,arrivalPitch:.1,arrivalZoom:35,arrivalZoomModel:'wide',arrivalCustom:true};
+  const otherSphere:Hotspot={...sphere,id:'sphere-autre-acces',yaw:Math.PI,arrivalYaw:2.2};
   const sample=newProject();
   const project={...sample,mediaLibrary:[{id:'p-test-library',kind:'photo',name:'IMG_0349.JPG',provider:'local',url:'',data:media}],name:'NovaStudio · Réglages en direct',introEnabled:false,preparationComplete:true,vrEnabled:false,hideRoomNames:true,
     barStyle:{...sample.barStyle,background:'#ffffff',button:'#eaf4f5',icon:'#0c6370',buttonOutline:'#97b9c3',planHautDroite:true,barrePilule:true,useBarGlyphs:true},
-    bottomBar:bar,scenes:[{id:'salon-test',name:'Salon',dataUrl:media,hotspots:[],nightSourceSceneId:'salon-apres',comparison:{}},{id:'salon-apres',name:'Salon après',dataUrl:afterMedia,hotspots:[]}],
+    bottomBar:bar,scenes:[{id:'salon-test',name:'Salon',dataUrl:media,hotspots:[],nightSourceSceneId:'salon-apres',comparison:{}},{id:'salon-apres',name:'Salon après',dataUrl:afterMedia,hotspots:[]},{id:'entree-test',name:'Entrée',dataUrl:media,hotspots:[sphere,otherSphere]}],
     floorPlans:[{id:'plan',name:'Plan',imageDataUrl:media,points:[]}]};
   await page.evaluate(async snapshot=>{
     const db=await new Promise<IDBDatabase>((ok,fail)=>{
@@ -100,17 +104,17 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   await page.mouse.up();
   await page.mouse.wheel(0,-195);
   await expect.poll(async()=>Math.abs(((await pose())?.zoom??beforeDrag.zoom)-beforeDrag.zoom)).toBeGreaterThan(1);
-  // Photo Sphere Viewer continues panning briefly after the mouse is released.
-  await expect.poll(async()=>{
-    const first=(await pose())!;
-    await new Promise(resolve=>setTimeout(resolve,150));
-    const second=(await pose())!;
-    return Math.max(Math.abs(first.yaw-second.yaw),Math.abs(first.pitch-second.pitch));
-  }).toBeLessThan(.002);
-  const targetAtClick=(await pose())!;
+  // Capture the viewer state at the button click, even if panning has not settled.
   const saveTarget=desktopFooter.getByRole('button',{name:'Enregistrer la vue de cible'});
   await expect(saveTarget).toHaveAttribute('title','Enregistrer le cadrage de l’Après');
-  await saveTarget.press('Enter');
+  const saveAndCapture=async()=>{
+    await saveTarget.evaluate(button=>button.addEventListener('click',()=>{
+      document.body.dataset.targetSnapshot=document.body.dataset.testCamera;
+    },{capture:true,once:true}));
+    await saveTarget.press('Enter');
+    return JSON.parse((await page.locator('body').getAttribute('data-target-snapshot'))!) as PreviewView;
+  };
+  const targetAtClick=await saveAndCapture();
   await expect(desktopFooter.getByRole('status')).toContainText('Vue Après enregistrée dans le brouillon.');
   const saved=(await localProject()).scenes;
   expect(saved[0].arrivalYaw).toBeCloseTo(yaw,3);
@@ -125,6 +129,41 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   await expect.poll(async()=>Math.abs(((await pose())?.yaw??0)-targetAtClick.yaw)).toBeLessThan(.025);
   await desktop.getByRole('button',{name:'Avant',exact:true}).click();
   await expect.poll(async()=> (await pose())?.night).toBe(false);
+  // Regression: a manually configured sphere overrides the panorama default.
+  // Change that specific arrival from Preview, leave, and click the same sphere again.
+  const enter=desktop.getByRole('button',{name:'Vers l’entrée',exact:true});
+  const lounge=desktop.locator('[id$="sphere-vers-salon"] .nv-sphere-hit');
+  await enter.click();
+  await expect.poll(async()=> (await pose())?.sceneId).toBe('entree-test');
+  await lounge.click();
+  await expect.poll(async()=> (await pose())?.sceneId).toBe('salon-test');
+  await expect.poll(async()=>Math.abs(((await pose())?.yaw??0)-sphere.arrivalYaw!)).toBeLessThan(.025);
+  const fromSphere=(await pose())!;
+  const loungeView=(await desktop.locator('.tour-panorama .psv-canvas').boundingBox())!;
+  await page.mouse.move(loungeView.x+loungeView.width*.4,loungeView.y+loungeView.height*.42);
+  await page.mouse.down();
+  await page.mouse.move(loungeView.x+loungeView.width*.57,loungeView.y+loungeView.height*.52,{steps:6});
+  await page.mouse.up();
+  await page.mouse.wheel(0,-195);
+  await expect.poll(async()=>Math.abs(((await pose())?.zoom??0)-fromSphere.zoom)).toBeGreaterThan(1);
+  const newArrival=await saveAndCapture();
+  await expect(desktopFooter.getByRole('status')).toContainText('Vue cible de cette sphère enregistrée dans le brouillon.');
+  const newDraft=(await localProject()).scenes;
+  const entryLinks=newDraft.find(s=>s.id==='entree-test')!.hotspots;
+  expect(entryLinks[0].arrivalYaw).toBeCloseTo(newArrival.yaw,2);
+  expect(entryLinks[0].arrivalPitch).toBeCloseTo(newArrival.pitch,2);
+  expect(entryLinks[0].arrivalZoom).toBeCloseTo(newArrival.zoom,2);
+  expect(entryLinks[1].arrivalYaw).toBe(otherSphere.arrivalYaw);
+  expect(newDraft[0].arrivalYaw).toBeCloseTo(yaw,3);
+  await enter.click();
+  await expect.poll(async()=> (await pose())?.sceneId).toBe('entree-test');
+  await lounge.click();
+  await expect.poll(async()=> (await pose())?.sceneId).toBe('salon-test');
+  await expect.poll(async()=>{
+    const view=(await pose())!;
+    return Math.max(Math.abs(view.yaw-newArrival.yaw),Math.abs(view.pitch-newArrival.pitch));
+  }).toBeLessThan(.025);
+  await expect.poll(async()=> Math.abs(((await pose())?.zoom??0)-newArrival.zoom)).toBeLessThan(1);
   await page.getByRole('button',{name:'Aperçu Tablette',exact:true}).press('Enter');
   const visitor=page.frameLocator('iframe[title="Visite 360° · Tablette"]');
   const tabletBar=visitor.getByRole('navigation',{name:'Navigation de la visite'});

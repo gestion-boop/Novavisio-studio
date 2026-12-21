@@ -5,6 +5,21 @@ button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #6cf4e
 .tour-app{width:100%;height:100dvh;position:relative;overflow:hidden;background:#081722}
 .tour-app:fullscreen{height:100dvh}
 .tour-panorama{position:absolute;inset:0}
+/* The desktop Studio dock overlays the live canvas only. The visitor chrome
+   still uses its original usable height; exports and emulated devices don't. */
+html[data-nv-studio-desktop-preview],html[data-nv-studio-desktop-preview] body{overflow:hidden}
+html[data-nv-studio-desktop-preview] .tour-app:not(:fullscreen):not(.nv-tour-viewport-expanded){
+  height:calc(100dvh - var(--nv-studio-dock-space,0px));overflow:visible;
+}
+html[data-nv-studio-desktop-preview] .tour-app:not(:fullscreen):not(.nv-tour-viewport-expanded)>.tour-panorama{
+  bottom:calc(0px - var(--nv-studio-dock-space,0px));
+}
+html[data-nv-studio-desktop-preview] .tour-app:not(:fullscreen):not(.nv-tour-viewport-expanded) :is(.tour-dialog,.nv-pg-viewer){
+  max-height:100%;
+}
+html[data-nv-studio-desktop-preview] .tour-app:not(:fullscreen):not(.nv-tour-viewport-expanded)>.nv-photo-gallery{
+  bottom:var(--nv-studio-dock-space,0px);
+}
 .psv-navbar,.psv-navbar--open,.psv-navbar-container{display:none!important}
 .tour-marker{width:100%;height:100%;display:grid;place-items:center;border:3px solid white;background:#0a828d;color:white;box-shadow:0 3px 15px #0008;border-radius:50%;font-size:23px;font-weight:800}
 .tour-marker-custom{background:transparent;border:0;box-shadow:none}
@@ -368,14 +383,3 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
   .tour-app .nv-comparison-switch>button>span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 .tour-plan-pill.nv-editor-plan-palette{z-index:64;right:14px}
-
-/* Pages intégrées (galerie, infos…) : plus de barre bleue en haut, la croix reste en haut au milieu et flotte sur la page */
-.tour-dialog:has(.nv-embedded-page){position:relative}
-.tour-dialog:has(.nv-embedded-page)>header{position:absolute;top:8px;left:0;right:0;z-index:6;min-height:0;padding:0;background:transparent;border:0;box-shadow:none;justify-content:center;pointer-events:none}
-.tour-dialog:has(.nv-embedded-page)>header h2{display:none}
-.tour-dialog:has(.nv-embedded-page)>header button{pointer-events:auto}
-
-/* Aperçu mobile / téléphone : le bouton Plan est centré en haut */
-@media(max-width:700px){
-  .tour-app .tour-plan-pill,.tour-app .tour-plan-pill.nv-after-vr{left:50%;right:auto;transform:translateX(-50%)}
-}

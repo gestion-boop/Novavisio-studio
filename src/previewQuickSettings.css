@@ -64,3 +64,15 @@
 .nv-preview-pick-prompt>svg{flex:none;color:var(--nv-quick-accent)}
 .nv-preview-pick-prompt>span{display:grid;gap:3px;flex:1}
 .nv-preview-pick-prompt small{color:var(--nv-quick-soft)}
+
+/* A sixth quick action still fits in the same centered wave at narrow widths. */
+@media(min-width:601px) and (max-width:740px){
+  .nv-preview-footer .nv-preview-action,.nv-preview-footer .nv-preview-exit{padding-inline:6px;gap:4px}
+  .nv-preview-footer .nv-preview-action:not(.nv-preview-tone-navigation) span{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+  }
+}
+@media(max-width:370px){
+  .nv-preview-footer .nv-preview-action,.nv-preview-footer .nv-preview-exit{width:28px;min-width:28px}
+  .nv-studio-pro .nv-preview-dock .nv-device-icon{width:27px}
+}

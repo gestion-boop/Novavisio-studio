@@ -86,8 +86,19 @@
 .nv-studio-pro .nv-preview-dock .nv-device-icon:not([aria-pressed=true]):hover{background:var(--nv-editor-hover,#e2f2f3)}
 
 /* One anchored footer, with a low rise behind the central tabs. */
-.nv-device-preview.nv-device-preview-full,.nv-device-preview:not(.nv-device-preview-full){
+.nv-device-preview{
+  --nv-preview-dock-height:64px;
   grid-template-rows:minmax(0,1fr) auto;gap:0;padding:0;
+}
+/* The computer preview is edge to edge. Paint the SVG over the live canvas,
+   not over a second grid row that would show a rectangular backdrop. */
+.nv-device-preview.nv-device-preview-full{grid-template-rows:minmax(0,1fr)}
+.nv-device-preview-full>.nv-preview-dock{
+  position:absolute;inset:auto 0 0;z-index:1;pointer-events:none;
+}
+.nv-device-preview-full>.nv-preview-dock button{pointer-events:auto}
+.nv-device-preview-full .nv-preview-quick-settings{
+  padding-block-end:var(--nv-preview-dock-height);
 }
 .nv-device-preview-viewport{box-sizing:border-box}
 .nv-preview-dock{
@@ -98,7 +109,7 @@
   position:absolute;inset:auto 0 0;width:100%;height:100%;display:block;pointer-events:none;
 }
 .nv-preview-dock>.nv-preview-footer{
-  isolation:isolate;position:relative;width:100%;justify-content:center;gap:clamp(3px,1vw,12px);height:64px;box-sizing:border-box;
+  isolation:isolate;position:relative;width:100%;justify-content:center;gap:clamp(3px,1vw,12px);height:var(--nv-preview-dock-height);box-sizing:border-box;
   padding:6px 9px max(3px,env(safe-area-inset-bottom));border:0;
 }
 .nv-preview-footer>.nv-studio-dock-wave{z-index:-1}
@@ -119,7 +130,8 @@
 @media(max-width:600px){
   .nv-preview-footer .nv-preview-action,.nv-preview-footer .nv-preview-exit{width:33px;padding:0;min-width:33px}
   .nv-preview-footer :is(.nv-preview-action,.nv-preview-exit) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .nv-preview-dock>.nv-preview-footer{height:56px;padding-inline:0;gap:3px}
+  .nv-device-preview{--nv-preview-dock-height:56px}
+  .nv-preview-dock>.nv-preview-footer{padding-inline:0;gap:3px}
   .nv-preview-actions{gap:1px}
   .nv-studio-pro .nv-preview-dock .nv-device-switch{padding-inline-start:2px;gap:1px}
 }

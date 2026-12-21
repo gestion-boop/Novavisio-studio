@@ -1,4 +1,5 @@
 import {PreviewWorkspace,type PreviewPointInput} from './PreviewQuickSettings';
+import {lastPreviewSphere,previewSphereStyle} from './previewNavigation';
 import {planButtonVars} from "./planButtonTheme";
 import {PlanButtonAppearance} from './PlanButtonAppearance';
 import {PanoramaComparisonSettings} from './PanoramaComparisonSettings';
@@ -1847,6 +1848,7 @@ function App(){
   const cameraRef=useRef({sceneId:'',yaw:0,pitch:0,zoom:60});
   const previewViewRef=useRef<PreviewView|null>(null);
   const previewDraftOnlyRef=useRef(false);
+  const lastPreviewSphereRef=useRef<{visit:number;spaceId:string|null;pointId:string}>();
   const rememberPreviewView=useCallback((view:PreviewView)=>{previewViewRef.current=view;},[]);
   useLayoutEffect(()=>{if(!preview)previewViewRef.current=null;},[preview]);
   const savedRef=useRef<StudioProject|null>(null);
@@ -2281,9 +2283,9 @@ function App(){
     if(!devicePreviewProject)return null;
     const remembered=previewViewRef.current;
     const sceneId=remembered&&devicePreviewProject.scenes.some(s=>s.id===remembered.sceneId)?remembered.sceneId:activeId;
-    const camera:PreviewView=remembered?.sceneId===sceneId?remembered:{...cameraRef.current,night:nightSceneId===sceneId};
+    const camera:PreviewView=remembered?.sceneId===sceneId?remembered:{...cameraRef.current,night:nightSceneId===sceneId,via:arrivedVia?.sceneId===sceneId?{fromSceneId:arrivedVia.fromSceneId,hotspotId:arrivedVia.hotspotId}:undefined};
     return {project:devicePreviewProject,sceneId,entryId:activeId,view:camera.sceneId===sceneId?camera:undefined};
-  },[devicePreviewProject,activeId,nightSceneId]);
+  },[devicePreviewProject,activeId,nightSceneId,arrivedVia]);
   const tourActive=useMemo(()=>active?sceneForSpaceDisplay(project,active,currentSpace,preview):null,[active,currentSpace,preview,project]);
   useEffect(()=>{
     if(activeSpaceId && !(project.spaces??[]).some(sp=>sp.id===activeSpaceId)){
@@ -2509,7 +2511,7 @@ function App(){
     return data;
   }
   // Photo alternative (« ouverte ») du point Photo sélectionné : bascule Ouvrir/Fermer côté visiteur.
-  async function addPreviewPoint({type,title,url,file,mediaKey,placement}:PreviewPointInput){
+  async function addPreviewPoint({type,title,url,file,mediaKey,targetId,placement}:PreviewPointInput){
     const visit=mediaVisit.current;
     const spaceId=placement.spaceId??currentSpace?.id??null;
     const scope=(p:StudioProject)=>p.spaces?.find(sp=>sp.id===spaceId)??null;
@@ -2522,6 +2524,38 @@ function App(){
         (v.spaceId??currentSpace?.id??null)===spaceId;
     };
     if(!matchesPreview())throw Error('Le panorama a changé. Choisis à nouveau l’emplacement.');
+    if(type==='navigation'){
+      let importedScene:Scene|undefined;
+      if(file){
+        if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>40*1024*1024)
+          throw Error('Panorama : JPG, PNG ou WebP, 40 Mo maximum.');
+        const bitmap=await createImageBitmap(file).catch(()=>{throw Error('Cette photo 360° n’a pas pu être lue.');});
+        try{if(bitmap.width!==2*bitmap.height)throw Error('Choisis une photo 360° au format 2:1 (deux fois plus large que haute).');}
+        finally{bitmap.close();}
+        const dataUrl=await readPanorama(file);
+        if(!isSafeFrameImage(dataUrl))throw Error('Impossible d’importer ce panorama.');
+        importedScene={id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100).trim()||'Nouveau panorama',dataUrl,hotspots:[]};
+      }
+      const p=projectRef.current;
+      if(visit!==mediaVisit.current||!validScene(p)||!matchesPreview())throw Error('Le panorama a changé. Aucun point n’a été ajouté.');
+      const currentScenes=scenesInSpace(p,scope(p)).filter(s=>!s.excluded);
+      const destination=importedScene??currentScenes.find(s=>s.id===targetId&&s.id!==placement.sceneId);
+      if(!destination)throw Error('Choisis un autre panorama de cet espace.');
+      const last=lastPreviewSphereRef.current;
+      const style=previewSphereStyle(lastPreviewSphere(currentScenes,placement.sceneId,last?.visit===visit&&last.spaceId===spaceId?last.pointId:undefined));
+      const sphere:Hotspot={...style,id:uid(),type:'navigation',title:title.trim()||navigationTitleFor(destination.name),text:'',
+        target:destination.id,yaw:placement.yaw,pitch:placement.pitch,...(placement.night?{phase:'night' as const}:{})};
+      previewDraftOnlyRef.current=true;
+      lastPreviewSphereRef.current={visit,spaceId,pointId:sphere.id};
+      setProject(current=>{
+        if(visit!==mediaVisit.current||!validScene(current))return current;
+        if(!importedScene&&!scenesInSpace(current,scope(current)).some(s=>s.id===destination.id&&!s.excluded))return current;
+        const scenes=current.scenes.map(s=>s.id===placement.sceneId?{...s,hotspots:[...s.hotspots,sphere]}:s);
+        return importedScene?{...current,scenes:[...scenes,{...importedScene,musicTrackId:current.defaultMusicTrackId}],
+          spaces:spaceId?current.spaces?.map(sp=>sp.id===spaceId?{...sp,sceneIds:[...sp.sceneIds,destination.id]}:sp):current.spaces}:{...current,scenes};
+      });
+      return;
+    }
     const point:Hotspot={id:uid(),type,title,text:'',target:'',yaw:placement.yaw,pitch:placement.pitch,
       ...(placement.night?{phase:'night' as const}:{}),
     };
@@ -3098,9 +3132,20 @@ function App(){
     const spaceId=view.spaceId??currentSpace?.id;
     if(!scene||(spaceId&&!draft.spaces?.find(space=>space.id===spaceId)?.sceneIds.includes(scene.id)))return false;
     if(view.night&&!scene.nightDataUrl&&!draft.scenes.some(s=>s.id===scene.nightSourceSceneId))return false;
+    const via=!view.night&&view.via;
+    if(via){
+      const hotspot=draft.scenes.find(s=>s.id===via.fromSceneId&&!s.excluded)?.hotspots.find(h=>h.id===via.hotspotId);
+      if(!hotspot||resolveNavigationTarget(draft,hotspot)!==view.sceneId)return false;
+    }
     const zoom=panoramaViewerZoomLevel(view.zoom);
     previewDraftOnlyRef.current=true;
     flushSync(()=>{
+      if(via){
+        // Comme dans l’éditeur : une arrivée par sphère modifie cette liaison.
+        // La vue par défaut et les autres chemins vers le panorama restent intacts.
+        setArrowArrival(via.fromSceneId,via.hotspotId,view);
+        return;
+      }
       setProject(p=>({...p,scenes:p.scenes.map(s=>{
         if(s.id!==view.sceneId)return s;
         if(!view.night)return {...s,arrivalYaw:view.yaw,arrivalPitch:view.pitch,arrivalZoom:view.zoom,arrivalZoomModel:'wide'};
@@ -4486,7 +4531,7 @@ function App(){
       const requested=view.spaceId?scopes.find(space=>space.id===view.spaceId&&space.sceneIds.includes(view.sceneId)):undefined;
       setActiveSpaceId(id=>requested?.id??(scopes.some(space=>space.id===id&&space.sceneIds.includes(view.sceneId))?id:null));
       nextArrivalRef.current=view;
-      setArrivedVia(null);
+      setArrivedVia(view.via?{sceneId:view.sceneId,...view.via}:null);
       setActiveId(view.sceneId);
       setNightSceneId(view.night?view.sceneId:null);
       setSelectedId('');

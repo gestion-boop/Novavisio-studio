@@ -1,15 +1,16 @@
 import {useEffect,useId,useMemo,useRef,useState,type ReactNode} from 'react';
-import {Image,Link2,Save,SlidersHorizontal,Video,X,Crosshair,ScanEye,Check} from 'lucide-react';
+import {Image,Link2,Save,SlidersHorizontal,Video,X,Crosshair,ScanEye,Check,Navigation} from 'lucide-react';
 import {PlanButtonAppearance} from './PlanButtonAppearance';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
 import {StudioDockWave} from './StudioDockWave';
 import {safeLink} from './EditorPanorama';
 import {visitMedia} from './visitMedia';
+import {displaySceneName} from './sceneDisplayName';
 import type {PreviewPick,PreviewView,DevicePreviewData,PreviewDevice} from './devicePreview';
 import type {BarButtonColors,BarStyle,Hotspot,StudioProject} from './storage';
 import './previewQuickSettings.css';
 
-export type PreviewPointInput={type:'lien'|'image'|'video';title:string;url?:string;file?:File;mediaKey?:string;placement:PreviewPick};
+export type PreviewPointInput={type:'navigation'|'lien'|'image'|'video';title:string;url?:string;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick};
 type Tool=PreviewPointInput['type']|'settings';
 type WorkspaceProps={
   device:PreviewDevice;
@@ -29,6 +30,7 @@ type WorkspaceProps={
   onChange:(patch:Partial<BarStyle>)=>void;
 };
 const tools=[
+  ['navigation','Navigation','Navigation',Navigation],
   ['lien','Lien','Ajouter un lien',Link2],
   ['image','Photo','Ajouter une photo',Image],
   ['video','Vidéo','Ajouter une vidéo',Video],
@@ -50,6 +52,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const linkField=useRef<HTMLInputElement>(null);
   const [file,setFile]=useState<File>();
   const [mediaKey,setMediaKey]=useState('');
+  const [targetId,setTargetId]=useState('');
   const [pickRequest,setPickRequest]=useState<string>();
   const currentRequest=useRef<string>();
   const viewRef=useRef<PreviewView>();
@@ -74,8 +77,10 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const scene=project.scenes.find(sc=>sc.id===viewRef.current?.sceneId);
   const selection=project.spaces?.find(s=>s.id===(viewRef.current?.spaceId??spaceId))??null;
   const library=useMemo(()=>tool==='image'||tool==='video'?visitMedia(project,tool,selection).filter(item=>!item.pdf):[],[project,tool,selection]);
+  const destinations=data.project.scenes.filter(s=>!s.excluded&&s.id!==(viewRef.current?.sceneId??data.sceneId)&&
+    (!selection||selection.sceneIds.includes(s.id)));
   const isMedia=tool==='image'||tool==='video';
-  const sourceReady=tool==='lien'?!!safeLink(url):!!(file||mediaKey);
+  const sourceReady=tool==='lien'?!!safeLink(url):tool==='navigation'?!!file||destinations.some(s=>s.id===targetId):!!(file||mediaKey);
   const viewAfter=!!viewRef.current?.night&&!!(scene?.comparison||scene?.pairMode==='beforeafter');
   const stopPicking=()=>{currentRequest.current=undefined;setPickRequest(undefined);};
   const arm=()=>{
@@ -91,7 +96,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const show=(next:Tool,event:React.MouseEvent<HTMLButtonElement>)=>{
     if(tool===next){close();return;}
     launcher.current=event.currentTarget;
-    setTool(next);setTitle('');setUrl('');setFile(undefined);setMediaKey('');
+    setTool(next);setTitle('');setUrl('');setFile(undefined);setMediaKey('');setTargetId('');
     setMessage('');setPendingLink(undefined);
     stopPicking();if(next==='lien')arm();
   };
@@ -111,13 +116,13 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   };
   const submit=async(placement:PreviewPick)=>{
     if(!tool||tool==='settings'||!sourceReady||busy||viewAfter)return;
-    const label=title.trim()||file?.name.replace(/\.[^.]+$/,'')||library.find(item=>item.key===mediaKey)?.name||tools.find(item=>item[0]===tool)?.[1]||'';
-    const input={type:tool,title:label.slice(0,120),url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,placement};
+    const label=tool==='navigation'?title.trim():title.trim()||file?.name.replace(/\.[^.]+$/,'')||library.find(item=>item.key===mediaKey)?.name||tools.find(item=>item[0]===tool)?.[1]||'';
+    const input={type:tool,title:label.slice(0,120),url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,targetId,placement};
     setBusy(true);setMessage('Ajout en cours…');
     try{
       await onAdd(input);
-      setMessage('Point ajouté à l’aperçu. Enregistre le brouillon pour le conserver.');
-      setTitle('');setUrl('');setFile(undefined);setMediaKey('');setPendingLink(undefined);
+      setMessage(tool==='navigation'?(file?'Panorama importé et sphère ajoutée. Enregistre le brouillon pour les conserver.':'Sphère ajoutée. Enregistre le brouillon pour la conserver.'):'Point ajouté à l’aperçu. Enregistre le brouillon pour le conserver.');
+      setTitle('');setUrl('');setFile(undefined);setMediaKey('');setTargetId('');setPendingLink(undefined);
       const el=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(el)el.value='';
     }catch(error){setMessage(error instanceof Error?error.message:'Impossible d’ajouter ce point.');}
     finally{setBusy(false);}
@@ -135,7 +140,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
         {targetStatus==='saved'?<Check size={18} aria-hidden="true"/>:<ScanEye size={18} aria-hidden="true"/>}
         <span>{targetStatus==='saved'?'Vue enregistrée':targetStatus==='saving'?'Enregistrement…':targetStatus==='error'?'Réessayer':'Vue cible'}</span>
       </button>
-      <span className="nv-preview-target-status" role="status">{targetStatus==='saved'?(viewAfter?'Vue Après enregistrée dans le brouillon.':'Vue cible enregistrée dans le brouillon.'):targetStatus==='error'?'Le cadrage n’a pas pu être enregistré.':targetStatus==='saving'?'Enregistrement du cadrage…':''}</span>
+      <span className="nv-preview-target-status" role="status">{targetStatus==='saved'?(viewAfter?'Vue Après enregistrée dans le brouillon.':viewRef.current?.via?'Vue cible de cette sphère enregistrée dans le brouillon.':'Vue cible enregistrée dans le brouillon.'):targetStatus==='error'?'Le cadrage n’a pas pu être enregistré.':targetStatus==='saving'?'Enregistrement du cadrage…':''}</span>
     </div>}
   </>;
   const panel=canEdit&&tool&&currentTool?<aside id={panelId} className={'nv-preview-quick-settings nv-preview-tone-'+tone} aria-labelledby={titleId}
@@ -163,6 +168,16 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
         }} onKeyDown={event=>{
           if(event.key==='Enter'&&linkAnchor&&sourceReady&&!pickRequest){event.preventDefault();void submit(linkAnchor);}
         }}/></label>:null}
+        {tool==='navigation'&&<>
+          <label>Panorama de destination<select value={targetId} onChange={e=>{
+            const id=e.currentTarget.value;setTargetId(id);setFile(undefined);stopPicking();setMessage('');
+            const input=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(input)input.value='';
+          }}><option value="">Choisir un panorama…</option>{destinations.map(s=><option key={s.id} value={s.id}>{displaySceneName(s.name)}</option>)}</select></label>
+          <label>Ou importer une photo 360°<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{
+            setFile(e.currentTarget.files?.[0]);setTargetId('');stopPicking();setMessage('');
+          }}/></label>
+          <p className="nv-preview-panel-hint">La nouvelle sphère reprend l’apparence de la dernière sphère disponible dans cet espace.</p>
+        </>}
         {isMedia&&<>
           <label>{tool==='image'?'Fichier photo':'Fichier vidéo'}<input type="file" accept={tool==='image'?'image/*,.heic,.heif':'video/mp4,video/webm'} onChange={e=>{const f=e.currentTarget.files?.[0];setFile(f);setMediaKey('');if(f)arm();else stopPicking();}}/></label>
           {library.length>0&&<label>ou média de cet espace<select value={mediaKey} onChange={e=>{
@@ -179,8 +194,8 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
               <button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={busy||!sourceReady} onClick={()=>void submit(linkAnchor)}>Ajouter le lien</button>
               <button type="button" className="nv-preview-panel-position nv-no-fx" disabled={busy} onClick={arm}>Replacer l’icône</button>
             </div>:
-            (sourceReady||tool==='lien')?<button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={busy||!scope} onClick={arm}><Crosshair size={16}/>{tool==='lien'?'Placer l’icône':tool==='image'?'Placer la photo':'Placer la vidéo'}</button>:
-              <p className="nv-preview-panel-hint">Choisis un média, puis clique directement dans le panorama.</p>}
+            (sourceReady||tool==='lien')?<button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={busy||!scope} onClick={arm}><Crosshair size={16}/>{tool==='lien'?'Placer l’icône':tool==='image'?'Placer la photo':tool==='navigation'?'Placer la sphère':'Placer la vidéo'}</button>:
+              <p className="nv-preview-panel-hint">{tool==='navigation'?'Choisis un panorama de destination, puis place la sphère dans la vue 360°.':'Choisis un média, puis clique directement dans le panorama.'}</p>}
         </>}
 
       </>}

@@ -1,0 +1,82 @@
+import {expect, test} from '@playwright/test';
+import {newProject,type Hotspot,type StudioProject} from '../src/storage';
+
+test('Navigation en aperçu : sphère stylée, destination choisie ou importée, brouillon seulement',async({page,context})=>{
+  test.setTimeout(80000);
+  await context.route('https://novastudioe2e.supabase.co/**',route=>route.abort());
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:1280,height:840});
+  await page.goto('/visitor.html');
+  const media=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=384;
+    const c=canvas.getContext('2d')!;c.fillStyle='#267656';c.fillRect(0,0,768,384);
+    c.fillStyle='#eed3ad';c.fillRect(20,250,740,130);return canvas.toDataURL('image/jpeg');
+  });
+  const original:Hotspot={id:'modele',type:'navigation',sphere:true,title:'Ancien accès',text:'',target:'p2',
+    yaw:2,pitch:.6,arrivalYaw:1,arrivalCustom:true,isReturn:true,sphereRimColor:'#3cab72',sphereZoom:55,sphereBounce:20,iconSize:49};
+  const project={...newProject(),name:'Nav et import e2e',introEnabled:false,preparationComplete:true,vrEnabled:false,bottomBar:[],
+    scenes:[{id:'p1',name:'Entrée',dataUrl:media,hotspots:[original]},{id:'p2',name:'Salon',dataUrl:media,hotspots:[]},
+      {id:'p3',name:'Exclu',dataUrl:media,hotspots:[],excluded:true}]};
+  await page.evaluate(async snapshot=>{
+    const db=await new Promise<IDBDatabase>((ok,fail)=>{
+      const req=indexedDB.open('novavisio-studio-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onerror=fail;req.onsuccess=()=>ok(req.result);
+    });
+    try{await new Promise<void>((ok,fail)=>{
+      const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(snapshot,'current');tx.oncomplete=()=>ok();tx.onerror=fail;
+    });}finally{db.close();}
+  },project);
+  await page.goto('/');
+  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue(project.name,{timeout:20000});
+  const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});
+  if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).press('Enter');
+  await page.getByRole('button',{name:'Aperçu',exact:true}).press('Enter');
+  const group=page.getByRole('group',{name:'Outils d’aperçu'});
+  const opener=group.getByRole('button',{name:'Navigation',exact:true});
+  await expect(group.getByRole('button').first()).toHaveAttribute('aria-label','Navigation');
+  await opener.click();
+  const panel=page.getByRole('complementary',{name:'Navigation',exact:true});
+  const dest=panel.getByLabel('Panorama de destination');
+  await expect(dest.getByRole('option')).toHaveCount(2);
+  await expect(dest.getByRole('option',{name:'Salon',exact:true})).toHaveCount(1);
+  await dest.selectOption('p2');
+  const frame=page.frameLocator('iframe[title="Visite 360° · Ordinateur"]');
+  const place=async(x:number,y:number)=>{
+    await panel.getByRole('button',{name:'Placer la sphère'}).click();
+    const pano=frame.locator('.tour-panorama[data-studio-pick=true]');
+    await expect(pano).toBeVisible({timeout:15000});
+    const box=(await pano.boundingBox())!;
+    await page.mouse.click(box.x+box.width*x,box.y+box.height*y);
+  };
+  await place(.4,.42);
+  await expect(panel.getByRole('status')).toContainText('Sphère ajoutée');
+  await panel.getByLabel('Ou importer une photo 360°').setInputFiles({
+    name:'Terrasse.jpg',mimeType:'image/jpeg',buffer:Buffer.from(media.split(',')[1],'base64'),
+  });
+  await place(.63,.53);
+  await expect(panel.getByRole('status')).toContainText('Panorama importé et sphère ajoutée');
+  await panel.getByRole('button',{name:'Enregistrer le brouillon'}).press('Enter');
+  await expect(panel.getByRole('status')).toContainText('Aucune visite republiée');
+  const draft=await page.evaluate(()=>new Promise<StudioProject>((resolve,reject)=>{
+    const db=indexedDB.open('novavisio-studio-v1',1);db.onerror=()=>reject(db.error);
+    db.onsuccess=()=>{const req=db.result.transaction('projects').objectStore('projects').get('current');req.onerror=()=>reject(req.error);req.onsuccess=()=>{resolve(req.result);db.result.close();};};
+  }));
+  const imported=draft.scenes.find(s=>s.name==='Terrasse')!;
+  expect(imported.dataUrl).toContain('data:image/jpeg;base64,');
+  const [unchanged,existing,newSphere]=draft.scenes[0].hotspots;
+  expect(unchanged).toEqual(original);
+  for(const [point,target] of [[existing,'p2'],[newSphere,imported.id]] as const){
+    expect(point).toMatchObject({type:'navigation',sphere:true,target,sphereRimColor:'#3cab72',sphereZoom:55,sphereBounce:20,iconSize:49});
+    expect(point.id).not.toBe(original.id);
+    expect(point.arrivalYaw).toBeUndefined();
+    expect(point.isReturn).toBeUndefined();
+    expect(point.yaw).not.toBe(original.yaw);
+  }
+  await panel.getByRole('button',{name:'Fermer le panneau'}).click();
+  await frame.locator('[id$="'+newSphere.id+'"] .nv-sphere-hit').click();
+  await expect(frame.locator('main.tour-app')).toHaveAttribute('data-scene',imported.id);
+  await page.setViewportSize({width:320,height:740});
+  const btn=(await opener.boundingBox())!;
+  const exit=(await page.getByRole('button',{name:'Éditer : revenir à l’éditeur'}).boundingBox())!;
+  expect(btn.x).toBeGreaterThanOrEqual(0);
+  expect(exit.x+exit.width).toBeLessThanOrEqual(320);
+});

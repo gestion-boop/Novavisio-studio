@@ -8,11 +8,31 @@ export function DevicePreviewFrame({device,data,onView,onExit,onEscape,exitRef,d
   const desktop=device==='desktop';
   const viewport=useRef<HTMLDivElement>(null);
   const frame=useRef<HTMLIFrameElement>(null);
+  const dock=useRef<HTMLElement>(null);
   const [size,setSize]=useState({width:0,height:0});
   const lastSent=useRef<DevicePreviewData>();
   const [failed,setFailed]=useState(false);
   const {label,width,height}=desktop?{label:'Ordinateur',width:1,height:1}:previewDevices[device];
   const scale=Math.min(1,Math.max(0,size.width-20)/width,Math.max(0,size.height-20)/height);
+  const syncDockSpace=useCallback(()=>{
+    const iframe=frame.current;
+    try{
+      if(!iframe||iframe.contentWindow?.location.href!==new URL(previewSource,document.baseURI).href)return;
+      const root=iframe.contentDocument?.documentElement;
+      if(!root)return;
+      root.toggleAttribute('data-nv-studio-desktop-preview',desktop);
+      if(desktop)root.style.setProperty('--nv-studio-dock-space',(dock.current?.offsetHeight??0)+'px');
+      else root.style.removeProperty('--nv-studio-dock-space');
+    }catch{/* An externally navigated frame cannot be styled by Studio. */}
+  },[desktop]);
+  useLayoutEffect(()=>{
+    const footer=dock.current;
+    if(!footer)return;
+    syncDockSpace();
+    const observer=new ResizeObserver(syncDockSpace);
+    observer.observe(footer);
+    return ()=>observer.disconnect();
+  },[syncDockSpace]);
   const send=useCallback(()=>{
     const target=frame.current?.contentWindow;
     try{
@@ -67,7 +87,7 @@ export function DevicePreviewFrame({device,data,onView,onExit,onEscape,exitRef,d
     <div className="nv-device-preview-viewport" ref={viewport}>
       <div className="nv-device-preview-shell" style={desktop?undefined:{width:width*scale,height:height*scale}}>
         <iframe ref={frame} src={previewSource} title={'Visite 360° · '+label}
-          width={desktop?'100%':width} height={desktop?'100%':height} onLoad={()=>{lastSent.current=undefined;send();}} onError={()=>setFailed(true)}
+          width={desktop?'100%':width} height={desktop?'100%':height} onLoad={()=>{lastSent.current=undefined;syncDockSpace();send();}} onError={()=>setFailed(true)}
           style={{'--nv-device-scale':desktop?1:scale} as CSSProperties}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
           allow="autoplay; fullscreen" allowFullScreen/>
@@ -76,7 +96,7 @@ export function DevicePreviewFrame({device,data,onView,onExit,onEscape,exitRef,d
     </div>
     {panel}
     </div>
-    <footer className="nv-preview-dock">
+    <footer className="nv-preview-dock" ref={dock}>
       <div className="nv-preview-footer">
         {tools}
         {deviceControls}
