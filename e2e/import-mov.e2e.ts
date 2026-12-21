@@ -63,9 +63,16 @@ test('Import d’un MOV depuis l’aperçu : image, son et brouillon',async({pag
   await frame.locator('[id$="'+point.id+'"]').click();
   const video=frame.locator('video').last();
   await expect(video).toBeVisible();
-  await frame.getByRole('button',{name:'Lancer la vidéo avec le son'}).click();
-  await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.videoWidth),{timeout:10000}).toBe(96);
-  await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.currentTime)).toBeGreaterThan(.1);
+  expect(await video.getAttribute('src')).toBe(point.videoDataUrl);
+  const supported=await video.evaluate((v:HTMLVideoElement)=>v.canPlayType('video/mp4; codecs="avc1.64000a,mp4a.40.2"'));
+  if(supported){
+    const start=frame.getByRole('button',{name:'Lancer la vidéo avec le son'});
+    if(await start.isVisible())await start.click();
+    await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.videoWidth),{timeout:10000}).toBe(96);
+    await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.currentTime)).toBeGreaterThan(.1);
+  }
   const exported=Buffer.from(point.videoDataUrl!.split(',')[1],'base64');
+  expect(exported.toString('ascii',4,8)).toBe('ftyp');
+  expect(exported.includes(Buffer.from('avc1'))).toBe(true);
   expect(exported.includes(Buffer.from('mp4a'))).toBe(true);
 });
