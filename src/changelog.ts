@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-21',items:[
+    'Page Wi-Fi de L’Instant Narbonnais : choix de la langue avec drapeaux (FR, EN, ES, DE) et images PNG par langue.',
     'Nouvelle page publique : code Wi-Fi de L’Instant Narbonnais (page + image PNG).',
     'Nouvelle page publique : accès au portail de L’Instant Narbonnais (code, photos, 4 langues).',
     'Introduction « photo plein écran » (version 2) : la photo de fond est maintenant légèrement transparente (70 %) pour mieux faire ressortir le logo et le texte par-dessus.',

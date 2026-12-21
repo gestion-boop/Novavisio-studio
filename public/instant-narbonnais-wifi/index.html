@@ -6,4 +6,13 @@ img{width:14vmin;height:14vmin;border-radius:50%}
 h1{margin:0;font:400 7vmin/1 Georgia,"Times New Roman",serif}
 .code{background:#274a4e;color:#fff;border-radius:2.4vmin;padding:2.6vmin 4vmin;font:700 5.4vmin/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;user-select:all;word-break:break-all}
 .f{margin:0;font-size:2.2vmin;color:#52666a}
-</style></head><body><div class="card"><img src="media/logo.webp" alt="L’Instant Narbonnais"><p class="k">L’Instant Narbonnais</p><h1>Code Wi-Fi</h1><div class="code">fSooMzkGfpxNFRXzYV</div><p class="f">Majuscules et minuscules à respecter</p></div></body></html>
+.lang{position:fixed;top:14px;right:14px;z-index:5}.lang select{font:inherit;font-size:15px;padding:8px 10px;border-radius:14px;border:1px solid #d9c79a;background:#faf6ec;color:#1d3235}body.shot .lang{display:none}
+</style></head><body><label class="lang"><select id="lang" aria-label="Langues"><option value="fr">🇫🇷 Français</option><option value="en">🇬🇧 English</option><option value="es">🇪🇸 Español</option><option value="de">🇩🇪 Deutsch</option></select></label><div class="card"><img src="media/logo.webp" alt="L’Instant Narbonnais"><p class="k">L’Instant Narbonnais</p><h1 data-k="h1">Code Wi-Fi</h1><div class="code">fSooMzkGfpxNFRXzYV</div><p class="f" data-k="f">Majuscules et minuscules à respecter</p></div><script>
+var T={en:{h1:"Wi-Fi code",f:"Case-sensitive (upper and lower case)"},es:{h1:"Código Wi-Fi",f:"Respeta mayúsculas y minúsculas"},de:{h1:"WLAN-Passwort",f:"Groß- und Kleinschreibung beachten"}};
+var els=document.querySelectorAll("[data-k]"),fr={};els.forEach(function(e){fr[e.dataset.k]=e.textContent});
+var s=document.getElementById("lang"),q=new URLSearchParams(location.search);
+function set(l){document.documentElement.lang=l;els.forEach(function(e){e.textContent=(T[l]&&T[l][e.dataset.k])||fr[e.dataset.k]})}
+s.onchange=function(){set(s.value)};
+if(q.get("shot"))document.body.className="shot";
+var n=q.get("lang")||(navigator.language||"fr").slice(0,2);if(T[n]){s.value=n;set(n)}
+</script></body></html>
