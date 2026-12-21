@@ -1,4 +1,3 @@
-import {variantView} from './panoramaComparison';
 import {drawFlightZone,showFlightGuides,type FlightKind,type FlightZone} from './flightZone';
 import {cleanNavigationTitle} from './sceneDisplayName';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
@@ -83,7 +82,7 @@ export type PanoramaProps = {
   sphereImage:(sceneId:string)=>string|undefined;
   /** Option « Libellé sous les sphères » : nom du panorama de destination par id ; absent = pas de libellé. */
   sphereNames?:Record<string,string>;
-  scene: Scene; icons: CustomIcon[]; mode: EditMode; preview: boolean; autoNavigation:boolean; night:boolean; nightTexture?:string; stagingTexture?:string;
+  scene: Scene; icons: CustomIcon[]; mode: EditMode; preview: boolean; autoNavigation:boolean; night:boolean; nightTexture?:string; stagingTexture?:string; hidePoints?:boolean;
   onCreate: (yaw:number,pitch:number)=>void;
   onPick: (id:string)=>void;
   onRemoveNavigation:(id:string)=>void;
@@ -141,10 +140,11 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
 }
 /** Contour de détourage en cours de tracé, mis à jour par le composant avant chaque synchronisation des marqueurs. */
 let maskDraftNow:[number,number][]|undefined;
-export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,selectedId:string,preview:boolean,zoom=60,autoNavigation=false,night=false):MarkerConfig[]{
+export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,selectedId:string,preview:boolean,zoom=60,autoNavigation=false,night=false,hidePoints=false):MarkerConfig[]{
   const all:MarkerConfig[]=[];
   // Aperçu comme édition : seuls les points du moment choisi (jour / nuit) sont affichés.
-  for(const h of (preview?visibleVideoFrames(scene.hotspots):scene.hotspots).filter(point=>inPhase(point,night))){
+  // Vue « Après » (bascule Avant/Après) : aucun point, seule la bascule reste visible.
+  for(const h of (preview?visibleVideoFrames(scene.hotspots):scene.hotspots).filter(point=>!hidePoints&&inPhase(point,night))){
     all.push(markerFor(h,icons,height,selectedId,preview,zoom,autoNavigation,scene.hotspots));
     if(preview||h.interactiveEffect)all.push(...(haloMarkers(h) as unknown as MarkerConfig[]));
     const hasMedia=h.type==='image'?!!h.imageDataUrl:
@@ -162,7 +162,7 @@ export function markersForScene(scene:Scene,icons:CustomIcon[],height:number,sel
 /** Lightweight, read-only spherical preview for a hovered gallery entry.
  * Only one instance exists, and it never changes the editor's active scene.
  */
-export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGrade=false,liveNight=false,showZones=false,onLiveViewer}:{scene:Scene;thumb?:string;liveGrade?:boolean;liveNight?:boolean;showZones?:boolean;onLiveViewer?:(viewer:Viewer|null)=>void;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
+export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGrade=false,liveNight=false,showZones=false}:{scene:Scene;thumb?:string;liveGrade?:boolean;liveNight?:boolean;showZones?:boolean;onOrientation?:(view:{yaw:number;pitch:number;zoom:number})=>void}){
   const host=useRef<HTMLDivElement>(null);
   const [ready,setReady]=useState(false);
   const liveGradeRef=useRef<GradeHandle|null>(null);
@@ -171,7 +171,6 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
   const currentGrade=useRef(scene.grade);currentGrade.current=scene.grade;
   useEffect(()=>{liveGradeRef.current?.set(scene.grade??null);},[scene.grade]);
   const orientationRef=useRef(onOrientation);orientationRef.current=onOrientation;
-  const liveReady=useRef(onLiveViewer);liveReady.current=onLiveViewer;
   useEffect(()=>{
     setReady(false);
     const el=host.current;
@@ -193,11 +192,11 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
       liveViewerRef.current=instance;
       if(liveGrade){liveSunRef.current=createSunFlare(instance);liveSunRef.current.set(scene.sunFlare);liveGradeRef.current=installPhotoGrade(instance);liveGradeRef.current.set(currentGrade.current??null);}
       const report=()=>{if(alive&&instance)orientationRef.current?.({yaw:instance.getPosition().yaw,pitch:instance.getPosition().pitch,zoom:panoramaZoomFromViewerLevel(instance.getZoomLevel())});};
-      instance.addEventListener('ready',()=>{if(alive&&instance){setReady(true);liveReady.current?.(instance);report();}});
+      instance.addEventListener('ready',()=>{if(alive){setReady(true);report();}});
       instance.addEventListener('position-updated',report);
       instance.addEventListener('zoom-updated',report);
     }catch{/* A thumbnail fallback stays visible if WebGL cannot load. */}
-    return ()=>{alive=false;liveReady.current?.(null);liveSunRef.current?.destroy();liveSunRef.current=null;liveGradeRef.current=null;liveViewerRef.current=null;instance?.destroy();};
+    return ()=>{alive=false;liveSunRef.current?.destroy();liveSunRef.current=null;liveGradeRef.current=null;liveViewerRef.current=null;instance?.destroy();};
   },[scene.id,scene.dataUrl,scene.arrivalYaw,scene.arrivalPitch,scene.arrivalZoom,scene.arrivalZoomModel,liveGrade]);
   useEffect(()=>{liveSunRef.current?.set(scene.sunFlare);},[scene.sunFlare]);
   useEffect(()=>{if(!liveGrade||liveNight)return;return subscribeSunFlare(scene.id,next=>liveSunRef.current?.set(next));},[scene.id,liveGrade,liveNight]);
@@ -222,7 +221,7 @@ export function FullscreenGalleryHoverPreview({scene,thumb,onOrientation,liveGra
   </div>;
 }
 
-export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,stagingTexture,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
+export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft,onMaskClick,sphereImage,sphereNames,scene,icons,mode,preview,autoNavigation,night,nightTexture,stagingTexture,hidePoints,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange,turn}:PanoramaProps) {
   const box = useRef<HTMLDivElement>(null);
   const flightCallback=useRef(onFlightDraw);flightCallback.current=onFlightDraw;
   const viewerRef = useRef<Viewer|null>(null);
@@ -239,8 +238,8 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
   maskDraftNow=maskDraft;
   setSphereNames(sphereNames);
   const gradeNow=useRef<PhotoGrade|null|undefined>(photoGrade);gradeNow.current=photoGrade;
-  const actions = useRef({onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange});
-  actions.current = {onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange};
+  const actions = useRef({onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,hidePoints,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange});
+  actions.current = {onMaskClick,sphereImage,scene,icons,mode,preview,autoNavigation,night,hidePoints,arrival,onCreate,onPick,onRemoveNavigation,onNavigate,onSceneError,onInfo,onLink,onImage,onVideo,selectedId,onWorldFrameChange,onMarkerMove,onAssetDrop,onCameraChange};
 
   useEffect(()=>{
     const root=box.current;
@@ -293,7 +292,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
         if(!box.current||loadedSceneRef.current!==a.scene.id||!a.scene.hotspots.some(h=>
           (h.type==='image'&&!h.imageDataUrl)||
           (h.type==='video'&&!h.videoDataUrl&&!h.videoUrl)))return;
-        syncMarkers(viewer,markersForScene(a.scene,a.icons,box.current!.clientHeight||550,a.selectedId,a.preview,viewer.getZoomLevel(),a.autoNavigation,a.night));
+        syncMarkers(viewer,markersForScene(a.scene,a.icons,box.current!.clientHeight||550,a.selectedId,a.preview,viewer.getZoomLevel(),a.autoNavigation,a.night,a.hidePoints));
       });
     };
     viewer.addEventListener('zoom-updated',onZoom);
@@ -337,7 +336,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
       }
     });
     const height=box.current?.clientHeight||550;
-    resetMarkers(viewer,markersForScene(scene,icons,height,selectedId,preview,viewer.getZoomLevel(),actions.current.autoNavigation,actions.current.night));
+    resetMarkers(viewer,markersForScene(scene,icons,height,selectedId,preview,viewer.getZoomLevel(),actions.current.autoNavigation,actions.current.night,actions.current.hidePoints));
     // Aperçu seulement : léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(viewer,()=>actions.current.scene,()=>actions.current.preview&&loadedSceneRef.current===actions.current.scene.id);
     const stopRecovery=watchWebGL(box.current,()=>viewer.needsUpdate());
@@ -388,9 +387,8 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     const goingNight=!!(night&&nightTexture);
     let position=here,zoom=hereZoom;
     if(goingNight){
-      const target=variantView(scene);
-      if(!scene.comparison||target)dayViewRef.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
-      if(target){position={yaw:target.yaw,pitch:target.pitch};zoom=target.zoom??zoom;}
+      dayViewRef.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
+      if(scene.nightYaw!==undefined&&scene.nightPitch!==undefined){position={yaw:scene.nightYaw,pitch:scene.nightPitch};if(scene.nightZoom!==undefined)zoom=scene.nightZoom;}
     }else if(dayViewRef.current){position={yaw:dayViewRef.current.yaw,pitch:dayViewRef.current.pitch};zoom=dayViewRef.current.zoom;dayViewRef.current=null;}
     void viewer.setPanorama(texture,{
       showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom

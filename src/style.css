@@ -6777,24 +6777,53 @@ input[type=color].nv-rim-color{width:44px!important;min-width:44px;max-width:44p
 .nv-tools-curtain>.nv-tools-curtain-inner{transform:translateY(-100%);transition:transform .38s cubic-bezier(.2,.75,.2,1);will-change:transform}
 .nv-tools-curtain.is-open>.nv-tools-curtain-inner{transform:translateY(0)}
 @media(prefers-reduced-motion:reduce){.nv-tools-curtain>.nv-tools-curtain-inner{transition:none;transform:none}}
+/* Aperçu éditeur fidèle au lien public (signalé par Sylvain le 2026-12-21) :
+   en mode aperçu, la barre du bas de l'éditeur adopte le rendu visiteur de
+   visitor.css — mêmes tailles de boutons, libellés visibles en barre pilule,
+   capsule active, relief 3D et bouton Plan en haut à droite. Hors aperçu
+   (édition, tri des boutons), la barre de l'éditeur ne change pas. */
+.nv-preview-bar{gap:17px;align-items:center;min-height:82px;padding:8px 17px}
+.nv-preview-bar .visitor-bar-button{flex:0 0 58px;width:58px;height:58px;min-width:58px;max-width:58px;min-height:58px;padding:0;border-radius:50%;display:grid;place-items:center}
+.nv-preview-bar .visitor-bar-button:hover:not(:disabled){transform:translateY(-3px);background:radial-gradient(ellipse at 42% 12%,color-mix(in srgb,var(--nv-button-bg,#305090) 63%,white) 0%,var(--nv-button-bg,#305090) 42%,color-mix(in srgb,var(--nv-button-bg,#305090) 65%,black) 95%);border-color:var(--nv-button-outline,#224a95)}
+.nv-preview-bar .visitor-bar-icon{color:var(--nv-icon-color,#ffffff)}
+.nv-preview-bar .visitor-bar-icon svg{color:var(--nv-icon-color,#ffffff);stroke:var(--nv-icon-color,#ffffff);filter:none}
+.nv-preview-bar .visitor-bar-icon img{max-width:55px;max-height:55px}
+.nv-preview-bar.nv-relief-3d .visitor-bar-button{background:radial-gradient(ellipse at 42% 8%,color-mix(in srgb,var(--nv-button-bg,#305090) 42%,white) 0%,var(--nv-button-bg,#305090) 44%,color-mix(in srgb,var(--nv-button-bg,#305090) 45%,black) 96%);box-shadow:inset 0 5px 7px #ffffff85,inset 0 -7px 11px #000a,inset -3px -5px 9px #0008,0 10px 20px #0007,0 3px 6px #0006}
+.nv-preview-bar.nv-barre-pilule{background:#fff;border-color:#e8e2d8;box-shadow:inset 0 1px 2px #fff,0 10px 30px #0006;padding:6px 8px;min-height:0;gap:4px;--nv-pill-picto:color-mix(in srgb,var(--nv-button-bg,#305090) 80%,#16130f);--nv-pill-ink:color-mix(in srgb,var(--nv-button-bg,#305090) 58%,#16130f)}
+.nv-preview-bar.nv-barre-pilule.nv-logo-palette{background:var(--nv-bar-bg);border-color:var(--nv-bar-outline);box-shadow:0 10px 30px #0006}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-button{background:none;border:0;box-shadow:none;width:auto;height:auto;min-width:0;max-width:none;min-height:0;flex:0 0 auto;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 15px}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-button:hover:not(:disabled){transform:translateY(-2px);background:none;border:0}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-icon{display:grid;place-items:center;width:26px;height:26px;flex:none;background:none;border:0;box-shadow:none;border-radius:0;color:var(--nv-pill-picto);stroke:var(--nv-pill-picto)}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-icon svg{width:24px;height:24px;color:var(--nv-pill-picto);stroke:var(--nv-pill-picto);filter:none}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-icon img{max-width:26px;max-height:26px}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-label{position:static;width:auto;height:auto;padding:0;margin:0;overflow:hidden;clip:auto;font:600 12px/1.15 system-ui,sans-serif;color:var(--nv-pill-ink);max-width:88px;text-align:center;white-space:nowrap;text-overflow:ellipsis;border:0}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-button.is-active{background:var(--nv-button-bg,#305090);color:#fff}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-button.is-active .visitor-bar-icon{color:#fff;stroke:#fff}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-button.is-active .visitor-bar-icon svg{stroke:#fff;color:#fff}
+.nv-preview-bar.nv-barre-pilule .visitor-bar-button.is-active .visitor-bar-label{color:#fff}
+.nv-preview-bar.nv-barre-pilule.nv-logo-palette .visitor-bar-button.is-active :is(.visitor-bar-label,.visitor-bar-icon){color:var(--nv-icon-color,#fff);stroke:var(--nv-icon-color,#fff)}
+.nv-preview-bar.nv-barre-pilule.nv-logo-palette .visitor-bar-button.is-active .visitor-bar-icon svg{color:var(--nv-icon-color,#fff);stroke:var(--nv-icon-color,#fff)}
+.nv-preview-bar.nv-barre-pilule.nv-relief-3d .visitor-bar-button{background:none;box-shadow:none}
+.nv-preview-bar.nv-barre-pilule.nv-relief-3d .visitor-bar-button.is-active{background:var(--nv-button-bg,#305090);box-shadow:none}
+.nv-preview-bar.nv-barre-pilule.nv-relief-3d .visitor-bar-icon{box-shadow:none}
+.nv-preview-plan-pill{position:absolute;top:18px;right:76px;z-index:100004;display:flex;align-items:center;gap:7px;padding:10px 16px;border-radius:999px;background:#fff;border:1px solid #e8e2d8;box-shadow:0 4px 14px #0005;color:var(--nv-icon-color,#ffffff);font:600 14px/1 system-ui,sans-serif;cursor:pointer}
+.nv-preview-plan-pill svg{stroke:var(--nv-icon-color,#ffffff)}
+.nv-preview-plan-pill.is-open{background:var(--nv-button-bg,#305090);color:#fff;border-color:transparent}
+.nv-preview-plan-pill.is-open svg{stroke:#fff}
+@media(max-width:700px){.nv-preview-plan-pill{top:10px;right:62px;padding:8px 12px;font-size:13px}.nv-preview-bar.nv-barre-pilule{padding:5px 6px;gap:2px}.nv-preview-bar.nv-barre-pilule .visitor-bar-button{padding:6px 8px}.nv-preview-bar.nv-barre-pilule .visitor-bar-icon{width:23px;height:23px}.nv-preview-bar.nv-barre-pilule .visitor-bar-icon svg{width:21px;height:21px}.nv-preview-bar.nv-barre-pilule .visitor-bar-label{font-size:10px;max-width:78px}}
 
-/* Espace → brouillon indépendant : aucun changement tant que le nom et la
-   destination ne sont pas validés. Ce dialogue ne change pas la visite ouverte. */
-.nv-space-tab-copy:disabled{opacity:.35;cursor:not-allowed}
-.nv-duplicate-space{border:1px solid #8aadb5;border-radius:17px;width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);
-  padding:22px;background:#f7fbfb;color:#123440;box-shadow:0 24px 80px #102f4295;font:15px/1.5 system-ui}
-.nv-duplicate-space::backdrop{background:#102e3ab8;backdrop-filter:blur(4px)}
-.nv-duplicate-space>header{display:flex;justify-content:space-between;align-items:start;gap:14px}
-.nv-duplicate-space h2{margin:2px 0 8px;color:#143944}
-.nv-duplicate-space small{display:block;color:#426574;font-weight:650}
-.nv-duplicate-space p{margin:6px 0 14px}
-.nv-duplicate-space label{display:grid;gap:5px;font-weight:700;margin-bottom:12px}
-.nv-duplicate-space input{box-sizing:border-box;width:100%;background:#fff;color:#123440;border:1px solid #81a8b1;border-radius:8px;padding:8px 10px}
-.nv-duplicate-space button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:5px 11px;background:#e7f2f4;color:#154652;border:1px solid #a7c3ca;border-radius:8px;font:700 14px system-ui}
-.nv-duplicate-space button.primary{background:#086f75;border-color:#086f75;color:#fff}
-.nv-duplicate-space button:focus-visible,.nv-duplicate-space input:focus-visible{outline:2px solid #08788a;outline-offset:3px}
-.nv-duplicate-space button:disabled{opacity:.55}
-.nv-duplicate-space [role=alert]{color:#8f2f2c}
-.nv-duplicate-space .nv-duplicate-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding-top:10px}
-.nv-duplicate-space .nv-duplicate-result{padding:10px 12px;border-radius:10px;background:#e5f4f3}
-.nv-duplicate-space .nv-duplicate-result p:last-child{margin-bottom:0}
+/* Onglet Avant / Après · Jour / Nuit : choix du type de bascule et aperçus côte à côte. */
+.nv-pair-type{display:flex;gap:6px;margin:10px 0}
+.nv-pair-type button{flex:1;padding:9px 10px;border-radius:999px;border:1.5px solid #305090;background:#fff;color:#305090;font-size:13px;font-weight:600;cursor:pointer}
+.nv-pair-type button.is-active{background:#305090;color:#fff}
+.nv-pair-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.nv-pair-card{position:relative;margin:0;border:1px solid #d7dee9;border-radius:10px;overflow:hidden;background:#f4f7fb}
+.nv-pair-card img{display:block;width:100%;height:104px;object-fit:cover}
+.nv-pair-card figcaption{padding:6px 8px;font-size:11.5px;color:#44546c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-pair-tag{position:absolute;top:6px;left:6px;z-index:2;background:#305090;color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:999px}
+.nv-pair-empty{display:flex;align-items:center;justify-content:center;height:104px;font-size:12px;color:#7a879c;padding:0 10px;text-align:center}
+.nv-pair-labels{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.nv-pair-labels label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:#33475f}
+.nv-pair-labels input{padding:8px 10px;border:1px solid #c3cede;border-radius:8px;font:inherit;font-weight:400}
+.nv-pair-button-preview{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;font-size:12.5px;color:#44546c}
+@media(max-width:560px){.nv-pair-grid,.nv-pair-labels{grid-template-columns:1fr}}

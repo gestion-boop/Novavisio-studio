@@ -1,4 +1,3 @@
-import {validPanoramaComparison,type PanoramaComparison} from './panoramaComparison';
 import type {FlightZones} from './flightZone';
 import {isDirectionArrow,type DirectionArrow} from './directionArrow';
 import {isSafePdfData,type PointPdf} from './pdfMedia';
@@ -130,9 +129,8 @@ export type BarStyle = {
   boutonsRelief3D?: boolean;
   /** Barre visiteur du bas présentée en pilule blanche : conteneur blanc arrondi, boutons blancs/creux gardant l'aspect normal actuel (icône dans la couleur du skin, aucun médaillon doré), libellé affiché sous chaque bouton, et bouton actif/pressé rempli de la couleur du skin (icône blanche). Absent = barre actuelle inchangée. Option par projet, désactivée par défaut. */
   barrePilule?: boolean;
-  /** Bouton « Plan » en haut à droite de la visite (couleurs héritées de la barre sauf choix personnalisé) : un clic affiche le plan exactement comme l'affichage agrandi que la mini-carte montre au survol (même composant, même état déplié), un second clic sur ce même bouton le referme ; la mini-carte permanente n'est pas montrée quand l'option est active. Absent = aucun bouton en haut à droite, mini-carte actuelle conservée. Option par projet, désactivée par défaut. */
+  /** Bouton « Plan » en pilule blanche en haut à droite de la visite (icône dans la couleur du skin, fond blanc) : un clic affiche le plan exactement comme l'affichage agrandi que la mini-carte montre au survol (même composant, même état déplié), un second clic sur ce même bouton le referme ; la mini-carte permanente n'est pas montrée quand l'option est active. Absent = aucun bouton en haut à droite, mini-carte actuelle conservée. Option par projet, désactivée par défaut. */
   planHautDroite?: boolean;
-  planButtonColors?: Partial<Record<typeof PLAN_BUTTON_STATES[number],BarButtonColors>>;
   buttonOutline: string;
   icon: string;
   dayNightColor?: string;
@@ -184,11 +182,7 @@ export const BAR_BUTTON_COLORS = [
   {key:'outline', label:'Contour du bouton', field:'buttonOutline', css:'--nv-button-outline'},
 ] as const;
 export type BarButtonColors = Partial<Record<typeof BAR_BUTTON_COLORS[number]['key'],string>>;
-export const PLAN_BUTTON_STATES=['normal','hover','pressed'] as const;
 const isHexColor=(value:unknown):value is string=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
-function validBarButtonColors(value:unknown):value is BarButtonColors{
-  return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([key,color])=>BAR_BUTTON_COLORS.some(field=>field.key===key)&&isHexColor(color));
-}
 export const barButtonColorVars=(colors?:BarButtonColors):Record<string,string>=>Object.fromEntries(
   BAR_BUTTON_COLORS.flatMap(({key,css})=>isHexColor(colors?.[key])?[[css,colors[key]]]:[])
 );
@@ -305,7 +299,7 @@ export type Scene = {
   flightZones?:FlightZones;
   /** Nom du panorama dans les autres langues de la visite (le français reste dans « name »). */
   nameTranslations?:Partial<Record<'en'|'es'|'de'|'nl',string>>;
-  dataUrl:string;comparison?:PanoramaComparison;stagingViews?:import('./staging').StagingViews;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). Attention : nightZoom est exprimé dans les unités internes du lecteur (contrairement à arrivalZoom, en unités « projet » de panoramaLens) et consommé tel quel par l'effet jour/nuit. */nightYaw?:number;nightPitch?:number;nightZoom?:number;hotspots:Hotspot[];
+  dataUrl:string;stagingViews?:import('./staging').StagingViews;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). Attention : nightZoom est exprimé dans les unités internes du lecteur (contrairement à arrivalZoom, en unités « projet » de panoramaLens) et consommé tel quel par l'effet jour/nuit. */nightYaw?:number;nightPitch?:number;nightZoom?:number;/** Bascule du panorama : « daynight » (défaut, commutateur Jour/Nuit) ou « beforeafter » (bouton unique Avant/Après aux couleurs de la barre ; dans la vue Après, tous les points sont masqués). La texture « après » est celle du mode nuit (nightDataUrl / nightSourceSceneId). */pairMode?:'daynight'|'beforeafter';/** Texte du bouton de bascule Avant/Après affiché dans la vue Avant (défaut « Après ») et dans la vue Après (défaut « Avant »). */pairToLabel?:string;pairBackLabel?:string;hotspots:Hotspot[];
   arrivalYaw?:number;arrivalPitch?:number;arrivalZoom?:number;arrivalZoomModel?:'wide';
   /** Retouche de la photo du panorama (−100 à +100) : exposition, contraste, saturation, vibrance, température, points forts. Les incrustations (logos, photos, télés) ne sont pas touchées. */
   grade?:{exposure:number;contrast:number;saturation:number;vibrance:number;temperature:number;highlights:number};
@@ -574,9 +568,6 @@ export function validateProject(value:unknown):StudioProject {
       (barStyle.height!==undefined && (!Number.isInteger(barStyle.height)||barStyle.height<56||barStyle.height>160))) {
     throw new Error('Style de la barre non valide');
   }
-  const planColors=barStyle.planButtonColors;
-  if(planColors!==undefined&&(!planColors||typeof planColors!=='object'||Array.isArray(planColors)||
-    Object.entries(planColors).some(([state,colors])=>!PLAN_BUTTON_STATES.some(key=>key===state)||!validBarButtonColors(colors))))throw new Error('Couleurs du bouton Plan invalides');
   const introUrl = p.introUrl ?? '';
   const introEnabled = p.introEnabled ?? false;
   const introDuration = p.introDuration ?? 6;
@@ -604,7 +595,7 @@ export function validateProject(value:unknown):StudioProject {
       typeof item.target !== 'string' || typeof item.text !== 'string' || typeof item.url !== 'string' ||
       item.url.length > 2048 || item.text.length > 8000 ||
       (item.translations!==undefined && (typeof item.translations!=='object' || item.translations===null || Object.entries(item.translations).some(([lang,txt])=>!['en','es','de','nl'].includes(lang)||typeof txt!=='string'||txt.length>8000))) ||
-      (item.buttonColors!==undefined&&!validBarButtonColors(item.buttonColors)) ||
+      (item.buttonColors!==undefined&&(!item.buttonColors||typeof item.buttonColors!=='object'||Array.isArray(item.buttonColors)||!Object.entries(item.buttonColors).every(([key,value])=>BAR_BUTTON_COLORS.some(field=>field.key===key)&&isHexColor(value)))) ||
       (item.useCustomIcon!==undefined&&typeof item.useCustomIcon!=='boolean') ||
       (item.iconId !== undefined && (typeof item.iconId !== 'string' || !icons.some(icon => icon.id === item.iconId))) ||
       (item.hoverIconId !== undefined && (typeof item.hoverIconId !== 'string' || !icons.some(icon => icon.id === item.hoverIconId))) ||
@@ -625,9 +616,11 @@ export function validateProject(value:unknown):StudioProject {
     if(scene.stagingViews!==undefined && (!scene.stagingViews || typeof scene.stagingViews!=='object' || Array.isArray(scene.stagingViews) ||
       !Object.entries(scene.stagingViews).every(([style,url])=>['scandinavian','modern','industrial','japandi','mediterranean'].includes(style) &&
         typeof url==='string' && url.length<=56_000_000 && (isCloudMediaRef(url) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url))))) throw Error('Panorama d’ambiance invalide');
-    if(scene.comparison!==undefined&&!validPanoramaComparison(scene.comparison))throw new Error('Réglage Avant / Après invalide');
     if(scene.nightDataUrl!==undefined && ((!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(scene.nightDataUrl) && !isCloudMediaRef(scene.nightDataUrl)) || scene.nightDataUrl.length>85_000_000)) throw new Error('Panorama de nuit invalide');
     if(scene.nightSourceSceneId!==undefined && (typeof scene.nightSourceSceneId!=='string'||scene.nightSourceSceneId===scene.id||!p.scenes.some(other=>other.id===scene.nightSourceSceneId))) throw new Error('Panorama de nuit sélectionné introuvable');
+    if(scene.pairMode!==undefined && !['daynight','beforeafter'].includes(scene.pairMode)) throw new Error('Mode de bascule du panorama invalide');
+    if(scene.pairToLabel!==undefined && (typeof scene.pairToLabel!=='string'||scene.pairToLabel.length>40)) throw new Error('Texte du bouton Avant/Après invalide');
+    if(scene.pairBackLabel!==undefined && (typeof scene.pairBackLabel!=='string'||scene.pairBackLabel.length>40)) throw new Error('Texte du bouton Avant/Après invalide');
     if(scene.musicTrackId!==undefined && (typeof scene.musicTrackId!=='string'||!ids.has(scene.musicTrackId)))
       throw new Error('Musique du panorama introuvable');
     if((scene.arrivalYaw!==undefined && (!Number.isFinite(scene.arrivalYaw)||Math.abs(scene.arrivalYaw)>100)) ||
