@@ -56,6 +56,7 @@ import {MediaIconDefaults,MediaIconSelector} from './MediaIconSettings';
 import {BarSmartCard,barKind,recommendedType} from './BarSmartCard';
 import {InformationEditor,informationFont} from './InformationEditor';
 import {EmbeddedPage} from './EmbeddedPage';
+import {DuplicateSpaceDialog} from './DuplicateSpaceDialog';
 import {SpaceCover} from './SpaceCover';
 import {BarGalleryEditor,type BarGalleryTab} from './BarGalleryEditor';
 import './workflow.css';
@@ -141,7 +142,7 @@ import {PrivatePanel} from './PrivatePanel';
 import {PanoramaGallery,hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignaturePanoramaLayout,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,preserveNarboGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
-import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
+import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,Copy,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
@@ -522,6 +523,7 @@ function App(){
     }catch(e){setStatus('Écran partagé indisponible : '+(e instanceof Error?e.message:String(e)));}
   }
   const [spaceManagerOpen,setSpaceManagerOpen]=useState(false);
+  const [spaceDuplicationId,setSpaceDuplicationId]=useState<string|null>(null);
   const [editingSpaceId,setEditingSpaceId]=useState<string|null>(null);
   const [editingSpaceName,setEditingSpaceName]=useState('');
   const cancelSpaceEditRef=useRef(false);
@@ -5244,6 +5246,10 @@ function App(){
                 onClick={()=>startSpaceRename(space.id,space.name)}>
                 <Edit3 size={13}/>
               </button>
+              <button type="button" className="nv-space-tab-rename-button nv-space-tab-copy"
+                disabled={!space.sceneIds.length} aria-label={'Dupliquer l’espace '+space.name}
+                title="Dupliquer l’espace dans une visite indépendante"
+                onClick={()=>setSpaceDuplicationId(space.id)}><Copy size={13}/></button>
               <button type="button" className="nv-space-tab-rename-button nv-space-tab-trash"
                 aria-label={'Supprimer '+space.name} title={'Supprimer '+space.name+' (avec transfert possible)'}
                 onClick={()=>{setSpaceDelete({id:space.id,target:''});}}>
@@ -5261,6 +5267,9 @@ function App(){
         Gérer les panoramas
       </button>}
     </section>
+    {(project.spaces??[]).filter(space=>space.id===spaceDuplicationId).map(space=><DuplicateSpaceDialog key={space.id} space={space} project={project}
+      canSaveCloud={!!cloud.userId} onStatus={setStatus} onClose={()=>setSpaceDuplicationId(null)}
+      onOpenCloud={()=>{setSpaceDuplicationId(null);setCloudOpen(true);}}/>)}
     {spacesDrawerOpen&&spaceSelectMode&&<div className="nv-space-selbar" role="toolbar" aria-label="Actions sur les espaces choisis">
       <b>{spaceSelection.size} espace{spaceSelection.size>1?'s':''} choisi{spaceSelection.size>1?'s':''}</b>
       <button type="button" onClick={()=>setSpaceSelection(new Set((project.spaces??[]).map(space=>space.id)))}>Tout choisir</button>

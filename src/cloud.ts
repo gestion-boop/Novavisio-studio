@@ -76,7 +76,7 @@ export function mediaSlots(p:StudioProject):Slot[]{
   p.scenes.forEach(s=>{
     if(s.stagingViews)for(const key of Object.keys(s.stagingViews))add(s.stagingViews,key as keyof typeof s.stagingViews,'panorama');
     add(s,'dataUrl','panorama');add(s,'nightDataUrl','panorama');add(s,'audioDataUrl','audio');add(s,'video360DataUrl','video');
-    s.hotspots.forEach(h=>{add(h,'imageDataUrl','frame');add(h,'videoDataUrl','video');if(h.type==='image'&&h.pdf)add(h.pdf,'data','pdf');if(h.galleryBackgroundImage)add(h,'galleryBackgroundImage','frame');});
+    s.hotspots.forEach(h=>{add(h,'imageDataUrl','frame');add(h,'altImageDataUrl','frame');add(h,'videoDataUrl','video');if(h.type==='image'&&h.pdf)add(h.pdf,'data','pdf');if(h.galleryBackgroundImage)add(h,'galleryBackgroundImage','frame');});
   });
   return slots;
 }
@@ -390,7 +390,25 @@ async function uploadPanoramaVariants(db:ReturnType<typeof supabase>,masterPath:
       console.warn('Variante panorama non envoyée ('+target.kind+') :',error.message);
   }
 }
-async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,onProgress:ProgressHandler){
+/** Copy private objects into the new project's own storage scope, without
+ * linking its future/public access to the source project. */
+async function copyStoredMedia(db:ReturnType<typeof supabase>,source:string,destination:string,kind:MediaKind){
+  if(source===destination)return true;
+  try{
+    const bucket=db.storage.from(BUCKET);
+    const keep=(error:{message:string;statusCode?:string}|null)=>!error||/already exists|duplicate|409/i.test(error.message+' '+(error.statusCode??''));
+    const {error}=await withNetworkRetry(()=>bucket.copy(source,destination));
+    if(!keep(error))return false;
+    if(kind==='panorama'){
+      await Promise.all((['preview','thumb','web'] as const).map(async variant=>{
+        const old=panoramaVariantOf(source,variant),to=panoramaVariantOf(destination,variant);
+        if(old&&to)try{await bucket.copy(old,to);}catch{/* missing lightweight version: reader uses master */}
+      }));
+    }
+    return true;
+  }catch{return false;}
+}
+async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,onProgress:ProgressHandler,copyExisting=false){
   const db=supabase();
   const cache=uploadedMedia.get(projectId)??new Map<string,string>();
   uploadedMedia.set(projectId,cache);
@@ -407,6 +425,18 @@ async function uploadMedia(snapshot:StudioProject,projectId:string,uid:string,on
       // Média rechargé tel quel depuis CE projet du Cloud : il y est déjà (variantes comprises), on garde sa référence au lieu de le renvoyer.
       const back=hydratedRef.get(dataUrl);
       if(back&&back.slice(MEDIA_PREFIX.length).split('/')[1]===projectId){known=back;cache.set(dataUrl,back);}
+      else if(copyExisting&&back){
+        const source=back.slice(MEDIA_PREFIX.length);
+        const basename=source.slice(source.lastIndexOf('/')+1);
+        // Only accept the existing canonical, content-addressed asset name.
+        if(basename&&/^[a-f0-9]{64}\.[a-z0-9]+$/i.test(basename)){
+          const destination=uid+'/'+projectId+'/'+basename;
+          n++;onProgress('Copie des fichiers utiles '+n+'/'+todo+'…',{done:n,total:todo});
+          if(await copyStoredMedia(db,source,destination,slot.kind)){
+            known=MEDIA_PREFIX+destination;cache.set(dataUrl,known);mediaByRef.set(known,dataUrl);
+          }else n--;
+        }
+      }
     }
     if(known){slot.set(known);continue;}
     n++;
@@ -507,6 +537,14 @@ export async function fetchWorkingMeta(projectId:string):Promise<{version:number
  */
 export type SaveResult=CloudLink&{updatedBy?:string};
 export async function saveWorking(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler,takeover=false):Promise<SaveResult>{
+  return saveWorkingImpl(project,link,onProgress,takeover);
+}
+/** Keep the editor associated with its original draft, even if this copy fails. */
+export async function saveDetachedWorking(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler,onCreated:(link:CloudLink)=>void):Promise<SaveResult>{
+  if(missingCloudMedia(project).length)throw new Error('Certains fichiers de cet espace sont indisponibles. Rouvre la visite et vérifie ses médias avant de la dupliquer.');
+  return saveWorkingImpl(project,link,onProgress,false,onCreated);
+}
+async function saveWorkingImpl(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler,takeover=false,onDetachedCreated?:(link:CloudLink)=>void):Promise<SaveResult>{
   const db=supabase();
   const uid=await currentUserId();
   let projectId=link?.projectId;
@@ -518,7 +556,7 @@ export async function saveWorking(project:StudioProject,link:CloudLink|null,onPr
       throw new Error('Création de la visite cloud impossible : '+(error?.message??'inconnue'));
     }
     projectId=data.id as string;expected=0;
-    writeLink({projectId,revision:0,version:0}); // mémorisé aussitôt : un échec ultérieur ne crée jamais de doublon
+    (onDetachedCreated??writeLink)({projectId,revision:0,version:0}); // un échec ultérieur ne crée jamais de doublon
   }else{
     const meta=await fetchWorkingMeta(projectId);
     if(link!.version===undefined){
@@ -530,7 +568,7 @@ export async function saveWorking(project:StudioProject,link:CloudLink|null,onPr
     }
   }
   const snapshot=cloneStructure(project);
-  await uploadMedia(snapshot,projectId,uid,onProgress);
+  await uploadMedia(snapshot,projectId,uid,onProgress,!!onDetachedCreated);
   onProgress('Enregistrement…');
   const args={p_project:projectId,p_expected:expected,p_name:project.name.slice(0,200)||'Visite',p_snapshot:snapshot};
   let {data,error}=await db.rpc('nvstudio_save_working',{...args,p_takeover:takeover});
