@@ -539,6 +539,8 @@
  .nv-studio-pro .toolbar.nv-dock .nv-device-switch{
   align-self:center;border-color:var(--nv-editor-line,#cadbe0);margin-inline-start:4px;padding-inline-start:4px;
 }
+.nv-studio-pro .toolbar.nv-dock .nv-dock-target-view{--nv-tone:#18758d}
+.nv-studio-pro .toolbar.nv-dock .nv-dock-target-view:disabled{opacity:.55}
 .nv-studio-pro .toolbar.nv-dock .nv-device-icon{color:var(--nv-editor-ink,#14323c)}
 .nv-studio-pro .toolbar.nv-dock .nv-device-icon:hover{background:var(--nv-editor-hover,#e2f2f3);color:var(--nv-editor-ink,#14323c)}
 @media(max-width:570px), (max-height:430px){

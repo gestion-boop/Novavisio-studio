@@ -41,7 +41,26 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   const editorDock=page.getByRole('toolbar',{name:'Actions de création dans le panorama'});
   await expect(editorDock.getByRole('button',{name:'Navigation',exact:true})).toBeVisible();
   await expect(editorDock.getByRole('button',{name:'Aperçu Tablette',exact:true})).toBeVisible();
+  await expect(page.locator('.nv-app-footer')).toHaveCount(0);
+  const dockAtBottom=(await editorDock.boundingBox())!;
+  expect(dockAtBottom.y+dockAtBottom.height).toBeGreaterThanOrEqual(909);
   expect((await editorDock.boundingBox())!.y).toBeGreaterThanOrEqual((await page.locator('.view-area').boundingBox())!.y+(await page.locator('.view-area').boundingBox())!.height-1);
+  const editorPanorama=page.locator('.nv-viewer-host .psv-canvas').first();
+  await expect(editorPanorama).toBeVisible({timeout:20000});
+  const editorView=(await editorPanorama.boundingBox())!;
+  await page.mouse.move(editorView.x+editorView.width*.4,editorView.y+editorView.height*.45);
+  await page.mouse.down();
+  await page.mouse.move(editorView.x+editorView.width*.57,editorView.y+editorView.height*.51,{steps:6});
+  await page.mouse.up();
+  await editorDock.getByRole('button',{name:'Enregistrer la vue de cible'}).press('Enter');
+  await expect(page.getByRole('status').filter({hasText:'Vue d’arrivée de ce panorama enregistrée dans le brouillon.'})).toBeVisible({timeout:15000});
+  const yaw=await page.evaluate(()=>new Promise<number>((resolve,reject)=>{
+    const db=indexedDB.open('novavisio-studio-v1',1);
+    db.onerror=()=>reject(db.error);
+    db.onsuccess=()=>{const req=db.result.transaction('projects').objectStore('projects').get('current');
+      req.onerror=()=>reject(req.error);req.onsuccess=()=>{resolve(req.result.scenes[0].arrivalYaw);db.result.close();};};
+  }));
+  expect(Number.isFinite(yaw)&&Math.abs(yaw)>.05).toBe(true);
   const edit=pictures?await page.screenshot():undefined;
   await page.getByRole('button',{name:'Aperçu Tablette',exact:true}).press('Enter');
   const visitor=page.frameLocator('iframe[title="Visite 360° · Tablette"]');

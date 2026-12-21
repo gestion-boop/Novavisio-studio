@@ -119,7 +119,7 @@ import {ui,pick,visitLabel} from './i18n';
 import {TranslationInputs} from './TranslationFields';
 import {SunFlareEditor} from './SunFlareEditor';
 const SunGlyph=({size=24}:{size?:number})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
-import {panoramaArrivalZoom,arrowImposesArrival} from './panoramaLens';
+import {panoramaArrivalZoom,panoramaViewerZoomLevel,arrowImposesArrival} from './panoramaLens';
 import {localDraftAllowed,setLocalDraftAllowed} from './localDraftPref';
 import {duplicateScene} from './duplicateScene';
 const CloudPanel=lazyNamed(()=>import('./CloudPanel'),'CloudPanel');
@@ -3069,6 +3069,28 @@ function App(){
     patchScene(sc=>({...sc,arrivalYaw:view.yaw,arrivalPitch:view.pitch,arrivalZoom:view.zoom,arrivalZoomModel:'wide'}));
     setStatus('Vue d’arrivée définie pour '+active.name+' · Enregistre le projet avec la disquette.');
   }
+  async function saveTargetViewFromDock(){
+    if(!active||preview||mode||autoNavigation||savingManually||savingRef.current||lock)return;
+    const view=cameraRef.current;
+    if(view.sceneId!==active.id||![view.yaw,view.pitch,view.zoom].every(Number.isFinite)){
+      setStatus('Attends le chargement du panorama avant d’enregistrer la vue cible.');
+      return;
+    }
+    previewDraftOnlyRef.current=true;
+    flushSync(()=>{
+      if(nightActive){
+        const zoom=panoramaViewerZoomLevel(view.zoom);
+        patchScene(sc=>sc.comparison?{...sc,comparison:{...sc.comparison,afterView:{yaw:view.yaw,pitch:view.pitch,zoom}}}:
+          {...sc,nightYaw:view.yaw,nightPitch:view.pitch,nightZoom:zoom});
+      }else if(viaHotspot&&arrivedVia){
+        setArrowArrival(arrivedVia.fromSceneId,viaHotspot.id,view);
+      }else{
+        patchScene(sc=>({...sc,arrivalYaw:view.yaw,arrivalPitch:view.pitch,arrivalZoom:view.zoom,arrivalZoomModel:'wide'}));
+      }
+    });
+    if(await manualSave(false,false,false))setStatus(nightActive?'Cadrage de la variante enregistré dans le brouillon.':
+      viaHotspot?'Vue cible de cette flèche enregistrée dans le brouillon.':'Vue d’arrivée de ce panorama enregistrée dans le brouillon.');
+  }
   // Deleting an item is not a request to open the panorama settings sheet.
   function dismissDeletedPoint(id:string){
     if(selectedId!==id)return;
@@ -5115,6 +5137,16 @@ function App(){
                 onClick={()=>{setOpenTopMenu(null);setExportDialog({spaceId:currentSpace?.id??null});}}>
                 <Sparkles size={16}/><span>Exporter HTML / ZIP…</span>
               </button>
+              {active&&<>
+                <div className="nv-menu-divider" role="separator"/>
+                <button type="button" role="menuitem" onClick={()=>{setOpenTopMenu(null);setNavigationDrawerOpen(false);setChangelogOpen(true);}}>
+                  <Info size={16}/><span>Nouveautés de NovaStudio</span>
+                </button>
+                <button type="button" role="menuitem" disabled={savingManually}
+                  onClick={()=>{setOpenTopMenu(null);setNavigationDrawerOpen(false);void reloadToLatestVersion();}}>
+                  <RefreshCw size={16}/><span>Actualiser NovaStudio</span>
+                </button>
+              </>}
             </div>}
           </div>
           <div className="nv-menu-root">
@@ -6405,7 +6437,9 @@ function App(){
           </>}
         </div>
         );})()}
-        {active && !preview && <CreationToolbar deviceControls={deviceModeSwitch()} selected={mode??(!rightHidden?(panel==='bar'?'bar':panel==='tool'?toolSettings:panel==='points'?selected?.type??null:null):null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
+        {active && !preview && <CreationToolbar deviceControls={deviceModeSwitch()} targetView={{onSave:()=>void saveTargetViewFromDock(),
+          hint:nightActive?'Enregistrer le cadrage de la variante affichée':viaHotspot?'Enregistrer la vue d’arrivée pour cette flèche':'Enregistrer la vue actuelle comme arrivée de ce panorama',
+          disabled:!!(mode||autoNavigation||savingManually||lock)}} selected={mode??(!rightHidden?(panel==='bar'?'bar':panel==='tool'?toolSettings:panel==='points'?selected?.type??null:null):null)} auto={autoNavigation} onAuto={toggleAutoNavigation}
           toolsOpen={toolsMenuOpen} onTools={()=>setToolsMenuOpen(open=>!open)}
           onToolSettings={tool=>{if(autoNavigation)stopAutoNavigation();setMode(null);setSelectedId('');setSelectedBarId('');setToolSettings(tool);setPanel('tool');setRightHidden(false);}}
           onTool={tool=>{
@@ -7447,7 +7481,7 @@ function App(){
         setStatus('Client « '+clientProfile.name+' » associé à la visite · Clique sur Enregistrer pour conserver ce lien.');
       }}
     />}
-    <footer className="nv-app-footer"><span>NovaVisio Studio · Éditeur professionnel</span><span>{project.scenes.length} panoramas{project.scenes.some(sc=>sc.excluded)?' ('+project.scenes.filter(sc=>sc.excluded).length+' décoché'+(project.scenes.filter(sc=>sc.excluded).length>1?'s':'')+')':''} · {totalPoints} points</span><span className="nv-footer-build"><button type="button" className="nv-footer-build-link" onClick={()=>setChangelogOpen(true)} title="Voir les nouveautés de cette version">Build {buildLabel}</button> · Projets Cloud Supabase <button type="button" className="nv-footer-refresh" onClick={reloadToLatestVersion} disabled={savingManually} title="Recharger NovaStudio pour obtenir la dernière version">↻ Actualiser</button></span></footer>
+    {!active&&<footer className="nv-app-footer"><span>NovaVisio Studio · Éditeur professionnel</span><span>{project.scenes.length} panoramas{project.scenes.some(sc=>sc.excluded)?' ('+project.scenes.filter(sc=>sc.excluded).length+' décoché'+(project.scenes.filter(sc=>sc.excluded).length>1?'s':'')+')':''} · {totalPoints} points</span><span className="nv-footer-build"><button type="button" className="nv-footer-build-link" onClick={()=>setChangelogOpen(true)} title="Voir les nouveautés de cette version">Build {buildLabel}</button> · Projets Cloud Supabase <button type="button" className="nv-footer-refresh" onClick={reloadToLatestVersion} disabled={savingManually} title="Recharger NovaStudio pour obtenir la dernière version">↻ Actualiser</button></span></footer>}
     {/^(Enregistré dans le Cloud|Échec|Sauvegardé|Publication|Cloud déconnecté)/.test(status)&&<div className="nv-workflow-status" role="status"><span>{status}</span><button type="button" aria-label="Masquer le message" onClick={()=>setStatus('Prêt')}><XMark/></button></div>}
     {informationEdit&&(()=>{const point=project.scenes.find(scene=>scene.id===informationEdit.sceneId)?.hotspots.find(h=>h.id===informationEdit.pointId);return point?<InformationEditor point={point} onClose={()=>setInformationEdit(null)} onSave={patch=>setProject(p=>({...p,scenes:p.scenes.map(scene=>scene.id===informationEdit.sceneId?{...scene,hotspots:scene.hotspots.map(h=>h.id===informationEdit.pointId?{...h,...patch}:h)}:scene)}))}/>:null;})()}
     {publishReport&&<div className="nv-publish-overlay"><section role="alertdialog" aria-modal="true" aria-label="Résultat de la publication" className="nv-publish-warning">
