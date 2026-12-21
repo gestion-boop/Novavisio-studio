@@ -1,5 +1,5 @@
 import {useEffect,useId,useMemo,useRef,useState,type ReactNode} from 'react';
-import {Image,Link2,Save,SlidersHorizontal,Video,X,Crosshair,ScanEye,Check,Navigation} from 'lucide-react';
+import {Image,Info,Link2,Save,SlidersHorizontal,Video,X,Crosshair,ScanEye,Check,Navigation} from 'lucide-react';
 import {PlanButtonAppearance} from './PlanButtonAppearance';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
 import {StudioDockWave} from './StudioDockWave';
@@ -11,7 +11,7 @@ import type {PreviewPick,PreviewView,DevicePreviewData,PreviewDevice} from './de
 import type {BarButtonColors,BarStyle,Hotspot,StudioProject} from './storage';
 import './previewQuickSettings.css';
 
-export type PreviewPointInput={type:'navigation'|'lien'|'image'|'video';title:string;url?:string;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick};
+export type PreviewPointInput={type:'navigation'|'information'|'lien'|'image'|'video';title:string;text?:string;url?:string;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick};
 type Tool=PreviewPointInput['type']|'settings';
 type WorkspaceProps={
   device:PreviewDevice;
@@ -32,6 +32,7 @@ type WorkspaceProps={
 };
 const tools=[
   ['navigation','Navigation','Navigation',Navigation],
+  ['information','Info','Ajouter un point d’information',Info],
   ['lien','Lien','Ajouter un lien',Link2],
   ['image','Photo','Ajouter une photo',Image],
   ['video','Vidéo','Ajouter une vidéo',Video],
@@ -48,6 +49,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const [tool,setTool]=useState<Tool|null>(null);
   const [section,setSection]=useState<'bar'|'plan'>('bar');
   const [title,setTitle]=useState('');
+  const [information,setInformation]=useState('');
   const [url,setUrl]=useState('');
   const [pendingLink,setPendingLink]=useState<PreviewPick>();
   const linkField=useRef<HTMLInputElement>(null);
@@ -82,7 +84,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     (!selection||selection.sceneIds.includes(s.id)));
   const destination=destinations.find(s=>s.id===targetId);
   const isMedia=tool==='image'||tool==='video';
-  const sourceReady=tool==='lien'?!!safeLink(url):tool==='navigation'?!!file||!!destination:!!(file||mediaKey);
+  const sourceReady=tool==='information'?!!information.trim():tool==='lien'?!!safeLink(url):tool==='navigation'?!!file||!!destination:!!(file||mediaKey);
   const viewAfter=!!viewRef.current?.night&&!!(scene?.comparison||scene?.pairMode==='beforeafter');
   const stopPicking=()=>{currentRequest.current=undefined;setPickRequest(undefined);};
   const arm=()=>{
@@ -98,7 +100,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const show=(next:Tool,event:React.MouseEvent<HTMLButtonElement>)=>{
     if(tool===next){close();return;}
     launcher.current=event.currentTarget;
-    setTool(next);setTitle('');setUrl('');setFile(undefined);setMediaKey('');setTargetId('');
+    setTool(next);setTitle('');setInformation('');setUrl('');setFile(undefined);setMediaKey('');setTargetId('');
     setMessage('');setPendingLink(undefined);
     stopPicking();if(next==='lien')arm();
   };
@@ -118,13 +120,13 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   };
   const submit=async(placement:PreviewPick)=>{
     if(!tool||tool==='settings'||!sourceReady||busy||viewAfter)return;
-    const label=tool==='navigation'?title.trim():title.trim()||file?.name.replace(/\.[^.]+$/,'')||library.find(item=>item.key===mediaKey)?.name||tools.find(item=>item[0]===tool)?.[1]||'';
-    const input={type:tool,title:label.slice(0,120),url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,targetId,placement};
+    const label=tool==='navigation'?title.trim():tool==='information'?title.trim()||'Information':title.trim()||file?.name.replace(/\.[^.]+$/,'')||library.find(item=>item.key===mediaKey)?.name||tools.find(item=>item[0]===tool)?.[1]||'';
+    const input={type:tool,title:label.slice(0,120),text:tool==='information'?information.trim():undefined,url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,targetId,placement};
     setBusy(true);setMessage('Ajout en cours…');
     try{
       await onAdd(input);
       setMessage(tool==='navigation'?(file?'Panorama importé et sphère ajoutée. Enregistre le brouillon pour les conserver.':'Sphère ajoutée. Enregistre le brouillon pour la conserver.'):'Point ajouté à l’aperçu. Enregistre le brouillon pour le conserver.');
-      setTitle('');setUrl('');setFile(undefined);setMediaKey('');setTargetId('');setPendingLink(undefined);
+      setTitle('');setInformation('');setUrl('');setFile(undefined);setMediaKey('');setTargetId('');setPendingLink(undefined);
       const el=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(el)el.value='';
     }catch(error){setMessage(error instanceof Error?error.message:'Impossible d’ajouter ce point.');}
     finally{setBusy(false);}
@@ -164,6 +166,9 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
         </div>:<PlanButtonAppearance style={planStyle} barButton={barButton} onChange={patch=>{if(!busy){setMessage('');onChange(patch);}}}/>}
       </>:<>
         <label>Titre <small>(facultatif)</small><input type="text" value={title} maxLength={120} placeholder={currentTool[1]} onChange={e=>setTitle(e.target.value)}/></label>
+        {tool==='information'&&<label>Texte de l’information<textarea value={information} rows={5} maxLength={8000} placeholder="Ex. : Les couvertures sont dans le tiroir." onChange={event=>{
+          setInformation(event.currentTarget.value);if(!event.currentTarget.value.trim())stopPicking();
+        }}/></label>}
         {tool==='lien'?<label>Adresse du lien<input ref={linkField} type="url" value={url} placeholder="https://…" onChange={e=>{
           setUrl(e.target.value);
           if(!linkAnchor&&!pickRequest&&safeLink(e.target.value))arm();
@@ -197,8 +202,8 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
               <button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={busy||!sourceReady} onClick={()=>void submit(linkAnchor)}>Ajouter le lien</button>
               <button type="button" className="nv-preview-panel-position nv-no-fx" disabled={busy} onClick={arm}>Replacer l’icône</button>
             </div>:
-            (sourceReady||tool==='lien')?<button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={busy||!scope} onClick={arm}><Crosshair size={16}/>{tool==='lien'?'Placer l’icône':tool==='image'?'Placer la photo':tool==='navigation'?'Placer la sphère':'Placer la vidéo'}</button>:
-              <p className="nv-preview-panel-hint">{tool==='navigation'?'Choisis un panorama de destination, puis place la sphère dans la vue 360°.':'Choisis un média, puis clique directement dans le panorama.'}</p>}
+            (sourceReady||tool==='lien')?<button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={busy||!scope} onClick={arm}><Crosshair size={16}/>{tool==='lien'?'Placer l’icône':tool==='image'?'Placer la photo':tool==='navigation'?'Placer la sphère':tool==='information'?'Placer le point d’information':'Placer la vidéo'}</button>:
+              <p className="nv-preview-panel-hint">{tool==='navigation'?'Choisis un panorama de destination, puis place la sphère dans la vue 360°.':tool==='information'?'Écris le texte à afficher, puis place le point dans le panorama.':'Choisis un média, puis clique directement dans le panorama.'}</p>}
         </>}
 
       </>}

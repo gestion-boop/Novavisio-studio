@@ -20,10 +20,11 @@
 .nv-preview-quick-body>label{display:grid;gap:5px;font-weight:650;}
 .nv-preview-quick-body label small,.nv-preview-panel-hint{margin:0;color:var(--nv-quick-soft);font:500 12px/1.45 system-ui}
 .nv-preview-quick-body>label small{display:inline}
-.nv-preview-quick-body>:is(label) :is(input,select){
+.nv-preview-quick-body>:is(label) :is(input,select,textarea){
   min-height:38px;min-width:0;width:100%;padding:7px 9px;
   border:1px solid var(--nv-quick-line);border-radius:8px;color:var(--nv-quick-ink);background:var(--nv-quick-card);font:500 13px system-ui;
 }
+.nv-preview-quick-body textarea{resize:vertical;min-height:84px;line-height:1.45}
 .nv-preview-quick-body input[type=file]::file-selector-button{border:0;border-radius:4px;padding:4px 8px;margin-right:8px;color:var(--nv-quick-ink);background:var(--nv-quick-hover);cursor:pointer}
 .nv-preview-panel-foot{border-top:1px solid var(--nv-quick-line)}
 .nv-preview-quick-settings :is(.nv-preview-panel-close,.nv-preview-panel-position,.nv-preview-panel-primary,.nv-preview-panel-save,.nv-preview-quick-groups button,.nv-plan-state-tabs button,.style-reset){
@@ -37,7 +38,7 @@
 .nv-preview-quick-settings .nv-preview-panel-primary:hover:not(:disabled){background:#065f68;color:#fff}
 .nv-preview-quick-settings button:disabled{opacity:.55;cursor:not-allowed}
 .nv-preview-quick-settings .nv-preview-panel-save{width:100%}
-.nv-preview-quick-settings :is(button,input,select):focus-visible{outline:2px solid var(--nv-quick-accent);outline-offset:2px}
+.nv-preview-quick-settings :is(button,input,select,textarea):focus-visible{outline:2px solid var(--nv-quick-accent);outline-offset:2px}
 .nv-preview-quick-groups{display:flex;flex-wrap:wrap;gap:4px}
 .nv-preview-quick-settings :is(.nv-preview-quick-groups,.nv-plan-state-tabs,.nv-preview-quick-body) button[aria-pressed=true]{
   background:var(--nv-quick-hover);border-color:var(--nv-quick-accent);color:var(--nv-quick-ink)
@@ -65,8 +66,8 @@
 .nv-preview-pick-prompt>span{display:grid;gap:3px;flex:1}
 .nv-preview-pick-prompt small{color:var(--nv-quick-soft)}
 
-/* A sixth quick action still fits in the same centered wave at narrow widths. */
-@media(min-width:601px) and (max-width:740px){
+/* Keep the quick actions in the same centered wave at narrow widths. */
+@media(min-width:601px) and (max-width:840px){
   .nv-preview-footer .nv-preview-action,.nv-preview-footer .nv-preview-exit{padding-inline:6px;gap:4px}
   .nv-preview-footer .nv-preview-action:not(.nv-preview-tone-navigation) span{
     position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);

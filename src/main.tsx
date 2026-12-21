@@ -2511,7 +2511,7 @@ function App(){
     return data;
   }
   // Photo alternative (« ouverte ») du point Photo sélectionné : bascule Ouvrir/Fermer côté visiteur.
-  async function addPreviewPoint({type,title,url,file,mediaKey,targetId,placement}:PreviewPointInput){
+  async function addPreviewPoint({type,title,text,url,file,mediaKey,targetId,placement}:PreviewPointInput){
     const visit=mediaVisit.current;
     const spaceId=placement.spaceId??currentSpace?.id??null;
     const scope=(p:StudioProject)=>p.spaces?.find(sp=>sp.id===spaceId)??null;
@@ -2561,7 +2561,11 @@ function App(){
     };
     let imported:string|undefined;
     const kind=type==='video'?'video':'photo';
-    if(type==='lien'){
+    if(type==='information'){
+      const content=text?.trim();
+      if(!content)throw Error('Écris le texte du point d’information.');
+      point.text=content.slice(0,8000);
+    }else if(type==='lien'){
       const checked=safeLink(url??'');
       if(!checked)throw Error('Indique une adresse valide.');
       point.url=checked;point.linkMode='embed';
