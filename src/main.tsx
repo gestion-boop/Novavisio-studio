@@ -5,7 +5,6 @@ import {PointPdfDialog} from './PointPdfDialog';
 import ProjectNameField from './ProjectNameField';
 import {PointPdfSettings,PointPdfInput} from './PointPdfSettings';
 import {readPointPdf,type PointPdf} from './pdfMedia';
-import {libraryForVisitSpace,replaceVisitSpaceLibrary} from './visitMedia';
 import {canRememberPointMedia,indexLegacyPointPdfs,rememberPointMedia} from './pointMediaMemory';
 import {isBookPackName} from './generalIconCatalog';
 import {inayaVisitSpanish} from './inayaVisit';
@@ -149,6 +148,7 @@ import {SectionHub} from './SectionHub';
 import {MediaPicker} from './MediaPicker';
 import {SpacesActions} from './SpacesActions';
 import {mergeImportedSpaces} from './spaceTransfer';
+import {rememberMedia} from './mediaLibrary';
 import {IconLibrary,buildIconSets} from './IconLibrary';
 import {GeneralIconLibrary} from './GeneralIconLibrary';
 import {barIconOf} from './barIconTheme';
@@ -339,14 +339,6 @@ function App(){
   }
   const [project,setProjectRaw]=useState<StudioProject>(newProject());
   const [recoveryDocument,setRecoveryDocument]=useState(()=>crypto.randomUUID());
-  // Une lecture de fichier peut finir après l'ouverture d'une autre visite.
-  const mediaVisit=useRef(0);
-  const mediaVisitAtRender=mediaVisit.current;
-  const invalidateMediaImports=useCallback(()=>{
-    mediaVisit.current++;
-    pendingMediaPlacement.current=null;
-    setMediaPicker(null);setClientVideoPlacement(null);setPhotoFeedback('');
-  },[]);
   const recoveryOwner=useRef<string|null>(null);
   const cloudStartup=useRef(0);
   const [recoveryBootOwner,setRecoveryBootOwner]=useState<string|null>(null);
@@ -365,7 +357,7 @@ function App(){
     setHistTick(t=>t+1);
   },[]);
   /** Remplace tout le projet (ouverture, nouveau projet…) : l'historique repart de zéro. */
-  const resetProject=useCallback((p:StudioProject)=>{invalidateMediaImports();setRecoveryDocument(crypto.randomUUID());histRef.current={past:[],future:[],last:0,ops:0};setProjectRaw(indexLegacyPointPdfs(p));setHistTick(t=>t+1);},[invalidateMediaImports]);
+  const resetProject=useCallback((p:StudioProject)=>{setRecoveryDocument(crypto.randomUUID());histRef.current={past:[],future:[],last:0,ops:0};setProjectRaw(indexLegacyPointPdfs(p));setHistTick(t=>t+1);},[]);
   const [ready,setReady]=useState(false);
   const [aiAssistantOpen,setAiAssistantOpen]=useState(false);
   // Bien/client raccroché depuis l'annuaire vers le parcours blanc 8 étapes.
@@ -665,6 +657,7 @@ function App(){
   const pendingMediaPlacement=useRef<{sceneId:string;hotspotId:string;type:'image'|'video'}|null>(null);
   // Choix d'un média : la bibliothèque (déjà utilisés) s'ouvre d'abord ; l'import depuis l'ordinateur reste facultatif.
   const [mediaPicker,setMediaPicker]=useState<{sceneId:string;hotspotId:string;type:'image'|'video';fresh:boolean}|null>(null);
+  const [mediaVersion,setMediaVersion]=useState(0);
   useEffect(()=>{
     const input=placedMediaInput.current;if(!input)return;
     // Sélecteur du système annulé : on reste sur la bibliothèque, rien n'est supprimé.
@@ -2051,7 +2044,7 @@ function App(){
       cloud.unlink();writeLink(draft.link);
       baseRef.current=draft.base;
       savedRef.current=null;
-      invalidateMediaImports();setRecoveryDocument(documentId);recovery.adopt(draft,documentId);
+      setRecoveryDocument(documentId);recovery.adopt(draft,documentId);
       histRef.current={past:[],future:[],last:0,ops:1};
       setProjectRaw(recovered);setHistTick(t=>t+1);
       setActiveSpaceId(null);setSpaceManagerOpen(false);setActiveId(startSceneId(recovered.scenes));
@@ -2399,10 +2392,7 @@ function App(){
     const {intent}=pendingSpaceIntent;setPendingSpaceIntent(null);
     if(intent==='share')openShare();else void exportTour();
   });
-  const hasMediaTarget=(p:StudioProject,sceneId:string,pointId:string)=>
-    p.scenes.some(scene=>scene.id===sceneId&&scene.hotspots.some(point=>point.id===pointId));
   async function addVideo(file?:File,placement?:{sceneId:string;hotspotId:string}){
-    const visit=mediaVisit.current;
     const sceneId=placement?.sceneId??activeId,hotspotId=placement?.hotspotId??selectedId;
     if(!file||!sceneId||!hotspotId)return;
     if(!['video/mp4','video/webm'].includes(file.type)||file.size>VIDEO_MAX_BYTES){
@@ -2411,13 +2401,13 @@ function App(){
     try{
       const data=await readImage(file);
       if(!isSafeVideoData(data))throw Error('Fichier vidéo incompatible');
-      if(visit!==mediaVisit.current||!hasMediaTarget(projectRef.current,sceneId,hotspotId))return;
       if(!canRememberPointMedia(projectRef.current,'video',data)){setStatus('Bibliothèque pleine (300 médias). Libère une place avant l’import.');return;}
-      setProject(p=>visit!==mediaVisit.current||!hasMediaTarget(p,sceneId,hotspotId)?p:({...rememberPointMedia(p,'video',file.name,data),scenes:p.scenes.map(scene=>scene.id===sceneId?{...scene,hotspots:scene.hotspots.map(h=>h.id===hotspotId?{...h,videoDataUrl:data,videoUrl:'',...(placement?{title:file.name.replace(/\.[^.]+$/,'').slice(0,120)}:{})}:h)}:scene)}));
+      setProject(p=>({...rememberPointMedia(p,'video',file.name,data),scenes:p.scenes.map(scene=>scene.id===sceneId?{...scene,hotspots:scene.hotspots.map(h=>h.id===hotspotId?{...h,videoDataUrl:data,videoUrl:'',...(placement?{title:file.name.replace(/\.[^.]+$/,'').slice(0,120)}:{})}:h)}:scene)}));
       setStatus('Vidéo ajoutée à l’écran');
       {const added=project.scenes.find(sc=>sc.id===sceneId)?.hotspots.find(h=>h.id===hotspotId);if(!added||!isPopupMedia(added))requestLoupeFull(hotspotId);}   // incrustation : loupe en plein écran tout de suite
+      void rememberMedia('video',file.name.replace(/\.[^.]+$/,''),data).then(()=>setMediaVersion(v=>v+1));
       setMediaPicker(null);
-    }catch{if(visit===mediaVisit.current)setStatus('Impossible de lire la vidéo');}
+    }catch{setStatus('Impossible de lire la vidéo');}
     if(videoInput.current)videoInput.current.value='';
   }
   async function addAudio(file?:File){
@@ -2456,7 +2446,6 @@ function App(){
     }));
   }
   async function addFrameImage(file?:File,placement?:{sceneId:string;hotspotId:string}){
-    const visit=mediaVisit.current;
     if(!file)return;
     const sceneId=placement?.sceneId??activeId,hotspotId=placement?.hotspotId??selectedId;
     if(!sceneId||!hotspotId){setPhotoFeedback('Sélectionne un cadre photo ou un point Information avant d’importer une image.');return;}
@@ -2493,33 +2482,30 @@ function App(){
         data=canvas.toDataURL('image/jpeg',0.78);
       }
       if(!isSafeFrameImage(data)||data.length>12_000_000)throw Error('Image trop lourde après conversion. Réduis sa résolution.');
-      if(visit!==mediaVisit.current||!hasMediaTarget(projectRef.current,sceneId,hotspotId))return;
       if(!canRememberPointMedia(projectRef.current,'photo',data))throw Error('Bibliothèque pleine (300 médias). Libère une place avant l’import.');
-      setProject(p=>visit!==mediaVisit.current||!hasMediaTarget(p,sceneId,hotspotId)?p:({...rememberPointMedia(p,'photo',file.name,data),scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{
+      setProject(p=>({...rememberPointMedia(p,'photo',file.name,data),scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{
         ...sc,hotspots:sc.hotspots.map(h=>h.id===hotspotId?{...h,imageDataUrl:data,...(placement?{title:file.name.replace(/\.[^.]+$/,'').slice(0,120)}:{})}:h)
       })}));
       setPhotoFeedback('Photo importée avec succès.');
       setStatus('Photo ajoutée au panorama');
       {const added=project.scenes.find(sc=>sc.id===sceneId)?.hotspots.find(h=>h.id===hotspotId);if(!added||!isPopupMedia(added))requestLoupeFull(hotspotId);}   // incrustation : loupe en plein écran tout de suite
+      void rememberMedia('image',file.name.replace(/\.[^.]+$/,''),data).then(()=>setMediaVersion(v=>v+1));
       setMediaPicker(null);
     }catch(e){
-      if(visit!==mediaVisit.current)return;
       const message=e instanceof Error?e.message:'Impossible de lire cette photo.';
       setPhotoFeedback(message);
       setStatus('Import photo : '+message);
     }
   }
   async function attachPointPdf(file:File,sceneId:string,pointId:string){
-    const visit=mediaVisit.current;
     const pdf=await readPointPdf(file);
-    if(visit!==mediaVisit.current||!hasMediaTarget(projectRef.current,sceneId,pointId))return;
     if(!canRememberPointMedia(projectRef.current,'pdf',pdf.data))throw Error('Bibliothèque pleine (300 médias). Libère une place avant l’import.');
     applyPointPdf(pdf,sceneId,pointId,true);
   }
   function applyPointPdf(pdf:PointPdf,sceneId:string,pointId:string,remember=false){
     setProject(p=>{
-      if(!p.scenes.some(sc=>sc.id===sceneId&&sc.hotspots.some(h=>h.id===pointId&&h.type==='image')))return p;
       const stored=remember?rememberPointMedia(p,'pdf',pdf.name,pdf.data):p;
+      if(!p.scenes.some(sc=>sc.id===sceneId&&sc.hotspots.some(h=>h.id===pointId&&h.type==='image')))return stored;
       return {...stored,scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.id===pointId&&h.type==='image'?{...h,pdf}:h)})};
     });
     setMediaPicker(current=>current?.sceneId===sceneId&&current.hotspotId===pointId?null:current);
@@ -2555,7 +2541,7 @@ function App(){
     setStatus((target.type==='image'?'Point photo':'Point vidéo')+' créé sans média : choisis-le avec « '+(target.type==='image'?'Choisir une photo déjà utilisée':'Choisir une vidéo déjà utilisée')+' », ou règle son icône et sa taille.');
   }
   function mediaPickerEl(){
-    return mediaPicker?<MediaPicker key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} kind={mediaPicker.type} project={project} space={currentSpace?.sceneIds.includes(mediaPicker.sceneId)?currentSpace:null} onPick={pickFromLibrary} onDeleteLibrary={id=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:({...p,mediaLibrary:(p.mediaLibrary??[]).filter(m=>m.id!==id)}))} onImport={importFromPicker} extraImport={mediaPicker.type==='image'?<PointPdfInput label="Importer un PDF depuis l’ordinateur" onImport={file=>attachPointPdf(file,mediaPicker.sceneId,mediaPicker.hotspotId)}/>:undefined} onClose={closeMediaPicker} banner={issueFocus?<IssueBanner focus={issueFocus}/>:undefined}/>:null;
+    return mediaPicker?<MediaPicker kind={mediaPicker.type} project={project} version={mediaVersion} onPick={pickFromLibrary} onDeleteLibrary={id=>setProject(p=>({...p,mediaLibrary:(p.mediaLibrary??[]).filter(m=>m.id!==id)}))} onImport={importFromPicker} extraImport={mediaPicker.type==='image'?<PointPdfInput label="Importer un PDF depuis l’ordinateur" onImport={file=>attachPointPdf(file,mediaPicker.sceneId,mediaPicker.hotspotId)}/>:undefined} onClose={closeMediaPicker} banner={issueFocus?<IssueBanner focus={issueFocus}/>:undefined}/>:null;
   }
   const [splitTargetId,setSplitTargetId]=useState<string>('');
   const defaultSplitTarget=(sourceId:string):Scene|undefined=>{
@@ -4038,20 +4024,17 @@ function App(){
   }
   async function addImages(list:FileList|File[]|null,targetSpaceId?:string|null){
     if(!list?.length)return;
-    const visit=mediaVisit.current;
     const next:Scene[]=[];
     const errors:string[]=[];
     const stills:string[]=[];
     let imported=0;
     for(const file of Array.from(list)){
-      if(visit!==mediaVisit.current)return;
       if(['video/mp4','video/webm'].includes(file.type)||/\.(mp4|webm)$/i.test(file.name)){
         imported++;setStatus('Préparation de la vidéo 360° '+imported+'/'+list.length+' : '+file.name+'…');
         try{
           if(file.size>VIDEO_MAX_BYTES){
             // Trop lourde pour être embarquée : image fixe extraite (devient un panorama normal), la vidéo n'est pas chargée en mémoire.
             const still=await readVideoStill(file,1);
-            if(visit!==mediaVisit.current)return;
             const id=uid();
             registerLocalVideo(id,file);   // la vidéo se lance au clic sur Aperçu, depuis le fichier (cette session)
             next.push({id,name:file.name.replace(/\.[^.]+$/,'').slice(0,100),hotspots:[],dataUrl:still.dataUrl});
@@ -4071,10 +4054,9 @@ function App(){
         next.push({id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,100),dataUrl:await readPanorama(file),hotspots:[]});
       } catch(e) { errors.push(file.name+' : '+(e instanceof Error?e.message:'lecture impossible')); }
     }
-    if(visit!==mediaVisit.current)return;
     if(next.length){
       const spaceId=targetSpaceId===undefined?activeSpaceId:targetSpaceId;
-      setProject(p=>visit!==mediaVisit.current?p:({...p,scenes:[...p.scenes,...next.map(scene=>({...scene,musicTrackId:p.defaultMusicTrackId}))],
+      setProject(p=>({...p,scenes:[...p.scenes,...next.map(scene=>({...scene,musicTrackId:p.defaultMusicTrackId}))],
         spaces:spaceId?(p.spaces??[]).map(space=>space.id===spaceId?{
           ...space,sceneIds:[...space.sceneIds,...next.map(scene=>scene.id)]
         }:space):p.spaces
@@ -4143,7 +4125,6 @@ function App(){
   function selectSpace(spaceId:string|null){
     const space=spaceId?(project.spaces??[]).find(item=>item.id===spaceId):null;
     if(spaceId&&!space)return;
-    setMediaPicker(null);pendingMediaPlacement.current=null;
     const first=space?(spaceEntryScene(project,space)??scenesInSpace(project,space)[0]):project.scenes[0];
     setActiveSpaceId(space?.id??null);
     setActiveId(first?.id??'');
@@ -4339,14 +4320,14 @@ function App(){
     setSelectedBarId(next.id);setPanel('bar');setStatus('Bouton « '+item.label+' » ajouté à la barre du bas · Enregistre la visite');
   }
   function placeClientVideo(video:ImportedClientVideo){
-    if(!active||mediaVisitAtRender!==mediaVisit.current)return;
+    if(!active)return;
     if(autoNavigation)stopAutoNavigation();
     setClientOpen(false);setPreview(false);setSelectedId('');setSelectedBarId('');
     setPanel('points');setMode('video');setRightHidden(false);
     setClientVideoPlacement({...video,sceneId:active.id});
     setStatus('Clique dans le panorama pour placer « '+video.name+' »');
   }
-  const clientView=<ClientPanel key={mediaVisitAtRender} value={project.clientProfile}
+  const clientView=<ClientPanel value={project.clientProfile}
     onChange={clientProfile=>{
       const previousLogo=projectRef.current.clientProfile?.logoUrl;
       setProject(p=>withClientAutomation({...p,clientProfile}));
@@ -4354,7 +4335,7 @@ function App(){
       if(clientProfile.logoUrl&&clientProfile.logoUrl!==previousLogo)setStatus('Logo mis à jour. Les couleurs de la barre ne changent pas : pour reprendre celles du logo, ouvre Barre → Couleurs et contours.');
     }}
     onAddLink={addClientLink} canPlaceVideo={!!active} onPlaceVideo={placeClientVideo}
-    onImportPhotos={items=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:({...p,mediaLibrary:[...items.slice(0,Math.max(0,300-(p.mediaLibrary?.length??0))).map(item=>currentSpace?{...item,spaceId:currentSpace.id}:item),...(p.mediaLibrary??[])]}))}
+    onImportPhotos={items=>setProject(p=>({...p,mediaLibrary:[...items.slice(0,Math.max(0,300-(p.mediaLibrary?.length??0))),...(p.mediaLibrary??[])]}))}
     libraryNames={(project.mediaLibrary??[]).map(item=>item.name)} libraryRoom={Math.max(0,300-(project.mediaLibrary??[]).length)}/>;
   /** La grande fenêtre cache le panorama : dès qu'un point est sélectionné (poignées des coins, contour à tracer…) on garde la colonne étroite. */
   const liveTuning=panel==='points'&&!selectedId&&(hubOpen.scene==='zoom'||hubOpen.scene==='grade');   // zoom et retouche : on doit voir le panorama bouger
@@ -4700,14 +4681,20 @@ function App(){
                 <button type="button" className="import" onClick={()=>{setPanel('medialib');setRightHidden(false);}}>📚 Bibliothèque</button>
                 <button type="button" className="import" onClick={()=>{setMediaPicker({sceneId:activeId,hotspotId:selectedId,type:'image',fresh:false});}}>🖼 Déjà utilisée</button>
                 </div>
-                {(selected.imageDataUrl||selected.imageUrl)&&<button type="button" className="tool" onClick={()=>{setZoomFrom(null);setImageZoom(selected);}}>
-                  <Eye size={15}/> Tester le popup photo
-                </button>}
+                {(selected.imageDataUrl||selected.imageUrl)&&<div className="nv-qe-row">
+                  <button type="button" className="tool" onClick={()=>{setZoomFrom(null);setImageZoom(selected);}}>
+                    <Eye size={15}/> Tester le popup photo
+                  </button>
+                  <button type="button" className="tool" onClick={()=>{patchPoint({imageDataUrl:undefined,imageUrl:undefined});setStatus('Photo retirée du point.');}}>Retirer la photo</button>
+                </div>}
+                {isPopupMedia(selected)&&<div className="nv-mask-tool">
+                  <b>Icône du point</b>
+                  {popupIconSettings(selected,selected.type)}
+                  {iconSizeControl()}
+                  {applyAllButton()}
+                </div>}
                 <details className="nv-more"><summary>Plus d’options <small>cadre, taille, effets</small></summary><div className="nv-more-body">
                 {frameLoupe(selected)}
-                {isPopupMedia(selected)&&popupIconSettings(selected,selected.type)}
-                {isPopupMedia(selected)&&iconSizeControl()}
-                {isPopupMedia(selected)&&applyAllButton()}
                 <PhotoFramePicker value={selected.imageFrameStyle} onChange={imageFrameStyle=>patchPoint({imageFrameStyle})}/>
                 {!isPopupMedia(selected)&&<label className="toggle-row">Signal visuel de l’image (cadre doré)
                   <select value={frameSignalFor(selected)} onChange={e=>patchPoint({frameSignalStyle:e.target.value as 'gold'|'soft'|'pulse'|'none',frameHalo:e.target.value!=='none',interactiveEffect:undefined})}>
@@ -4746,11 +4733,15 @@ function App(){
                 </label>
                 {selected.videoUrl && !isSafeMediaUrl(selected.videoUrl)&&<small className="warning-inline">Adresse HTTPS invalide.</small>}
                 {(selected.videoDataUrl||selected.videoUrl)&&<video className="editor-video-preview" src={selected.videoDataUrl||selected.videoUrl} controls muted playsInline/>}
+                {selected.videoDataUrl&&<button type="button" className="tool" onClick={()=>{patchPoint({videoDataUrl:undefined});setStatus('Vidéo retirée du point.');}}>Retirer la vidéo importée</button>}
+                {isPopupMedia(selected)&&<div className="nv-mask-tool">
+                  <b>Icône du point</b>
+                  {popupIconSettings(selected,selected.type)}
+                  {iconSizeControl()}
+                  {applyAllButton()}
+                </div>}
                 <details className="nv-more"><summary>Plus d’options <small>son, cadre, lecture</small></summary><div className="nv-more-body">
                 {frameLoupe(selected)}
-                {isPopupMedia(selected)&&popupIconSettings(selected,selected.type)}
-                {isPopupMedia(selected)&&iconSizeControl()}
-                {isPopupMedia(selected)&&applyAllButton()}
                 {(selected.type==='video'||selected.videoDataUrl||selected.videoUrl)&&<label className="nv-volume-field">Volume du son : <b>{selected.videoVolume??100} %</b>
                   <input type="range" min={0} max={100} step={5} value={selected.videoVolume??100} onChange={e=>patchPoint({videoVolume:Number(e.target.value)})}/>
                   <small className="hint-inline">{isPopupMedia(selected)?'Appliqué à la vidéo quand le visiteur ouvre la fenêtre (0 % = sans son).':'En incrustation dans le panorama, la vidéo démarre sans son (blocage des navigateurs) : le volume s’applique à l’ouverture en fenêtre.'}</small></label>}
@@ -5914,6 +5905,7 @@ function App(){
                         onClick={()=>{setZoomFrom(null);setImageZoom(selected);}}>
                         <Eye size={15}/> Tester le popup photo
                       </button>}
+                      {(selected.imageDataUrl||selected.imageUrl)&&<button type="button" className="tool" onClick={()=>{patchPoint({imageDataUrl:undefined,imageUrl:undefined});setStatus('Photo retirée du point.');}}>Retirer la photo</button>}
                       {!isPopupMedia(selected)&&<p className="nv-quick-hint">Déplace les quatre petites poignées sur le panorama pour adapter la photo.</p>}
                     </>}
                     {selected.type==='video'&&<>
@@ -6656,13 +6648,8 @@ function App(){
         </div>}
         {panel==='medialib' && <div className="properties">
           <InspectorSection title="Photos, vidéos et PDF de cette visite" initiallyOpen>
-            <MediaLibraryPanel key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} items={libraryForVisitSpace(project,currentSpace)} capacity={300-(project.mediaLibrary?.length??0)+libraryForVisitSpace(project,currentSpace).length} onChange={items=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:syncBarPhotoCategories({...p,mediaLibrary:replaceVisitSpaceLibrary(p,currentSpace,items)}))} selected={selected}
-              categories={project.photoCategories??[]} onCategoriesChange={photoCategories=>setProject(p=>{
-                if(mediaVisitAtRender!==mediaVisit.current)return p;
-                const keys=new Set(photoCategories.map(category=>category.id));
-                const deleted=new Set((p.photoCategories??[]).filter(category=>!keys.has(category.id)).map(category=>category.id));
-                return {...p,photoCategories,...(deleted.size?{mediaLibrary:(p.mediaLibrary??[]).map(item=>item.categoryId&&deleted.has(item.categoryId)?{...item,categoryId:undefined}:item)}:{})};
-              })}
+            <MediaLibraryPanel items={project.mediaLibrary??[]} onChange={items=>setProject(p=>syncBarPhotoCategories({...p,mediaLibrary:items}))} selected={selected}
+              categories={project.photoCategories??[]} onCategoriesChange={photoCategories=>setProject(p=>({...p,photoCategories}))}
               onApply={item=>{
                 if(item.kind==='pdf'){
                   if(selected?.type==='image'&&item.provider==='local'&&item.data)applyPointPdf({name:item.name.slice(0,120),data:item.data},activeId,selected.id);
