@@ -779,6 +779,19 @@ function App(){
   function leaveShare(){returnTo.current='share';setShareMenuOpen(false);}
   // Écran unique « Partage » : point d'entrée par défaut du partage (menus, tuiles, Paramètres).
   function openShare(focusTo:ShareScreenFocus|null=null){setShareFocus(focusTo);setShareLegacy(false);setShareOpen(true);}
+  async function shareFromPreview(){
+    // The existing share screen is outside the panorama's fullscreen element.
+    if(document.fullscreenElement===viewAreaRef.current&&document.fullscreenElement){
+      try{await document.exitFullscreen();}
+      catch{setStatus('Quitte le plein écran pour ouvrir le partage.');return;}
+    }else if(creationFullscreenFallback){
+      creationFallbackRef.current=false;
+      setCreationFullscreenFallback(false);
+      setCreationFullscreen(false);
+    }
+    returnTo.current=null;
+    openShare('permanent');
+  }
   function closeShare(){setShareOpen(false);setShareLegacy(false);setShareFocus(null);backFrom();}
   const [notesOpen,setNotesOpen]=useState(false);
   // Le rideau des outils descend TOUJOURS jusqu'à la ligne du haut de la barre du bas (ou du pied de page si elle est absente), quelle que soit la vue ou son contenu.
@@ -4565,7 +4578,7 @@ function App(){
     const escape=(event:KeyboardEvent)=>{
       if(event.key!=='Escape'||event.defaultPrevented||event.isComposing)return;
       // Give existing gallery, plan and native dialog handlers first refusal.
-      if(floorPlanOpen||photoGalleryId||galleryOpen||pointGalleryId||pointPdfModal||
+      if(shareOpen||floorPlanOpen||photoGalleryId||galleryOpen||pointGalleryId||pointPdfModal||
         document.querySelector('dialog[open]'))return;
       event.preventDefault();
       if(videoZoom)setVideoZoom(null);
@@ -4579,7 +4592,7 @@ function App(){
     };
     window.addEventListener('keydown',escape);
     return ()=>window.removeEventListener('keydown',escape);
-  },[desktopPreview,floorPlanOpen,photoGalleryId,galleryOpen,pointGalleryId,pointPdfModal,videoZoom,imageZoom,frame,info,settingsOpen,windowDemo,introVisible,leaveDesktopPreview]);
+  },[desktopPreview,shareOpen,floorPlanOpen,photoGalleryId,galleryOpen,pointGalleryId,pointPdfModal,videoZoom,imageZoom,frame,info,settingsOpen,windowDemo,introVisible,leaveDesktopPreview]);
   // Blocs JSX extraits tels quels de l'écran « Boutons et actions » historique :
   // ils alimentent à la fois les anciens écrans (SectionHub ci-dessous) et le
   // panneau fusionné « Barre et icônes », sans dupliquer la logique d'édition.
@@ -5792,7 +5805,7 @@ function App(){
           {devicePreviewData?<PreviewWorkspace key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} device={previewDevice} data={devicePreviewData}
             onView={rememberPreviewView} project={project} canEdit={!lock} spaceId={currentSpace?.id}
             onExit={()=>{leaveDesktopPreview(false);if(creationFullscreen)void toggleCreationFullscreen();}}
-            exitRef={desktopPreviewToolsRef} deviceControls={deviceModeSwitch()} onAdd={addPreviewPoint} onSaveTarget={savePreviewTargetView}
+            exitRef={desktopPreviewToolsRef} deviceControls={deviceModeSwitch()} onShare={()=>void shareFromPreview()} sharingOpen={shareOpen} onAdd={addPreviewPoint} onSaveTarget={savePreviewTargetView}
             planStyle={effectiveBar} barButton={project.bottomBar.find(item=>item.type==='plan')?.buttonColors}
             onChange={patch=>{previewDraftOnlyRef.current=true;changeBarStyle(patch);}} onSave={()=>manualSave(false,false,false)}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>

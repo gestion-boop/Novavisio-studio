@@ -217,3 +217,29 @@ test('Aperçu NovaStudio : la croix reste libre et le portail ouvre un onglet pu
   await expect(plan).toBeVisible();
   await tab.close();
 });
+
+test('Partager est la dernière action du dock et ouvre Partage sans quitter l’aperçu',async({page})=>{
+  test.setTimeout(75_000);
+  await page.setViewportSize({width:1440,height:940});
+  const snapshot=await fixture(page);
+  await loadEditor(page,snapshot);
+  await page.getByRole('button',{name:'Aperçu',exact:true}).first().click();
+  const iframe=page.locator('iframe[title="Visite 360° · Ordinateur"]');
+  const footer=page.locator('.nv-preview-footer');
+  const share=footer.getByRole('button',{name:'Partager la visite'});
+  await expect(iframe).toBeVisible();
+  expect(await footer.locator(':scope > button').last().getAttribute('aria-label')).toBe('Partager la visite');
+  await share.click();
+  const dialog=page.getByRole('dialog',{name:'Partage de la visite'});
+  await expect(dialog).toBeVisible();
+  await expect(iframe).toBeAttached();
+  await dialog.getByRole('button',{name:'Fermer le partage'}).press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(iframe).toBeVisible();
+  await page.setViewportSize({width:320,height:740});
+  await expect(share).toBeInViewport({ratio:1});
+  await share.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Fermer le partage'}).click();
+  await expect(iframe).toBeVisible();
+});

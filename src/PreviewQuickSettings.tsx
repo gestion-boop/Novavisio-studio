@@ -26,6 +26,8 @@ type WorkspaceProps={
   deviceControls:ReactNode;
   exitRef:React.Ref<HTMLButtonElement>;
   onExit:()=>void;
+  onShare:()=>void;
+  sharingOpen:boolean;
   onView:(view:PreviewView)=>void;
   onAdd:(input:PreviewPointInput)=>Promise<void>;
   onSave:()=>Promise<boolean>;
@@ -49,7 +51,7 @@ const fields=[
 ] as const;
 const sceneScope=(view?:Pick<PreviewView,'sceneId'|'spaceId'|'night'>)=>view?JSON.stringify([view.sceneId,view.spaceId??null,!!view.night]):'';
 
-export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceControls,exitRef,onExit,onView,onAdd,onSave,onSaveTarget,planStyle,barButton,onChange}:WorkspaceProps){
+export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceControls,exitRef,onExit,onShare,sharingOpen,onView,onAdd,onSave,onSaveTarget,planStyle,barButton,onChange}:WorkspaceProps){
   const [tool,setTool]=useState<Tool|null>(null);
   const [section,setSection]=useState<'bar'|'plan'>('bar');
   const [title,setTitle]=useState('');
@@ -103,7 +105,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     currentRequest.current=request;setPickRequest(request);setMessage('');
   };
   const close=()=>{setTool(null);setPendingLink(undefined);stopPicking();launcher.current?.focus({preventScroll:true});};
-  const escape=()=>{if(currentRequest.current){stopPicking();return;}if(tool)close();else onExit();};
+  const escape=()=>{if(sharingOpen)return;if(currentRequest.current){stopPicking();return;}if(tool)close();else onExit();};
   // Keep the frame mounted and keep its last view even when flipping through tools.
   useEffect(()=>{if(tool)panelTitle.current?.focus({preventScroll:true});},[tool]);
   useEffect(()=>{if(!canEdit){setTool(null);currentRequest.current=undefined;setPickRequest(undefined);}},[canEdit]);
@@ -233,7 +235,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     </div>
     <div className="nv-preview-panel-foot"><button type="button" className="nv-preview-panel-save nv-no-fx" disabled={busy} onClick={()=>void save()}><Save size={16}/> Enregistrer le brouillon</button></div>
   </aside>:null;
-  return <DevicePreviewFrame device={device} data={frameData} deviceControls={deviceControls} tools={toolbar} panel={panel} exitRef={exitRef} onExit={onExit}
+  return <DevicePreviewFrame device={device} data={frameData} deviceControls={deviceControls} tools={toolbar} panel={panel} exitRef={exitRef} onExit={onExit} onShare={onShare}
     onEscape={escape} onView={view=>{
       const nextScope=sceneScope(view);
       if(nextScope!==sceneScope(viewRef.current)){setScope(nextScope);stopPicking();setPendingLink(undefined);setTargetStatus('idle');}

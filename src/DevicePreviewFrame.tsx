@@ -1,10 +1,11 @@
+import {Share2} from 'lucide-react';
 import {useCallback,useLayoutEffect,useRef,useState,type CSSProperties,type Ref,type ReactNode} from 'react';
 import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,DEVICE_PREVIEW_VIEW,DEVICE_PREVIEW_PICK,isPreviewView,isPreviewPick,previewDevices,type PreviewView,type PreviewPick,type DevicePreviewData,type PreviewDevice} from './devicePreview';
 import './devicePreview.css';
 
 const previewSource='./visitor.html?studio_preview=1';
 
-export function DevicePreviewFrame({device,data,onView,onExit,onEscape,exitRef,deviceControls,tools,panel,onPick}:{device:PreviewDevice;data:DevicePreviewData;onView?:(view:PreviewView)=>void;onExit?:()=>void;onEscape?:()=>void;exitRef?:Ref<HTMLButtonElement>;deviceControls?:ReactNode;tools?:ReactNode;panel?:ReactNode;onPick?:(pick:PreviewPick)=>void}){
+export function DevicePreviewFrame({device,data,onView,onExit,onShare,onEscape,exitRef,deviceControls,tools,panel,onPick}:{device:PreviewDevice;data:DevicePreviewData;onView?:(view:PreviewView)=>void;onExit?:()=>void;onShare?:()=>void;onEscape?:()=>void;exitRef?:Ref<HTMLButtonElement>;deviceControls?:ReactNode;tools?:ReactNode;panel?:ReactNode;onPick?:(pick:PreviewPick)=>void}){
   const desktop=device==='desktop';
   const viewport=useRef<HTMLDivElement>(null);
   const frame=useRef<HTMLIFrameElement>(null);
@@ -102,6 +103,8 @@ export function DevicePreviewFrame({device,data,onView,onExit,onEscape,exitRef,d
         {deviceControls}
         <button ref={exitRef} type="button" className="nv-preview-exit nv-no-fx" onClick={onExit}
           aria-label="Éditer : revenir à l’éditeur" aria-keyshortcuts="Escape" title="Revenir à l’éditeur">↩ <span>Éditer</span></button>
+        {onShare&&<button type="button" className="nv-preview-share nv-no-fx" onClick={onShare}
+          aria-label="Partager la visite" aria-haspopup="dialog" title="Partager la visite"><Share2 size={18} aria-hidden="true"/></button>}
       </div>
     </footer>
   </section>;
