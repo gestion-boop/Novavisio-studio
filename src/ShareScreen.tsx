@@ -219,7 +219,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
   };
   const setBlockRef=(key:ShareScreenFocus)=>(el:HTMLElement|null)=>{blockRefs.current[key]=el;};
 
-  return <div className="overlay nv-share-overlay" {...overlayClose(onClose)}><div className="modal nv-share-screen" onClick={e=>e.stopPropagation()}>
+  return <div className="overlay nv-share-overlay" {...overlayClose(onClose)}><div className="modal nv-share-screen" role="dialog" aria-modal="true" aria-label="Partage de la visite" onClick={e=>e.stopPropagation()}>
     <header className="nv-share-head">
       <div className="nv-share-head-text">
         <h2>Partage</h2>

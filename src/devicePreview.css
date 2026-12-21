@@ -142,3 +142,15 @@
 
 .nv-preview-target-view{--nv-tool-tone:#18758d}
 .nv-preview-target-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.nv-preview-footer .nv-preview-share{
+  display:inline-grid;place-items:center;flex:none;width:42px;min-height:44px;padding:0;
+  border-radius:8px;color:var(--nv-editor-accent,#087580)
+}
+@media(max-width:425px){
+  .nv-device-preview:has(.nv-preview-actions .nv-preview-action){--nv-preview-dock-height:90px}
+  .nv-preview-dock>.nv-preview-footer:has(>.nv-preview-actions){
+    flex-wrap:wrap;justify-content:center;align-content:center;row-gap:0
+  }
+  .nv-preview-footer>.nv-preview-actions{flex:0 0 100%;justify-content:center}
+}
