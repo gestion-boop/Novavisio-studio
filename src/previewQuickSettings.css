@@ -95,3 +95,10 @@
 .nv-preview-destination figcaption{display:grid;gap:2px;min-width:0;padding:7px 9px}
 .nv-preview-destination figcaption small{color:var(--nv-quick-soft);font:600 11px/1.35 system-ui}
 .nv-preview-destination figcaption strong{font:650 13px/1.35 system-ui;overflow-wrap:anywhere}
+
+.nv-preview-link-icons{min-width:0;margin:0;padding:7px;border-radius:9px;border:1px solid var(--nv-quick-line)}
+.nv-preview-link-icons legend{color:var(--nv-quick-ink);padding:0 4px;font-weight:650}
+.nv-preview-link-icon-row{display:flex;flex-wrap:wrap;gap:4px}
+.nv-preview-link-icon-row button{display:grid;place-items:center;min-width:30px;min-height:33px;padding:3px;border:1px solid var(--nv-quick-line);border-radius:7px;background:var(--nv-quick-card);color:var(--nv-quick-ink);cursor:pointer}
+.nv-preview-link-icons label{display:grid;gap:3px;margin-top:8px;font-size:12px}
+.nv-preview-link-icons select{min-width:0;width:100%;min-height:33px;padding:2px 6px;border:1px solid var(--nv-quick-line);border-radius:6px;background:var(--nv-quick-card);color:var(--nv-quick-ink)}
