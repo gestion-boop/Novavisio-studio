@@ -519,3 +519,27 @@
   background-image:var(--nv-close-icon-pressed-image,var(--nv-close-icon-hover-image,var(--nv-close-icon-image)))!important;
 }
 .nv-custom-close .nv-photo-gallery :is(.nv-pg-exit,.nv-pg-close) svg{opacity:0}
+
+
+/* Arrival portal: the reader owns the upper-right close control, outside the iframe. */
+:root:not(#nv-x)
+:is(.embed-shell,.tour-dialog):has(iframe:is(
+  [src="https://instant-narbonnais-arrivee.vercel.app/portail"],
+  [src^="https://instant-narbonnais-arrivee.vercel.app/portail/"],
+  [src^="https://instant-narbonnais-arrivee.vercel.app/portail?"],
+  [src^="https://instant-narbonnais-arrivee.vercel.app/portail#"],
+  [src^="https://novavisio-studio.vercel.app/instant-narbonnais-digicode/"]
+))>:is(.embed-header,header){
+  min-height:56px;justify-content:flex-end;padding-inline:max(12px,env(safe-area-inset-right,0px));
+}
+:root:not(#nv-x)
+:is(.embed-shell,.tour-dialog):has(iframe:is(
+  [src="https://instant-narbonnais-arrivee.vercel.app/portail"],
+  [src^="https://instant-narbonnais-arrivee.vercel.app/portail/"],
+  [src^="https://instant-narbonnais-arrivee.vercel.app/portail?"],
+  [src^="https://instant-narbonnais-arrivee.vercel.app/portail#"],
+  [src^="https://novavisio-studio.vercel.app/instant-narbonnais-digicode/"]
+))>:is(.embed-header,header) :is(.embed-actions button,button:last-child){
+  position:static!important;inset:auto!important;translate:none!important;
+  min-width:44px;min-height:44px;
+}
