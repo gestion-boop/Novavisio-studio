@@ -53,8 +53,9 @@ test('Information depuis la vague : pose, lecture et sauvegarde sans republier',
   expect(draft.scenes[1].hotspots).toHaveLength(0);
   await panel.getByRole('button',{name:'Fermer le panneau'}).click();
   await frame.locator('[id$="'+point.id+'"]').click();
-  await expect(frame.getByRole('dialog')).toContainText('Dans le tiroir du meuble.');
-  await expect(frame.getByRole('dialog')).toContainText('Où trouver la couette');
+  const popup=frame.getByRole('region',{name:'Où trouver la couette'});
+  await expect(popup).toContainText('Dans le tiroir du meuble.');
+  await popup.getByRole('button',{name:'Fermer',exact:true}).click();
   await page.setViewportSize({width:320,height:740});
   const exit=(await page.getByRole('button',{name:'Éditer : revenir à l’éditeur'}).boundingBox())!;
   expect(exit.x+exit.width).toBeLessThanOrEqual(320);

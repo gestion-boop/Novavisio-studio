@@ -76,6 +76,8 @@
 @media(max-width:370px){
   .nv-preview-footer .nv-preview-action,.nv-preview-footer .nv-preview-exit{width:28px;min-width:28px}
   .nv-studio-pro .nv-preview-dock .nv-device-icon{width:27px}
+  .nv-preview-dock>.nv-preview-footer{gap:2px}
+  .nv-preview-footer .nv-preview-actions{gap:0}
 }
 
 .nv-preview-destination{
