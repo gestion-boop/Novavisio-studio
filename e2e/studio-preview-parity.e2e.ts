@@ -181,7 +181,7 @@ test('Plan au premier plan sur desktop et mobile, sans collision avec Avant / Ap
   await expect(before).toHaveAttribute('aria-pressed','true');
 });
 
-test('Aperçu NovaStudio : la croix reste libre et le portail ouvre un onglet public',async({page,context})=>{
+test('Aperçu NovaStudio : le portail s’ouvre dans la visite, avec la croix centrée',async({page,context})=>{
   test.setTimeout(75_000);
   await page.setViewportSize({width:1440,height:940});
   const snapshot=await fixture(page);
@@ -189,8 +189,8 @@ test('Aperçu NovaStudio : la croix reste libre et le portail ouvre un onglet pu
   const portal='https://instant-narbonnais-arrivee.vercel.app/portail/#invite=test-portal';
   const pageUrl='https://example.com/content';
   const link={type:'lien' as const,text:'',target:'',linkMode:'embed' as const};
-  await context.route('https://instant-narbonnais-arrivee.vercel.app/portail/',route=>route.fulfill({
-    contentType:'text/html',headers:{'content-security-policy':"frame-ancestors 'none'"},body:'<!doctype html><h1>Portail de test</h1>',
+  await context.route('https://instant-narbonnais-arrivee.vercel.app/portail/**',route=>route.fulfill({
+    contentType:'text/html',headers:{'content-security-policy':"frame-ancestors "+new URL(page.url()).origin+""},body:'<!doctype html><h1>Portail de test</h1>',
   }));
   await context.route(pageUrl,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><h1>Contenu de test</h1>'}));
   await loadEditor(page,{...snapshot,bottomBar:[...snapshot.bottomBar,
@@ -207,15 +207,18 @@ test('Aperçu NovaStudio : la croix reste libre et le portail ouvre un onglet pu
   await expect(plan).toHaveCount(0);
   await window.getByRole('button',{name:'Fermer',exact:true}).click();
   await expect(plan).toBeVisible();
-  const [tab]=await Promise.all([
-    page.waitForEvent('popup'),
-    reader.getByRole('button',{name:'Portail',exact:true}).click(),
-  ]);
-  await expect(tab).toHaveURL(portal);
-  await expect(tab.getByRole('heading',{name:'Portail de test'})).toBeVisible();
+  await reader.getByRole('button',{name:'Portail',exact:true}).click();
+  const gate=window.locator('iframe');
+  await expect(gate).toHaveAttribute('src',/#invite=test-portal$/);
+  await expect(window.frameLocator('iframe').getByRole('heading',{name:'Portail de test'})).toBeVisible();
+  const close=window.getByRole('button',{name:'Fermer',exact:true});
+  const [dialogBox,closeBox]=await Promise.all([window.boundingBox(),close.boundingBox()]);
+  expect(Math.abs(dialogBox!.x+dialogBox!.width/2-closeBox!.x-closeBox!.width/2)).toBeLessThan(2);
+  await expect(plan).toHaveCount(0);
+  await close.click();
   await expect(window).toHaveCount(0);
   await expect(plan).toBeVisible();
-  await tab.close();
+  expect(context.pages()).toHaveLength(1);
 });
 
 test('Partager est la dernière action du dock et ouvre Partage sans quitter l’aperçu',async({page})=>{
@@ -231,15 +234,23 @@ test('Partager est la dernière action du dock et ouvre Partage sans quitter l�
   expect(await footer.locator(':scope > button').last().getAttribute('aria-label')).toBe('Partager la visite');
   await share.click();
   const dialog=page.getByRole('dialog',{name:'Partage de la visite'});
+  const shareClose=dialog.getByRole('button',{name:'Fermer le partage'});
+  const checkCloseCentered=async()=>{
+    await expect(shareClose).toBeVisible();
+    const [frame,close]=await Promise.all([dialog.boundingBox(),shareClose.boundingBox()]);
+    expect(Math.abs(frame!.x+frame!.width/2-close!.x-close!.width/2)).toBeLessThan(3);
+  };
   await expect(dialog).toBeVisible();
+  await checkCloseCentered();
   await expect(iframe).toBeAttached();
-  await dialog.getByRole('button',{name:'Fermer le partage'}).press('Escape');
+  await shareClose.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(iframe).toBeVisible();
   await page.setViewportSize({width:320,height:740});
   await expect(share).toBeInViewport({ratio:1});
   await share.click();
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button',{name:'Fermer le partage'}).click();
+  await checkCloseCentered();
+  await shareClose.click();
   await expect(iframe).toBeVisible();
 });

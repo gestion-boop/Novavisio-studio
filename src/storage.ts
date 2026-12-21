@@ -957,9 +957,9 @@ export const refusesEmbedding = (url: string): boolean => {
   try {
     const {hostname,pathname}=new URL(url);
     if(/(^|\.)(instagram|facebook|fb|linkedin|x|twitter|tiktok|pinterest)\.com$/i.test(hostname))return true;
-    // The arrival pages reject iframes, as does the destination of the old gateway link.
-    return hostname==='instant-narbonnais-arrivee.vercel.app'||
-      (hostname==='novavisio-studio.vercel.app'&&/^\/instant-narbonnais-digicode(?:\/|$)/.test(pathname));
+    // The portal is explicitly embeddable by NovaStudio. The rest of the
+    // arrival site (including the reserved guest materials) stays external.
+    return hostname==='instant-narbonnais-arrivee.vercel.app'&&!/^\/portail(?:\/|$)/.test(pathname);
   } catch { return false; }
 };
 
