@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#faf6ec">
+<title>Accès au portail · L’Instant Narbonnais</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eae2d0;color:#1d3235;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 14px}
+.card{max-width:920px;margin:0 auto;background:#faf6ec;border:1px solid #d9c79a;border-radius:34px;padding:34px;box-shadow:0 10px 30px rgba(80,60,20,.12)}
+header{display:flex;gap:22px;align-items:center;position:relative;padding-right:90px}
+.logo{width:108px;height:108px;border-radius:50%;flex:none}
+.kicker{margin:0;font-size:13px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:#8a5a1c}
+h1{margin:2px 0 0;font:400 clamp(32px,6vw,54px)/1.05 Georgia,"Times New Roman",serif}
+h2{margin:0 0 6px;font:400 clamp(26px,4vw,36px)/1.1 Georgia,"Times New Roman",serif}
+.lang{position:absolute;right:0;top:0}.lang select{font:inherit;font-size:15px;padding:8px 10px;border-radius:14px;border:1px solid #d9c79a;background:#faf6ec;color:#1d3235}
+.access{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:26px;margin-top:26px;align-items:start}
+figure{margin:0}figcaption{color:#52666a;font-size:15px;margin-top:8px}
+.access img{width:100%;height:auto;border-radius:18px;display:block}
+.code{display:flex;gap:8px;background:#274a4e;padding:10px;border-radius:18px;max-width:430px;margin:12px 0}
+.code span{flex:1;text-align:center;color:#fff;font:700 clamp(30px,6vw,46px)/1.5 system-ui,sans-serif;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.04)}
+.notice{background:#f0e4cc;border-left:4px solid #b88a3c;border-radius:6px;padding:12px 16px;margin:0}
+.wide{margin-top:26px}.wide img{width:100%;height:auto;border-radius:18px;display:block}
+footer{margin-top:22px;padding-top:14px;border-top:1px solid #d9c79a;font-weight:600}
+@media(max-width:640px){.card{padding:20px;border-radius:26px}header{padding-right:0;flex-wrap:wrap;padding-top:46px}.access{grid-template-columns:1fr}.access figure{max-width:260px}.logo{width:84px;height:84px}}
+</style></head><body>
+<main class="card">
+<header><img class="logo" src="media/logo.webp" width="108" height="108" alt="L’Instant Narbonnais">
+<div><p class="kicker" data-k="kicker">Arrivée autonome</p><h1 data-k="h1">Accès au portail</h1></div>
+<label class="lang"><select id="lang" aria-label="Langues"><option value="fr">🇫🇷 Français</option><option value="en">🇬🇧 English</option><option value="es">🇪🇸 Español</option><option value="de">🇩🇪 Deutsch</option></select></label></header>
+<section class="access">
+<figure><img src="media/clavier.webp" width="336" height="610" alt="Clavier en bas à droite de la platine rouge"><figcaption data-k="cap1">Le clavier est entouré sur la photo.</figcaption></figure>
+<div><h2 data-k="h2">Code du portail</h2><p data-k="steps">Compose le code sur le petit clavier en bas à droite du panneau rouge.</p>
+<div class="code" role="group" aria-label="1 6 6 4 E"><span>1</span><span>6</span><span>6</span><span>4</span><span>E</span></div>
+<p class="notice" data-k="note">Après avoir saisi le code, recule un peu et laisse les deux capteurs et le passage dégagés.</p></div></section>
+<figure class="wide"><img src="media/portail.webp" width="1118" height="774" alt="Deux voyageurs sur les côtés du portail, hors du passage"><figcaption data-k="cap2">Reste sur le côté, en dehors du passage.</figcaption></figure>
+<footer>L’Instant Narbonnais</footer>
+</main>
+<script>
+var T={en:{kicker:"Self check-in",h1:"Gate access",cap1:"The keypad is circled in the photo.",h2:"Gate code",steps:"Enter the code on the small keypad at the bottom right of the red panel.",note:"After entering the code, step back a little and keep the two sensors and the passage clear.",cap2:"Stay at the side, out of the way."},
+es:{kicker:"Llegada autónoma",h1:"Acceso al portón",cap1:"El teclado está rodeado en la foto.",h2:"Código del portón",steps:"Marca el código en el pequeño teclado, abajo a la derecha del panel rojo.",note:"Tras introducir el código, retrocede un poco y deja despejados los dos sensores y el paso.",cap2:"Quédate a un lado, fuera del paso."},
+de:{kicker:"Selbstständige Ankunft",h1:"Zugang zum Tor",cap1:"Die Tastatur ist auf dem Foto eingekreist.",h2:"Torcode",steps:"Gib den Code auf der kleinen Tastatur unten rechts am roten Paneel ein.",note:"Tritt nach der Eingabe etwas zurück und halte die beiden Sensoren und die Durchfahrt frei.",cap2:"Bleib seitlich, außerhalb der Durchfahrt."}};
+var els=document.querySelectorAll("[data-k]"),fr={};els.forEach(function(e){fr[e.dataset.k]=e.textContent});
+var s=document.getElementById("lang");
+function set(l){document.documentElement.lang=l;els.forEach(function(e){e.textContent=(T[l]&&T[l][e.dataset.k])||fr[e.dataset.k]})}
+s.onchange=function(){set(s.value)};
+var n=(navigator.language||"fr").slice(0,2);if(T[n]){s.value=n;set(n)}
+</script></body></html>
