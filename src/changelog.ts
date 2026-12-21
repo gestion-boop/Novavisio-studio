@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-21',items:[
+    'Introduction « photo plein écran » (version 2) : la photo de fond est maintenant légèrement transparente (70 %) pour mieux faire ressortir le logo et le texte par-dessus.',
+  ]},
   {date:'2026-12-18',items:[
     'Visites sur téléphone : le panneau « Paramètres » (son et langue) redevient compact sur mobile et tablette tactile. Il s’ouvrait en très grand et couvrait presque tout l’écran du téléphone (constaté sur la Cabane enchantée de Figurotta) ; il fait maintenant 300 px de large au maximum, avec des boutons à taille normale. Les couleurs du panneau gardent la charte de chaque visite, et sur ordinateur rien ne change.',
   ]},
