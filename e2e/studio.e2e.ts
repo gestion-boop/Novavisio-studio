@@ -548,13 +548,11 @@ test('Carte dans la barre : ouvre le menu, conserve ses couleurs propres et resp
   await page.reload();
   await expect.poll(()=>getColor(carte)).toBe('rgb(74, 195, 254)');
   await page.getByRole('button',{name:'Aperçu',exact:true}).press('Enter');
-  await expect(carte).toHaveCSS('border-top-color','rgb(253, 196, 85)');
-  // Sur téléphone, les réglages s’ouvrent en plein écran après le rechargement : on les ferme comme un utilisateur.
-  const closeSettings=page.getByRole('button',{name:'Fermer les réglages',exact:true});
-  if(await closeSettings.isVisible())await closeSettings.click();
-  if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).click();
-  await carte.click();
-  await expect(page.getByText('Pâtes du jour',{exact:true})).toBeVisible();
+  const visitor=page.frameLocator('iframe[title="Visite 360° · Ordinateur"]');
+  const visitorCarte=visitor.getByRole('button',{name:'Carte',exact:true});
+  await expect(visitorCarte).toHaveCSS('border-top-color','rgb(253, 196, 85)');
+  await visitorCarte.click();
+  await expect(visitor.getByText('Pâtes du jour',{exact:true})).toBeVisible();
 });
 
 test('prévisualise le brouillon aux dimensions tablette et mobile sans modifier le projet',async({page,context})=>{
@@ -577,9 +575,8 @@ test('prévisualise le brouillon aux dimensions tablette et mobile sans modifier
   expect(await visitor.locator('html').evaluate(el=>[el.ownerDocument.defaultView?.innerWidth,el.ownerDocument.defaultView?.innerHeight])).toEqual([820,1180]);
   expect(await visitor.locator('.nv-visitor-settings').evaluate(el=>el.getBoundingClientRect().top)).toBeGreaterThan(1000);
   await page.getByRole('button',{name:'Aperçu Ordinateur',exact:true}).click();
-  await expect(page.locator('iframe[title^="Visite 360° ·"]')).toHaveCount(0);
-  await expect(page.locator('.panorama canvas').first()).toBeVisible();
-  await page.getByRole('button',{name:'Éditer',exact:true}).click();
+  await expect(page.frameLocator('iframe[title="Visite 360° · Ordinateur"]').locator('.tour-app canvas').first()).toBeVisible();
+  await page.getByRole('button',{name:'Éditer : revenir à l’éditeur'}).click();
   await expect(page.getByRole('button',{name:'Éditer',exact:true})).toHaveAttribute('aria-pressed','true');
   const title=page.getByRole('textbox',{name:'Nom du projet'});
   await expect(title).toHaveValue(projectName);
@@ -628,7 +625,7 @@ test('anime le changement de taille entre ordinateur, tablette et mobile',async(
         el.ownerDocument.defaultView?.innerWidth,el.ownerDocument.defaultView?.innerHeight,
       ])).toEqual(expected);
     }else{
-      await expect(page.locator('iframe[title^="Visite 360° ·"]')).toHaveCount(0);
+      await expect(page.frameLocator('iframe[title="Visite 360° · Ordinateur"]').locator('.tour-app canvas').first()).toBeVisible();
     }
     await expect.poll(()=>page.evaluate(()=>document.getAnimations().some(a=>
       (a as CSSAnimation).animationName?.includes('nv-device-shape')))).toBe(false);
@@ -676,8 +673,9 @@ test('personnalise le burger et le panneau via le bouton Paramètres de la scèn
   };
   await page.getByRole('button',{name:'Fermer les réglages',exact:true}).click();
   await page.getByRole('button',{name:'Aperçu',exact:true}).click();
-  await settings.click();
-  await assertPanel(page.locator('.view-area .nv-visitor-settings-panel'));
+  const desktopReader=page.frameLocator('iframe[title="Visite 360° · Ordinateur"]');
+  await desktopReader.locator('.nv-visitor-settings-btn').click();
+  await assertPanel(desktopReader.locator('.nv-visitor-settings-panel'));
   for(const device of ['Tablette','Mobile']){
     await page.getByRole('button',{name:'Aperçu '+device,exact:true}).click();
     const frame=page.frameLocator('iframe[title^="Visite 360° ·"]');
@@ -701,8 +699,8 @@ test('personnalise le burger et le panneau via le bouton Paramètres de la scèn
   await expect(settings.locator('svg path')).toHaveAttribute('stroke','#f4d69a');
   await page.getByRole('button',{name:'Fermer les réglages',exact:true}).click();
   await page.getByRole('button',{name:'Aperçu',exact:true}).click();
-  await settings.click();
-  const linkedPanel=page.locator('.view-area .nv-visitor-settings-panel');
+  await desktopReader.locator('.nv-visitor-settings-btn').click();
+  const linkedPanel=desktopReader.locator('.nv-visitor-settings-panel');
   await expect(linkedPanel).toHaveCSS('background-color','rgb(194, 197, 198)');
   await expect(linkedPanel.locator('.nv-vs-row button').first()).toHaveCSS('background-color','rgb(93, 19, 26)');
   await page.getByRole('button',{name:'Aperçu Mobile',exact:true}).click();

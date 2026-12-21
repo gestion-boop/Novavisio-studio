@@ -26,7 +26,7 @@
 }
 
 /* Morph the shared preview surface, while keeping each real CSS viewport intact. */
-.nv-device-preview-desktop,.nv-device-preview-shell{view-transition-name:nv-device-shape}
+.nv-device-preview-shell{view-transition-name:nv-device-shape}
 ::view-transition{pointer-events:none}
 ::view-transition-old(root){display:none}
 ::view-transition-new(root){animation:none}
@@ -56,3 +56,20 @@
   animation-timing-function:ease-in-out;
 }
 @keyframes nv-device-shape-hold{0%,75%{opacity:1}100%{opacity:0}}
+
+.nv-device-preview.nv-device-preview-full{
+  grid-template-rows:minmax(0,1fr) auto;gap:0;padding:0;background:#101e29;
+}
+.nv-device-preview-full .nv-device-preview-shell{width:100%;height:100%;border-radius:0;box-shadow:none}
+.nv-preview-footer{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:0 max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left));
+  border-top:1px solid #345661;color:#d4e5e9;font:600 12px system-ui;
+}
+.nv-preview-footer button{
+  min-height:44px;padding:0 12px;color:#edfbff;background:transparent;
+  border:0;font:700 13px system-ui;cursor:pointer;
+}
+.nv-preview-footer button:hover{background:#234651}
+.nv-preview-footer button:focus-visible{outline:2px solid #9deafa;outline-offset:-3px}
+.nv-studio-pro .nv-preview-footer .nv-device-switch{border:0;padding:0;margin:0}

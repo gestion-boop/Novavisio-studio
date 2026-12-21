@@ -56,7 +56,7 @@ export function BarGalleryEditor({item,scenes,spaces,thumbs,tab,onTabChange,onCh
       {item.galleryCardTheme&&<div className="nv-gc-colors">
         {([['normal','Normal'],['hover','Survol'],['pressed','Pressé']] as const).map(([k,l])=><label key={k}>{l}<input type="color" value={item.galleryCardTheme![k]} onChange={ev=>onChange({galleryCardTheme:{...item.galleryCardTheme!,[k]:ev.target.value}})}/></label>)}
       </div>}
-      {item.galleryCardTheme&&<button type="button" onClick={()=>onChange({galleryCardTheme:undefined})}>Revenir aux couleurs de la barre</button>}
+      {item.galleryCardTheme&&<button type="button" onClick={()=>onChange({galleryCardTheme:undefined})}>Revenir à la palette de la visite</button>}
       <small className="hint-inline">Choisis un thème, puis ajuste chaque couleur si besoin. Le texte s’adapte automatiquement.</small>
     </div>
     <div className="nv-gallery-bg-picker">

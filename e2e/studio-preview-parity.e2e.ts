@@ -1,0 +1,95 @@
+import {expect,test,type Page} from '@playwright/test';
+import {newProject} from '../src/storage';
+
+async function fixture(page:Page){
+  await page.goto('/visitor.html');
+  const media=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
+    const c=canvas.getContext('2d')!;
+    c.fillStyle='#426985';c.fillRect(0,0,1024,512);
+    c.fillStyle='#d3e2e8';c.fillRect(90,90,760,270);
+    return canvas.toDataURL('image/jpeg');
+  });
+  const p=newProject();
+  return {...p,name:'Test couleurs et Plan',preparationComplete:true,vrEnabled:false,introEnabled:false,closeButtonColor:'#c09150',
+    barStyle:{...p.barStyle,background:'#ffffff',button:'#e2e2e2',buttonOutline:'#806031',icon:'#201a10',logoPalette:false,planHautDroite:true},
+    bottomBar:[{id:'espaces',title:'Espaces',type:'gallery' as const,target:'',text:'',url:'',builtinIcon:'grid' as const,
+      gallery:[{sceneId:'sejour',label:'Séjour'},{sceneId:'chambre',label:'Chambre'}]}],
+    floorPlans:[{id:'rdc',name:'Rez-de-chaussée',imageDataUrl:media,points:[{sceneId:'sejour',x:.5,y:.5}]}],
+    scenes:[{id:'sejour',name:'Séjour',dataUrl:media,hotspots:[]},{id:'chambre',name:'Chambre',dataUrl:media,hotspots:[]}]};
+}
+async function loadEditor(page:Page,snapshot:unknown){
+  await page.goto('/');
+  await page.getByRole('dialog',{name:'NovaStudio AI'}).getByRole('button',{name:'Fermer',exact:true}).click();
+  await page.locator('input[accept=".json,.nvstudio.json,application/json"]').setInputFiles({
+    name:'apercu.nvstudio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(snapshot))
+  });
+  await page.getByRole('alertdialog').getByRole('button',{name:'Confirmer',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test couleurs et Plan');
+  const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});
+  if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).click();
+
+}
+async function exported(page:Page,snapshot:unknown){
+  await page.route('**/visitor.html',async route=>{
+    const res=await route.fetch();
+    const html=(await res.text()).replace('<script id="nv-project-data" type="application/json">null</script>',()=>'<script id="nv-project-data" type="application/json">'+JSON.stringify(snapshot)+'</script>');
+    await route.fulfill({response:res,body:html});
+  });
+  await page.goto('/visitor.html');
+}
+
+test('Aperçu ordinateur : vrai lecteur, Plan en haut, Éditer en bas et styles identiques à l’export',async({page,context})=>{
+  test.setTimeout(75_000);
+  await page.setViewportSize({width:1440,height:940});
+  const snapshot=await fixture(page);
+  await loadEditor(page,snapshot);
+  await page.getByRole('button',{name:'Aperçu',exact:true}).first().click();
+  const iframe=page.locator('iframe[title="Visite 360° · Ordinateur"]');
+  const reader=iframe.contentFrame();
+  const plan=reader.getByRole('button',{name:'Plan',exact:true});
+  const edit=page.getByRole('button',{name:'Éditer : revenir à l’éditeur'});
+  await expect(plan).toBeVisible();
+  expect((await plan.boundingBox())!.x).toBeGreaterThan(1100);
+  expect((await plan.boundingBox())!.y).toBeLessThan(80);
+  expect((await edit.boundingBox())!.y).toBeGreaterThan(860);
+  await reader.getByRole('button',{name:'Plan',exact:true}).click();
+  await expect(reader.locator('.nv-minimap-pill.is-zoomed')).toBeVisible();
+  await reader.getByRole('button',{name:'Espaces',exact:true}).click();
+  const current=reader.locator('.nv-gallery-card.is-current');
+  await expect(current).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(current.locator('strong')).toHaveCSS('color','rgb(20, 51, 61)');
+  const close=reader.getByRole('button',{name:'Fermer',exact:true});
+  await expect(close).toHaveCSS('background-color','rgb(255, 255, 255)');
+  const second=reader.locator('.nv-gallery-card').filter({hasText:'Chambre'});
+  await second.hover();
+  await expect(second).toHaveCSS('background-color','rgb(217, 238, 240)');
+  await page.mouse.down();
+  await expect(second).toHaveCSS('background-color','rgb(195, 227, 231)');
+  const publicPage=await context.newPage();
+  await exported(publicPage,snapshot);
+  await expect(publicPage.getByRole('button',{name:'Plan',exact:true})).toBeVisible();
+  await publicPage.getByRole('button',{name:'Espaces',exact:true}).click();
+  await expect(publicPage.locator('.nv-gallery-card.is-current')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(publicPage.getByRole('button',{name:'Éditer : revenir à l’éditeur'})).toHaveCount(0);
+  await publicPage.close();
+  await page.mouse.move(7,7);await page.mouse.up();
+  await close.press('Escape');
+  await expect(reader.locator('.nv-gallery-overlay')).toHaveCount(0);
+  await expect(edit).toBeVisible();
+  await reader.locator('.tour-app').evaluate(el=>{(el as HTMLElement).tabIndex=0;(el as HTMLElement).focus();});
+  await page.keyboard.press('Escape');
+  await expect(iframe).toHaveCount(0);
+  await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Test couleurs et Plan');
+});
+
+test('Le lecteur mobile garde les couleurs spécifiquement choisies pour une galerie',async({page})=>{
+  const snapshot=await fixture(page);
+  await page.setViewportSize({width:390,height:844});
+  const item=snapshot.bottomBar[0];
+  await exported(page,{...snapshot,bottomBar:[{...item,galleryCardTheme:{normal:'#153548',hover:'#77a545',pressed:'#102835',ink:'#ffffff'}}]});
+  await expect(page.getByRole('button',{name:'Plan',exact:true})).toBeInViewport();
+  await page.getByRole('button',{name:'Espaces',exact:true}).click();
+  await expect(page.locator('.nv-gallery-card').first()).toHaveCSS('background-color','rgb(21, 53, 72)');
+  await expect(page.getByRole('button',{name:'Fermer',exact:true})).toBeInViewport();
+});

@@ -1359,6 +1359,13 @@ function App(){
     void transition.finished.then(reset,reset);
     void transition.ready.catch(()=>{}); // Skipping an in-flight transition is normal on fast clicks.
   }
+  function deviceModeSwitch(){
+    return <div className="nv-device-switch" role="group" aria-label="Appareil de prévisualisation">
+          {([['desktop','Ordinateur',Monitor],['tablet',previewDevices.tablet.label,Tablet],['mobile',previewDevices.mobile.label,Smartphone]] as const).map(([device,label,Icon])=>
+            <button type="button" className="nv-device-icon" key={device} title={'Aperçu '+label} aria-label={'Aperçu '+label}
+              aria-pressed={preview&&previewDevice===device} onClick={()=>showPreview(device)}><Icon size={16} aria-hidden="true"/></button>)}
+        </div>;
+  }
   // Éditer · tous les outils · Aperçu (en-tête, et en haut du plein écran de création)
   function modeSwitch(fs:boolean){
     return (
@@ -1381,11 +1388,7 @@ function App(){
           onClick={()=>{if(!preview||previewDevice!=='desktop')showPreview('desktop');}}>
           <Eye size={15}/> Aperçu
         </button>
-        <div className="nv-device-switch" role="group" aria-label="Appareil de prévisualisation">
-          {([['desktop','Ordinateur',Monitor],['tablet',previewDevices.tablet.label,Tablet],['mobile',previewDevices.mobile.label,Smartphone]] as const).map(([device,label,Icon])=>
-            <button type="button" className="nv-device-icon" key={device} title={'Aperçu '+label} aria-label={'Aperçu '+label}
-              aria-pressed={preview&&previewDevice===device} onClick={()=>showPreview(device)}><Icon size={16} aria-hidden="true"/></button>)}
-        </div>
+        {deviceModeSwitch()}
       </div>
     );
   }
@@ -2256,7 +2259,7 @@ function App(){
     if(flightDraw&&(!editingFlightZones||flightDraw.sceneId!==activeId))setFlightDraw(null);
   },[editingFlightZones,activeId,flightDraw]);
 
-  const hasDeviceFrame=preview&&previewDevice!=='desktop';
+  const hasDeviceFrame=preview;
   const devicePreviewProject=useMemo(()=>{
     if(!hasDeviceFrame||!active)return null;
     const scoped=projectForSpaceExport(project,currentSpace,true);
@@ -2342,7 +2345,7 @@ function App(){
     '--nv-button-bg':effectiveBar.button,
     '--nv-button-outline':effectiveBar.buttonOutline,
     '--nv-icon-color':effectiveBar.icon,
-    '--nv-panel-ink':popupThemeVars(effectiveBar)['--nv-panel-ink' as keyof CSSProperties],
+    ...popupThemeVars(effectiveBar),
     '--nv-bar-border-width':project.barStyle.outlineWidth+'px',
     '--nv-button-border-width':project.barStyle.buttonOutlineWidth+'px',
     '--nv-bar-roundness':project.barStyle.roundness+'px',
@@ -5603,8 +5606,8 @@ function App(){
         </section>}
       <main className="editor">
         {(()=>{const splitAuto=autoNavigation&&!preview&&!!active&&visibleScenes.length>=2;const splitTarget=splitAuto?(visibleScenes.find(sc=>sc.id===splitTargetId&&sc.id!==active.id)??defaultSplitTarget(active.id)):undefined;return (
-        <div className={'view-area'+(devicePreviewData?' nv-device-preview-active':preview&&active?' nv-device-preview-desktop':'')+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
-          {desktopPreview&&<button ref={desktopPreviewToolsRef} type="button" className="nv-desktop-preview-tools nv-no-fx"
+        <div className={'view-area'+(devicePreviewData?' nv-device-preview-active':'')+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
+          {desktopPreview&&!devicePreviewData&&<button ref={desktopPreviewToolsRef} type="button" className="nv-desktop-preview-tools nv-no-fx"
             aria-label="Éditer : revenir à l’éditeur" aria-keyshortcuts="Escape" title="Revenir à l’éditeur (Échap pour quitter l’aperçu)"
             onClick={()=>{leaveDesktopPreview(true);if(creationFullscreen)void toggleCreationFullscreen();}}>
             <Edit3 size={16} aria-hidden="true"/><span>Éditer</span>
@@ -5614,7 +5617,9 @@ function App(){
             <button type="button" className="nv-fs-exit" onClick={()=>void toggleCreationFullscreen()} aria-label="Quitter le plein écran" title="Revenir à l’écran classique"><Minimize2 size={20}/></button>
             {toolsCurtain(true)}
           </div>}
-          {devicePreviewData&&previewDevice!=='desktop'?<DevicePreviewFrame device={previewDevice} data={devicePreviewData}/>:<>
+          {devicePreviewData?<DevicePreviewFrame device={previewDevice} data={devicePreviewData}
+            onExit={desktopPreview?()=>{leaveDesktopPreview(false);if(creationFullscreen)void toggleCreationFullscreen();}:undefined}
+            exitRef={desktopPreviewToolsRef} deviceControls={desktopPreview?deviceModeSwitch():undefined}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
           {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {displaySceneName(active.name)}</span></div>}
           {active?<Panorama flightDraw={editingFlightZones&&flightDraw?.sceneId===active.id&&(!tourActive||tourActive.id===active.id)?flightDraw.kind:undefined} onFlightDraw={finishFlightZone} showZones={editingFlightZones} photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={renderScene??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation&&!preview} night={nightActive} nightTexture={nightTexture} stagingTexture={preview&&staging?.sceneId===active.id?active.stagingViews?.[staging.id]:undefined} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
@@ -7249,7 +7254,7 @@ function App(){
             }:undefined}/>
           </details>}
           {iconSection==='close'&&<div className="nv-close-config-box">
-            <p className="hint">Une croix pour fermer toutes les fenêtres interactives : photos, vidéos, informations, galerie, plan et autres popups.</p>
+            <p className="hint">Cette croix s’applique aux fenêtres interactives. Dans la galerie standard, la couleur suit la palette de la galerie ; une icône personnalisée reste prioritaire.</p>
             <div className="nv-close-current">
               <span className="nv-close-current-preview">{closeIcon?<img src={closeIcon.dataUrl} alt="Croix choisie"/>:'✕'}</span>
               <div><strong>{closeIcon?.name??'Croix classique'}</strong><small>{closeIcon?'Appliquée à toutes les interactions':'Croix classique par défaut'}</small></div>

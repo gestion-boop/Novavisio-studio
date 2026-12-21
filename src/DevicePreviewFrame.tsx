@@ -1,16 +1,17 @@
-import {useCallback,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
-import {DEVICE_PREVIEW_EVENT,previewDevices,type DevicePreviewData,type PreviewDevice} from './devicePreview';
+import {useCallback,useLayoutEffect,useRef,useState,type CSSProperties,type Ref,type ReactNode} from 'react';
+import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,previewDevices,type DevicePreviewData,type PreviewDevice} from './devicePreview';
 import './devicePreview.css';
 
 const previewSource='./visitor.html?studio_preview=1';
 
-export function DevicePreviewFrame({device,data}:{device:Exclude<PreviewDevice,'desktop'>;data:DevicePreviewData}){
+export function DevicePreviewFrame({device,data,onExit,exitRef,deviceControls}:{device:PreviewDevice;data:DevicePreviewData;onExit?:()=>void;exitRef?:Ref<HTMLButtonElement>;deviceControls?:ReactNode}){
+  const desktop=device==='desktop';
   const viewport=useRef<HTMLDivElement>(null);
   const frame=useRef<HTMLIFrameElement>(null);
   const [size,setSize]=useState({width:0,height:0});
   const lastSent=useRef<DevicePreviewData>();
   const [failed,setFailed]=useState(false);
-  const {label,width,height}=previewDevices[device];
+  const {label,width,height}=desktop?{label:'Ordinateur',width:1,height:1}:previewDevices[device];
   const scale=Math.min(1,size.width/width,size.height/height);
   const send=useCallback(()=>{
     const target=frame.current?.contentWindow;
@@ -33,17 +34,31 @@ export function DevicePreviewFrame({device,data}:{device:Exclude<PreviewDevice,'
     return ()=>observer.disconnect();
   },[]);
   useLayoutEffect(()=>{if(lastSent.current)send();},[send]);
-  return <section className="nv-device-preview" aria-label={'Aperçu de la visite · '+label}>
-    <p className="nv-device-preview-label">{label} · {width} × {height}</p>
+  useLayoutEffect(()=>{
+    if(!onExit)return;
+    const escape=(event:MessageEvent)=>{
+      if(event.origin===location.origin&&event.source===frame.current?.contentWindow&&event.data===DEVICE_PREVIEW_EXIT)onExit();
+    };
+    window.addEventListener('message',escape);
+    return ()=>window.removeEventListener('message',escape);
+  },[onExit]);
+  return <section className={'nv-device-preview'+(desktop?' nv-device-preview-full':'')} aria-label={'Aperçu de la visite · '+label}>
+    {!desktop&&<p className="nv-device-preview-label">{label} · {width} × {height}</p>}
     <div className="nv-device-preview-viewport" ref={viewport}>
-      <div className="nv-device-preview-shell" style={{width:width*scale,height:height*scale}}>
+      <div className="nv-device-preview-shell" style={desktop?undefined:{width:width*scale,height:height*scale}}>
         <iframe ref={frame} src={previewSource} title={'Visite 360° · '+label}
-          width={width} height={height} onLoad={()=>{lastSent.current=undefined;send();}} onError={()=>setFailed(true)}
-          style={{'--nv-device-scale':scale} as CSSProperties}
+          width={desktop?'100%':width} height={desktop?'100%':height} onLoad={()=>{lastSent.current=undefined;send();}} onError={()=>setFailed(true)}
+          style={{'--nv-device-scale':desktop?1:scale} as CSSProperties}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
           allow="autoplay; fullscreen" allowFullScreen/>
       </div>
       {failed&&<p className="nv-device-preview-error" role="status">Impossible de charger l’aperçu. Revenez en mode Éditer, puis réessayez.</p>}
     </div>
+    {desktop&&<footer className="nv-preview-footer">
+      <span>Aperçu visiteur</span>
+      {deviceControls}
+      <button ref={exitRef} type="button" className="nv-no-fx" onClick={onExit}
+        aria-label="Éditer : revenir à l’éditeur" aria-keyshortcuts="Escape">↩ Éditer</button>
+    </footer>}
   </section>;
 }

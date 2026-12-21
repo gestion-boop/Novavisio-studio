@@ -102,6 +102,14 @@ function lum(c:string){
 }
 const contrast=(a:string,b:string)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);};
 
+/** Palette du panneau Espaces : suit le clair/sombre de la surface, pas les disques d'un ancien pack. */
+export function gallerySurfaceVars(background:string):Record<string,string>{
+  const light=lum(background)>.25;
+  return light
+    ?{'--nv-gs-panel':'#edf5f6','--nv-gs-card':'#fff','--nv-gs-ink':'#14333d','--nv-gs-line':'#8cabb1','--nv-gs-focus':'#266575','--nv-gs-hover':'#d9eef0','--nv-gs-pressed':'#c3e3e7'}
+    :{'--nv-gs-panel':'#102630','--nv-gs-card':'#193744','--nv-gs-ink':'#edfafe','--nv-gs-line':'#557c87','--nv-gs-focus':'#9bdde8','--nv-gs-hover':'#244c59','--nv-gs-pressed':'#2f5664'};
+}
+
 /** Variables du panneau Paramètres et des croix : couleurs effectives + encre lisible sur le fond de la barre. */
 export function popupThemeVars(theme:BarStyle):CSSProperties{
   const ink=contrast(theme.button,theme.background)>=contrast(theme.icon,theme.background)?theme.button:theme.icon;
@@ -110,5 +118,6 @@ export function popupThemeVars(theme:BarStyle):CSSProperties{
     '--nv-button-outline':theme.buttonOutline,
     '--nv-icon-color':theme.icon,
     '--nv-panel-ink':ink,
+    ...gallerySurfaceVars(theme.background),
   } as CSSProperties;
 }

@@ -443,3 +443,46 @@
     grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;
   }
 }
+
+/* Standard gallery surfaces are independent of close buttons, icon packs and
+   legacy gold defaults. Existing custom card themes and branded layouts win. */
+.nv-gallery-standard:not(#nv-x){
+  color:var(--nv-gs-ink,#edfafe);border-color:var(--nv-gs-line,#557c87);
+  box-shadow:0 24px 76px #03101688;
+}
+.nv-gallery-standard:not(#nv-x):not(.has-bg){
+  background:var(--nv-gs-panel,#102630);
+}
+.nv-gallery-standard:not(#nv-x):not(.has-bg)>header h2{color:inherit;text-shadow:none}
+.nv-gallery-standard:not([style*="--nv-gc-bg"]) .nv-gallery-card:not(#nv-x){
+  background-color:var(--nv-gs-card,#193744)!important;
+  border-color:var(--nv-gs-line,#557c87)!important;
+}
+.nv-gallery-standard:not([style*="--nv-gc-bg"]) .nv-gallery-card:not(#nv-x),
+.nv-gallery-standard:not([style*="--nv-gc-bg"]) .nv-gallery-card:not(#nv-x) strong{
+  color:var(--nv-gs-ink,#edfafe)!important;
+}
+.nv-gallery-standard:not([style*="--nv-gc-bg"]) .nv-gallery-card:not(#nv-x):is(:hover,:focus-visible){
+  background-color:var(--nv-gs-hover,#244c59)!important;
+  border-color:var(--nv-gs-focus,#9bdde8)!important;box-shadow:none;
+}
+.nv-gallery-standard:not([style*="--nv-gc-bg"]) .nv-gallery-card:not(#nv-x):active{
+  background-color:var(--nv-gs-pressed,#2f5664)!important;
+  border-color:var(--nv-gs-focus,#9bdde8)!important;
+}
+.nv-gallery-standard:not([style*="--nv-gc-bg"]) .nv-gallery-card.is-current:not(#nv-x):not(:hover):not(:active){
+  box-shadow:0 0 0 2px var(--nv-gs-focus,#9bdde8);
+}
+.nv-gallery-standard .nv-gallery-card:focus-visible{outline:2px solid var(--nv-gs-focus,#9bdde8);outline-offset:3px}
+:root:not(#nv-x) .nv-gallery-standard>header>.nv-gallery-close:not(.nv-custom-close *){
+  background:var(--nv-gs-card,#193744)!important;
+  border-color:var(--nv-gs-line,#557c87)!important;color:var(--nv-gs-ink,#edfafe)!important;
+}
+:root:not(#nv-x) .nv-gallery-standard>header>.nv-gallery-close:not(.nv-custom-close *):is(:hover,:focus-visible,:active){
+  background:var(--nv-gs-hover,#244c59)!important;
+  border-color:var(--nv-gs-focus,#9bdde8)!important;color:var(--nv-gs-ink,#edfafe)!important;filter:none;
+}
+
+:root:not(#nv-x) .nv-gallery-standard>header>.nv-gallery-close:not(.nv-custom-close *) svg{
+  color:var(--nv-gs-ink,#edfafe)!important;stroke:currentColor!important;
+}
