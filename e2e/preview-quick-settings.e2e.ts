@@ -22,9 +22,9 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
     {id:'info',title:'Infos',type:'information',builtinIcon:'info',target:'',text:'Bienvenue',url:''},
   ];
   const sample=newProject();
-  const project={...sample,name:'NovaStudio · Réglages en direct',introEnabled:false,preparationComplete:true,vrEnabled:false,hideRoomNames:true,
+  const project={...sample,mediaLibrary:[{id:'p-test-library',kind:'photo',name:'IMG_0349.JPG',provider:'local',url:'',data:media}],name:'NovaStudio · Réglages en direct',introEnabled:false,preparationComplete:true,vrEnabled:false,hideRoomNames:true,
     barStyle:{...sample.barStyle,background:'#ffffff',button:'#eaf4f5',icon:'#0c6370',buttonOutline:'#97b9c3',planHautDroite:true,barrePilule:true,useBarGlyphs:true},
-    bottomBar:bar,scenes:[{id:'salon-test',name:'Salon',dataUrl:media,hotspots:[]}],
+    bottomBar:bar,scenes:[{id:'salon-test',name:'Salon',dataUrl:media,hotspots:[],nightSourceSceneId:'salon-apres',comparison:{}},{id:'salon-apres',name:'Salon après',dataUrl:media,hotspots:[]}],
     floorPlans:[{id:'plan',name:'Plan',imageDataUrl:media,points:[]}]};
   await page.evaluate(async snapshot=>{
     const db=await new Promise<IDBDatabase>((ok,fail)=>{
@@ -76,28 +76,28 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   const link=page.getByRole('complementary',{name:'Ajouter un lien'});
   await link.getByLabel('Titre').fill('Guide de la visite');
   await link.getByLabel('Adresse du lien').fill('https://example.com/guide');
-  const arm=async(title:string,x:number)=>{
-    const panel=page.getByRole('complementary',{name:title});
-    await panel.getByRole('button',{name:'Choisir l’emplacement'}).press('Enter');
+  const pickAt=async(x:number)=>{
     const pano=mobile.locator('.tour-panorama[data-studio-pick=true]');
-    await expect(pano).toBeVisible();
+    await expect(pano).toBeVisible({timeout:15000});
     const box=(await pano.boundingBox())!;
     await page.mouse.click(box.x+box.width*x,box.y+box.height*.42);
-    await expect(panel.getByRole('button',{name:'Emplacement choisi · modifier'})).toBeVisible();
-    return panel;
   };
-  await arm('Ajouter un lien',.35);
-  await link.getByRole('button',{name:'Ajouter le lien'}).press('Enter');
-  await expect(link.getByRole('status')).toContainText('Point ajouté à l’aperçu');
+  await link.getByRole('button',{name:'Placer le lien'}).press('Enter');
+  await pickAt(.35);
+  await expect(link.getByText('Point ajouté à l’aperçu.',{exact:false})).toBeVisible();
   await expect(mobile.locator('.psv-marker')).toHaveCount(1,{timeout:15000});
   await footer.getByRole('button',{name:'Ajouter une photo',exact:true}).press('Enter');
   const photo=page.getByRole('complementary',{name:'Ajouter une photo'});
   await photo.getByLabel('Titre').fill('Le coin salon');
-  await photo.getByLabel('Fichier photo').setInputFiles({name:'salon.jpg',mimeType:'image/jpeg',buffer:Buffer.from(media.split(',')[1],'base64')});
-  await arm('Ajouter une photo',.6);
+  await mobile.getByRole('button',{name:'Après',exact:true}).click();
+  await expect(photo.getByText('Reviens à « Avant »', {exact:false})).toBeVisible();
+  await mobile.getByRole('button',{name:'Avant',exact:true}).click();
+  await expect(photo.getByText('Reviens à « Avant »', {exact:false})).toHaveCount(0);
+  await photo.getByLabel('ou média de cet espace').selectOption({label:'IMG_0349.JPG'});
+  await expect(photo.getByText('Clique dans le panorama', {exact:true})).toBeVisible();
   const phone=pictures?await page.screenshot():undefined;
-  await photo.getByRole('button',{name:'Ajouter la photo'}).press('Enter');
-  await expect(photo.getByRole('status')).toContainText('Point ajouté à l’aperçu');
+  await pickAt(.6);
+  await expect(photo.getByText('Point ajouté à l’aperçu.',{exact:false})).toBeVisible();
   await expect(mobile.locator('.psv-marker')).toHaveCount(2,{timeout:15000});
   // Record a tiny, real video instead of relying on a third-party file in CI.
   const movie=await page.evaluate(async()=>{
@@ -110,9 +110,9 @@ test('Retouches dans la vue tablette et téléphone, sans rechargement du lecteu
   await footer.getByRole('button',{name:'Ajouter une vidéo',exact:true}).press('Enter');
   const video=page.getByRole('complementary',{name:'Ajouter une vidéo'});
   await video.getByLabel('Fichier vidéo').setInputFiles({name:'salon.webm',mimeType:'video/webm',buffer:Buffer.from(movie)});
-  await arm('Ajouter une vidéo',.7);
-  await video.getByRole('button',{name:'Ajouter la vidéo'}).press('Enter');
-  await expect(video.getByRole('status')).toContainText('Point ajouté à l’aperçu');
+  await expect(video.getByText('Clique dans le panorama',{exact:true})).toBeVisible();
+  await pickAt(.7);
+  await expect(video.getByText('Point ajouté à l’aperçu.',{exact:false})).toBeVisible();
   await expect(mobile.locator('.psv-marker')).toHaveCount(3,{timeout:15000});
   await video.getByRole('button',{name:'Enregistrer le brouillon'}).press('Enter');
   await expect(video.getByRole('status')).toContainText('Brouillon enregistré');

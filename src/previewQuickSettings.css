@@ -57,3 +57,10 @@
   .nv-preview-panel-head,.nv-preview-panel-foot{padding:6px 12px}
   .nv-preview-quick-body{padding:8px 12px}
 }
+.nv-preview-pick-prompt{
+  display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--nv-quick-accent);
+  border-radius:8px;background:var(--nv-quick-hover);color:var(--nv-quick-ink);
+}
+.nv-preview-pick-prompt>svg{flex:none;color:var(--nv-quick-accent)}
+.nv-preview-pick-prompt>span{display:grid;gap:3px;flex:1}
+.nv-preview-pick-prompt small{color:var(--nv-quick-soft)}

@@ -329,7 +329,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     const instance=viewer.current;
     if(!instance||loadedScene.current!==scene.id)return;
     const texture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
-    if(currentTexture.current===texture)return;
+    if(currentTexture.current===texture){reportViewRef.current?.();return;}
     let disposed=false;
     const here=instance.getPosition(),hereZoom=instance.getZoomLevel();
     const goingNight=!!(night&&nightTexture);

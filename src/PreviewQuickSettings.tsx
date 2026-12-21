@@ -1,5 +1,5 @@
 import {useEffect,useId,useMemo,useRef,useState,type ReactNode} from 'react';
-import {Image,Link2,Save,SlidersHorizontal,Video,X,Crosshair,Check} from 'lucide-react';
+import {Image,Link2,Save,SlidersHorizontal,Video,X,Crosshair} from 'lucide-react';
 import {PlanButtonAppearance} from './PlanButtonAppearance';
 import {DevicePreviewFrame} from './DevicePreviewFrame';
 import {StudioDockWave} from './StudioDockWave';
@@ -48,7 +48,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const [file,setFile]=useState<File>();
   const [mediaKey,setMediaKey]=useState('');
   const [pickRequest,setPickRequest]=useState<string>();
-  const [placement,setPlacement]=useState<PreviewPick>();
+  const currentRequest=useRef<string>();
   const viewRef=useRef<PreviewView>();
   const [scope,setScope]=useState('');
   const [message,setMessage]=useState('');
@@ -63,16 +63,23 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const library=useMemo(()=>tool==='image'||tool==='video'?visitMedia(project,tool,selection).filter(item=>!item.pdf):[],[project,tool,selection]);
   const isMedia=tool==='image'||tool==='video';
   const sourceReady=tool==='lien'?!!safeLink(url):!!(file||mediaKey);
-  const validPlace=placement&&scope===sceneScope(placement)?placement:undefined;
-  const close=()=>{setTool(null);setPickRequest(undefined);launcher.current?.focus({preventScroll:true});};
+  const viewAfter=!!viewRef.current?.night&&!!(scene?.comparison||scene?.pairMode==='beforeafter');
+  const stopPicking=()=>{currentRequest.current=undefined;setPickRequest(undefined);};
+  const arm=()=>{
+    if(!canEdit||busy||!scope||viewAfter)return;
+    const request=crypto.randomUUID();
+    currentRequest.current=request;setPickRequest(request);setMessage('');
+  };
+  const close=()=>{setTool(null);stopPicking();launcher.current?.focus({preventScroll:true});};
+  const escape=()=>{if(currentRequest.current){stopPicking();return;}if(tool)close();else onExit();};
   // Keep the frame mounted and keep its last view even when flipping through tools.
   useEffect(()=>{if(tool)panelTitle.current?.focus({preventScroll:true});},[tool]);
-  useEffect(()=>{if(!canEdit){setTool(null);setPickRequest(undefined);}},[canEdit]);
+  useEffect(()=>{if(!canEdit){setTool(null);currentRequest.current=undefined;setPickRequest(undefined);}},[canEdit]);
   const show=(next:Tool,event:React.MouseEvent<HTMLButtonElement>)=>{
     if(tool===next){close();return;}
     launcher.current=event.currentTarget;
     setTool(next);setTitle('');setUrl('');setFile(undefined);setMediaKey('');
-    setMessage('');setPlacement(undefined);setPickRequest(undefined);
+    setMessage('');stopPicking();
   };
   const save=async()=>{
     setBusy(true);setMessage('Enregistrement…');
@@ -80,15 +87,15 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     catch{setMessage('Le brouillon n’a pas pu être enregistré.');}
     finally{setBusy(false);}
   };
-  const submit=async()=>{
-    if(!tool||tool==='settings'||!validPlace||!sourceReady||busy)return;
+  const submit=async(placement:PreviewPick)=>{
+    if(!tool||tool==='settings'||!sourceReady||busy||viewAfter)return;
     const label=title.trim()||file?.name.replace(/\.[^.]+$/,'')||library.find(item=>item.key===mediaKey)?.name||tools.find(item=>item[0]===tool)?.[1]||'';
-    const input={type:tool,title:label.slice(0,120),url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,placement:validPlace};
+    const input={type:tool,title:label.slice(0,120),url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,placement};
     setBusy(true);setMessage('Ajout en cours…');
     try{
       await onAdd(input);
       setMessage('Point ajouté à l’aperçu. Enregistre le brouillon pour le conserver.');
-      setPlacement(undefined);setTitle('');setUrl('');setFile(undefined);setMediaKey('');
+      setTitle('');setUrl('');setFile(undefined);setMediaKey('');
       const el=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(el)el.value='';
     }catch(error){setMessage(error instanceof Error?error.message:'Impossible d’ajouter ce point.');}
     finally{setBusy(false);}
@@ -103,7 +110,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     </div>}
   </>;
   const panel=canEdit&&tool&&currentTool?<aside id={panelId} className={'nv-preview-quick-settings nv-preview-tone-'+tone} aria-labelledby={titleId}
-    onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}}}>
+    onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();escape();}}}>
     <header className="nv-preview-panel-head">
       <div><small>{scene?.name||'Aperçu de la visite'}</small><h2 id={titleId} ref={panelTitle} tabIndex={-1}>{currentTool[2]}</h2></div>
       <button type="button" className="nv-preview-panel-close nv-no-fx" aria-label="Fermer le panneau" onClick={close}><X size={20}/></button>
@@ -121,35 +128,36 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
         </div>:<PlanButtonAppearance style={planStyle} barButton={barButton} onChange={patch=>{if(!busy){setMessage('');onChange(patch);}}}/>}
       </>:<>
         <label>Titre <small>(facultatif)</small><input type="text" value={title} maxLength={120} placeholder={currentTool[1]} onChange={e=>setTitle(e.target.value)}/></label>
-        {tool==='lien'?<label>Adresse du lien<input type="url" value={url} placeholder="https://…" onChange={e=>setUrl(e.target.value)}/></label>:null}
+        {tool==='lien'?<label>Adresse du lien<input type="url" value={url} placeholder="https://…" onChange={e=>{stopPicking();setUrl(e.target.value);}}/></label>:null}
         {isMedia&&<>
-          <label>{tool==='image'?'Fichier photo':'Fichier vidéo'}<input type="file" accept={tool==='image'?'image/*,.heic,.heif':'video/mp4,video/webm'} onChange={e=>{setFile(e.currentTarget.files?.[0]);setMediaKey('');}}/></label>
+          <label>{tool==='image'?'Fichier photo':'Fichier vidéo'}<input type="file" accept={tool==='image'?'image/*,.heic,.heif':'video/mp4,video/webm'} onChange={e=>{const f=e.currentTarget.files?.[0];setFile(f);setMediaKey('');if(f)arm();else stopPicking();}}/></label>
           {library.length>0&&<label>ou média de cet espace<select value={mediaKey} onChange={e=>{
-            setMediaKey(e.target.value);setFile(undefined);const input=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(input)input.value='';
+            const key=e.target.value;setMediaKey(key);setFile(undefined);if(key)arm();else stopPicking();const input=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(input)input.value='';
           }}><option value="">Choisir un média existant…</option>{library.map(item=><option key={item.key} value={item.key}>{item.name}</option>)}</select></label>}
         </>}
-        <button type="button" className="nv-preview-panel-position nv-no-fx" disabled={busy||!scope} aria-pressed={!!pickRequest} onClick={()=>{
-          if(pickRequest){setPickRequest(undefined);return;}
-          setMessage('');setPickRequest(crypto.randomUUID());
-        }}>{validPlace&&!pickRequest?<Check size={17}/>:<Crosshair size={17}/>}
-        {pickRequest?'Annuler le choix':validPlace?'Emplacement choisi · modifier':'Choisir l’emplacement'}</button>
-        <p className="nv-preview-panel-hint" aria-live="polite">{pickRequest?'Clique sur le panorama, à l’endroit où le point doit apparaître.':validPlace?'L’emplacement est prêt.':'Place le point directement dans le panorama.'}</p>
-        <button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={!validPlace||!sourceReady||!!pickRequest||busy} onClick={()=>void submit()}>Ajouter {tool==='lien'?'le lien':tool==='image'?'la photo':'la vidéo'}</button>
+        {pickRequest?<div className="nv-preview-pick-prompt" aria-live="polite"><Crosshair size={19} aria-hidden="true"/>
+          <span><strong>Clique dans le panorama</strong><small>Le point est ajouté au brouillon à l’endroit cliqué.</small></span>
+          <button type="button" className="nv-preview-panel-close nv-no-fx" aria-label="Annuler la pose" onClick={stopPicking}><X size={16}/></button>
+        </div>:<>
+          {viewAfter?<p className="nv-preview-panel-hint" aria-live="polite">Reviens à « Avant » pour ajouter un point. La vue « Après » reste sans points.</p>:
+            sourceReady?<button type="button" className="nv-preview-panel-primary nv-no-fx" disabled={busy||!scope} onClick={arm}><Crosshair size={16}/>Placer {tool==='lien'?'le lien':tool==='image'?'la photo':'la vidéo'}</button>:
+              <p className="nv-preview-panel-hint">{tool==='lien'?'Saisis le lien, puis choisis où le placer.':'Choisis un média, puis clique directement dans le panorama.'}</p>}
+        </>}
       </>}
       <p className="nv-preview-panel-hint" role="status">{message||'Les changements restent dans le brouillon.'}</p>
     </div>
     <div className="nv-preview-panel-foot"><button type="button" className="nv-preview-panel-save nv-no-fx" disabled={busy} onClick={()=>void save()}><Save size={16}/> Enregistrer le brouillon</button></div>
   </aside>:null;
   return <DevicePreviewFrame device={device} data={frameData} deviceControls={deviceControls} tools={toolbar} panel={panel} exitRef={exitRef} onExit={onExit}
-    onEscape={tool?close:onExit} onView={view=>{
+    onEscape={escape} onView={view=>{
       const nextScope=sceneScope(view);
-      if(nextScope!==sceneScope(viewRef.current)){setScope(nextScope);setPickRequest(undefined);}
+      if(nextScope!==sceneScope(viewRef.current)){setScope(nextScope);stopPicking();}
       viewRef.current=view;
       onView(view);
     }}
     onPick={pick=>{
-      if(!canEdit||busy||pick.request!==pickRequest||sceneScope(pick)!==sceneScope(viewRef.current))return;
-      setPlacement(pick);setPickRequest(undefined);setMessage('');
+      if(!canEdit||busy||!sourceReady||pick.request!==currentRequest.current||sceneScope(pick)!==sceneScope(viewRef.current))return;
+      stopPicking();void submit(pick);
       requestAnimationFrame(()=>panelTitle.current?.focus({preventScroll:true}));
     }}/>;
 }
