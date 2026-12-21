@@ -18,8 +18,8 @@ async function shrinkPhoto(file:File):Promise<string>{
   const x=c.getContext('2d')!;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);bmp.close();
   return c.toDataURL('image/jpeg',0.88);
 }
-export function MediaLibraryPanel({items,onChange,selected,onApply,categories,onCategoriesChange}:{
-  items:MediaLinkItem[];onChange:(items:MediaLinkItem[])=>void;
+export function MediaLibraryPanel({items,onChange,selected,onApply,categories,onCategoriesChange,capacity=300}:{
+  items:MediaLinkItem[];capacity?:number;onChange:(items:MediaLinkItem[])=>void;
   selected:Hotspot|null;onApply:(item:MediaLinkItem)=>void;
   categories?:PhotoCategory[];onCategoriesChange?:(categories:PhotoCategory[])=>void;
 }){
@@ -67,7 +67,7 @@ export function MediaLibraryPanel({items,onChange,selected,onApply,categories,on
     const draft:MediaLinkItem={id:uid(),kind,name:(name.trim()||'Sans titre').slice(0,200),url:link,provider};
     const r=resolveLink(draft);
     if(r.problem){setError(r.problem);return;}
-    if(items.length>=300){setError('300 éléments maximum dans une bibliothèque.');return;}
+    if(items.length>=capacity){setError('300 éléments maximum dans une bibliothèque.');return;}
     onChange([draft,...items]);setName('');setUrl('');setError('');
   };
   const importFiles=async(files:FileList|null)=>{
@@ -93,7 +93,7 @@ export function MediaLibraryPanel({items,onChange,selected,onApply,categories,on
     }
     setBusy('');
     if(next.length){
-      const room=Math.max(0,300-items.length);
+      const room=Math.max(0,capacity-items.length);
       if(next.length>room)problems.push('Bibliothèque limitée à 300 médias. Imports non ajoutés : '+next.slice(room).map(item=>item.name).join(', ')+'.');
       if(room)onChange([...next.slice(0,room),...items]);
     }
