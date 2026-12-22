@@ -18,10 +18,11 @@ export function effectHtml(h:Hotspot,content:string):string{
   const vars=Object.entries(effectVars(e,h.id)).map(([k,v])=>k+':'+v).join(';');
   return '<span class="nv-interactive-fx nv-fx-'+e.kind+'" style="'+vars+'">'+content+'</span>';
 }
-export function InteractiveEffectsPanel({point,onChange,onApplyAll,onPatchPoint}:{point:Hotspot;onChange:(e:InteractiveEffect|undefined)=>void;onApplyAll:(e:InteractiveEffect)=>void;onPatchPoint?:(patch:Partial<Hotspot>)=>void}){
+export function InteractiveEffectsPanel({point,onChange,onApplyAll,onPatchPoint,defaultColor}:{point:Hotspot;defaultColor?:string;onChange:(e:InteractiveEffect|undefined)=>void;onApplyAll:(e:InteractiveEffect)=>void;onPatchPoint?:(patch:Partial<Hotspot>)=>void}){
   const [all,setAll]=useState(false);
   const quiet=point.type==='video'&&point.mediaDisplay!=='popup'&&frameSignalFor(point)==='none';
-  const e=validInteractiveEffect(point.interactiveEffect)?point.interactiveEffect:quiet?{...DEFAULT_INTERACTIVE_EFFECT,kind:'none' as const}:DEFAULT_INTERACTIVE_EFFECT;
+  const base=defaultColor&&/^#[0-9a-f]{6}$/i.test(defaultColor)?{...DEFAULT_INTERACTIVE_EFFECT,color:defaultColor}:DEFAULT_INTERACTIVE_EFFECT; // couleur par défaut : celle des pictos de la barre du bas
+  const e=validInteractiveEffect(point.interactiveEffect)?point.interactiveEffect:quiet?{...base,kind:'none' as const}:base;
   const patch=(p:Partial<InteractiveEffect>)=>onChange({...e,...p});
   const fixed=(point.type==='image'||point.type==='video')&&point.mediaDisplay!=='popup';
   const finger=fixed&&e.kind==='dot'; // doigt animé : photos ET vidéos incrustées
