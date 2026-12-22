@@ -74,6 +74,8 @@ import {nativeIntroActive,introDurationSec} from './introDesign';
 import './windowAnim.css';
 import {initWindowAnimOrigin} from './windowAnimOrigin';
 import {applyCloseColor} from './closeColor';
+import {applyClosePosition,resolveClosePosition} from './closePosition';
+import './closePosition.css';
 import {getSceneTransition,setTransitionMs,warmPanoramas} from './transitionPrefs';
 import {createSceneTransition} from './sceneTransition';
 initWindowAnimOrigin();
@@ -633,6 +635,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     '--nv-bar-height':Math.max(theme.height??82,project?.bottomBar?.length?barHeightFor(project.bottomBar):0)+'px'
   } as CSSProperties;
   // Animation d'ouverture des fenêtres : posée sur <html> pour toutes les fenêtres (info, photo, vidéo, galeries, plan).
+  useEffect(()=>{applyClosePosition(project?.closeButtonPosition);},[project?.closeButtonPosition]);
   useEffect(()=>{applyCloseColor(project?.closeIconId?undefined:project?.closeButtonColor,project?.closeButtonInk);},[project?.closeButtonColor,project?.closeButtonInk,project?.closeIconId]);
   useEffect(()=>{document.documentElement.toggleAttribute('data-no-frame-halo',!!project?.hideFrameHalo);return ()=>document.documentElement.removeAttribute('data-no-frame-halo');},[project?.hideFrameHalo]);
   useEffect(()=>{setTransitionMs(project?.transitionMs,project?.transitionStyle);},[project?.transitionMs,project?.transitionStyle]);
@@ -889,7 +892,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
         onPick={(id,spaceId)=>{if(spaceId){onNeedScene?.(id);setGallerySpace(spaceId);setSceneId(id);}else move(id);setPointGalleryId(null);}} onClose={()=>setPointGalleryId(null)}/>;
     })()}
     {openPdfPoint?.pdf&&<PointPdfDialog pdf={openPdfPoint.pdf} title={pick(openPdfPoint.title,openPdfPoint.titleTranslations,lang)} variant="tour" closeLabel={ui('close',lang)} onClose={()=>setOpenPdfId(null)}/>}
-    {(photo?.imageDataUrl||photo?.imageUrl)&&(zoomFrom?.immersive&&photo.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={photo.immersiveZoom} alt={pick(photo.title,photo.titleTranslations,lang)} closeTheme={{...cssVars,...popupThemeVars(viewTheme)}} customClose={!!popupCloseIcon} onClose={()=>setPhoto(null)}/>:<ZoomImage canDownload={project.allowMediaDownload===true} variant="tour" animation={photo.openAnimation??project.windowAnimation} frameStyle={photo.imageFrameStyle} closeShiftY={photo.closeShiftY} src={(photo.imageDataUrl||photo.imageUrl)!} altSrc={photo.altImageDataUrl||photo.altImageUrl||undefined} openLabel={photo.toggleOpenLabel} closeLabel={photo.toggleCloseLabel} alt={pick(photo.title,photo.titleTranslations,lang)} origin={zoomFrom} animate={photo.fadeOnClick!==false} onClose={()=>setPhoto(null)}/>)}
+    {(photo?.imageDataUrl||photo?.imageUrl)&&(zoomFrom?.immersive&&photo.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={photo.immersiveZoom} closePosition={resolveClosePosition(project.closeButtonPosition)} alt={pick(photo.title,photo.titleTranslations,lang)} closeTheme={{...cssVars,...popupThemeVars(viewTheme)}} customClose={!!popupCloseIcon} onClose={()=>setPhoto(null)}/>:<ZoomImage canDownload={project.allowMediaDownload===true} variant="tour" animation={photo.openAnimation??project.windowAnimation} frameStyle={photo.imageFrameStyle} closeShiftY={photo.closeShiftY} src={(photo.imageDataUrl||photo.imageUrl)!} altSrc={photo.altImageDataUrl||photo.altImageUrl||undefined} openLabel={photo.toggleOpenLabel} closeLabel={photo.toggleCloseLabel} alt={pick(photo.title,photo.titleTranslations,lang)} origin={zoomFrom} animate={photo.fadeOnClick!==false} onClose={()=>setPhoto(null)}/>)}
     {!showIntro&&!firstPanoramaReady&&<div className="nv-tour-startup-mask" role="status" aria-live="polite">
       <div className="nv-tour-startup-spinner" aria-hidden="true"/>
       <span>{ui('preparingVisit',lang)}</span>

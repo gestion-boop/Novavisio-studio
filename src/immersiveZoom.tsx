@@ -1,6 +1,7 @@
 import {useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {XMark} from './XMark';
+import {immersiveCloseX,type ClosePosition} from './closePosition';
 import type {Viewer} from '@photo-sphere-viewer/core';
 import type {Hotspot,ImmersiveZoomSettings,FrameCorners} from './storage';
 import {DEFAULT_IMMERSIVE_ZOOM,validImmersiveZoom} from './storage';
@@ -37,7 +38,7 @@ export function centeredQuad(width:number,height:number,ratio:number,size:number
  return [{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];
 }
 export function interpolateQuad(a:ZoomQuad,b:ZoomQuad,t:number):ZoomQuad{return a.map((p,i)=>({x:p.x+(b[i].x-p.x)*t,y:p.y+(b[i].y-p.y)*t})) as ZoomQuad;}
-export function ImmersiveZoom({origin,settings,alt,closeTheme,customClose,onClose}:{origin:ImmersiveOrigin;settings:ImmersiveZoomSettings;alt:string;closeTheme:CSSProperties;customClose?:boolean;onClose:()=>void}){
+export function ImmersiveZoom({origin,settings,alt,closeTheme,customClose,closePosition="center",onClose}:{origin:ImmersiveOrigin;settings:ImmersiveZoomSettings;alt:string;closeTheme:CSSProperties;customClose?:boolean;closePosition?:ClosePosition;onClose:()=>void}){
  const closeButton=useRef<HTMLButtonElement>(null);
  const host=useRef<HTMLDivElement>(null),photo=useRef<HTMLImageElement>(null),raf=useRef(0),progress=useRef(0),closing=useRef(false),closeRef=useRef(onClose);
  closeRef.current=onClose;
@@ -60,14 +61,14 @@ export function ImmersiveZoom({origin,settings,alt,closeTheme,customClose,onClos
    const corners=Object.fromEntries(keys.map((k,i)=>[k,{x:q[i].x/w*100,y:q[i].y/h*100}])) as FrameCorners;
    el.style.transform=perspectiveMatrix(corners,w,h);
    const button=closeButton.current;
-   if(button){button.style.left=Math.max(0,Math.min(r.width-40,q[1].x-24))+'px';button.style.top=Math.max(0,Math.min(r.height-40,q[1].y-34))+'px';button.style.opacity=String(t);button.style.pointerEvents=t>.96?'auto':'none';}
+   if(button){button.style.left=immersiveCloseX(closePosition,q[0].x,q[1].x,r.width)+'px';button.style.top=Math.max(0,Math.min(r.height-40,(q[0].y+q[1].y)/2+4))+'px';button.style.opacity=String(t);button.style.pointerEvents=t>.96?'auto':'none';}
    el.style.filter=settings.shadow?'drop-shadow(0 '+(16*t)+'px '+(24*t)+'px rgba(0,0,0,'+(.45*t)+'))':'none';
    root.style.background=settings.darken?'rgba(0,0,0,'+(.48*t)+')':'transparent';
   };
   paint(initial);const begin=performance.now();
   const tick=(now:number)=>{const u=duration?Math.min(1,(now-begin)/duration):1;const ease=1-Math.pow(1-u,3);progress.current=initial+(final-initial)*ease;paint(progress.current);if(u<1)raf.current=requestAnimationFrame(tick);else if(close)closeRef.current();else setDone(true);};
   raf.current=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf.current);
- },[origin,settings,ready,close]);
+ },[origin,settings,ready,close,closePosition]);
  const requestClose=()=>{if(closing.current)return;closing.current=true;if(!ready||!settings.reverse){closeRef.current();return;}setDone(false);setClose(true);};
  useLayoutEffect(()=>{const fn=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();requestClose();}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[ready,settings.reverse]);
  return createPortal(<div ref={host} className={customClose?'nv-immersive-zoom nv-custom-close':'nv-immersive-zoom'} role="dialog" aria-label={alt||'Image agrandie'} aria-modal="true" onClick={requestClose} style={{...closeTheme,position:'fixed',left:origin.viewport.left,top:origin.viewport.top,width:origin.viewport.width,height:origin.viewport.height,zIndex:2000,overflow:'hidden',touchAction:'none'}}>

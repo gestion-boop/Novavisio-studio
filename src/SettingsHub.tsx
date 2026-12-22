@@ -25,7 +25,7 @@ const LABELS:Record<string,string>={
   close:'Croix de fermeture',button:'Bouton Paramètres','media-icons':'Icônes des popups par défaut',
   users:'Utilisateurs de la visite',download:'Télécharger les médias',vr:'Casque VR et regard',
 };
-const KEYWORDS:Record<string,string>={languages:'français anglais espagnol allemand néerlandais italien drapeaux',agent:'immobilier profil',users:'partage invitation équipe',panoramas:'scène ajouter supprimer galerie',windows:'animation durée ouverture fondu popup galerie plan',halo:'contour doré photo vidéo',names:'rectangle pièce titre',close:'croix fermeture couleur icône',button:'glossy pack normal survol pressé taille zoom roue crantée',vr:'casque réalité virtuelle hauteur regard WebXR',download:'zip télécharger photos vidéos médias visiteurs','media-icons':'icônes popups photo vidéo défaut prochaines'};
+const KEYWORDS:Record<string,string>={languages:'français anglais espagnol allemand néerlandais italien drapeaux',agent:'immobilier profil',users:'partage invitation équipe',panoramas:'scène ajouter supprimer galerie',windows:'animation durée ouverture fondu popup galerie plan',halo:'contour doré photo vidéo',names:'rectangle pièce titre',close:'croix fermeture position haut centre gauche droite couleur icône',button:'glossy pack normal survol pressé taille zoom roue crantée',vr:'casque réalité virtuelle hauteur regard WebXR',download:'zip télécharger photos vidéos médias visiteurs','media-icons':'icônes popups photo vidéo défaut prochaines'};
 
 export function SettingsHub({sections,open,onOpenChange,onSave}:{sections:HubSection[];open:string|null;onOpenChange:(key:string|null)=>void;onSave?:()=>void}){
   const [query,setQuery]=useState('');
