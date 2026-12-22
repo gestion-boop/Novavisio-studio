@@ -96,6 +96,31 @@
 .nv-preview-destination figcaption small{color:var(--nv-quick-soft);font:600 11px/1.35 system-ui}
 .nv-preview-destination figcaption strong{font:650 13px/1.35 system-ui;overflow-wrap:anywhere}
 
+/* Galerie de vignettes pour choisir une destination (création + édition). */
+.nv-preview-edit-label{margin:0 0 6px;font-weight:650}
+.nv-preview-edit-label small{color:var(--nv-quick-soft);font-weight:500}
+.nv-preview-dest-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:264px;overflow:auto;overscroll-behavior:contain;padding:1px}
+.nv-preview-dest-cell{
+  display:grid;gap:0;padding:0;overflow:hidden;text-align:start;cursor:pointer;
+  border:1px solid var(--nv-quick-line);border-radius:9px;background:var(--nv-quick-card);color:var(--nv-quick-ink);
+}
+.nv-preview-dest-cell:hover{border-color:var(--nv-quick-accent)}
+.nv-preview-dest-cell.is-selected{border-color:var(--nv-quick-accent);box-shadow:0 0 0 2px var(--nv-quick-accent)}
+.nv-preview-dest-cell-view{display:grid;place-items:center;aspect-ratio:8/5;background:var(--nv-quick-hover)}
+.nv-preview-dest-cell-view img{display:block;width:100%;height:100%;object-fit:cover}
+.nv-preview-dest-cell-wait{display:grid;justify-items:center;gap:4px;color:var(--nv-quick-soft);font:500 11px/1.3 system-ui;text-align:center;padding:4px}
+.nv-preview-dest-cell-name{display:block;padding:5px 7px;font:650 12px/1.3 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Pied du panneau d'édition : suppression + enregistrement du brouillon. */
+.nv-preview-edit-foot{display:flex;gap:8px;align-items:stretch}
+.nv-preview-edit-foot .nv-preview-panel-save{flex:1}
+.nv-preview-quick-settings .nv-preview-delete{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:5px 9px;
+  border-radius:8px;border:1px solid var(--nv-quick-line);background:transparent;color:#b3261e;
+  font:650 13px/1.25 system-ui,sans-serif;cursor:pointer;
+}
+.nv-preview-quick-settings .nv-preview-delete:hover:not(:disabled){background:#fdecea}
+.nv-preview-quick-settings input[type=range]{width:100%;accent-color:var(--nv-quick-accent)}
+
 .nv-preview-link-icons{min-width:0;margin:0;padding:7px;border-radius:9px;border:1px solid var(--nv-quick-line)}
 .nv-preview-link-icons legend{color:var(--nv-quick-ink);padding:0 4px;font-weight:650}
 .nv-preview-link-icon-row{display:flex;flex-wrap:wrap;gap:4px}

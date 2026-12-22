@@ -1,7 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
 import {Tour} from './tour';
-import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,DEVICE_PREVIEW_VIEW,DEVICE_PREVIEW_PICK,type PreviewPick,type PreviewView,type DevicePreviewData} from './devicePreview';
+import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,DEVICE_PREVIEW_VIEW,DEVICE_PREVIEW_PICK,DEVICE_PREVIEW_SELECT,DEVICE_PREVIEW_JUMP,isPreviewJump,type PreviewJump,type PreviewPick,type PreviewSelect,type PreviewView,type DevicePreviewData} from './devicePreview';
 
 installErrorLog();
 const root=createRoot(document.getElementById('visitor-root')!);
@@ -17,8 +17,16 @@ if(window.frameElement?.matches('.nv-device-preview-shell > iframe')&&new URLSea
   },{capture:true});
   const reportView=(view:PreviewView)=>window.frameElement?.dispatchEvent(new CustomEvent(DEVICE_PREVIEW_VIEW,{detail:view}));
   const reportPick=(pick:PreviewPick)=>window.frameElement?.dispatchEvent(new CustomEvent(DEVICE_PREVIEW_PICK,{detail:pick}));
+  const reportSelect=(sel:PreviewSelect)=>window.frameElement?.dispatchEvent(new CustomEvent(DEVICE_PREVIEW_SELECT,{detail:sel}));
+  // « Aller à la destination » demandé par le panneau d'édition du Studio :
+  // la fonction de navigation du Tour s'enregistre ici à son montage.
+  let jumpToPoint:((jump:PreviewJump)=>void)|undefined;
+  window.addEventListener(DEVICE_PREVIEW_JUMP,event=>{
+    const jump=(event as CustomEvent<unknown>).detail;
+    if(isPreviewJump(jump))jumpToPoint?.(jump);
+  });
   window.addEventListener(DEVICE_PREVIEW_EVENT,event=>{
-    const {project,sceneId,entryId,view,pickRequest}=(event as CustomEvent<DevicePreviewData>).detail;
-    root.render(<ErrorBoundary label="aperçu de la visite"><Tour key={entryId??sceneId} project={project} initialSceneId={sceneId} initialView={view} onPreviewView={reportView} previewPickRequest={pickRequest} onPreviewPick={reportPick} studioPreview/></ErrorBoundary>);
+    const {project,sceneId,entryId,view,pickRequest,pointSelect}=(event as CustomEvent<DevicePreviewData>).detail;
+    root.render(<ErrorBoundary label="aperçu de la visite"><Tour key={entryId??sceneId} project={project} initialSceneId={sceneId} initialView={view} onPreviewView={reportView} previewPickRequest={pickRequest} onPreviewPick={reportPick} onPreviewSelect={reportSelect} registerJump={fn=>{jumpToPoint=fn;}} pointSelect={pointSelect} studioPreview/></ErrorBoundary>);
   });
 }else root.render(<ErrorBoundary label="visite exportée"><Tour/></ErrorBoundary>);

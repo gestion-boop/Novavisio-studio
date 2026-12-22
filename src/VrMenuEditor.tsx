@@ -66,7 +66,7 @@ function actionHint(id: string, project: StudioProject): string {
 }
 
 /** Interface du casque : aperçu direct fidèle + éditeur sans doublons. */
-export function VrMenuEditor({project, setProject, onClose}: {project: StudioProject; setProject: Dispatch<SetStateAction<StudioProject>>; onClose: () => void}) {
+export function VrMenuEditor({project, setProject, onClose, saved}: {project: StudioProject; setProject: Dispatch<SetStateAction<StudioProject>>; onClose: () => void; /** État d'enregistrement global (même source que la disquette de la barre) : le pied de cet écran dit le même état, jamais son contraire (lot P2). */ saved?: boolean}) {
   const menu = vrMenuOf(project);
   const actions = availableVrActions(project);
   const labelOf = (id: string) => actions.find((a) => a.id === id)?.label ?? id;
@@ -364,6 +364,7 @@ export function VrMenuEditor({project, setProject, onClose}: {project: StudioPro
           {balanced ? '✓ ' : ''}{alignedRows} ligne{alignedRows > 1 ? 's' : ''} · les deux colonnes partagent les mêmes lignes et le bloc est centré dans le cadre.
           {!balanced && ' Astuce : laisse une case vide en haut d’une colonne pour décaler ses boutons.'}</p>}
         {mode === 'sim' && <p className="nv-vrx-align">Simulation : même mise en page que dans le casque. Les contenus s’ouvrent dans la zone centrale.</p>}
+        {mode === 'sim' && <p className="nv-vrx-align">{saved?'Tout est enregistré.':'Enregistre la visite avec la disquette pour conserver ces réglages.'}</p>}
       </main>
       {mode === 'edit' && <aside className="nv-vrx-card" aria-label="Bouton sélectionné">
         {!selected ? <div className="nv-vrx-card-empty"><strong>Clique sur un bouton du cadre</strong><small>pour voir ce qu’il fait, changer son action, le déplacer ou le retirer.</small></div>
@@ -397,7 +398,7 @@ export function VrMenuEditor({project, setProject, onClose}: {project: StudioPro
             Ouvrir l’interface dès l’entrée dans le casque</label>
           <button type="button" className="nv-vrx-reset" disabled={!project.vrMenu || JSON.stringify(project.vrMenu) === JSON.stringify(DEFAULT_VR_MENU)}
             onClick={() => {setProject((p) => ({...p, vrMenu: undefined})); setSelected(null);}}><RotateCcw size={14}/> Interface par défaut</button>
-          <small>Enregistre la visite avec la disquette pour conserver ces réglages.</small>
+          <small>{saved?'Tout est enregistré.':'Enregistre la visite avec la disquette pour conserver ces réglages.'}</small>
         </div>
       </aside>}
     </div>

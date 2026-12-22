@@ -924,7 +924,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     if (!cloudConfigured || cloudClientsState === 'loading' || cloudClientsState === 'ready') return;
     setCloudClientsState('loading');
     try {
-      setCloudClients(await listCloudProjects());
+      setCloudClients(await listCloudProjects({skipStats:true}));
       setCloudClientsState('ready');
     } catch {
       setCloudClientsState('error');
@@ -1676,7 +1676,15 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
 
               <div className="nv-ai-express-block">
                 {!quickEntry ? (
-                  <button type="button" className="nv-ai-link-btn nv-ai-quick-toggle" onClick={() => setQuickEntry(true)}>
+                  <button type="button" className="nv-ai-link-btn nv-ai-quick-toggle" onClick={() => {
+                    setQuickEntry(true);
+                    // Le lien semblait inerte : le formulaire s'ouvrait hors
+                    // écran, sans défilement ni focus. On amène le champ
+                    // « Nom commercial » dans la vue et on y place le curseur.
+                    const focusQuickName=()=>{const el=document.getElementById('nv-ai-quick-name');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});if(el instanceof HTMLInputElement)el.focus({preventScroll:true});}};
+                    requestAnimationFrame(focusQuickName);
+                    window.setTimeout(focusQuickName,120);
+                  }}>
                     Sans site : saisie rapide (nom + catégorie)
                   </button>
                 ) : (

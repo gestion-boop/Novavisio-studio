@@ -31,8 +31,10 @@ describe('barre de navigation : supprimer un bouton depuis la liste',()=>{
   });
 
   it('l’aide de la section annonce la suppression',()=>{
-    const main=read('main.tsx');
-    expect(main).toContain("hint:'Ajouter, modifier, ordonner, supprimer'");
+    // Lot P1 : l'aide vit dans le panneau unique « Barre et icônes »
+    // (l'ancien hub « Boutons et actions » de main.tsx a été retiré).
+    const panel=read('BarIconsPanel.tsx');
+    expect(panel).toContain('ajouter, modifier, ordonner, supprimer');
   });
 
   it('le créateur de skin sait aussi retirer un bouton',()=>{

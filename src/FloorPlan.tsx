@@ -6,6 +6,7 @@ import {createPortal} from 'react-dom';
 import {Fragment,useEffect,useId,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {Map,Maximize2,X,Eye} from 'lucide-react';
 import {isSafeFrameImage,type FloorPlan,type Scene} from './storage';
+import {makePlanCalibration,planScaleLabel,scenesPlacedNowhere,scenesUnplacedOnPlan} from './planCalibration';
 import {ui,pick} from './i18n';
 import './floorPlan.css';
 
@@ -48,7 +49,7 @@ export function PlanModal({children,title,onClose,wide=false,immersive=false,ico
 }
 
 /** The image determines the canvas size: markers never drift into letterboxing. */
-function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,lang='fr'}:{lang?:string;onRemove?:(id:string)=>void;plan:FloorPlan;scenes:Scene[];currentId?:string;onPick:(id:string)=>void;onPlace?:(x:number,y:number)=>void;onMove?:(id:string,x:number,y:number)=>void;thumbs?:Record<string,string>}){
+function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,lang='fr',calibrationMarks}:{lang?:string;onRemove?:(id:string)=>void;plan:FloorPlan;scenes:Scene[];currentId?:string;onPick:(id:string)=>void;onPlace?:(x:number,y:number)=>void;onMove?:(id:string,x:number,y:number)=>void;thumbs?:Record<string,string>;/** Points du segment de référence de l'échelle (éditeur) : affichés en pastilles numérotées reliées par un trait. */calibrationMarks?:{x:number;y:number}[]}){
   const drag=useRef<{x:number;y:number;moved:boolean;dx:number;dy:number}|null>(null);
   const suppressClick=useRef(false);
   const [dragOverPos,setDragOverPos]=useState<{x:number;y:number}|null>(null);
@@ -97,6 +98,8 @@ function PlanImage({plan,scenes,currentId,onPick,onPlace,onMove,onRemove,thumbs,
       if(!url||(visitor&&point.sceneId!==hoveredSceneId))return null;
       return <img key={'room-'+point.sceneId} className={'nv-plan-room'+(point.sceneId===currentId?' is-current':'')+(point.sceneId===hoveredSceneId?' is-hover':'')} src={url} alt="" aria-hidden="true" draggable={false}/>;
     })}
+    {calibrationMarks&&calibrationMarks.length===2&&<svg className="nv-plan-cal-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1={calibrationMarks[0].x} y1={calibrationMarks[0].y} x2={calibrationMarks[1].x} y2={calibrationMarks[1].y} vectorEffect="non-scaling-stroke"/></svg>}
+    {calibrationMarks?.map((mark,i)=><span key={i} className="nv-plan-cal-dot" style={{left:mark.x+'%',top:mark.y+'%'}} aria-hidden="true">{i+1}</span>)}
     {dragOverPos&&<div className="nv-plan-reticle" style={{left:dragOverPos.x+'%',top:dragOverPos.y+'%'}}>
       <div className="nv-plan-reticle-ring"/>
       <div className="nv-plan-reticle-crosshair"/>
@@ -301,6 +304,12 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
   const [expanded,setExpanded]=useState(false);
   const [previewId,setPreviewId]=useState<string|null>(null);
   const [draggingSceneId,setDraggingSceneId]=useState<string|null>(null);
+  // Calibration du plan sélectionné (lot P2) : mode actif, points du segment
+  // de référence en cours de pose et longueur réelle saisie.
+  const [calibrating,setCalibrating]=useState(false);
+  const [calPoints,setCalPoints]=useState<{x:number;y:number}[]>([]);
+  const [calMeters,setCalMeters]=useState('');
+  const [calError,setCalError]=useState('');
   type ReadRow={sceneId:string;room:number;apply:boolean;name:string;surface:string};
   const [reading,setReading]=useState<{rooms:PlanRoom[];rows:ReadRow[];place:boolean}|null>(null);
   const [readBusy,setReadBusy]=useState(false);
@@ -351,7 +360,71 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
       [...item.points,{sceneId,x,y}]}));
   };
   const place=(x:number,y:number)=>{if(selected)movePoint(selected.id,x,y);};
-  const choose=(i:number)=>{setSelectedIndex(i);setPreviewId(null);setSelectedId('');};
+  const choose=(i:number)=>{setSelectedIndex(i);setPreviewId(null);setSelectedId('');setCalibrating(false);setCalPoints([]);setCalError('');};
+  // --- Calibration (échelle + nord), mêmes informations dans le tiroir et dans l'espace de travail plein écran ---
+  const setNorth=(value:number|null)=>updatePlan(item=>{
+    const {northDeg:_old,...rest}=item;
+    return value===null?rest:{...rest,northDeg:((Math.round(value)%360)+360)%360};
+  });
+  const startCalibration=()=>{
+    if(!plan)return;
+    setCalPoints(plan.calibration?[{x:plan.calibration.x1,y:plan.calibration.y1},{x:plan.calibration.x2,y:plan.calibration.y2}]:[]);
+    setCalMeters(plan.calibration?String(plan.calibration.meters).replace('.',','):'');
+    setCalError('');setCalibrating(true);setExpanded(true);
+  };
+  const cancelCalibration=()=>{setCalibrating(false);setCalPoints([]);setCalError('');};
+  const addCalPoint=(x:number,y:number)=>setCalPoints(prev=>prev.length>=2?[{x,y}]:[...prev,{x,y}]);
+  const saveCalibration=async()=>{
+    if(!plan||calPoints.length!==2)return;
+    const meters=Number(calMeters.trim().replace(',','.'));
+    let dims:{w:number;h:number}|undefined;
+    try{
+      const img=new Image();
+      await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error('image'));img.src=plan.imageDataUrl;});
+      if(img.naturalWidth>0&&img.naturalHeight>0)dims={w:img.naturalWidth,h:img.naturalHeight};
+    }catch{/* image illisible : la calibration reste valable, sans largeur réelle calculable */}
+    const cal=makePlanCalibration(calPoints[0],calPoints[1],meters,dims?.w,dims?.h);
+    if(!cal){setCalError('Segment trop court ou longueur invalide : trace un segment net sur le plan et saisis sa longueur réelle en mètres.');return;}
+    updatePlan(item=>({...item,calibration:cal}));
+    setCalibrating(false);setCalPoints([]);setCalError('');
+    setError('Échelle enregistrée pour ce plan : '+planScaleLabel(cal)+'.');
+  };
+  const calibrationBlock=plan&&<div className="nv-plan-calibration-block">
+    <strong>Calibration du plan</strong>
+    <label>Orientation du nord{plan.northDeg!==undefined?' : '+Math.round(plan.northDeg)+'°':' (non réglée)'}
+      <input type="range" min={0} max={359} step={1} value={plan.northDeg??0} aria-label="Orientation du nord en degrés"
+        onChange={e=>setNorth(Number(e.target.value))}/>
+    </label>
+    <small>0° = le nord est en haut du plan. Tourne le curseur jusqu’à ce que la flèche pointe le nord réel du logement.</small>
+    <span className="nv-plan-north-arrow" style={{transform:'rotate('+(plan.northDeg??0)+'deg)'}} aria-hidden="true">↑ N</span>
+    {plan.northDeg!==undefined&&<button type="button" className="quiet" onClick={()=>setNorth(null)}>Retirer l’orientation du nord</button>}
+    <p>{plan.calibration?planScaleLabel(plan.calibration):'Échelle non définie : sans segment de référence, aucune distance réelle ne peut être déduite de ce plan.'}</p>
+    {calibrating?<>
+      <p className="hint">Clique deux points du plan entre lesquels tu connais la distance réelle (largeur d’une pièce, d’une porte…), puis saisis cette longueur. {calPoints.length}/2 point{calPoints.length>1?'s':''} posé{calPoints.length>1?'s':''}.</p>
+      <label>Longueur réelle du segment (mètres)
+        <input type="text" inputMode="decimal" value={calMeters} placeholder="ex. 4,5" onChange={e=>setCalMeters(e.target.value)}/>
+      </label>
+      {calError&&<p role="alert">{calError}</p>}
+      <div className="nv-plans-editor-actions">
+        <button type="button" className="primary" disabled={calPoints.length!==2} onClick={()=>void saveCalibration()}>Enregistrer l’échelle</button>
+        <button type="button" onClick={cancelCalibration}>Annuler</button>
+      </div>
+    </>:<div className="nv-plans-editor-actions">
+      <button type="button" onClick={startCalibration}>{plan.calibration?'Redéfinir l’échelle':'Définir l’échelle sur le plan'}</button>
+      {plan.calibration&&<button type="button" onClick={()=>updatePlan(item=>{const {calibration:_c,...rest}=item;return rest;})}>Effacer l’échelle</button>}
+    </div>}
+  </div>;
+  const unplacedHere=plan?scenesUnplacedOnPlan(plan,available):[];
+  const unplacedNowhere=scenesPlacedNowhere(plans,available);
+  const unplacedBlock=plan&&<div className="nv-plan-unplaced-block">
+    <strong>Panoramas non placés sur ce plan ({unplacedHere.length})</strong>
+    <p className="hint">Sans repère sur ce plan, un panorama n’apparaît pas quand le visiteur ouvre le plan : il reste atteignable par les sphères et la galerie.{unplacedNowhere.length>0?' '+unplacedNowhere.length+' panorama'+(unplacedNowhere.length>1?'s ne sont':' n’est')+' placé'+(unplacedNowhere.length>1?'s':'')+' sur aucun plan.':''} Pour placer un panorama : clique « Placer », puis clique son emplacement sur le plan (ou glisse sa vignette sur le plan).</p>
+    {unplacedHere.map(scene=><div className="nv-plan-unplaced-row" key={scene.id}>
+      <span>{scene.name}</span>
+      <button type="button" onClick={()=>{setSelectedId(scene.id);setExpanded(true);}}>Placer</button>
+    </div>)}
+    {!unplacedHere.length&&<small>Tous les panoramas de la visite ont un repère sur ce plan.</small>}
+  </div>;
   const reorder=(offset:number)=>{
     const destination=index+offset;
     if(destination<0||destination>=plans.length)return;
@@ -386,8 +459,9 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
         <div className="nv-plan-edit-canvas">
           <div className="nv-plan-map-surface" style={{visibility:previewScene?'hidden':undefined}}>
             <PlanImage key={plan.id??index} plan={plan} scenes={available} currentId={selected?.id}
-              onPick={id=>{setSelectedId(id);if(renderPreview)setPreviewId(id);}} onPlace={selected?place:undefined} onMove={movePoint}
-              onRemove={removePoint} thumbs={thumbs}/>
+              onPick={id=>{setSelectedId(id);if(renderPreview)setPreviewId(id);}} onPlace={calibrating?addCalPoint:selected?place:undefined} onMove={movePoint}
+              onRemove={removePoint} thumbs={thumbs}
+              calibrationMarks={calibrating?calPoints:plan.calibration?[{x:plan.calibration.x1,y:plan.calibration.y1},{x:plan.calibration.x2,y:plan.calibration.y2}]:undefined}/>
           </div>
           {previewScene&&renderPreview&&<section className="nv-plan-inline-preview" role="dialog"
               aria-modal="false" aria-label={'Aperçu 360° · '+visitorSceneName(previewScene.name)}>
@@ -459,6 +533,8 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
               <Eye size={18}/></button>}
           </div>;
         })}</div>
+        {calibrationBlock}
+        {unplacedBlock}
       </aside>
     </div>}
   </div>;
@@ -523,6 +599,8 @@ export function FloorPlanEditor({plans,scenes,onChange,hasPlanButton,onAddButton
         <button type="button" onClick={()=>reorder(1)} disabled={index===plans.length-1}>↓ Descendre le plan</button>
         <button type="button" className="nv-plan-delete" onClick={removePlan}>Supprimer ce plan</button>
       </div>
+      {calibrationBlock}
+      {unplacedBlock}
       <button type="button" className="primary nv-plan-open-workspace" onClick={()=>setExpanded(true)}><Maximize2 size={16}/> Ouvrir le plan et positionner les panoramas</button>
       {expanded?<PlanModal wide title={'Plan et panoramas · '+(plan.name||'Plan '+(index+1))}
         onEscape={previewId?()=>setPreviewId(null):undefined} onClose={()=>{setExpanded(false);setPreviewId(null);}}>

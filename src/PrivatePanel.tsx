@@ -62,7 +62,7 @@ export function PrivatePanel({project,space,onClose,onStatus,onShared,syncNow,sy
     let cancelled=false;
     (async()=>{
       try{
-        const projects=(await listCloudProjects()).slice(0,60);
+        const projects=(await listCloudProjects({skipStats:true})).slice(0,60);
         const memberships=await Promise.all(projects.map(p=>listMembers(p.id).catch(()=>[] as Member[])));
         const contacts=[...new Set(memberships.flat().map(m=>m.email.trim().toLowerCase())
           .filter(v=>v&&v!==userEmail.toLowerCase()))].sort((a,b)=>a.localeCompare(b,'fr'));
