@@ -220,7 +220,3 @@ body .nv-welcome{right:auto;left:16px;bottom:auto;top:76px;transform:none}
 /* Un peu d'air à droite de la colonne et du texte à l'intérieur. */
 .nv-studio-pro.nv-sheet-open:not(.nv-wide) .workspace>.right.panel{right:14px;padding-inline:16px}
 .nv-studio-pro .right.panel.nv-unified-tool{overflow-x:hidden}
-
-/* Engrenage « Réglages » de chaque outil de la barre du bas : toujours visible, petit, à l'angle de l'icône. */
-.nv-studio-pro .nv-dock-row .nv-dock-slot .nv-dock-gear{opacity:1;pointer-events:auto;width:18px;height:18px;right:1px;top:0;border-radius:6px;box-shadow:0 1px 3px rgba(20,50,60,.25)}
-.nv-studio-pro .nv-dock-row .nv-dock-slot .nv-dock-gear svg{width:11px;height:11px}
