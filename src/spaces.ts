@@ -165,6 +165,7 @@ export function bottomBarWithPhotos(project:Pick<StudioProject,'bottomBar'|'medi
 }
 export function projectForSpaceExport(project:StudioProject,space:StudioSpace|null,slim=false):StudioProject{
   if(slim)project=stripExcluded(project);
+  if(project.publicScope)project={...project,publicScope:undefined};
   if(settingsAtTopLeft(project)&&!project.settingsPosition)project={...project,settingsPosition:'top-left'};
   if(!space){
     if(!slim)return project;

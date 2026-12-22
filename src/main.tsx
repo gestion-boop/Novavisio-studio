@@ -142,7 +142,7 @@ import {addPointGlyph,defaultPointGlyphs,pointPalette,setPointPalette,type Point
 import './pointsPanel.css';
 import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl} from './share';
-import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
+import {resolvePublicSpaceLink,rememberPublicSpaceLink,scopeSnapshot} from './publicSpaceLink';
 import {ShareScreen,type ShareScreenFocus} from './ShareScreen';
 import {PrivatePanel} from './PrivatePanel';
 import {PanoramaGallery,hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignaturePanoramaLayout,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,preserveNarboGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
@@ -2180,24 +2180,20 @@ function App(){
         const errors:string[]=[];
         const report:{ok:boolean;text:string}[]=[];
         const master=readLink();
-        const allTargets=[
-          {name:'Projet complet',space:null as StudioSpace|null,link:master},
-          ...(snapshot.spaces??[]).map(space=>({
-            name:space.name,space,link:readSpaceCloudLink(space.id,'public')
-          }))
-        ];
-        // « Publier » avec un espace sélectionné : on ne publie QUE cet espace (pas le projet complet ni les autres espaces).
-        // Idem pour l'actualisation automatique à l'enregistrement : avec un espace ouvert, seul cet espace est renvoyé (pas les autres, ni le projet complet).
-        const selectedSpace=(publishing||autoRefresh)?(snapshot.spaces??[]).find(sp=>sp.id===activeSpaceId):undefined;
-        const targets=selectedSpace?allTargets.filter(t=>t.space?.id===selectedSpace.id):allTargets;
-        // Chaque cible (projet complet, espaces) est un projet Cloud distinct : on les envoie 4 par 4 au lieu d'une par une, et en actualisation automatique on saute celles dont le contenu n'a pas changé depuis leur dernière publication.
+        const selectedSpace=activeSpaceId?(snapshot.spaces??[]).find(sp=>sp.id===activeSpaceId):undefined;
+        if(activeSpaceId&&!selectedSpace){setStatus('Espace introuvable : aucune publication effectuée.');return false;}
+        // Update just the selected scope, never all links or a fallback to the master.
+        const scopeLink=selectedSpace&&master?await resolvePublicSpaceLink(master.projectId,selectedSpace.id):null;
+        const targets=[selectedSpace?{name:selectedSpace.name,space:selectedSpace,link:scopeLink}:{name:'Projet complet',space:null as StudioSpace|null,link:master}];
         const runTarget=async(target:typeof targets[number])=>{
           if(!target.link&&target.space){
             if(publishing)report.push({ok:false,text:'Espace « '+target.name+' » : ignoré, aucun lien public enregistré sur cet appareil (publie-le une fois depuis l’écran « Partage » avec cet espace ouvert).'});
             return;
           }
           try{
-            const scoped=projectForSpaceExport(snapshot,target.space,true);
+            if(readLink()?.projectId!==master?.projectId)throw Error('Le projet actif a changé : aucune publication.');
+            const isolated=projectForSpaceExport(snapshot,target.space,true);
+            const scoped=target.space&&master?scopeSnapshot(isolated,master.projectId,target.space.id):isolated;
             const pubFpKey=target.link?'nvstudio-pubfp:'+target.link.projectId:'';
             const pubFp=pubFpKey?fingerprint(scoped):'';
             if(!publishing&&pubFpKey&&(()=>{try{return localStorage.getItem(pubFpKey)===pubFp;}catch{return false;}})())return;
@@ -2218,7 +2214,7 @@ function App(){
               return;
             }
             if(pubFpKey)try{localStorage.setItem(pubFpKey,pubFp);}catch{/* stockage indisponible */}
-            if(target.space)writeSpaceCloudLink(target.space.id,'public',result.link);
+            if(target.space&&master)rememberPublicSpaceLink(master.projectId,target.space.id,result.link);
             else writeLink(result.link);
             updated++;
             report.push({ok:true,text:target.name+' : publié · révision '+result.link.revision+' · '+shareUrl(result.publication.token)});
@@ -7365,7 +7361,7 @@ function App(){
           <div className="section-title">ICÔNES <span className="counter">{project.icons.length}</span></div>
           <p className="hint">{libraryFor?.startsWith('global-close')?'Cible : croix de fermeture':selectedBar?'Cible : bouton « '+selectedBar.title+' »':selected?'Cible : point « '+selected.title+' »':'Bibliothèque du projet · aucune cible sélectionnée'}</p>
           {(selectedBar||selected||libraryFor)&&<button type="button" className="tool" onClick={()=>{setSelectedBarId('');setSelectedId('');setLibraryFor(null);}}>Bibliothèque sans cible</button>}
-          {iconSection==='glossy'&&<div className="nv-close-config-box"><div className="section-title">PALETTE MAÎTRE · GLOSSY MIOZA</div><p>Choisis les trois couleurs communes à toutes les icônes du projet. Les anciens packs restent disponibles.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:10}}>{([{key:'button',label:'Fond'},{key:'buttonOutline',label:'Contour'},{key:'icon',label:'Pictogramme'}] as const).map(({key,label})=><label key={key}>{label}<input type="color" style={{height:40,width:'100%'}} value={project.barStyle[key]} onChange={e=>changeBarStyle({[key]:e.target.value})}/><small>{project.barStyle[key]}</small></label>)}</div><label>Épaisseur des icônes (à 48 px) : {(project.barStyle.glossyOutlineWidth??0.8).toFixed(1)} px<input type="range" min="0" max="4" step="0.1" value={project.barStyle.glossyOutlineWidth??0.8} onChange={e=>changeBarStyle({glossyOutlineWidth:Number(e.target.value)})}/></label><label>Épaisseur de la capsule : {project.barStyle.outlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label><div style={{width:48,height:48,borderRadius:'50%',border:(project.barStyle.glossyOutlineWidth??0.8)+'px solid '+project.barStyle.buttonOutline,background:'linear-gradient(145deg,#ffffff70,transparent 48%,#0006),'+project.barStyle.button,color:project.barStyle.icon,display:'grid',placeItems:'center'}}><BarGlyph name="info"/></div><p>Applique la palette pour régénérer les packs avec la nouvelle épaisseur.</p>{window.location.hostname.endsWith('.vercel.app')&&window.location.hostname!=='novavisio-studio.vercel.app'&&<button type="button" className="tool" onClick={async()=>{try{const link=currentSpace?readSpaceCloudLink(currentSpace.id,'public'):readLink();if(!link){setStatus('Aucune visite publiée à tester.');return;}const pub=await getPublication(link.projectId);if(!pub||!publicationActive(pub)){setStatus('Aucune publication active.');return;}window.location.assign(new URL('./share.html?t='+encodeURIComponent(pub.token),window.location.href).href);}catch(e){setStatus(String(e));}}}>Ouvrir le lecteur public de cette branche (révision publiée)</button>}<p>Les sphères verrouillées suivent la couleur choisie. Par défaut, elles reprennent le contour.</p><button type="button" className="primary" onClick={async()=>{if(!await confirmAsk('Appliquer cette palette Glossy à la barre, au son, aux paramètres, aux croix et aux points compatibles de ce projet ? Les anciens packs seront conservés.'))return;try{const next=await applyMiozaGlossy(project,{button:project.barStyle.button,buttonOutline:project.barStyle.buttonOutline,icon:project.barStyle.icon});setProject(next);setStatus('Palette maître appliquée. Vérifie le rendu puis sauvegarde.');}catch(e){setStatus(String(e));}}}>Appliquer la palette à tout le projet</button></div>}
+          {iconSection==='glossy'&&<div className="nv-close-config-box"><div className="section-title">PALETTE MAÎTRE · GLOSSY MIOZA</div><p>Choisis les trois couleurs communes à toutes les icônes du projet. Les anciens packs restent disponibles.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:10}}>{([{key:'button',label:'Fond'},{key:'buttonOutline',label:'Contour'},{key:'icon',label:'Pictogramme'}] as const).map(({key,label})=><label key={key}>{label}<input type="color" style={{height:40,width:'100%'}} value={project.barStyle[key]} onChange={e=>changeBarStyle({[key]:e.target.value})}/><small>{project.barStyle[key]}</small></label>)}</div><label>Épaisseur des icônes (à 48 px) : {(project.barStyle.glossyOutlineWidth??0.8).toFixed(1)} px<input type="range" min="0" max="4" step="0.1" value={project.barStyle.glossyOutlineWidth??0.8} onChange={e=>changeBarStyle({glossyOutlineWidth:Number(e.target.value)})}/></label><label>Épaisseur de la capsule : {project.barStyle.outlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label><div style={{width:48,height:48,borderRadius:'50%',border:(project.barStyle.glossyOutlineWidth??0.8)+'px solid '+project.barStyle.buttonOutline,background:'linear-gradient(145deg,#ffffff70,transparent 48%,#0006),'+project.barStyle.button,color:project.barStyle.icon,display:'grid',placeItems:'center'}}><BarGlyph name="info"/></div><p>Applique la palette pour régénérer les packs avec la nouvelle épaisseur.</p>{window.location.hostname.endsWith('.vercel.app')&&window.location.hostname!=='novavisio-studio.vercel.app'&&<button type="button" className="tool" onClick={async()=>{try{const root=readLink();const link=currentSpace&&root?await resolvePublicSpaceLink(root.projectId,currentSpace.id):currentSpace?null:root;if(!link){setStatus('Aucune visite publiée à tester.');return;}const pub=await getPublication(link.projectId);if(!pub||!publicationActive(pub)){setStatus('Aucune publication active.');return;}window.location.assign(new URL('./share.html?t='+encodeURIComponent(pub.token),window.location.href).href);}catch(e){setStatus(String(e));}}}>Ouvrir le lecteur public de cette branche (révision publiée)</button>}<p>Les sphères verrouillées suivent la couleur choisie. Par défaut, elles reprennent le contour.</p><button type="button" className="primary" onClick={async()=>{if(!await confirmAsk('Appliquer cette palette Glossy à la barre, au son, aux paramètres, aux croix et aux points compatibles de ce projet ? Les anciens packs seront conservés.'))return;try{const next=await applyMiozaGlossy(project,{button:project.barStyle.button,buttonOutline:project.barStyle.buttonOutline,icon:project.barStyle.icon});setProject(next);setStatus('Palette maître appliquée. Vérifie le rendu puis sauvegarde.');}catch(e){setStatus(String(e));}}}>Appliquer la palette à tout le projet</button></div>}
           {iconSection==='spheres'&&<div className="nv-close-config-box">
             <div className="section-title">SPHÈRES DE NAVIGATION</div>
             <p className="hint">Les sphères 3D se règlent à un seul endroit : le panneau Points, bloc « Sphère 3D » du point de navigation — couleurs, zoom au survol, contour, effets et « Appliquer à toute la visite ». Le libellé sous les sphères se règle dans la Galerie 360°.</p>
@@ -7599,7 +7595,7 @@ function App(){
       canPlace={!!activeId&&cameraRef.current.sceneId===activeId} onClose={()=>setInterestOpen(false)} onPlace={placeInterestPoint}
       onPatch={patch=>setProject(p=>({...p,...(patch.category!==undefined?{interestCategory:patch.category}:{}),...(patch.info!==undefined?{interestInfo:patch.info}:{}),...(patch.points!==undefined?{interestPoints:patch.points}:{})}))}/>}
     {summaryOpen&&<ProjectSummaryDialog project={project} onClose={()=>setSummaryOpen(false)} onPatch={fn=>{setProject(p=>({...p,...fn(p)}));setStatus('Traductions mises à jour · enregistre avec la disquette.');}}/>}
-    {publishConfirm&&<div className="nv-publish-overlay"><section role="alertdialog" aria-modal="true" aria-label="Publier sur NovaVisio" className="nv-publish-warning"><h2>⚠ Attention : publication sur NovaVisio</h2><p>La mise à jour va s’appliquer sur NovaVisio. Le projet et les espaces déjà publiés seront actualisés pour les visiteurs. Les liens publics restent identiques.</p><p>Publier actualise tout de suite les liens publics actifs. Et si la case « Mettre à jour ce lien à chaque enregistrement » est cochée dans l’écran Partage, chaque enregistrement actualise aussi le lien permanent automatiquement.</p>
+    {publishConfirm&&<div className="nv-publish-overlay"><section role="alertdialog" aria-modal="true" aria-label="Publier sur NovaVisio" className="nv-publish-warning"><h2>⚠ Attention : publication sur NovaVisio</h2><p>La mise à jour s’appliquera uniquement au projet ou à l’espace actuellement sélectionné. Les autres liens publics ne changent pas.</p><p>Publier actualise tout de suite les liens publics actifs. Et si la case « Mettre à jour ce lien à chaque enregistrement » est cochée dans l’écran Partage, chaque enregistrement actualise aussi le lien permanent automatiquement.</p>
       {publishIssues.length===0?<p className="nv-publish-ok">✓ Contrôle automatique : rien d’anormal détecté.</p>:<>
         <p><b>Contrôle automatique : {publishIssues.length} point{publishIssues.length>1?'s':''} à vérifier</b></p>
         <ul className="nv-publish-check">{publishIssues.slice(0,40).map((is,i)=><li key={i} className={'is-'+is.level}><span>{is.level==='error'?'⛔':'⚠️'}</span><span>{is.text}</span>
@@ -7637,7 +7633,7 @@ function App(){
     <input ref={replaceIconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void replaceIconEverywhere(e.target.files?.[0])}/>
     <input ref={videoInput} hidden type="file" accept={VIDEO_FILE_ACCEPT} onChange={e=>void addVideo(e.target.files?.[0])}/>
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
-    {shareOpen&&<ShareScreen project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick}
+    {shareOpen&&<ShareScreen key={(readLink()?.projectId??'local')+':'+(currentSpace?.id??'master')} project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick}
       onClose={closeShare} onStatus={setStatus}
       onPublishFlow={()=>{setShareOpen(false);setShareFocus(null);setPublishConfirm(true);}}
       onInvite={()=>setPrivateOpen(true)}/>}

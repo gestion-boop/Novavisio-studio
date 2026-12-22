@@ -6,7 +6,8 @@ import {cloudConfigured,supabase,readLink,writeLink,type CloudLink} from './clou
 import {SHARE_DAYS,autoPublishOn,setAutoPublish,createShareLink,getPublication,listShares,publicationActive,publishPermanent,revokeShare,shareStatus,shareUrl,unpublish,wrapperHtml,type Publication,type ShareDays,type ShareRow} from './share';
 import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
-import {readSpaceCloudLink,writeSpaceCloudLink,type StudioSpace} from './spaces';
+import type {StudioSpace} from './spaces';
+import {resolvePublicSpaceLink,rememberPublicSpaceLink,hasLegacyPublicSpaceLink,scopeSnapshot,verifyExistingSpaceLink} from './publicSpaceLink';
 import {XMark} from './XMark';
 import {ProgressBar} from './ProgressBar';
 import type {ProgressCounts} from './progress';
@@ -74,7 +75,10 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
   const [busy,setBusy]=useState('');
   const [counts,setCounts]=useState<ProgressCounts|null>(null);
   const [error,setError]=useState('');
-  const [link,setLink]=useState<CloudLink|null>(space?readSpaceCloudLink(space.id,'public'):readLink());
+  const masterId=useRef(readLink()?.projectId).current;
+  const [scopeReady,setScopeReady]=useState(!space);
+  const [existingUrl,setExistingUrl]=useState('');
+  const [link,setLink]=useState<CloudLink|null>(space?null:readLink());
   const [shares,setShares]=useState<ShareRow[]>([]);
   const [pub,setPub]=useState<Publication|null>(null);
   const [pubNote,setPubNote]=useState('');
@@ -104,15 +108,26 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
   useEffect(()=>{
     if(!cloudConfigured)return;
     const db=supabase();
+    let closed=false;
+    const load=async(session:boolean)=>{
+      if(!session){setScopeReady(!space);setShares([]);setPub(null);return;}
+      if(!space){await refresh(link?.projectId);return;}
+      if(!masterId){setPubNote('Enregistre d’abord le projet principal dans le Cloud pour créer un lien propre à cet espace.');return;}
+      setScopeReady(false);
+      try{
+        const resolved=await resolvePublicSpaceLink(masterId,space.id);
+        if(closed)return;
+        setLink(resolved);setScopeReady(true);await refresh(resolved?.projectId);
+      }catch(e){if(!closed)setPubNote(e instanceof Error?e.message:String(e));}
+    };
     void db.auth.getSession().then(({data})=>{
-      setUserEmail(data.session?.user.email??null);
-      if(data.session)void refresh(link?.projectId);
+      setUserEmail(data.session?.user.email??null);void load(!!data.session);
     });
     const {data:sub}=db.auth.onAuthStateChange((_e,session)=>{
-      setUserEmail(session?.user.email??null);
-      if(session)void refresh((space?readSpaceCloudLink(space.id,'public'):readLink())?.projectId);else setShares([]);
+      setUserEmail(session?.user.email??null);void load(!!session);
     });
-    return ()=>sub.subscription.unsubscribe();
+    return ()=>{closed=true;sub.subscription.unsubscribe();};
+  // This component is remounted for each master/space in main.tsx.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
 
@@ -133,12 +148,30 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
     try{await task();setCounts(null);}catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy('');}
   }
+  const scopedProject=()=>{
+    if(!space)return project;
+    if(!scopeReady||!masterId||readLink()?.projectId!==masterId)throw Error('Enregistre le projet et vérifie le lien de cet espace avant de partager.');
+    return scopeSnapshot(project,masterId,space.id);
+  };
+  const freshLink=async()=>{
+    if(!space||!masterId)return link;
+    const verified=await resolvePublicSpaceLink(masterId,space.id);
+    if(link&&verified?.projectId!==link.projectId||!link&&verified)throw Error('Le lien de cet espace vient de changer. Ferme et rouvre Partage avant de publier.');
+    return verified;
+  };
+  const retainLink=(saved:CloudLink)=>{
+    if(space&&masterId)rememberPublicSpaceLink(masterId,space.id,saved);else writeLink(saved);
+    setLink(saved);
+  };
+  const attachExisting=()=>run('Vérification du lien…',async()=>{
+    if(!space||!masterId||!scopeReady||link)throw Error('Cet espace a déjà un lien ou n’est pas enregistré.');
+    const found=await verifyExistingSpaceLink(existingUrl,masterId,space.id,project);
+    if(!await confirmAsk('Associer ce lien existant à cet espace ? Il contient les mêmes panoramas. La visite publique ne sera pas republiée.'))return;
+    retainLink(found);setExistingUrl('');await refresh(found.projectId);onStatus('Lien existant associé sur cet appareil, sans republication. Il sera retrouvé dans le Cloud à sa prochaine publication.');
+  });
   const create=()=>run('Préparation…',async()=>{
-    let res;
-    try{res=await createShareLink(project,link,days,reportProgress,!space);}
-    finally{setLink(space?readSpaceCloudLink(space.id,'public'):readLink());}
-    if(space)writeSpaceCloudLink(space.id,'public',res.link);else writeLink(res.link);
-    setLink(res.link);
+    const res=await createShareLink(scopedProject(),await freshLink(),days,reportProgress,!space);
+    retainLink(res.link);
     const url=shareUrl(res.token);
     const copied=await copy(url);
     setCreated({url,expires:res.expires_at,copied});
@@ -146,9 +179,8 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
     await refresh(res.link.projectId);
   });
   const publish=()=>run('Préparation…',async()=>{
-    const res=await publishPermanent(project,link,reportProgress,!space);
-    if(space)writeSpaceCloudLink(space.id,'public',res.link);else writeLink(res.link);
-    setLink(res.link);setPub(res.publication);setPubNote('');
+    const res=await publishPermanent(scopedProject(),await freshLink(),reportProgress,!space);
+    retainLink(res.link);setPub(res.publication);setPubNote('');
     onStatus('Visite publiée : l’adresse permanente est à jour');
     await refresh(res.link.projectId);
   });
@@ -267,7 +299,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
             <span className="nv-share-block-sub">— celui des visites livrées</span>
             {active&&<span className="nv-share-online"><span className="nv-share-dot is-on" aria-hidden="true"/> En ligne</span>}
           </div>
-          <p className="nv-share-text">Le même lien pour NovaTour, le site du client et NovaCRM. Il ne change jamais.</p>
+          <p className="nv-share-text">{space?'Lien permanent réservé à cet espace. Les autres espaces ont leur propre lien.':'Le même lien pour NovaTour, le site du client et NovaCRM. Il ne change jamais.'}</p>
           {pubNote&&<p className="warning-inline">{pubNote}</p>}
           {active&&pub?<>
             <div className="nv-share-url" role="textbox" aria-readonly="true" aria-label="Lien permanent (cliquer pour tout sélectionner)" tabIndex={0} onClick={selectLinkText} onFocus={selectLinkText} title="Cliquer pour sélectionner tout le lien">{permanentUrl}</div>
@@ -295,7 +327,12 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
             </div>
           </>:<>
             {pub&&<p className="nv-share-text">Publication arrêtée le {fmt(pub.revoked_at??pub.published_at)}. L’adresse est fermée.</p>}
-            <p className="nv-share-text">Pas encore de lien permanent : il se crée avec le bouton « Publier la visite » juste en dessous.</p>
+            <p className="nv-share-text">{space&&!scopeReady?'Vérification du lien propre à cet espace…':'Pas encore de lien permanent associé : il se crée avec « Publier la visite ».'}</p>
+            {space&&scopeReady&&!link&&<div className="nv-share-actions" style={{display:'grid',gap:6}}>
+              <p className="nv-share-text">{hasLegacyPublicSpaceLink(space.id)?'Un ancien lien existe dans ce navigateur, mais son projet source est ambigu. Il ne sera pas réutilisé automatiquement.':'Tu peux réassocier un lien permanent existant sans le modifier.'}</p>
+              <input aria-label="Lien permanent existant" value={existingUrl} onChange={e=>setExistingUrl(e.target.value)} placeholder="Coller le lien NovaStudio…" type="url"/>
+              <button type="button" className="quiet" disabled={!!busy||!existingUrl.trim()} onClick={()=>void attachExisting()}>Associer un lien existant</button>
+            </div>}
           </>}
         </section>
 
@@ -308,8 +345,8 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
             :'La visite n’est pas en ligne : aucun visiteur ne peut l’ouvrir.'}</p>
           <div className="nv-share-actions">
             {active
-              ?<button type="button" className="primary" disabled={!!busy||!project.scenes.length} onClick={onPublishFlow}>Mettre à jour maintenant</button>
-              :<button type="button" className="primary" disabled={!!busy||!project.scenes.length||!!pubNote} onClick={()=>void publish()}>{pub?'Republier la visite':'Publier la visite'}</button>}
+              ?<button type="button" className="primary" disabled={!!busy||!scopeReady||!project.scenes.length} onClick={onPublishFlow}>Mettre à jour maintenant</button>
+              :<button type="button" className="primary" disabled={!!busy||!scopeReady||!project.scenes.length||!!pubNote} onClick={()=>void publish()}>{pub?'Republier la visite':'Publier la visite'}</button>}
             {active&&<button type="button" className="nv-share-stop" disabled={!!busy} onClick={()=>void stopPublication()}>Arrêter la publication</button>}
           </div>
           {active&&<p className="nv-share-text">« Mettre à jour maintenant » lance le contrôle automatique du projet, publie {space?'cet espace':'les publications actives'} et affiche le rapport — le même flux que la tuile « Publier » des Outils.</p>}
@@ -324,7 +361,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
               <strong>{d}</strong><small>jours</small></button>)}
           </div>
           <div className="nv-share-actions">
-            <button type="button" className="primary" disabled={!!busy||!project.scenes.length} onClick={()=>void create()}>Créer le lien temporaire ({days} jours)</button>
+            <button type="button" className="primary" disabled={!!busy||!scopeReady||!project.scenes.length} onClick={()=>void create()}>Créer le lien temporaire ({days} jours)</button>
           </div>
           {!project.scenes.length&&<p className="warning-inline">Importe au moins un panorama avant de créer un lien.</p>}
           <p className="nv-share-text">Créer un lien temporaire enregistre d’abord une nouvelle révision Cloud de la visite telle qu’elle est maintenant.</p>

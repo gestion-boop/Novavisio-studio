@@ -47,6 +47,17 @@ async function saveRebased(project:StudioProject,link:CloudLink|null,onProgress:
   // Plusieurs enregistrements simultanés (publication + actualisation auto, double clic, autre appareil) peuvent viser le même
   // numéro de révision : on relit le dernier numéro et on ajoute la suivante, sans rien écraser.
   for(let attempt=0;;attempt++){
+    if(current){
+      if(project.publicScope?.masterId===current.projectId)throw Error('Le lien du projet complet ne peut pas servir à un espace.');
+      // Re-check the exact base revision on every retry. A concurrent reassociation
+      // must not turn a late publication into an overwrite of another space.
+      const {data,error}=await supabase().from('nvstudio_revisions').select('scope:snapshot->publicScope')
+        .eq('project_id',current.projectId).eq('revision',current.revision).maybeSingle();
+      if(error)throw Error('Impossible de vérifier le périmètre de la publication.');
+      const origin=data?.scope;
+      if(origin&&(!project.publicScope||typeof origin!=='object'||!('masterId' in origin)||!('spaceId' in origin)||origin.masterId!==project.publicScope.masterId||origin.spaceId!==project.publicScope.spaceId))
+        throw Error('Ce lien appartient à un autre espace. Aucune publication.');
+    }
     try{return await saveToCloud(project,current,onProgress);}
     catch(err){
       const msg=err instanceof Error?err.message:'';
