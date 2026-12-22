@@ -502,3 +502,20 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 :root:not(#nv-x) .nv-comparison-switch button.is-active{
   border-color:var(--nv-comparison-outline,var(--nv-icon-color,#fff))!important;
 }
+
+/* Lecture des roll-ups : dimension indépendante de la vignette portrait,
+   défilement natif au doigt/souris, commandes fixes hors de l'affiche. */
+.nv-zoom-wrap:has(.nv-tall-photo){width:min(920px,calc(100vw - 32px));height:min(92vh,100%);display:flex;flex-direction:column;min-height:0;padding:52px 0 0;box-sizing:border-box}
+.nv-tall-photo{display:flex;flex-direction:column;min-height:0;flex:1;gap:8px;line-height:1.25}
+.nv-tall-photo-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-color:#ffffff72 transparent;padding:4px 8px;box-sizing:border-box}
+.image-lightbox .nv-tall-photo-scroll img.nv-photo-frame,.tour-image-viewer .nv-tall-photo-scroll img.nv-photo-frame{display:block;max-width:none;max-height:none;height:auto;margin:0 auto;object-fit:contain;box-shadow:none;user-select:none;-webkit-user-drag:none}
+.nv-tall-photo-controls{flex:none;display:flex;align-items:center;justify-content:center;gap:9px;padding:4px 0 8px}
+.nv-tall-mode{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 15px;border-radius:999px;cursor:pointer;border:var(--nv-button-border-width,2px) solid var(--nv-button-outline,#cad8ed);background:var(--nv-button-bg,#224a95);color:var(--nv-icon-color,#fff);font:700 13px system-ui}
+.nv-tall-mode:hover{filter:brightness(1.1)}
+.nv-zoom-wrap:has(.nv-tall-photo)>.nv-photo-toggle{top:8px;left:auto;right:60px;transform:none}
+:root[data-nv-close-position="right"] .nv-zoom-wrap:has(.nv-tall-photo)>.nv-photo-toggle{right:60px}
+:root[data-nv-close-position="center"] .nv-zoom-wrap:has(.nv-tall-photo)>.nv-photo-toggle{top:8px}
+@media(max-width:700px){.nv-zoom-wrap:has(.nv-tall-photo){width:100%;height:100%;padding-top:48px}.nv-tall-photo-scroll{padding:4px}.nv-tall-photo-controls{gap:7px;padding-bottom:4px}.nv-tall-mode{min-height:40px;padding:0 12px}}
+
+.nv-tall-photo-hint{text-align:center;color:#fff;font:500 12px system-ui;text-shadow:0 1px 3px #000;flex:none}
+.nv-tall-photo-controls .nv-loupe-btn{background:var(--nv-button-bg,#224a95);color:var(--nv-icon-color,#fff)}

@@ -157,7 +157,74 @@ const LOUPE_MAX=8;
  * Loupe : zoom et déplacement dans une image agrandie (cartes, plans, affiches…).
  * Boutons + / − / retour, molette (centrée sur le curseur), glisser pour se déplacer, pincement à deux doigts, double-clic.
  */
-function ImageLoupe({src,alt,frameStyle}:{src:string;alt:string;frameStyle:ImageFrameStyle}){
+type LoupeProps={src:string;alt:string;frameStyle:ImageFrameStyle};
+/** Les affiches très verticales ont besoin d'une surface de lecture, pas
+ * d'un zoom découpé dans la petite vignette initiale. */
+function ImageLoupe(props:LoupeProps){
+  const [dimensions,setDimensions]=useState<{src:string;width:number;height:number}|null>(null);
+  useEffect(()=>{
+    let live=true;
+    const image=new Image();
+    const read=()=>{if(live&&image.naturalWidth&&image.naturalHeight)setDimensions({src:props.src,width:image.naturalWidth,height:image.naturalHeight});};
+    image.onload=read;image.src=props.src;if(image.complete)read();
+    return()=>{live=false;image.onload=null;};
+  },[props.src]);
+  const d=dimensions?.src===props.src?dimensions:null;
+  if(d&&d.height/d.width>=1.8)return <TallImageLoupe key={props.src} {...props} ratio={d.width/d.height}/>;
+  return <StandardImageLoupe key={props.src} {...props}/>;
+}
+function TallImageLoupe({src,alt,frameStyle,ratio}:LoupeProps&{ratio:number}){
+  const view=useRef<HTMLDivElement>(null);
+  const image=useRef<HTMLImageElement>(null);
+  const [space,setSpace]=useState({w:0,h:0});
+  // 'lecture' remplit l'espace en largeur ; 'entière' affiche tout le roll-up.
+  const [mode,setMode]=useState<'lecture'|'entiere'>('lecture');
+  const [zoom,setZoom]=useState(1);
+  const [pending,setPending]=useState<{x:number;y:number}|null>(null);
+  useLayoutEffect(()=>{
+    const el=view.current;if(!el)return;
+    const read=()=>setSpace({w:Math.max(1,el.clientWidth-16),h:Math.max(1,el.clientHeight-12)});
+    read();const observer=new ResizeObserver(read);observer.observe(el);return()=>observer.disconnect();
+  },[]);
+  const readingWidth=Math.min(740,space.w);
+  const fitWidth=Math.min(space.w,space.h*ratio);
+  const width=Math.max(1,(mode==='lecture'?readingWidth:fitWidth)*zoom);
+  useLayoutEffect(()=>{
+    if(!pending||!view.current)return;
+    const el=view.current;
+    el.scrollLeft=pending.x*width-el.clientWidth/2;
+    el.scrollTop=pending.y*width/ratio-el.clientHeight/2;
+    setPending(null);
+  },[width,pending,ratio]);
+  const reset=(next:'lecture'|'entiere')=>{
+    setMode(next);setZoom(1);setPending(null);
+    const el=view.current;if(el){el.scrollTop=0;el.scrollLeft=0;}
+  };
+  const zoomBy=(factor:number)=>{
+    const el=view.current,im=image.current;
+    if(!el||!im)return;
+    const r=el.getBoundingClientRect(),ir=im.getBoundingClientRect();
+    const x=Math.max(0,Math.min(1,(r.left+r.width/2-ir.left)/Math.max(1,ir.width)));
+    const y=Math.max(0,Math.min(1,(r.top+r.height/2-ir.top)/Math.max(1,ir.height)));
+    const next=Math.max(1,Math.min(LOUPE_MAX,zoom*factor));
+    if(mode==='entiere'&&factor>1){reset('lecture');return;}
+    if(mode==='lecture'&&factor<1&&zoom===1){reset('entiere');return;}
+    if(next===zoom)return;
+    setPending({x,y});setZoom(next);
+  };
+  return <div className="nv-tall-photo">
+    <div className="nv-tall-photo-scroll" ref={view} tabIndex={0} role="region" aria-label="Affiche à parcourir" onDoubleClick={()=>reset(mode==='lecture'?'entiere':'lecture')}>
+      <img ref={image} className={('nv-photo-frame nv-photo-frame-'+frameStyle).trim()} src={src} alt={alt} draggable={false} style={{width:space.w?width:undefined}}/>
+    </div>
+    {mode==='lecture'&&<small className="nv-tall-photo-hint">↓ Faire défiler pour lire la suite</small>}
+    <div className="nv-tall-photo-controls" role="group" aria-label="Loupe">
+      <button type="button" className="nv-loupe-btn" aria-label="Agrandir" title="Agrandir" disabled={mode==='lecture'&&zoom>=LOUPE_MAX} onClick={()=>zoomBy(1.35)}><ZoomIn size={22}/></button>
+      <button type="button" className="nv-loupe-btn" aria-label="Réduire" title="Réduire" disabled={mode==='entiere'} onClick={()=>zoomBy(1/1.35)}><ZoomOut size={22}/></button>
+      <button type="button" className="nv-tall-mode" onClick={()=>reset(mode==='lecture'?'entiere':'lecture')}><RotateCcw size={18}/>{mode==='lecture'?'Vue entière':'Lire en grand'}</button>
+    </div>
+  </div>;
+}
+function StandardImageLoupe({src,alt,frameStyle}:LoupeProps){
   const [t,setT]=useState({s:1,x:0,y:0});
   const view=useRef<HTMLDivElement>(null);
   const tRef=useRef(t);tRef.current=t;
