@@ -54,6 +54,11 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   // compteur « Liens publics » : il dépend des publications, chargées en fin
   // de refresh — avant cela il affichait 0 alors que l'en-tête en montrait 56.
   const [loading,setLoading]=useState(cloudConfigured);
+  // Liste affichée depuis le cache local en attendant la liste fraîche :
+  // ses compteurs sont PROVISOIRES (ils ne doivent pas être présentés comme
+  // définitifs — audit terrain : total qui changeait 93 → 99 sans explication).
+  const [staleList,setStaleList]=useState(false);
+  const itemsRef=useRef<CloudProject[]>([]);
   const [publishedReady,setPublishedReady]=useState(false);
   const [showPw,setShowPw]=useState(false);
   const [busy,setBusy]=useState('');
@@ -64,6 +69,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [error,setError]=useState('');
   const [replaced,setReplaced]=useState('');
   const [items,setItems]=useState<CloudProject[]>([]);
+  useEffect(()=>{itemsRef.current=items;},[items]);
   const [recipients,setRecipients]=useState<Record<string,string[]>>({});
   const [historyFor,setHistoryFor]=useState<string|null>(null);
   const [revisions,setRevisions]=useState<CloudRevision[]>([]);
@@ -110,15 +116,22 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       // sont fusionnés quand ils arrivent (onStats), sans bloquer l'affichage.
       const spacesPromise=listCloudSpaces().catch(()=>[] as CloudSpace[]);
       const publishedPromise=listActivePublicationIds().catch(()=>new Set<string>());
-      const mergeStats=(withStats:CloudProject[])=>setItems(current=>{
+      const mergeStats=(withStats:CloudProject[])=>{
         const byId=new Map(withStats.map(p=>[p.id,p]));
-        return current.map(p=>{const s=byId.get(p.id);if(!s)return p;
+        const merged=itemsRef.current.map(p=>{const s=byId.get(p.id);if(!s)return p;
           return {...p,
             ...(typeof s.scenes==='number'?{scenes:s.scenes}:{}),
             ...(typeof s.spaces==='number'?{spaces:s.spaces}:{})};});
-      });
+        setItems(merged);
+        // Le cache local est réécrit AVEC les compteurs fusionnés : avant,
+        // il ne gardait que la liste légère, et la réouverture affichait des
+        // totaux sans compteurs puis des compteurs différents (93 → 99).
+        const email=authUserRef.current?.email;
+        if(email)writeProjectsCache(email,merged);
+      };
       const projects=await listCloudProjects({user:authUserRef.current??undefined,onStats:mergeStats});
       setItems(projects);
+      setStaleList(false);
       const email=authUserRef.current?.email;
       if(email)writeProjectsCache(email,projects);
       const ownedIds=projects.filter(item=>!item.shared).map(item=>item.id);
@@ -148,7 +161,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       // Premier affichage immédiat : la liste de la dernière ouverture du
       // panneau (même compte), pendant que la liste fraîche se charge.
       const cached=readProjectsCache(session.user.email??'');
-      if(cached.length)setItems(cached);
+      if(cached.length){setItems(cached);setStaleList(true);}
       void refresh();
     };
     void db.auth.getSession().then(({data})=>boot(data.session));
@@ -358,7 +371,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     <button className="close" onClick={onClose} aria-label="Fermer Mes projets Cloud" title="Fermer"><XMark/></button>
     <header className="nv-cloud2-head">
       <div><h2 id="nv-cloud2-title"><span className="nv-cloud-brand-icon"><Cloud size={22} aria-hidden="true"/></span>Mes projets Cloud</h2>
-        <small>{loading&&!counts.all?'Chargement de tes visites…':plural(counts.all,'visite')+(counts.shared>0?' · '+counts.shared+' partagée'+(counts.shared>1?'s':'')+' avec toi':'')+(counts.public>0?' · '+counts.public+' lien'+(counts.public>1?'s':'')+' public'+(counts.public>1?'s':'')+' actif'+(counts.public>1?'s':''):'')}</small></div>
+        <small>{loading&&!counts.all?'Chargement de tes visites…':staleList?'Actualisation de tes visites…':plural(counts.all,'visite')+(counts.shared>0?' · '+counts.shared+' partagée'+(counts.shared>1?'s':'')+' avec toi':'')+(counts.public>0?' · '+counts.public+' lien'+(counts.public>1?'s':'')+' public'+(counts.public>1?'s':'')+' actif'+(counts.public>1?'s':''):'')}</small></div>
       <div className="nv-cloud2-head-actions">
         <button type="button" disabled={!!busy||!userEmail} onClick={()=>void refresh()} className="nv-cloud-refresh" title="Actualiser" aria-label="Actualiser"><RotateCw size={17} aria-hidden="true"/></button>
         {userEmail&&<button type="button" className="is-primary" disabled={!!busy||!project.scenes.length} title={project.scenes.length?undefined:'Ajoute d’abord au moins un panorama : un projet vide ne peut pas être envoyé.'} onClick={()=>void send(true)}><Plus size={18} aria-hidden="true"/> Nouvelle visite</button>}

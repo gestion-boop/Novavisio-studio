@@ -73,6 +73,11 @@ function mediaOrder(project:StudioProject,scene:StudioProject['scenes'][number])
 function galleryMediaOrder(project:StudioProject):string[]{
   return [
     ...project.bottomBar.flatMap(item=>[item.galleryBackgroundImage,...(item.photos??[]).map(media=>media.data)]),
+    // Couvertures des espaces : elles servent de vignettes au dialogue
+    // « Espaces ». Avant, aucune voie ne les téléchargeait et hydrate() ne
+    // les remplaçait pas : la référence « nvmedia:… » partait telle quelle
+    // dans <img src>, d'où les vignettes noires du rendu public.
+    ...(project.spaces??[]).map(space=>space.coverDataUrl),
   ].filter(isRef);
 }
 
@@ -91,6 +96,11 @@ function hydrate(snapshot:StudioProject,loaded:Map<string,string>):StudioProject
     item.galleryBackgroundImage=swap(item.galleryBackgroundImage);
     (item.photos??[]).forEach(media=>{media.data=swap(media.data);});
   });
+  // Couvertures des espaces : remplacées par l'URL chargée quand elle est
+  // là ; sinon la référence est retirée (undefined) pour que la galerie
+  // retombe sur la vignette du panorama d'entrée au lieu d'afficher la
+  // référence brute « nvmedia:… » dans un <img> (vignette noire).
+  p.spaces?.forEach(space=>{space.coverDataUrl=swap(space.coverDataUrl);});
   p.scenes.forEach(scene=>{
     // A 360° scene no longer waits for big framed images, videos or audio.
     scene.dataUrl=swap(scene.dataUrl)??'';

@@ -176,6 +176,12 @@ export type CloudProjectsOptions={
    * (compteurs panoramas/espaces, le poste le plus lent côté Cloud) ; le
    * callback reçoit la même liste complétée quand le RPC a répondu. */
   onStats?:(projects:CloudProject[])=>void;
+  /** Métadonnées seules : ne lance même pas le RPC statistiques (qui relit
+   * le snapshot complet de la dernière révision de CHAQUE projet). Pour les
+   * appelants qui n'affichent ni compteurs panoramas ni compteurs espaces
+   * (assistant de création, annuaire clients, panneau privé, espaces,
+   * surveillance des partages) : la liste revient dès les métadonnées lues. */
+  skipStats?:boolean;
 };
 export async function listCloudProjects(opts?:CloudProjectsOptions):Promise<CloudProject[]>{
   const db=supabase();
@@ -208,7 +214,7 @@ export async function listCloudProjects(opts?:CloudProjectsOptions):Promise<Clou
   // fonction relit le snapshot complet de la dernière révision de chaque
   // projet. Il part en arrière-plan et n'est attendu que si l'appelant n'a
   // pas fourni `onStats` (voir CloudProjectsOptions).
-  const statsPromise=(async()=>{try{
+  const statsPromise=opts?.skipStats?null:(async()=>{try{
     const st=await db.rpc('nvstudio_project_stats');
     const map=new Map<string,{scenes:number|null;spaces:number|null}>();
     if(!st.error)for(const row of (st.data??[]) as {project_id:string;scenes:number|null;spaces:number|null}[])map.set(row.project_id,{scenes:row.scenes,spaces:row.spaces});
@@ -285,9 +291,10 @@ export async function listCloudProjects(opts?:CloudProjectsOptions):Promise<Clou
       ...(typeof stat?.spaces==='number'?{spaces:stat.spaces}:{})};});
   if(opts?.onStats){
     const onStats=opts.onStats;
-    void statsPromise.then(stats=>{if(stats.size)onStats(applyStats(base,stats));});
+    if(statsPromise)void statsPromise.then(stats=>{if(stats.size)onStats(applyStats(base,stats));});
     return base;
   }
+  if(!statsPromise)return base;
   return applyStats(base,await statsPromise);
 }
 
@@ -310,7 +317,7 @@ export async function listOwnedProjectRecipients(projectIds:string[]):Promise<Re
 }
 
 export async function listSharedCloudProjects():Promise<CloudProject[]>{
-  return (await listCloudProjects()).filter(project=>project.shared);
+  return (await listCloudProjects({skipStats:true})).filter(project=>project.shared);
 }
 
 /** Lit seulement la fiche client d'un projet (sans hydrater les médias 360).

@@ -35,7 +35,7 @@ export function SpacesActions({mode,project,spaces,onClose,onStatus,onMoved}:{
     if(mode!=='transfer')return;
     let dead=false;
     if(!cloudConfigured){setTargets([]);return;}
-    listCloudProjects().then(list=>{if(!dead){const here=readLink()?.projectId;setTargets(list.filter(p=>p.id!==here));}}).catch(()=>{if(!dead)setTargets([]);});
+    listCloudProjects({skipStats:true}).then(list=>{if(!dead){const here=readLink()?.projectId;setTargets(list.filter(p=>p.id!==here));}}).catch(()=>{if(!dead)setTargets([]);});
     return ()=>{dead=true;};
   },[mode]);
   useEffect(()=>{

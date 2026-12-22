@@ -942,7 +942,7 @@ function App(){
         const {data:{user}}=await supabase().auth.getUser();
         if(!user||gone)return;
         const key='nvstudio-visible-shares:'+user.id;
-        const projects=(await listCloudProjects()).filter(p=>p.shared);
+        const projects=(await listCloudProjects({skipStats:true})).filter(p=>p.shared);
         if(gone)return;
         const saved=localStorage.getItem(key);
         const oldIds:string[]=saved?JSON.parse(saved):[];
@@ -1883,6 +1883,11 @@ function App(){
   useEffect(()=>{
     if(!ready||lock||savingManually)return;
     if(histRef.current.ops<5||project===savedRef.current||Date.now()<autoSaveBlock.current)return;
+    // Garde par contenu : si l'empreinte du projet est identique à celle de
+    // la version enregistrée, il n'y a RIEN à écrire, même si l'identité
+    // d'objet diffère (ouverture, indexation, reconstruction…). Une simple
+    // ouverture ne doit jamais déclencher saveWorking ni changer la date.
+    if(savedRef.current&&fingerprint(project)===fingerprint(savedRef.current))return;
     const t=window.setTimeout(async()=>{
       if(projectRef.current===savedRef.current)return;
       const ok=await manualSave(false,true,!preview);
@@ -2039,10 +2044,13 @@ function App(){
   // Cloud en mode manuel : aucun envoi au fil des modifications.
   const cloud=useCloudSync(project,ready&&!lock,(remote,by)=>{
     const up=ensureFrameReferences(remote,viewAreaRef.current?.clientHeight||550);
-    resetProject(up);
-    setActiveId(id=>up.scenes.some(sc=>sc.id===id)?id:startSceneId(up.scenes));
+    // Même alignement qu'à l'ouverture locale : l'objet stocké (après
+    // indexation) est celui renvoyé comme synchronisé, pas l'objet brut.
+    const stored=indexLegacyPointPdfs(up);
+    resetProject(stored);
+    setActiveId(id=>stored.scenes.some(sc=>sc.id===id)?id:startSceneId(stored.scenes));
     setStatus('Projet cloud ouvert : '+(by??'version distante'));
-    return up;
+    return stored;
   },true);
   const draftLink=readLink();
   const sessionOwner=cloud.userId??(!ready?recoveryBootOwner:null);
@@ -7634,10 +7642,19 @@ function App(){
         if(spaceId&&intent)setPendingSpaceIntent({spaceId,intent});
         const applyOpened=(opened:StudioProject)=>{
           recoveryOwner.current=cloud.getUserId();
-          resetProject(opened);
-          const openSpace=spaceId?(opened.spaces??[]).find(sp=>sp.id===spaceId):undefined;
-          setActiveSpaceId(openSpace?.id??null);setActiveId(openSpace?(scenesInSpace(opened,openSpace)[0]?.id??''):(startSceneId(opened.scenes)));
-          setSelectedId('');setMode(null);setPreview(false);savedRef.current=opened;setLock(null);cloud.markSynced(opened,link);
+          // L'objet réellement stocké est celui APRÈS indexation des PDF
+          // hérités (resetProject applique indexLegacyPointPdfs) : c'est LUI
+          // qu'il faut mémoriser comme « enregistré » et synchronisé. Avant,
+          // savedRef gardait l'objet d'avant indexation, donc project !==
+          // savedRef dès l'ouverture d'un projet hérité : la sauvegarde
+          // automatique discrète finissait par réécrire la copie de travail
+          // (saveWorking) et la date « Modifié le » changeait sans aucune
+          // modification de l'utilisateur.
+          const stored=indexLegacyPointPdfs(opened);
+          resetProject(stored);
+          const openSpace=spaceId?(stored.spaces??[]).find(sp=>sp.id===spaceId):undefined;
+          setActiveSpaceId(openSpace?.id??null);setActiveId(openSpace?(scenesInSpace(stored,openSpace)[0]?.id??''):(startSceneId(stored.scenes)));
+          setSelectedId('');setMode(null);setPreview(false);savedRef.current=stored;setLock(null);cloud.markSynced(stored,link);
         };
         const up0=ensureFrameReferences(p,viewAreaRef.current?.clientHeight||550);
         if(isImmospheraProject(up0)&&!up0.glossyStyle&&!up0.vrMenu&&up0.barStyle.button.toLowerCase()==='#5d131a'){

@@ -62,7 +62,7 @@ export function ClientsDirectory({currentProjectName,currentProfile,onClose,onAs
   const controller=new AbortController();
   setLoading(true);setMoreLoading(true);setErrorStudio('');setErrorNovaGen('');
   // Independent sources: a slow Studio request must not delay NovaGen clients.
-  void listCloudProjects().then(projects=>{if(!controller.signal.aborted)setStudio(projects);})
+  void listCloudProjects({skipStats:true}).then(projects=>{if(!controller.signal.aborted)setStudio(projects);})
     .catch(e=>{if(!controller.signal.aborted)setErrorStudio(e instanceof Error?e.message:String(e));});
   void loadClientDirectory(controller.signal,page=>{
     if(controller.signal.aborted)return;
