@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-21',items:[
+    'Éditeur (version test) : les réglages de la barre du bas s’ouvrent par défaut dans la colonne de droite, panorama visible ; « Interface complète » rouvre la grande fenêtre (choix mémorisé). L’avis d’accueil passe en haut au centre.',
     'Éditeur (version test) : l’avis « À savoir sur ce projet » se ferme seul après 15 s et ne recouvre plus l’assistant de création ; le bouton « Palette du projet » reprend le style des autres boutons.',
     'Page Wi-Fi de L’Instant Narbonnais : choix de la langue avec drapeaux (FR, EN, ES, DE) et images PNG par langue.',
     'Nouvelle page publique : code Wi-Fi de L’Instant Narbonnais (page + image PNG).',

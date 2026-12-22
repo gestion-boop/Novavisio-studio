@@ -385,8 +385,8 @@ function App(){
   const [agentsOpen,setAgentsOpen]=useState(false);
   /** Détourage en cours : contour (yaw, pitch) tracé sur le panorama autour d'un objet placé devant l'écran incrusté. */
   const [maskDraw,setMaskDraw]=useState<{id:string;points:[number,number][]}|null>(null);
-  /** Réglages en grande fenêtre (navigation, réglages, aperçu) ; désactivable pour revenir à l'ancienne colonne. */
-  const [wideSheet,setWideSheet]=useState(()=>{try{return window.localStorage.getItem('nvstudio-wide-sheet')!=='0';}catch{return true;}});
+  /** Réglages en colonne à droite, panorama visible (par défaut dans cette version test) ; « Interface complète » ouvre la grande fenêtre, choix mémorisé. */
+  const [wideSheet,setWideSheet]=useState(()=>{try{return window.localStorage.getItem('nvstudio-wide-sheet')==='1';}catch{return false;}});
   const toggleWideSheet=()=>{
     // L'interface complète n'existe pas dans l'Aperçu ni pendant la pose d'un point : on en sort pour qu'elle s'ouvre vraiment.
     if(!wideSheet){setPreview(false);setMode(null);}

@@ -209,3 +209,6 @@
   background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c);font:600 13px/1 inherit;font-family:inherit;cursor:pointer;
 }
 .nv-simple-point-actions>button:not(.primary):hover,.nv-simple-point-actions>button[aria-expanded=true]{border-color:var(--nv-editor-accent,#0b7f8a);color:var(--nv-editor-accent,#0b7f8a)}
+
+/* Avis d’accueil : en haut au centre, sous la barre, pour ne jamais recouvrir les panneaux de droite ni la barre du bas. */
+body .nv-welcome{right:auto;left:50%;bottom:auto;top:76px;transform:translateX(-50%)}
