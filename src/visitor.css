@@ -399,3 +399,9 @@ html.nv-tour-mobile-expanded,html.nv-tour-mobile-expanded body{
   .tour-app:has(>.tour-plan-pill)>.tour-vr .nv-tour-vr-label{display:none}
 }
 .tour-vr{white-space:nowrap}
+
+/* Pages intégrées : pas de bandeau coloré en haut, la croix reste flottante au milieu (demande du 21/12, retirée par erreur par un commit suivant). */
+.tour-dialog:has(.nv-embedded-page){position:relative}
+.tour-dialog:has(.nv-embedded-page)>header{position:absolute;top:8px;left:0;right:0;z-index:6;min-height:0;padding:0;background:transparent;border:0;box-shadow:none;justify-content:center;pointer-events:none}
+.tour-dialog:has(.nv-embedded-page)>header h2{display:none}
+.tour-dialog:has(.nv-embedded-page)>header button{pointer-events:auto}
