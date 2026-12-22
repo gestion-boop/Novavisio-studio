@@ -5,15 +5,17 @@ test('Éditeur de points : panorama, inspecteur unique et palette du projet',asy
   test.setTimeout(80000);
   await context.route('https://novastudioe2e.supabase.co/**',route=>route.abort());
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.setViewportSize({width:1280,height:840});
+  await page.setViewportSize({width:1440,height:1000});
   await page.goto('/visitor.html');
   const media=await page.evaluate(()=>{
     const canvas=document.createElement('canvas');canvas.width=768;canvas.height=384;
     const c=canvas.getContext('2d')!;c.fillStyle='#267656';c.fillRect(0,0,768,384);
     c.fillStyle='#eed3ad';c.fillRect(20,250,740,130);return canvas.toDataURL('image/jpeg');
   });
-  const project={...newProject(),name:'Points harmonisés',introEnabled:false,preparationComplete:true,vrEnabled:false,bottomBar:[],
-    scenes:[{id:'p1',name:'Entrée',dataUrl:media,hotspots:[{id:'link-one',name:'Arrivée',type:'lien',title:'Consigne d’arrivée',url:'https://example.test/',text:'',target:'',yaw:0,pitch:0}]},{id:'p2',name:'Salon',dataUrl:media,hotspots:[]}]};
+  const icon=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=120;canvas.height=120;const c=canvas.getContext('2d')!;c.fillStyle='#2877a6';c.fillRect(0,0,120,120);c.fillStyle='#ffc1d9';c.fillRect(31,35,58,50);return canvas.toDataURL();});
+  const base=newProject();
+  const project={...base,icons:[{id:'bar-pack',name:'Bleu et rose',dataUrl:icon}],name:'Points harmonisés',introEnabled:false,preparationComplete:true,vrEnabled:false,bottomBar:[{...base.bottomBar[0],iconId:'bar-pack'}],
+    scenes:[{id:'p1',name:'Entrée',dataUrl:media,hotspots:[{id:'link-one',name:'Arrivée',type:'lien',title:'Consigne d’arrivée',url:'https://example.test/',text:'',target:'',yaw:0,pitch:0}]},{id:'p2',name:'Salon',dataUrl:media,hotspots:[{id:'info-bare',type:'information',title:'Info standard',text:'bonjour',url:'',target:'',yaw:0,pitch:0},{id:'link-custom',type:'lien',title:'Logo original',url:'https://example.test/',text:'',target:'',yaw:0,pitch:0,iconId:'bar-pack'},{id:'nav-sphere',type:'navigation',sphere:true,target:'p1',title:'Retour',url:'',text:'',yaw:0,pitch:0}]}]};
   await page.evaluate(async snapshot=>{
     const db=await new Promise<IDBDatabase>((ok,fail)=>{
       const req=indexedDB.open('novavisio-studio-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onerror=fail;req.onsuccess=()=>ok(req.result);
@@ -45,9 +47,20 @@ test('Éditeur de points : panorama, inspecteur unique et palette du projet',asy
   await expect(glyphs.getByRole('button',{name:'Clé',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(point.getByLabel('États de l’icône sélectionnée').locator('img')).toHaveCount(3);
   const old=await point.getByLabel('États de l’icône sélectionnée').locator('img').first().getAttribute('src');
-  await inspector.getByRole('button',{name:'Palette du projet',exact:true}).first().click();
-  await inspector.getByLabel('Fond',{exact:true}).fill('#ffe7aa');
-  await inspector.getByRole('button',{name:'Appliquer à ce projet',exact:true}).click();
+  await point.getByRole('button',{name:'Reprendre les couleurs de la barre',exact:true}).click();
+  await expect(point.getByLabel('États de l’icône sélectionnée').locator('i').first()).toHaveCSS('background-color','rgb(40, 119, 166)');
+  await expect(inspector.getByRole('button',{name:'Palette du projet',exact:true})).toHaveCount(1);
+  const iconAfter=await point.getByLabel('États de l’icône sélectionnée').locator('img').first().getAttribute('src');
+  await expect(marker.locator('img.nv-state-normal')).toHaveAttribute('src',iconAfter!);
+  await expect(point.getByLabel('États de l’icône sélectionnée').locator('i').nth(1)).toHaveCSS('background-color','rgb(255, 193, 217)');
+  await page.screenshot({path:'audit-output/palette-point-visible.png'});
+  await point.getByRole('button',{name:'Palette du projet',exact:true}).click();
+  await expect(point.getByLabel('Fond',{exact:true})).toBeVisible();
+  await expect(point.getByLabel('Fond',{exact:true})).toHaveValue('#2877a6');
+  await expect(point.getByLabel('Pictogramme',{exact:true})).toHaveValue('#ffc1d9');
+  await point.getByLabel('Fond',{exact:true}).fill('#174886');
+  await point.getByRole('button',{name:'Appliquer à ce projet',exact:true}).click();
+  await expect(point.getByLabel('États de l’icône sélectionnée').locator('i').first()).toHaveCSS('background-color','rgb(23, 72, 134)');
   await expect.poll(()=>point.getByLabel('États de l’icône sélectionnée').locator('img').first().getAttribute('src')).not.toBe(old);
   await point.getByRole('button',{name:'Avancé',exact:true}).click();
   await expect(point.getByRole('group',{name:'Affichage jour ou nuit'})).toBeVisible();
@@ -64,11 +77,15 @@ test('Éditeur de points : panorama, inspecteur unique et palette du projet',asy
     const db=indexedDB.open('novavisio-studio-v1',1);db.onerror=()=>reject(db.error);
     db.onsuccess=()=>{const req=db.result.transaction('projects').objectStore('projects').get('current');req.onerror=()=>reject(req.error);req.onsuccess=()=>{resolve(req.result);db.result.close();};};
   }));
-  await expect.poll(async()=> (await draft()).pointIconPalette?.background).toBe('#ffe7aa');
+  await expect.poll(async()=> (await draft()).pointIconPalette?.background).toBe('#174886');
   const saved=await draft();
   expect(saved.scenes[0].hotspots).toHaveLength(2);
   expect(saved.scenes[0].hotspots[0]).toMatchObject({url:'https://example.test/',iconId:'nv-point-mono-v1-key-normal'});
   expect(saved.scenes[0].hotspots[1].iconId).toBe('nv-point-mono-v1-link-normal');
-  expect(saved.scenes[1].hotspots).toHaveLength(0);
+  expect(saved.scenes[1].hotspots[0]).toMatchObject({iconId:'nv-point-mono-v1-info-normal',text:'bonjour'});
+  expect(saved.scenes[1].hotspots[1]).toMatchObject({iconId:'bar-pack',url:'https://example.test/'});
+  expect(saved.scenes[1].hotspots[2]).toMatchObject({sphere:true,target:'p1'});
+  expect(saved.scenes[1].hotspots[2].iconId).toBeUndefined();
+  expect(saved.icons.find(i=>i.id==='bar-pack')?.dataUrl).toBe(icon);
   expect(saved.barStyle).toEqual(project.barStyle);
 });

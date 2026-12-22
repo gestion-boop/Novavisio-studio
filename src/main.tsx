@@ -138,7 +138,7 @@ import {applyLogoBarPaletteToProject} from './skinPalette';
 import {BarUniformPanel} from './BarUniformPanel';
 import {BarIconsPanel} from './BarIconsPanel';
 import {PointGlyphIcon,PointStyleControls,ProjectPointPalette} from './PointStyleControls';
-import {addPointGlyph,defaultPointGlyphs,pointPalette,setPointPalette,type PointGlyph,type PointIconPalette} from './pointIconPalette';
+import {addPointGlyph,adoptPointPalette,defaultPointGlyphs,pointPalette,pointPaletteFromBar,setPointPalette,type PointGlyph,type PointIconPalette} from './pointIconPalette';
 import './pointsPanel.css';
 import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl} from './share';
@@ -177,7 +177,7 @@ import {initWindowAnimOrigin} from './windowAnimOrigin';
 import {applyCloseColor} from './closeColor';
 import {applyClosePosition,resolveClosePosition,CLOSE_POSITIONS} from './closePosition';
 import './closePosition.css';
-import {useEffectiveBarTheme,popupThemeVars} from './barImageTheme';
+import {useEffectiveBarTheme,useVisibleBarTheme,popupThemeVars} from './barImageTheme';
 import {applyTransitionToAll,resolveSceneTransition,setTransitionMs} from './transitionPrefs';
 initWindowAnimOrigin();
 import './media.css';
@@ -2386,6 +2386,8 @@ function App(){
   const spaceSort=useHorizontalSort((project.spaces??[]).map(sp=>sp.id),(from,to)=>setProject(p=>({...p,spaces:reorderItems(p.spaces??[],from,to,sp=>sp.id)})));
   // Couleurs RÉELLES de la barre du bas (images du pack d'icônes comprises), pas seulement barStyle.
   const effectiveBar=useEffectiveBarTheme(project,project.barStyle);
+  const visibleBar=useVisibleBarTheme(project,project.barStyle);
+  const pointBarPalette=visibleBar.ready?pointPaletteFromBar(visibleBar.theme):null;
   const settingsBar=useEffectiveBarTheme(settingsFollowBar(project)?project:null,project.barStyle,true);
   const barCss = {
     ...closeIconCssVars(project.icons,{normal:project.closeIconId,hover:project.closeIconHoverId,pressed:project.closeIconPressedId}),
@@ -4834,6 +4836,7 @@ function App(){
   ):null;
   const pointTypeLabels:Record<Hotspot['type'],string>={navigation:'Navigation',information:'Information',lien:'Lien',image:'Photo',video:'Vidéo'};
   const pointsWorkspace=panel==='points'&&!preview&&!!active;
+  const inlinePointPalette=!!selected&&pointDetail==='appearance'&&!(selected.type==='navigation'&&selected.sphere)&&!(['image','video'].includes(selected.type)&&!isPopupMedia(selected));
   function choosePointGlyph(glyph:PointGlyph){
     if(!active||!selected||lock||preview)return;
     const sceneId=active.id,id=selected.id,visit=mediaVisit.current;
@@ -4847,12 +4850,13 @@ function App(){
       setStatus('Pictogramme appliqué au point dans le brouillon.');
     }catch(error){setStatus(error instanceof Error?error.message:'Impossible de créer le pictogramme.');}
   }
-  function changePointPalette(next:PointIconPalette){
+  function changePointPalette(next:PointIconPalette,adopt=false){
     if(lock||preview)return;
     try{
-      const current=projectRef.current,updated=setPointPalette(current,next);
+      const apply=adopt?adoptPointPalette:setPointPalette;
+      const current=projectRef.current,updated=apply(current,next);
       previewDraftOnlyRef.current=true;
-      setProject(p=>p===current?updated:setPointPalette(p,next));setPointPaletteOpen(false);
+      setProject(p=>p===current?updated:apply(p,next));setPointPaletteOpen(false);
       setStatus('Palette des points appliquée à ce projet uniquement.');
     }catch(error){setStatus(error instanceof Error?error.message:'Palette non appliquée.');}
   }
@@ -5194,7 +5198,7 @@ function App(){
                 </>:(['image','video'].includes(selected.type)&&!isPopupMedia(selected))?
                   <p className="hint">Ce média est incrusté dans le panorama. Passe en mode popup dans Contenu pour lui donner une icône.</p>:
                   <PointStyleControls key={selected.id} point={selected} icons={project.icons} palette={pointPalette(project)}
-                    disabled={!!lock} choose={choosePointGlyph} openPalette={()=>setPointPaletteOpen(v=>!v)}>
+                    disabled={!!lock} choose={choosePointGlyph} onApplyPalette={changePointPalette} barPalette={pointBarPalette}>
                     {iconSizeControl()}
                     <details className="nv-simple-legacy">
                       <summary>Icônes et logos importés</summary>
@@ -6773,10 +6777,10 @@ function App(){
         {panel==='panoramas'&&panoSection==='spaces'&&<div className="properties"><div className="section-title">ESPACES</div><p>Les espaces utilisent les panoramas du projet complet sans modifier les originaux.</p><button type="button" className="primary" onClick={createSpace}>＋ Créer un espace</button><label>Espace<select value={currentSpace?.id??''} onChange={e=>selectSpace(e.target.value||null)}><option value="">Projet complet</option>{(project.spaces??[]).map(sp=><option key={sp.id} value={sp.id}>{sp.name} ({sp.sceneIds.length})</option>)}</select></label>{currentSpace&&<><button type="button" onClick={()=>setSpaceManagerOpen(true)}>Gérer les panoramas de cet espace</button><button type="button" onClick={()=>setSpaceDelete({id:currentSpace.id,target:''})}>Supprimer cet espace…</button></>}{currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}</div>}
         {panel==='points'&&<div className="properties nv-simple-point-content">
           {active?<><div className="nv-simple-point-actions">
-            <button type="button" aria-expanded={pointPaletteOpen} onClick={()=>setPointPaletteOpen(v=>!v)}>Palette du projet</button>
+            {!inlinePointPalette&&<button type="button" aria-expanded={pointPaletteOpen} onClick={()=>setPointPaletteOpen(v=>!v)}>Palette du projet</button>}
             <button type="button" className="primary" disabled={!ready||savingManually||!!lock} onClick={savePointDraft}>Enregistrer le brouillon</button>
           </div>
-          {pointPaletteOpen&&<ProjectPointPalette key={mediaVisitAtRender} palette={pointPalette(project)} onApply={changePointPalette} disabled={!!lock}/>}
+          {pointPaletteOpen&&!inlinePointPalette&&<ProjectPointPalette key={mediaVisitAtRender} palette={pointPalette(project)} onApply={changePointPalette} disabled={!!lock}/>}
           <details className="nv-simple-mobile-list"><summary>Points du panorama ({active.hotspots.length})</summary>{pointsListBlock}</details>
           {selected?pointInspector():<p className="hint">Clique sur un point dans le panorama ou dans la liste. Pour en créer un, utilise la vague du bas.</p>}
           </>:<p className="hint">Importe un panorama pour créer des points.</p>}

@@ -1,4 +1,4 @@
-import {useState,type ReactNode} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import {defaultPointGlyphs,pointContrast,pointGlyphs,pointStateColors,styledPointGlyph,type PointGlyph,type PointIconPalette} from './pointIconPalette';
 import type {CustomIcon,Hotspot} from './storage';
 
@@ -7,6 +7,7 @@ export function PointGlyphIcon({glyph,size=20}:{glyph:PointGlyph;size?:number}){
 }
 export function ProjectPointPalette({palette,onApply,disabled=false}:{palette:PointIconPalette;onApply:(next:PointIconPalette)=>void;disabled?:boolean}){
   const [draft,setDraft]=useState(palette);
+  useEffect(()=>setDraft(palette),[palette.background,palette.ink]);
   const contrast=pointContrast(draft);
   return <div className="nv-simple-palette">
     <p>Cette palette ne change que les pictogrammes NovaStudio de ce projet. Les logos et PNG importés restent intacts.</p>
@@ -16,8 +17,9 @@ export function ProjectPointPalette({palette,onApply,disabled=false}:{palette:Po
     <button type="button" className="primary" disabled={disabled||contrast<3||(draft.background===palette.background&&draft.ink===palette.ink)} onClick={()=>onApply(draft)}>Appliquer à ce projet</button>
   </div>;
 }
-export function PointStyleControls({point,icons,palette,choose,disabled,children,openPalette}:{point:Hotspot;icons:CustomIcon[];palette:PointIconPalette;choose:(glyph:PointGlyph)=>void;disabled:boolean;children:ReactNode;openPalette:()=>void}){
+export function PointStyleControls({point,icons,palette,choose,disabled,children,onApplyPalette,barPalette}:{point:Hotspot;icons:CustomIcon[];palette:PointIconPalette;choose:(glyph:PointGlyph)=>void;disabled:boolean;children:ReactNode;onApplyPalette:(next:PointIconPalette,adopt?:boolean)=>void;barPalette:PointIconPalette|null}){
   const [query,setQuery]=useState('');
+  const [paletteOpen,setPaletteOpen]=useState(false);
   const chosen=styledPointGlyph(point.iconId);
   const glyph=chosen??defaultPointGlyphs[point.type];
   const customized=!!point.iconId&&!chosen;
@@ -34,9 +36,14 @@ export function PointStyleControls({point,icons,palette,choose,disabled,children
     </div>
     {!result.length&&<p>Aucun pictogramme correspondant.</p>}
     <h4>Couleurs</h4>
-    <button className="nv-simple-palette-open" type="button" onClick={openPalette} disabled={disabled}>
+    <button className="nv-simple-palette-open nv-copy-bar-palette" type="button" disabled={disabled||!barPalette} onClick={()=>{if(barPalette)onApplyPalette(barPalette,true);}}>
+      {barPalette&&[barPalette.background,barPalette.ink].map((c,i)=><i key={i} style={{background:c}} aria-hidden="true"/>)} Reprendre les couleurs de la barre
+    </button>
+    <small>Harmonise les pictogrammes NovaStudio du projet. Les photos incrustées, sphères et logos sont conservés.</small>
+    <button className="nv-simple-palette-open" type="button" onClick={()=>setPaletteOpen(v=>!v)} aria-expanded={paletteOpen} disabled={disabled}>
       {[palette.background,palette.ink].map((c,i)=><i key={i} style={{background:c}} aria-hidden="true"/>)} Palette du projet
     </button>
+    {paletteOpen&&<ProjectPointPalette palette={palette} onApply={onApplyPalette} disabled={disabled}/>}
     <p>{customized?'Ce point utilise une image importée. La palette ne la recolore pas.':'Une palette pour ce projet, sans incidence sur les autres visites.'}</p>
     <h4>Aperçu de l’icône</h4>
     <div className="nv-simple-states" aria-label="États de l’icône sélectionnée">

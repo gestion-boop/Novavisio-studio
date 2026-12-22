@@ -27,6 +27,21 @@ export function pointContrast(p:PointIconPalette){
   const a=light(p.background),b=light(p.ink);
   return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
 }
+/** Copie le disque et l'encre visibles, sans reprendre les images de la barre.
+ *  Si nécessaire, ajuste seulement la luminosité de l'encre pour rester lisible. */
+export function pointPaletteFromBar(bar:Pick<BarStyle,'button'|'icon'>):PointIconPalette|null{
+  const p={background:bar.button,ink:bar.icon};
+  if(!validPointPalette(p))return null;
+  if(pointContrast(p)>=3)return p;
+  const target=pointContrast({...p,ink:'#ffffff'})>=pointContrast({...p,ink:'#000000'})?255:0;
+  const channels=rgb(p.ink);
+  for(let i=1;i<=100;i++){
+    const ink='#'+channels.map(v=>Math.round(v+(target-v)*i/100).toString(16).padStart(2,'0')).join('');
+    const adjusted={...p,ink};
+    if(pointContrast(adjusted)>=3)return adjusted;
+  }
+  return null;
+}
 const states=['normal','hover','pressed'] as const;
 const generatedId=(glyph:PointGlyph,state:typeof states[number])=>'nv-point-mono-v1-'+glyph+'-'+state;
 export function styledPointGlyph(id?:string):PointGlyph|undefined{
@@ -67,4 +82,19 @@ export function setPointPalette(project:StudioProject,p:PointIconPalette):Studio
   const used=(Object.keys(pointGlyphs) as PointGlyph[]).filter(glyph=>states.some(s=>project.icons.some(i=>i.id===generatedId(glyph,s))));
   const replacements=used.flatMap(glyph=>renderSet(glyph,p)).filter(i=>project.icons.some(old=>old.id===i.id));
   return {...project,pointIconPalette:p,icons:replaceIcons(project.icons,replacements)};
+}
+
+/** Harmonise aussi les repères standards qui n'ont aucun pictogramme personnalisé.
+ * Les sphères, flèches historiques, PDF, incrustations et logos restent intacts. */
+export function adoptPointPalette(project:StudioProject,p:PointIconPalette):StudioProject{
+  let next=setPointPalette(project,p);
+  const scenes=next.scenes.map(scene=>({...scene,hotspots:scene.hotspots.map(point=>{
+    if(point.iconId||point.hoverIconId||point.pressedIconId)return point;
+    if(point.type!=='lien'&&point.type!=='information'&&
+      !((point.type==='image'||point.type==='video')&&point.mediaDisplay==='popup'&&!point.pdf))return point;
+    const styled=addPointGlyph(next,point,defaultPointGlyphs[point.type]);
+    next={...next,icons:styled.icons};
+    return styled.point;
+  })}));
+  return {...next,scenes};
 }
