@@ -20,7 +20,9 @@ export function effectHtml(h:Hotspot,content:string):string{
   const e=h.interactiveEffect;
   if(!validInteractiveEffect(e)||e.kind==='none'||!e.intensity)return content;
   const vars=Object.entries(effectVars(e,h.id)).map(([k,v])=>k+':'+v).join(';');
-  return '<span class="nv-interactive-fx nv-fx-'+e.kind+'" style="'+vars+'">'+content+'</span>';
+  // Pastille d'icône (information, lien, média en fenêtre…) : l'onde est un cercle ; cadres photo/vidéo incrustés : onde rectangulaire.
+  const round=!((h.type==='image'||h.type==='video')&&h.mediaDisplay!=='popup');
+  return '<span class="nv-interactive-fx nv-fx-'+e.kind+(round?' nv-fx-round':'')+'" style="'+vars+'">'+content+'</span>';
 }
 export function InteractiveEffectsPanel({point,onChange,onApplyAll,onPatchPoint,defaultColor}:{point:Hotspot;defaultColor?:string;onChange:(e:InteractiveEffect|undefined)=>void;onApplyAll:(e:InteractiveEffect)=>void;onPatchPoint?:(patch:Partial<Hotspot>)=>void}){
   const [all,setAll]=useState(false);
@@ -55,7 +57,7 @@ export function InteractiveEffectsPanel({point,onChange,onApplyAll,onPatchPoint,
   return <div className="nv-fx-settings">
     {arrowSwitch}
     <label>Animation<select value={point.interactiveEffect?.kind??(quiet?'none':'legacy')} onChange={ev=>{const kind=ev.target.value;if(kind==='legacy')onChange(undefined);else patch({kind:kind as InteractiveEffect['kind']});}}><option value="legacy">Réglage historique</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    {finger?<div className="nv-fx-demo nv-finger-demo" dangerouslySetInnerHTML={{__html:fingerHtml(e,point.id)}}/>:<div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?(point.type==='video'?'VIDÉO':'PHOTO'):point.sphere?'360°':'ⓘ'}</span></span></div>}
+    {finger?<div className="nv-fx-demo nv-finger-demo" dangerouslySetInnerHTML={{__html:fingerHtml(e,point.id)}}/>:<div className="nv-fx-demo"><span className={'nv-interactive-fx nv-fx-'+(e.kind==='none'||!e.intensity?'none':fixed||point.sphere?'outline':e.kind)+(fixed?'':' nv-fx-round')} style={effectVars(e,point.id) as CSSProperties}><span className="nv-fx-demo-content">{fixed?(point.type==='video'?'VIDÉO':'PHOTO'):point.sphere?'360°':'ⓘ'}</span></span></div>}
     <small>{fixed||point.sphere?'Aperçu du signal : ancrage 360° fixe.':'Aperçu de l’animation de l’icône.'}</small>
     <label>Durée : {e.duration} s<input type="range" min={1} max={10} step={.5} value={e.duration} onChange={ev=>patch({duration:Number(ev.target.value)})}/></label>
     <label>Intensité : {e.intensity} %<input type="range" min={0} max={100} step={5} value={e.intensity} onChange={ev=>patch({intensity:Number(ev.target.value)})}/></label>

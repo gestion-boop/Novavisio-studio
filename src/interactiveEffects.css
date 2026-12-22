@@ -5,6 +5,9 @@
 /* Halo = onde : deux anneaux qui partent du point et s'élargissent en s'effaçant, décalés d'une demi-durée (l'intensité règle l'ampleur). */
 .nv-fx-halo::before,.nv-fx-halo::after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--nv-fx-color);box-shadow:0 0 var(--nv-fx-glow) var(--nv-fx-color);pointer-events:none;z-index:2;opacity:0;animation:nvFxRipple var(--nv-fx-duration) ease-out var(--nv-fx-delay) infinite}
 .nv-fx-halo::after{animation-delay:calc(var(--nv-fx-delay) + var(--nv-fx-duration) / 2)}
+/* Icône ronde : onde circulaire (et non rectangle). */
+.nv-fx-round.nv-fx-halo::before,.nv-fx-round.nv-fx-halo::after{border-radius:50%}
+.nv-fx-round .nv-fx-demo-content{border-radius:50%}
 @keyframes nvFxRipple{0%{transform:scale(1);opacity:.95}100%{transform:scale(calc(1.35 + var(--nv-fx-strength) * 3));opacity:0}}
 .nv-fx-outline::after{inset:-2px;border:2px solid var(--nv-fx-color);border-radius:inherit;animation:nvFxOpacity var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
 .nv-fx-shine::after{inset:0;background:linear-gradient(115deg,transparent 30%,var(--nv-fx-color) 50%,transparent 70%);background-size:250% 100%;border-radius:inherit;animation:nvFxShine var(--nv-fx-duration) ease-in-out var(--nv-fx-delay) infinite}
