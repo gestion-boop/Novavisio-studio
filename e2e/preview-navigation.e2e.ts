@@ -42,12 +42,12 @@ test('Navigation en aperçu : sphère stylée, destination choisie ou importée,
   await expect(group.getByRole('button').first()).toHaveAttribute('aria-label','Navigation');
   await opener.click();
   const panel=page.getByRole('complementary',{name:'Navigation',exact:true});
-  const dest=panel.getByLabel('Panorama de destination');
-  await expect(dest.getByRole('option')).toHaveCount(3);
-  await expect(dest.getByRole('option',{name:'Salon',exact:true})).toHaveCount(1);
+  const dest=panel.getByRole('group',{name:'Panorama de destination'});
+  await expect(dest.getByRole('button')).toHaveCount(2);
+  await expect(dest.getByRole('button',{name:'Salon',exact:true})).toHaveCount(1);
   const frame=page.frameLocator('iframe[title="Visite 360° · Ordinateur"]');
   await expect(panel.locator('.nv-preview-destination')).toHaveCount(0);
-  await dest.selectOption('p2');
+  await dest.getByRole('button',{name:'Salon',exact:true}).click();
   const thumb=panel.getByRole('img',{name:'Vue d’arrivée : Salon',exact:true});
   await expect(thumb).toBeVisible({timeout:15000});
   const center=await thumb.evaluate(async (img:HTMLImageElement)=>{
@@ -61,11 +61,11 @@ test('Navigation en aperçu : sphère stylée, destination choisie ou importée,
   // The target has a red default orientation, but its stored arrival points at the blue half.
   expect(center.pixel[2]).toBeGreaterThan(150);
   expect(center.pixel[0]).toBeLessThan(80);
-  await dest.selectOption('p4');
+  await dest.getByRole('button',{name:'Couloir',exact:true}).click();
   await expect(thumb).toHaveCount(0);
   await expect(panel.getByRole('img',{name:'Vue d’arrivée : Couloir',exact:true})).toBeVisible({timeout:15000});
   await expect(frame.locator('main.tour-app')).toHaveAttribute('data-scene','p1');
-  await dest.selectOption('p2');
+  await dest.getByRole('button',{name:'Salon',exact:true}).click();
   await expect(thumb).toBeVisible();
   const place=async(x:number,y:number)=>{
     await panel.getByRole('button',{name:'Placer la sphère'}).click();
@@ -74,7 +74,18 @@ test('Navigation en aperçu : sphère stylée, destination choisie ou importée,
     const box=(await pano.boundingBox())!;
     await page.mouse.click(box.x+box.width*x,box.y+box.height*y);
   };
-  await place(.4,.42);
+  // Real browser drag across the iframe, not a synthetic pick event.
+  const source=dest.getByRole('button',{name:'Salon',exact:true});
+  await expect(source).toHaveAttribute('draggable','true');
+  await expect(source.locator('img')).toBeVisible({timeout:15000});
+  const pano=frame.locator('.tour-panorama');await expect(pano).toBeVisible();
+  const from=(await source.boundingBox())!,to=(await pano.boundingBox())!;
+  await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+  await page.mouse.down();
+  await page.mouse.move(from.x+from.width/2-14,from.y+from.height/2,{steps:5});
+  await page.mouse.move(to.x+to.width*.4,to.y+to.height*.42,{steps:24});
+  await page.mouse.move(to.x+to.width*.4+1,to.y+to.height*.42,{steps:2});
+  await page.mouse.up();
   await expect(panel.getByRole('status')).toContainText('Sphère ajoutée');
   await expect(panel.locator('.nv-preview-destination')).toHaveCount(0);
   await panel.getByLabel('Ou importer une photo 360°').setInputFiles({
@@ -100,6 +111,17 @@ test('Navigation en aperçu : sphère stylée, destination choisie ou importée,
     expect(point.yaw).not.toBe(original.yaw);
   }
   await panel.getByRole('button',{name:'Fermer le panneau'}).click();
+  const mode=group.locator('.nv-preview-select-mode');
+  await expect(mode).toHaveAttribute('aria-pressed','false');
+  await expect(mode).toContainText('Éditer les points');
+  // Explicit editing is still available, and closing its inspector restores visitor navigation.
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed','true');
+  await frame.locator('[id$="'+newSphere.id+'"] .nv-sphere-hit').click();
+  const edit=page.getByRole('heading',{name:'Point · Navigation'});
+  await expect(edit).toBeVisible();
+  await page.getByRole('button',{name:'Fermer les réglages du point'}).click();
+  await expect(mode).toHaveAttribute('aria-pressed','false');
   await frame.locator('[id$="'+newSphere.id+'"] .nv-sphere-hit').click();
   await expect(frame.locator('main.tour-app')).toHaveAttribute('data-scene',imported.id);
   await page.setViewportSize({width:320,height:740});

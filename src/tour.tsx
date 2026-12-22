@@ -1,4 +1,4 @@
-import type {PreviewJump,PreviewPick,PreviewSelect,PreviewView} from './devicePreview';
+import {PREVIEW_SCENE_MIME,readPreviewSceneDrag,type PreviewPick,type PreviewView,type PreviewSelect,type PreviewJump} from './devicePreview';
 import {planButtonVars} from './planButtonTheme';
 import {PanoramaComparisonControl} from './PanoramaComparisonControl';
 import {comparisonScene,legacyComparison,variantView} from './panoramaComparison';
@@ -163,11 +163,13 @@ type ViewerProps={
   onDisplayed:(sceneId:string)=>void;
   onView?:(view:PreviewView)=>void;
   onPickPosition?:(position:{yaw:number;pitch:number})=>void;
+  dragRequest?:string;
+  onDropScene?:(id:string,position:{yaw:number;pitch:number})=>void;
   /** Aperçu Studio, mode sélection : le clic sur un point signale le point au lieu de l'ouvrir. */
   onSelectHotspot?:(h:Hotspot)=>void;
   onSceneError:(sceneId:string)=>void;
 };
-function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTexture,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,lang='fr'}:ViewerProps&{lang?:string}){
+function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTexture,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,dragRequest,onDropScene,lang='fr'}:ViewerProps&{lang?:string}){
   // Un détourage (objet devant un écran) est prêt : on réaffiche les cadres pour le montrer.
   const [occTick,setOccTick]=useState(0);
   useEffect(()=>{const on=()=>setOccTick(n=>n+1);window.addEventListener('nv-occluder-ready',on);return()=>window.removeEventListener('nv-occluder-ready',on);},[]);
@@ -192,8 +194,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
   const currentTexture=useRef(scene.dataUrl);
   const comparisonLoad=useRef<{sceneId:string;texture:string}|null>(null);
   const reportViewRef=useRef<(committed?:boolean)=>void>();
-  const handlers=useRef({sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,night,nightTexture,stagingTexture});
-  handlers.current={sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,night,nightTexture,stagingTexture};
+  const handlers=useRef({sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,dragRequest,onDropScene,night,nightTexture,stagingTexture});
+  handlers.current={sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,dragRequest,onDropScene,night,nightTexture,stagingTexture};
   // Mode nuit : le panorama est montré seul, en lecture, sans aucun bouton ni point.
   const nightOnly=()=>!!(handlers.current.night&&handlers.current.nightTexture);
   const dayView=useRef<{yaw:number;pitch:number;zoom:number}|null>(null);
@@ -252,6 +254,32 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
       if(ready&&!data.rightclick&&loadedScene.current===a.scene.id&&!transition.current?.pending&&!comparisonLoad.current)
         a.onPickPosition?.({yaw:data.yaw,pitch:data.pitch});
     });
+    // Native HTML drag from the Studio's destination cards, including across
+    // the same-origin reader iframe. Convert the *drop* pixel to true 360° yaw/pitch.
+    const host=container.current;
+    const validDrop=(event:DragEvent)=>{
+      const a=handlers.current;
+      return !!(ready&&a.dragRequest&&a.onDropScene&&loadedScene.current===a.scene.id&&!transition.current?.pending&&!comparisonLoad.current&&
+        event.dataTransfer&&Array.from(event.dataTransfer.types).includes(PREVIEW_SCENE_MIME));
+    };
+    const dragOver=(event:DragEvent)=>{
+      if(!validDrop(event))return;
+      event.preventDefault();event.stopPropagation();
+      if(event.dataTransfer)event.dataTransfer.dropEffect='copy';
+    };
+    const drop=(event:DragEvent)=>{
+      if(!validDrop(event))return;
+      event.preventDefault();event.stopPropagation();
+      const a=handlers.current, transfer=event.dataTransfer!;
+      const destination=readPreviewSceneDrag(transfer,a.dragRequest!);
+      if(!destination||!host)return;
+      const rect=host.getBoundingClientRect();
+      const x=event.clientX-rect.left,y=event.clientY-rect.top;
+      if(x<0||y<0||x>rect.width||y>rect.height||!rect.width||!rect.height)return;
+      const position=instance.dataHelper.viewerCoordsToSphericalCoords({x:x*host.clientWidth/rect.width,y:y*host.clientHeight/rect.height});
+      if(Number.isFinite(position.yaw)&&Number.isFinite(position.pitch))a.onDropScene?.(destination,position);
+    };
+    host?.addEventListener('dragover',dragOver,true);host?.addEventListener('drop',drop,true);
     instance.addEventListener('position-updated',()=>reportView());
     instance.addEventListener('zoom-updated',()=>reportView());
     const plugin=instance.getPlugin(MarkersPlugin) as MarkersPlugin;
@@ -288,7 +316,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     // Léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
     const stopRecovery=watchWebGL(container.current,()=>instance.needsUpdate());
-    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;comparisonLoad.current=null;sphereLayer.detach();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+    return ()=>{host?.removeEventListener('dragover',dragOver,true);host?.removeEventListener('drop',drop,true);stopRecovery();sceneTransition.destroy();transition.current=null;comparisonLoad.current=null;sphereLayer.detach();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
   useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
   useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
@@ -404,7 +432,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,initialView,onPreviewView,previewPickRequest,onPreviewPick,onPreviewSelect,registerJump,pointSelect,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;initialView?:PreviewView;onPreviewView?:(view:PreviewView)=>void;previewPickRequest?:string;onPreviewPick?:(pick:PreviewPick)=>void;onPreviewSelect?:(sel:PreviewSelect)=>void;registerJump?:(fn:(jump:PreviewJump)=>void)=>void;pointSelect?:boolean;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
+export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,initialView,onPreviewView,previewPickRequest,previewDragRequest,onPreviewPick,onPreviewSelect,registerJump,pointSelect,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;initialView?:PreviewView;onPreviewView?:(view:PreviewView)=>void;previewPickRequest?:string;previewDragRequest?:string;onPreviewPick?:(pick:PreviewPick)=>void;onPreviewSelect?:(sel:PreviewSelect)=>void;registerJump?:(fn:(jump:PreviewJump)=>void)=>void;pointSelect?:boolean;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -768,7 +796,9 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     </div>}
     {panoScene&&sceneRender&&!entryBlocked?<Pano lang={lang} sphereNames={sphereNames} sphereImage={sphereImageOf} scene={entryTex&&panoScene.id===entryTex.sceneId?{...sceneRender,dataUrl:entryTex.url}:sceneRender} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onView={onPreviewView?view=>onPreviewView({...view,spaceId:gallerySpace,via:previewArrivalLink.current?.sceneId===view.sceneId?previewArrivalLink.current.via:undefined}):undefined} onPickPosition={studioPreview&&previewPickRequest&&onPreviewPick&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
       ({yaw,pitch})=>onPreviewPick({request:previewPickRequest,sceneId:panoScene.id,spaceId:gallerySpace,yaw,pitch,night:nightSceneId===panoScene.id&&!!panoNightTexture}):undefined}
-    onSelectHotspot={studioPreview&&onPreviewSelect&&pointSelect!==false&&!previewPickRequest&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
+    dragRequest={studioPreview&&previewDragRequest&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?previewDragRequest:undefined} onDropScene={studioPreview&&previewDragRequest&&onPreviewPick&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
+      (targetId,{yaw,pitch})=>onPreviewPick({request:previewDragRequest,targetId,sceneId:panoScene.id,spaceId:gallerySpace,yaw,pitch,night:nightSceneId===panoScene.id&&!!panoNightTexture}):undefined}
+    onSelectHotspot={studioPreview&&onPreviewSelect&&pointSelect===true&&!previewPickRequest&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
       (h)=>onPreviewSelect({sceneId:panoScene.id,hotspotId:h.id,spaceId:gallerySpace,night:nightSceneId===panoScene.id&&!!panoNightTexture}):undefined} onSceneError={id=>{previewArrivalLink.current=undefined;setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">{ui('loadingPanorama',lang)}</div>}
     {!showIntro&&!vrActive&&current.kind!=='video360'&&<StagingPicker key={current.id} views={current.stagingViews} current={stagingId} night={nightActive} belowNight={!!nightTexture} lang={lang} choose={chooseStaging}/>}
     {current.comparison&&nightTexture&&!showIntro&&!vrActive&&firstPanoramaReady&&<PanoramaComparisonControl

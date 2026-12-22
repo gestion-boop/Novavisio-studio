@@ -16,9 +16,9 @@ export const isPreviewView=(value:unknown):value is PreviewView=>{
 export const DEVICE_PREVIEW_EXIT='nvstudio:device-preview-exit';
 export type DevicePreviewData={project:StudioProject;sceneId:string;entryId?:string;view?:PreviewView;pickRequest?:string;
   /** Mode « éditer les points » de l'aperçu Studio : un clic sur un point existant le SÉLECTIONNE
-   * (événement DEVICE_PREVIEW_SELECT) au lieu de l'ouvrir comme un visiteur. Absent ou true = sélection ;
-   * false = comportement visiteur (tester la visite). N'a d'effet qu'en aperçu Studio. */
-  pointSelect?:boolean};
+   * (événement DEVICE_PREVIEW_SELECT) au lieu de l'ouvrir comme un visiteur. true = sélection ;
+   * absent ou false = comportement visiteur (tester la visite). N'a d'effet qu'en aperçu Studio. */
+  pointSelect?:boolean;dragRequest?:string};
 export const previewDevices={
   tablet:{label:'Tablette',width:820,height:1180},
   mobile:{label:'Mobile',width:390,height:844},
@@ -26,11 +26,11 @@ export const previewDevices={
 export type PreviewDevice='desktop'|keyof typeof previewDevices;
 
 export const DEVICE_PREVIEW_PICK='nvstudio:device-pick';
-export type PreviewPick={request:string;sceneId:string;yaw:number;pitch:number;spaceId?:string|null;night:boolean};
+export type PreviewPick={request:string;sceneId:string;yaw:number;pitch:number;spaceId?:string|null;night:boolean;targetId?:string};
 export const isPreviewPick=(value:unknown):value is PreviewPick=>{
   if(!value||typeof value!=='object')return false;
   const p=value as PreviewPick;
-  return typeof p.request==='string'&&typeof p.night==='boolean'&&isPreviewView({...p,zoom:0});
+  return typeof p.request==='string'&&typeof p.night==='boolean'&&(p.targetId===undefined||typeof p.targetId==='string')&&isPreviewView({...p,zoom:0});
 };
 
 /** Clic sur un point existant dans l'aperçu Studio (mode sélection) : la visite
@@ -53,3 +53,12 @@ export const isPreviewJump=(value:unknown):value is PreviewJump=>{
   const j=value as PreviewJump;
   return typeof j.fromSceneId==='string'&&!!j.fromSceneId&&typeof j.hotspotId==='string'&&!!j.hotspotId;
 };
+/** Internal drag payload: never accept files, URLs or ordinary text as scene IDs. */
+export const PREVIEW_SCENE_MIME='application/x-nvstudio-scene';
+export function readPreviewSceneDrag(data:DataTransfer,request:string):string|undefined{
+  try {
+    if(!Array.from(data.types).includes(PREVIEW_SCENE_MIME))return;
+    const value=JSON.parse(data.getData(PREVIEW_SCENE_MIME));
+    if(value.request===request&&typeof value.targetId==='string'&&value.targetId.length>0&&value.targetId.length<=200)return value.targetId;
+  }catch{/* External or malformed payloads are not navigation destinations. */}
+}

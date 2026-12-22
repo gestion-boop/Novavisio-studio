@@ -154,20 +154,23 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const viewRef=useRef<PreviewView>();
   const [scope,setScope]=useState('');
   const [message,setMessage]=useState('');
+  const addingRef=useRef(false);
+  const dragToken=useMemo(()=>crypto.randomUUID(),[scope,tool]);
   const [busy,setBusy]=useState(false);
   const [targetStatus,setTargetStatus]=useState<'idle'|'saving'|'saved'|'error'>('idle');
   // Édition d'un point existant (clic dans l'aperçu) et mode d'interaction :
-  // sélection (défaut, le clic édite) ou visite (le clic ouvre comme un visiteur).
+  // visite par défaut ; sélection explicite via le bouton Éditer les points.
   const [selection,setSelection]=useState<PreviewSelect|null>(null);
-  const [pointSelect,setPointSelect]=useState(true);
+  const [pointSelect,setPointSelect]=useState(false);
   const [jumpSignal,setJumpSignal]=useState<{jump:PreviewJump;nonce:number}|null>(null);
   const panelId=useId(), titleId=useId();
   const panelTitle=useRef<HTMLHeadingElement>(null);
   const launcher=useRef<HTMLButtonElement>();
   const tone=tool==='settings'?'settings':tool??'settings';
   const linkAnchor=tool==='lien'&&pendingLink&&scope===sceneScope(pendingLink)?pendingLink:undefined;
+  const dragRequest=canEdit&&tool==='navigation'&&scope&&!busy?dragToken:undefined;
   const frameData=useMemo(()=>{
-    const base={...data,pickRequest,pointSelect};
+    const base={...data,pickRequest,pointSelect,dragRequest};
     if(!linkAnchor)return base;
     // This point exists only in Studio’s reader copy, never in the editable
     // project, until a valid address is confirmed.
@@ -179,7 +182,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
       catch{/* The provisional marker remains visible; submitting will explain the issue. */}}
     return {...base,project:{...data.project,icons,scenes:data.project.scenes.map(s=>
       s.id===linkAnchor.sceneId?{...s,hotspots:[...s.hotspots,marker]}:s)}};
-  },[data,pickRequest,linkAnchor,linkIcon,pointSelect]);
+  },[data,pickRequest,linkAnchor,linkIcon,pointSelect,dragRequest]);
   const scene=project.scenes.find(sc=>sc.id===viewRef.current?.sceneId);
   const selectionSpace=project.spaces?.find(s=>s.id===(viewRef.current?.spaceId??spaceId))??null;
   const library=useMemo(()=>tool==='image'||tool==='video'?visitMedia(project,tool,selectionSpace).filter(item=>!item.pdf):[],[project,tool,selectionSpace]);
@@ -196,15 +199,15 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     currentRequest.current=request;setPickRequest(request);setMessage('');
   };
   const close=()=>{setTool(null);setPendingLink(undefined);stopPicking();launcher.current?.focus({preventScroll:true});};
-  const closeSelection=()=>setSelection(null);
+  const closeSelection=()=>{setSelection(null);setPointSelect(false);};
   const escape=()=>{if(sharingOpen)return;if(currentRequest.current){stopPicking();return;}if(selection){closeSelection();return;}if(tool)close();else onExit();};
   // Keep the frame mounted and keep its last view even when flipping through tools.
   useEffect(()=>{if(tool)panelTitle.current?.focus({preventScroll:true});},[tool]);
-  useEffect(()=>{if(!canEdit){setTool(null);setSelection(null);currentRequest.current=undefined;setPickRequest(undefined);}},[canEdit]);
+  useEffect(()=>{if(!canEdit){setTool(null);setSelection(null);setPointSelect(false);currentRequest.current=undefined;setPickRequest(undefined);}},[canEdit]);
   const show=(next:Tool,event:React.MouseEvent<HTMLButtonElement>)=>{
     if(tool===next){close();return;}
     launcher.current=event.currentTarget;
-    setSelection(null);
+    setSelection(null);setPointSelect(false);
     setTool(next);setTitle('');setInformation('');setUrl('');setLinkIcon(undefined);setFile(undefined);setMediaKey('');setTargetId('');
     setMessage('');setPendingLink(undefined);
     stopPicking();if(next==='lien')arm();
@@ -223,18 +226,20 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     catch{setTargetStatus('error');}
     finally{setBusy(false);}
   };
-  const submit=async(placement:PreviewPick)=>{
-    if(!tool||tool==='settings'||!sourceReady||busy||viewAfter)return;
+  const submit=async(placement:PreviewPick,dragTarget?:string)=>{
+    if(!tool||tool==='settings'||(!sourceReady&&!dragTarget)||busy||addingRef.current||viewAfter)return;
+    if(dragTarget&&(tool!=='navigation'||!destinations.some(s=>s.id===dragTarget)))return;
+    addingRef.current=true;
     const label=tool==='navigation'?title.trim():tool==='information'?title.trim()||'Information':title.trim()||file?.name.replace(/\.[^.]+$/,'')||library.find(item=>item.key===mediaKey)?.name||tools.find(item=>item[0]===tool)?.[1]||'';
-    const input={type:tool,title:label.slice(0,120),text:tool==='information'?information.trim():undefined,url:tool==='lien'?safeLink(url)??undefined:undefined,file,mediaKey,targetId,placement,linkIcon:tool==='lien'?linkIcon:undefined,onConversionProgress:(percent:number)=>setMessage('Conversion MOV… '+percent+' %')};
+    const input={type:tool,title:label.slice(0,120),text:tool==='information'?information.trim():undefined,url:tool==='lien'?safeLink(url)??undefined:undefined,file:dragTarget?undefined:file,mediaKey,targetId:dragTarget??targetId,placement,linkIcon:tool==='lien'?linkIcon:undefined,onConversionProgress:(percent:number)=>setMessage('Conversion MOV… '+percent+' %')};
     setBusy(true);setMessage('Ajout en cours…');
     try{
       await onAdd(input);
-      setMessage(tool==='navigation'?(file?'Panorama importé et sphère ajoutée. Clique la sphère pour la régler. Enregistre le brouillon pour les conserver.':'Sphère ajoutée. Clique-la pour ouvrir ses réglages. Enregistre le brouillon pour la conserver.'):'Point ajouté à l’aperçu. Enregistre le brouillon pour le conserver.');
+      setMessage(tool==='navigation'?((file&&!dragTarget)?'Panorama importé et sphère ajoutée. Enregistre le brouillon pour les conserver.':'Sphère ajoutée. Enregistre le brouillon pour la conserver.'):'Point ajouté à l’aperçu. Enregistre le brouillon pour le conserver.');
       setTitle('');setInformation('');setUrl('');setLinkIcon(undefined);setFile(undefined);setMediaKey('');setTargetId('');setPendingLink(undefined);
       const el=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(el)el.value='';
     }catch(error){setMessage(error instanceof Error?error.message:'Impossible d’ajouter ce point.');}
-    finally{setBusy(false);}
+    finally{addingRef.current=false;setBusy(false);}
   };
   const currentTool=tools.find(item=>item[0]===tool);
   // Point cliqué dans l'aperçu : on le retrouve dans le projet maître (mêmes
@@ -259,9 +264,9 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
       <button type="button" className="nv-preview-action nv-preview-select-mode nv-no-fx" aria-pressed={pointSelect}
         aria-label={pointSelect?'Les clics sur les points ouvrent leurs réglages. Passer en mode visite.':'Les clics se comportent comme un visiteur. Passer en mode édition des points.'}
         title={pointSelect?'Mode édition : cliquer un point ouvre ses réglages':'Mode visite : cliquer un point l’ouvre comme un visiteur'}
-        disabled={busy} onClick={()=>{setPointSelect(v=>!v);setSelection(null);}}>
+        disabled={busy} onClick={()=>{setPointSelect(v=>!v);setSelection(null);setTool(null);setPendingLink(undefined);stopPicking();}}>
         {pointSelect?<Pencil size={18} aria-hidden="true"/>:<MousePointerClick size={18} aria-hidden="true"/>}
-        <span>{pointSelect?'Éditer les points':'Tester la visite'}</span>
+        <span>{pointSelect?'Tester la visite':'Éditer les points'}</span>
       </button>
       <span className="nv-preview-target-status" role="status">{targetStatus==='saved'?(viewAfter?'Vue Après enregistrée dans le brouillon.':viewRef.current?.via?'Vue cible de cette sphère enregistrée dans le brouillon.':'Vue cible enregistrée dans le brouillon.'):targetStatus==='error'?'Le cadrage n’a pas pu être enregistré.':targetStatus==='saving'?'Enregistrement du cadrage…':''}</span>
     </div>}
@@ -271,7 +276,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
     onPatch={patch=>onPatchPoint(editScene.id,editPoint.id,patch)}
     onDelete={()=>{onDeletePoint(editScene.id,editPoint.id);setSelection(null);}}
     onSetLinkIcon={(p,choice)=>onSetPointLinkIcon(editScene.id,p,choice)}
-    onJump={()=>setJumpSignal({jump:{fromSceneId:editScene.id,hotspotId:editPoint.id},nonce:Date.now()})}
+    onJump={()=>{closeSelection();setJumpSignal({jump:{fromSceneId:editScene.id,hotspotId:editPoint.id},nonce:Date.now()});}}
     onClose={closeSelection}
     onSave={()=>void save()}/>:null;
   const panel=editPanel??(canEdit&&tool&&currentTool?<aside id={panelId} className={'nv-preview-quick-settings nv-preview-tone-'+tone} aria-labelledby={titleId}
@@ -310,8 +315,8 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
         </fieldset>}
         {tool==='navigation'&&<>
           <div>
-            <p className="nv-preview-edit-label">Panorama de destination <small>(clique une vignette)</small></p>
-            <PreviewDestinationGallery scenes={destinations} selectedId={targetId} label="Panorama de destination"
+            <p className="nv-preview-edit-label">Panorama de destination <small>(glisse une vignette dans la vue 360°)</small></p>
+            <PreviewDestinationGallery scenes={destinations} selectedId={targetId} label="Panorama de destination" dragRequest={!viewAfter?dragRequest:undefined}
               onSelect={id=>{setTargetId(id);setFile(undefined);stopPicking();setMessage('');
                 const input=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(input)input.value='';}}/>
           </div>
@@ -319,7 +324,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
           <label>Ou importer une photo 360°<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{
             setFile(e.currentTarget.files?.[0]);setTargetId('');stopPicking();setMessage('');
           }}/></label>
-          <p className="nv-preview-panel-hint">La nouvelle sphère reprend l’apparence de la dernière sphère disponible dans cet espace. Une fois placée, clique-la pour régler sa destination et sa taille ; pour cadrer son arrivée, va à la destination puis clique « Vue cible ».</p>
+          <p className="nv-preview-panel-hint">Glisse un panorama dans la vue 360° : il devient une sphère au point de dépôt, avec l’apparence de la dernière sphère de cet espace. Tu peux aussi cliquer sur une vignette puis placer la sphère. Pour modifier la sphère, active « Éditer les points ».</p>
         </>}
         {isMedia&&<>
           <label>{tool==='image'?'Fichier photo':'Fichier vidéo'}<input type="file" accept={tool==='image'?'image/*,.heic,.heif':VIDEO_FILE_ACCEPT} onChange={e=>{const f=e.currentTarget.files?.[0];setFile(f);setMediaKey('');if(f)arm();else stopPicking();}}/></label>
@@ -348,15 +353,19 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   </aside>:null);
   return <DevicePreviewFrame device={device} data={frameData} deviceControls={deviceControls} tools={toolbar} panel={panel} exitRef={exitRef} onExit={onExit} onShare={onShare}
     onEscape={escape}
-    onSelect={sel=>{if(!canEdit||busy)return;stopPicking();setTool(null);setPendingLink(undefined);setSelection(sel);}}
+    onSelect={sel=>{if(!canEdit||busy||!pointSelect||sceneScope(sel)!==sceneScope(viewRef.current))return;stopPicking();setTool(null);setPendingLink(undefined);setSelection(sel);}}
     jumpSignal={jumpSignal}
     onView={view=>{
       const nextScope=sceneScope(view);
-      if(nextScope!==sceneScope(viewRef.current)){setScope(nextScope);stopPicking();setPendingLink(undefined);setTargetStatus('idle');}
+      if(nextScope!==sceneScope(viewRef.current)){setScope(nextScope);stopPicking();setPendingLink(undefined);setSelection(null);setTargetStatus('idle');}
       viewRef.current=view;
       onView(view);
     }}
     onPick={pick=>{
+      if(pick.targetId){
+        if(!canEdit||busy||viewAfter||tool!=='navigation'||!dragRequest||pick.request!==dragRequest||sceneScope(pick)!==sceneScope(viewRef.current)||!destinations.some(s=>s.id===pick.targetId))return;
+        stopPicking();void submit(pick,pick.targetId);return;
+      }
       if(!canEdit||busy||(!sourceReady&&tool!=='lien')||pick.request!==currentRequest.current||sceneScope(pick)!==sceneScope(viewRef.current))return;
       stopPicking();
       if(tool==='lien'&&!sourceReady){setPendingLink(pick);setMessage('');requestAnimationFrame(()=>linkField.current?.focus({preventScroll:true}));return;}
