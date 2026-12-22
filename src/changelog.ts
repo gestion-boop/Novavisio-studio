@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-21',items:[
+    'Pages intégrées (galerie, site) : le bandeau coloré du haut est de nouveau supprimé, seule la croix reste au milieu en haut.',
     'Éditeur (version test) : colonne de réglages à droite plus aérée, les 5 types (Navigation, Information, Lien, Photo, Vidéo) tiennent sur une ligne sans être coupés ; l’avis d’accueil passe en haut à gauche.',
     'Éditeur (version test) : les réglages de la barre du bas s’ouvrent par défaut dans la colonne de droite, panorama visible ; « Interface complète » rouvre la grande fenêtre (choix mémorisé). L’avis d’accueil passe en haut au centre.',
     'Éditeur (version test) : l’avis « À savoir sur ce projet » se ferme seul après 15 s et ne recouvre plus l’assistant de création ; le bouton « Palette du projet » reprend le style des autres boutons.',
