@@ -109,3 +109,10 @@
 .nv-preview-footer .nv-preview-action:focus-visible,.nv-preview-footer .nv-preview-exit:focus-visible{
   outline:2px solid var(--nv-editor-accent,#087580);outline-offset:2px;
 }
+
+/* Existing point inspector: the same pane, no additional footer controls. */
+.nv-preview-inspect-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:168px;overflow:auto;min-width:0}
+.nv-preview-inspect-list button{display:grid;gap:2px;min-width:0;padding:7px 9px;border:1px solid var(--nv-quick-line);border-radius:8px;background:var(--nv-quick-card);color:var(--nv-quick-ink);text-align:left;cursor:pointer}
+.nv-preview-inspect-list button strong{overflow-wrap:anywhere;line-height:1.2;font-size:13px}
+.nv-preview-inspect-list button small{color:var(--nv-quick-soft);font-size:11px}
+.nv-preview-quick-body label input[type=range]{accent-color:var(--nv-quick-accent);padding:3px 0;background:transparent;border:0}

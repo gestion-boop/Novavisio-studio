@@ -3,6 +3,8 @@ import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
 import {makePanoramaVariant,panoramaVariantOf,PANORAMA_WEB_WIDTH,PANORAMA_WEB_QUALITY,PANORAMA_STORED_PREVIEW_WIDTH,PANORAMA_STORED_PREVIEW_QUALITY,PANORAMA_THUMB_WIDTH,PANORAMA_THUMB_QUALITY} from './panoVariants';
+import {cacheOpeningThumb,clearOpeningThumbs} from './openingThumbCache';
+import {openingPlan,openingReporter,openingVariant,type OpeningOptions} from './progressiveOpening';
 import type {ProgressHandler} from './progress';
 
 /**
@@ -772,18 +774,21 @@ export async function regenerateCloudPanoramaVariants(
 }
 
 /** Télécharge un média du cloud avec délai maximal et nouveaux essais : une requête bloquée ne doit jamais figer toute l'ouverture. */
-async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,timeoutMs=60_000):Promise<Blob>{
+async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,timeoutMs=60_000,cancelled?:()=>boolean):Promise<Blob>{
   let last='';
   for(let i=1;i<=attempts;i++){
+    if(cancelled?.())throw new Error('Ouverture annulée.');
+    let timer:ReturnType<typeof setTimeout>|undefined;
     try{
       const result=await Promise.race([
         supabase().storage.from(BUCKET).download(path),
-        new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error('délai dépassé')),timeoutMs))
+        new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('délai dépassé')),timeoutMs);})
       ]);
       if(!result.error&&result.data)return result.data;
       last=result.error?.message??'média vide';
     }catch(err){last=err instanceof Error?err.message:String(err);}
-    if(i<attempts)onRetry();
+    finally{if(timer)clearTimeout(timer);}
+    if(i<attempts&&!cancelled?.())onRetry();
   }
   throw new Error('Impossible de récupérer un média du cloud après '+attempts+' essais : '+last+' ('+path.slice(-24)+'). Vérifie ta connexion puis rouvre la visite.');
 }
@@ -801,15 +806,17 @@ export async function downloadSnapshotMedia(
   refs:readonly string[],
   fetchOne:(ref:string,onRetry:()=>void)=>Promise<string>,
   onProgress:ProgressHandler,
+  onReady?:(ref:string,data:string)=>void,
+  cancelled?:()=>boolean,
 ):Promise<{downloaded:Map<string,string>;missing:string[]}>{
   const downloaded=new Map<string,string>();
   const failed=new Set<string>();
   let next=0,completed=0;
   onProgress('Préparation de '+refs.length+' médias du cloud…',{done:0,total:refs.length});
   const worker=async()=>{
-    while(next<refs.length){
+    while(next<refs.length&&!cancelled?.()){
       const ref=refs[next++];
-      try{downloaded.set(ref,await fetchOne(ref,()=>onProgress('Chargement des médias '+completed+'/'+refs.length+'… (nouvel essai)',{done:completed,total:refs.length})));}
+      try{const data=await fetchOne(ref,()=>onProgress('Chargement des médias '+completed+'/'+refs.length+'… (nouvel essai)',{done:completed,total:refs.length}));downloaded.set(ref,data);try{onReady?.(ref,data);}catch{/* an optional preview can never turn a valid master into a missing file */}}
       catch{failed.add(ref);}
       completed++;
       onProgress('Chargement des médias '+completed+'/'+refs.length+'…',{done:completed,total:refs.length});
@@ -826,19 +833,61 @@ export async function downloadSnapshotMedia(
  * l'enregistrement ne tente pas de le ré-envoyer : seuls les médias `data:` sont
  * envoyés). Les fichiers concernés sont renvoyés dans `missingMedia`.
  */
-async function hydrateSnapshot(snapshot:StudioProject,onProgress:ProgressHandler):Promise<{project:StudioProject;missingMedia:MissingCloudMedia[]}>{
+/** The private bucket's optional light variants use one bounded attempt. A
+ * slow/missing variant never delays restoration or replaces a master reference. */
+async function openingVariantData(ref:string):Promise<string|undefined>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{
+    const result=await Promise.race([supabase().storage.from(BUCKET).download(ref.slice(MEDIA_PREFIX.length)),
+      new Promise<null>(resolve=>{timer=setTimeout(()=>resolve(null),4500);})]);
+    if(!result||result.error||!result.data||!result.data.type.startsWith('image/')||result.data.size>4_000_000)return;
+    return await blobToDataUrl(result.data);
+  }catch{return undefined;}finally{if(timer)clearTimeout(timer);}
+}
+async function hydrateSnapshot(snapshot:StudioProject,onProgress:ProgressHandler,opening?:OpeningOptions):Promise<{project:StudioProject;missingMedia:MissingCloudMedia[]}>{
   const slots=mediaSlots(snapshot).filter(s=>s.get()?.startsWith(MEDIA_PREFIX));
   const refs=[...new Set(slots.map(s=>s.get()!))];
   const kindByRef=new Map<string,MediaKind>();
   for(const slot of slots)if(!kindByRef.has(slot.get()!))kindByRef.set(slot.get()!,slot.kind);
-  const {downloaded,missing}=await downloadSnapshotMedia(refs,async(ref,onRetry)=>{
+  // The chosen entry and visible panoramas take the first three download slots.
+  // Preview variants are a separate one-at-a-time lane with a fixed timeout.
+  // The complete project is still returned only after all master references settle.
+  const plan=openingPlan(snapshot,refs,opening?.spaceId);
+  let finished=false;
+  const cancelled=()=>finished||!!opening?.cancelled?.();
+  const reporter=opening?.onPreview&&plan.initial?openingReporter(plan.initial,opening.onPreview,cancelled):undefined;
+  if(reporter){
+    reporter.emit();
+    void (async()=>{
+      if(!plan.entry||cancelled())return;
+      const preview=openingVariant(plan.entry.dataUrl,'preview');
+      if(preview){const data=await openingVariantData(preview);if(data&&!cancelled())reporter.showEntry(data);}
+      for(const scene of plan.selected){
+        if(cancelled())return;
+        const thumb=openingVariant(scene.dataUrl,'thumb');
+        if(thumb){const data=await openingVariantData(thumb);if(data)reporter.showTile(scene.id,data);}
+        else if(scene.dataUrl.startsWith('data:image/')){
+          // Local image variants are not requests. Limit the source used as an
+          // instant tile to small images; all others keep a lightweight placeholder.
+          if(scene.dataUrl.length<180_000)reporter.showTile(scene.id,scene.dataUrl);
+        }
+      }
+    })().catch(()=>{/* Optional preview lane must not interrupt the master lane. */});
+  }
+  const {downloaded,missing}=await downloadSnapshotMedia(plan.prioritized,async(ref,onRetry)=>{
     const cached=mediaByRef.get(ref);
     if(cached)return cached;
-    const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),onRetry);
+    const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),onRetry,3,60_000,opening?.cancelled);
     const dataUrl=await blobToDataUrl(blob);
     mediaByRef.set(ref,dataUrl);
     return dataUrl;
-  },onProgress);
+  },onProgress,(ref,data)=>{if(reporter&&plan.entry?.dataUrl===ref)reporter.showEntry(data);if(reporter&&data.length<180_000)for(const sc of plan.selected)if(sc.dataUrl===ref)reporter.showTile(sc.id,data);},opening?.cancelled);
+  finished=true;
+  if(opening?.cancelled?.())throw new Error('Ouverture annulée.');
+  if(reporter){
+    clearOpeningThumbs();
+    for(const tile of reporter.current().tiles){const scene=plan.selected.find(sc=>sc.id===tile.id);const master=scene&&(downloaded.get(scene.dataUrl)??scene.dataUrl);if(master&&tile.source)cacheOpeningThumb(master,tile.source);}
+  }
   for(const slot of slots){
     const ref=slot.get()!;
     const value=downloaded.get(ref);
@@ -866,16 +915,20 @@ export function missingCloudMedia(project:StudioProject):MissingCloudMedia[]{
   return [...seen.values()];
 }
 /** Ouvre la version la plus récente d'une visite : la copie de travail si elle existe, sinon la dernière révision. */
-export async function openCloudProject(projectId:string,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink;missingMedia:MissingCloudMedia[]}>{
+export async function openCloudProject(projectId:string,onProgress:ProgressHandler,opening?:OpeningOptions):Promise<{project:StudioProject;link:CloudLink;missingMedia:MissingCloudMedia[]}>{
   const db=supabase();
   let working:{working:unknown;working_version:number}|null=null;
   const w=await db.from('nvstudio_projects').select('working,working_version').eq('id',projectId).maybeSingle();
   if(!w.error&&w.data&&(w.data.working_version as number)>0&&w.data.working)working={working:w.data.working,working_version:w.data.working_version as number};
   if(working){
-    const {project,missingMedia}=await hydrateSnapshot(working.working as StudioProject,onProgress);
-    return {project,missingMedia,link:{projectId,revision:await latestRevision(projectId),version:working.working_version}};
+    // Fetch revision metadata concurrently, but do not abandon the media job on
+    // an early metadata error (otherwise an old preview could outlive a retry).
+    const revisionResult=latestRevision(projectId).then(revision=>({revision} as const),error=>({error} as const));
+    const {project,missingMedia}=await hydrateSnapshot(working.working as StudioProject,onProgress,opening);
+    const meta=await revisionResult;if('error' in meta)throw meta.error;
+    return {project,missingMedia,link:{projectId,revision:meta.revision,version:working.working_version}};
   }
-  const loaded=await loadFromCloud(projectId,onProgress);
+  const loaded=await loadFromCloud(projectId,onProgress,opening);
   return {project:loaded.project,missingMedia:loaded.missingMedia,link:{...loaded.link,version:0}};
 }
 
@@ -903,14 +956,14 @@ export async function openCloudRevision(projectId:string,revision:number,onProgr
   return {project,missingMedia,link:{projectId,revision,version:0}};
 }
 
-export async function loadFromCloud(projectId:string,onProgress:ProgressHandler):Promise<{project:StudioProject;link:CloudLink;missingMedia:MissingCloudMedia[]}>{
+export async function loadFromCloud(projectId:string,onProgress:ProgressHandler,opening?:OpeningOptions):Promise<{project:StudioProject;link:CloudLink;missingMedia:MissingCloudMedia[]}>{
   const db=supabase();
   const {data,error}=await db.from('nvstudio_revisions').select('revision,snapshot').eq('project_id',projectId).order('revision',{ascending:false}).limit(1);
   if(error)throw new Error(error.message);
   const row=data?.[0];
   if(!row)throw new Error('Aucune révision pour cette visite.');
   const snapshot=row.snapshot as StudioProject;
-  const {project,missingMedia}=await hydrateSnapshot(snapshot,onProgress);
+  const {project,missingMedia}=await hydrateSnapshot(snapshot,onProgress,opening);
   return {project,missingMedia,link:{projectId,revision:row.revision}};
 }
 

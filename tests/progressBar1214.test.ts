@@ -92,7 +92,9 @@ describe('barre de progression : branchements dans les panneaux',()=>{
     const tsx=read('CloudPanel.tsx');
     expect(tsx).toContain("import {ProgressBar} from './ProgressBar';");
     expect(tsx).toContain('const reportProgress=(msg:string,c?:ProgressCounts)=>{setBusy(msg);if(c)setLoadCounts(c);};');
-    expect(tsx).toContain('openCloudProject(item.id,reportProgress)');
+    expect(tsx).toContain('openCloudProject(item.id,(msg,counts)=>{if(!cancelled())reportProgress(msg,counts);},');
+    expect(tsx).toContain('progress={loadCounts}');
+    expect(tsx).toContain('if(cancelled())return;');
     expect(tsx).toContain('<ProgressBar done={loadCounts?.done} total={loadCounts?.total} label={busy}/>');
     // Succès : le compteur est effacé. Échec : le catch ne l'efface PAS,
     // la barre reste figée en warning avec le message d'erreur.

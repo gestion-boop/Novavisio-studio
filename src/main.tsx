@@ -1,6 +1,8 @@
 import {resolvePreviewLinkIcon} from './previewLinkIcon';
 import {isMovFile,isVideoImport,prepareVideoFile,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
-import {PreviewWorkspace,type PreviewPointInput} from './PreviewQuickSettings';
+import {CloudOpeningPreview} from './CloudOpeningPreview';
+import type {OpeningPreview} from './progressiveOpening';
+import {PreviewWorkspace,type PreviewPointInput,type PreviewPointPatch} from './PreviewQuickSettings';
 import {lastPreviewSphere,previewSphereStyle} from './previewNavigation';
 import {planButtonVars} from "./planButtonTheme";
 import {PlanButtonAppearance} from './PlanButtonAppearance';
@@ -39,7 +41,7 @@ import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
 import {cleanNavigationTitle,displaySceneName,navigationTitleFor,visitorSceneName} from './sceneDisplayName';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
-import {phaseOf} from './phase';
+import {inPhase,phaseOf} from './phase';
 import {isReturnLink,keepReturnFlag} from './returnLink';
 import {requestLoupeFull} from './FrameLoupe';
 import {fitCornersToAspect} from './frameOcclusion';
@@ -614,6 +616,7 @@ function App(){
   },[mode,preview,activeId,clientVideoPlacement?.sceneId]);
   const [status,setStatus]=useState('Initialisation…');
   const [mediaRestore,setMediaRestore]=useState<{label:string;counts?:ProgressCounts}|null>(null);
+  const [bootOpeningPreview,setBootOpeningPreview]=useState<OpeningPreview|null>(null);
   // Notification visible : chaque message d'état s'affiche quelques secondes (les messages importants gardent leur bandeau).
   const [toast,setToast]=useState<{text:string;error:boolean}|null>(null);
   useEffect(()=>{
@@ -1954,10 +1957,11 @@ function App(){
           for(let attempt=0;attempt<3&&!loaded;attempt++){
             if(attempt>0){setMediaRestore({label:'Nouvel essai de connexion'});await new Promise(r=>window.setTimeout(r,1500*attempt));if(superseded())return;}
             try{
+              setBootOpeningPreview(null);
               loaded=await openCloudProject(link.projectId,(message,counts)=>{
                 if(superseded())return;
                 setMediaRestore({label:counts&&counts.total>0?'Chargement des médias':message.startsWith('Vérification')?'Vérification de la visite':'Préparation de la visite',counts});
-              });
+              },{onPreview:p=>{if(!superseded())setBootOpeningPreview(p);},cancelled:superseded});
             }catch(err){lastError=err;}
           }
           if(!loaded)throw lastError??new Error('Réouverture impossible');
@@ -1974,7 +1978,7 @@ function App(){
           setReady(true);
           return;
         }finally{
-          if(!superseded())setMediaRestore(null);
+          if(!superseded()){setMediaRestore(null);setBootOpeningPreview(null);}
         }
       }
       try{
@@ -2486,6 +2490,28 @@ function App(){
     return data;
   }
   // Photo alternative (« ouverte ») du point Photo sélectionné : bascule Ouvrir/Fermer côté visiteur.
+  // Quick inspector shares the project draft; only the currently visible point is editable.
+  function updatePreviewPoint(view:PreviewView,id:string,patch:PreviewPointPatch):boolean{
+    const p=projectRef.current,v=previewViewRef.current,baseScope=currentSpace?.id??null;
+    const scopeId=view.spaceId??baseScope;
+    if(lockRef.current||!preview||!v||v.sceneId!==view.sceneId||!!v.night!==!!view.night||(v.spaceId??baseScope)!==scopeId)return false;
+    const scope=scopeId?p.spaces?.find(s=>s.id===scopeId):null;
+    const sc=p.scenes.find(s=>s.id===view.sceneId&&!s.excluded);
+    if(!sc||(scopeId&&!scope?.sceneIds.includes(sc.id))||(view.night&&(sc.comparison||legacyComparison(sc))))return false;
+    const point=sceneForSpaceDisplay(p,sc,scope??null,true).hotspots.find(h=>h.id===id&&inPhase(h,!!view.night));
+    if(!point)return false;
+    const update:Partial<Hotspot>={title:patch.title.slice(0,120)};
+    if(point.type==='information'&&typeof patch.text==='string')update.text=patch.text.slice(0,8000);
+    if(point.type==='lien'&&typeof patch.url==='string'){const url=safeLink(patch.url);if(!url)return false;update.url=url;}
+    if(typeof patch.iconSize==='number'&&Number.isFinite(patch.iconSize)&&(point.type!=='image'&&point.type!=='video'||isPopupMedia(point)))update.iconSize=Math.max(16,Math.min(120,patch.iconSize));
+    previewDraftOnlyRef.current=true;
+    setProject(current=>{
+      if(mediaVisit.current!==mediaVisitAtRender||lockRef.current)return current;
+      if(scopeId&&!current.spaces?.some(s=>s.id===scopeId&&s.sceneIds.includes(sc.id)))return current;
+      return {...current,scenes:current.scenes.map(s=>s.id===sc.id&&!s.excluded?{...s,hotspots:s.hotspots.map(h=>h.id===id&&h.type===point.type&&inPhase(h,!!view.night)?{...keepReturnFlag(h,update.title!),...update}:h)}:s)};
+    });
+    return true;
+  }
   async function addPreviewPoint({type,title,text,url,file,mediaKey,targetId,placement,linkIcon,onConversionProgress}:PreviewPointInput){
     const visit=mediaVisit.current;
     const spaceId=placement.spaceId??currentSpace?.id??null;
@@ -5776,7 +5802,7 @@ function App(){
             {toolsCurtain(true)}
           </div>}
           {devicePreviewData?<PreviewWorkspace key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} device={previewDevice} data={devicePreviewData}
-            onView={rememberPreviewView} project={project} canEdit={!lock} spaceId={currentSpace?.id}
+            onView={rememberPreviewView} onUpdatePoint={updatePreviewPoint} project={project} canEdit={!lock} spaceId={currentSpace?.id}
             onExit={()=>{leaveDesktopPreview(false);if(creationFullscreen)void toggleCreationFullscreen();}}
             exitRef={desktopPreviewToolsRef} deviceControls={deviceModeSwitch()} onShare={()=>void shareFromPreview()} sharingOpen={shareOpen} onAdd={addPreviewPoint} onSaveTarget={savePreviewTargetView}
             planStyle={effectiveBar} barButton={project.bottomBar.find(item=>item.type==='plan')?.buttonColors}
@@ -7601,6 +7627,7 @@ function App(){
       onShowLegacy={()=>setShareLegacy(true)}/>}
     {shareOpen&&shareLegacy&&<SharePanel project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} onClose={closeShare} onStatus={setStatus} onShowNew={()=>setShareLegacy(false)}/>}
     {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);setShareAccessTick(t=>t+1);}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
+    {!ready&&bootOpeningPreview&&<div className="nv-cloud-opening-startup" role="dialog" aria-modal="true" aria-label="Ouverture progressive de la dernière visite"><CloudOpeningPreview preview={bootOpeningPreview} progress={mediaRestore?.counts}/></div>}
     {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={hasUnsavedWork} onStatus={setStatus}
       autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} localDraftOn={localDraftOn} onLocalDraftChange={changeLocalDraft} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
       onOpen={(p:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export')=>{
@@ -7609,7 +7636,7 @@ function App(){
           recoveryOwner.current=cloud.getUserId();
           resetProject(opened);
           const openSpace=spaceId?(opened.spaces??[]).find(sp=>sp.id===spaceId):undefined;
-          setActiveSpaceId(openSpace?.id??null);setActiveId(openSpace?(scenesInSpace(opened,openSpace)[0]?.id??''):(startSceneId(opened.scenes)));
+          setActiveSpaceId(openSpace?.id??null);setActiveId(openSpace?(spaceEntrySceneId(opened,openSpace)??''):(startSceneId(opened.scenes)));
           setSelectedId('');setMode(null);setPreview(false);savedRef.current=opened;setLock(null);cloud.markSynced(opened,link);
         };
         const up0=ensureFrameReferences(p,viewAreaRef.current?.clientHeight||550);

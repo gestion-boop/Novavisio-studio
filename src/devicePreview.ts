@@ -14,7 +14,7 @@ export const isPreviewView=(value:unknown):value is PreviewView=>{
     (v.via===undefined||!!v.via&&typeof v.via.fromSceneId==='string'&&typeof v.via.hotspotId==='string');
 };
 export const DEVICE_PREVIEW_EXIT='nvstudio:device-preview-exit';
-export type DevicePreviewData={project:StudioProject;sceneId:string;entryId?:string;view?:PreviewView;pickRequest?:string};
+export type DevicePreviewData={project:StudioProject;sceneId:string;entryId?:string;view?:PreviewView;pickRequest?:string;inspectRequest?:string};
 export const previewDevices={
   tablet:{label:'Tablette',width:820,height:1180},
   mobile:{label:'Mobile',width:390,height:844},
@@ -22,9 +22,9 @@ export const previewDevices={
 export type PreviewDevice='desktop'|keyof typeof previewDevices;
 
 export const DEVICE_PREVIEW_PICK='nvstudio:device-pick';
-export type PreviewPick={request:string;sceneId:string;yaw:number;pitch:number;spaceId?:string|null;night:boolean};
+export type PreviewPick={request:string;sceneId:string;yaw:number;pitch:number;spaceId?:string|null;night:boolean;pointId?:string};
 export const isPreviewPick=(value:unknown):value is PreviewPick=>{
   if(!value||typeof value!=='object')return false;
   const p=value as PreviewPick;
-  return typeof p.request==='string'&&typeof p.night==='boolean'&&isPreviewView({...p,zoom:0});
+  return typeof p.request==='string'&&typeof p.night==='boolean'&&(p.pointId===undefined||typeof p.pointId==='string')&&isPreviewView({...p,zoom:0});
 };

@@ -10,12 +10,15 @@ import {StudioDockWave} from './StudioDockWave';
 import {PreviewDestinationThumb} from './PreviewDestinationThumb';
 import {safeLink} from './EditorPanorama';
 import {visitMedia} from './visitMedia';
+import {inPhase} from './phase';
+import {isPopupMedia} from './mediaDisplay';
 import {displaySceneName} from './sceneDisplayName';
 import type {PreviewPick,PreviewView,DevicePreviewData,PreviewDevice} from './devicePreview';
 import type {BarButtonColors,BarStyle,Hotspot,StudioProject} from './storage';
 import './previewQuickSettings.css';
 
 export type PreviewPointInput={type:'navigation'|'information'|'lien'|'image'|'video';title:string;text?:string;url?:string;linkIcon?:PreviewLinkIcon;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick;onConversionProgress?:(percent:number)=>void};
+export type PreviewPointPatch=Pick<Hotspot,'title'>&Partial<Pick<Hotspot,'text'|'url'|'iconSize'>>;
 type Tool=PreviewPointInput['type']|'settings';
 type WorkspaceProps={
   device:PreviewDevice;
@@ -31,6 +34,7 @@ type WorkspaceProps={
   onView:(view:PreviewView)=>void;
   onAdd:(input:PreviewPointInput)=>Promise<void>;
   onSave:()=>Promise<boolean>;
+  onUpdatePoint:(view:PreviewView,pointId:string,patch:PreviewPointPatch)=>boolean;
   onSaveTarget:(view:PreviewView)=>Promise<boolean>;
   planStyle:BarStyle;
   barButton?:BarButtonColors;
@@ -51,9 +55,17 @@ const fields=[
 ] as const;
 const sceneScope=(view?:Pick<PreviewView,'sceneId'|'spaceId'|'night'>)=>view?JSON.stringify([view.sceneId,view.spaceId??null,!!view.night]):'';
 
-export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceControls,exitRef,onExit,onShare,sharingOpen,onView,onAdd,onSave,onSaveTarget,planStyle,barButton,onChange}:WorkspaceProps){
+export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceControls,exitRef,onExit,onShare,sharingOpen,onView,onAdd,onSave,onUpdatePoint,onSaveTarget,planStyle,barButton,onChange}:WorkspaceProps){
   const [tool,setTool]=useState<Tool|null>(null);
-  const [section,setSection]=useState<'bar'|'plan'>('bar');
+  const [section,setSection]=useState<'bar'|'plan'|'points'>('bar');
+  const [inspectId,setInspectId]=useState('');
+  const [inspectSearch,setInspectSearch]=useState('');
+  const [inspectTitle,setInspectTitle]=useState('');
+  const [inspectText,setInspectText]=useState('');
+  const [inspectUrl,setInspectUrl]=useState('');
+  const [inspectSize,setInspectSize]=useState<number>();
+  const inspectToken=useId();
+
   const [title,setTitle]=useState('');
   const [information,setInformation]=useState('');
   const [url,setUrl]=useState('');
@@ -68,6 +80,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const currentRequest=useRef<string>();
   const viewRef=useRef<PreviewView>();
   const [scope,setScope]=useState('');
+  const inspectRequest=canEdit&&tool==='settings'&&section==='points'&&scope?inspectToken:undefined;
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [targetStatus,setTargetStatus]=useState<'idle'|'saving'|'saved'|'error'>('idle');
@@ -77,7 +90,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const tone=tool==='settings'?'settings':tool??'settings';
   const linkAnchor=tool==='lien'&&pendingLink&&scope===sceneScope(pendingLink)?pendingLink:undefined;
   const frameData=useMemo(()=>{
-    if(!linkAnchor)return {...data,pickRequest};
+    if(!linkAnchor)return {...data,pickRequest,inspectRequest};
     // This point exists only in Studio’s reader copy, never in the editable
     // project, until a valid address is confirmed.
     const pin:Hotspot={id:'nv-preview-link-anchor:'+linkAnchor.request,type:'lien',title:'Lien à compléter',
@@ -88,7 +101,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
       catch{/* The provisional marker remains visible; submitting will explain the issue. */}}
     return {...data,pickRequest,project:{...data.project,icons,scenes:data.project.scenes.map(s=>
       s.id===linkAnchor.sceneId?{...s,hotspots:[...s.hotspots,marker]}:s)}};
-  },[data,pickRequest,linkAnchor,linkIcon]);
+  },[data,pickRequest,linkAnchor,linkIcon,inspectRequest]);
   const scene=project.scenes.find(sc=>sc.id===viewRef.current?.sceneId);
   const selection=project.spaces?.find(s=>s.id===(viewRef.current?.spaceId??spaceId))??null;
   const library=useMemo(()=>tool==='image'||tool==='video'?visitMedia(project,tool,selection).filter(item=>!item.pdf):[],[project,tool,selection]);
@@ -98,13 +111,23 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const isMedia=tool==='image'||tool==='video';
   const sourceReady=tool==='information'?!!information.trim():tool==='lien'?!!safeLink(url):tool==='navigation'?!!file||!!destination:!!(file||mediaKey);
   const viewAfter=!!viewRef.current?.night&&!!(scene?.comparison||scene?.pairMode==='beforeafter');
+  const inspectPoints=viewAfter?[]:(data.project.scenes.find(sc=>sc.id===viewRef.current?.sceneId)?.hotspots??[]).filter(h=>inPhase(h,!!viewRef.current?.night));
+  const inspectPoint=inspectPoints.find(h=>h.id===inspectId);
+  const sharedPointNote=!!(project.spaces??[]).some(sp=>sp.sceneIds.includes(viewRef.current?.sceneId??''));
+  const choosePoint=(point:Hotspot)=>{setInspectId(point.id);setInspectTitle(point.title);setInspectText(point.text);setInspectUrl(point.url??'');setInspectSize(point.iconSize);setMessage('');};
+  const applyPoint=()=>{const v=viewRef.current;if(!v||!inspectPoint)return;
+    const link=inspectPoint.type==='lien'?safeLink(inspectUrl):undefined;
+    if(inspectPoint.type==='lien'&&!link){setMessage('Renseigne une adresse valide (https, mailto ou tel).');return;}
+    const update:PreviewPointPatch={title:inspectTitle.trim(),...(inspectPoint.type==='information'?{text:inspectText}:{}),...(link?{url:link}:{}),...(inspectSize!==undefined?{iconSize:inspectSize}:{})};
+    setMessage(onUpdatePoint(v,inspectPoint.id,update)?'Point modifié dans le brouillon.':'Le point ou le panorama a changé. Sélectionne-le de nouveau.');
+  };
   const stopPicking=()=>{currentRequest.current=undefined;setPickRequest(undefined);};
   const arm=()=>{
     if(!canEdit||busy||!scope||viewAfter)return;
     const request=crypto.randomUUID();
     currentRequest.current=request;setPickRequest(request);setMessage('');
   };
-  const close=()=>{setTool(null);setPendingLink(undefined);stopPicking();launcher.current?.focus({preventScroll:true});};
+  const close=()=>{setTool(null);setInspectId('');setPendingLink(undefined);stopPicking();launcher.current?.focus({preventScroll:true});};
   const escape=()=>{if(sharingOpen)return;if(currentRequest.current){stopPicking();return;}if(tool)close();else onExit();};
   // Keep the frame mounted and keep its last view even when flipping through tools.
   useEffect(()=>{if(tool)panelTitle.current?.focus({preventScroll:true});},[tool]);
@@ -112,7 +135,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   const show=(next:Tool,event:React.MouseEvent<HTMLButtonElement>)=>{
     if(tool===next){close();return;}
     launcher.current=event.currentTarget;
-    setTool(next);setTitle('');setInformation('');setUrl('');setLinkIcon(undefined);setFile(undefined);setMediaKey('');setTargetId('');
+    setTool(next);setInspectId('');setTitle('');setInformation('');setUrl('');setLinkIcon(undefined);setFile(undefined);setMediaKey('');setTargetId('');
     setMessage('');setPendingLink(undefined);
     stopPicking();if(next==='lien')arm();
   };
@@ -170,12 +193,28 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
         <div className="nv-preview-quick-groups" role="group" aria-label="Élément à modifier">
           <button type="button" aria-pressed={section==='bar'} onClick={()=>setSection('bar')}>Barre du bas</button>
           <button type="button" aria-pressed={section==='plan'} onClick={()=>setSection('plan')}>Bouton Plan</button>
+          <button type="button" aria-pressed={section==='points'} onClick={()=>{setSection('points');setInspectId('');setMessage('');}}>Points</button>
         </div>
         {section==='bar'?<div className="nv-preview-quick-colors" role="group" aria-label="Couleurs de la barre du bas">
           {fields.map(({key,label})=><label key={key} className="nv-preview-quick-color"><span>{label}</span>
             <input type="color" disabled={busy} value={project.barStyle[key]} onChange={event=>{setMessage('');onChange({[key]:event.target.value});}}/>
           </label>)}
-        </div>:<PlanButtonAppearance style={planStyle} barButton={barButton} onChange={patch=>{if(!busy){setMessage('');onChange(patch);}}}/>}
+        </div>:section==='points'?<>
+          <p className="nv-preview-panel-hint">Clique directement sur un point dans le panorama ou choisis-le ci-dessous. Pour naviguer normalement, ferme les réglages.</p>
+          {viewAfter?<p className="nv-preview-panel-hint">Reviens à « Avant » pour modifier les points.</p>:<>
+          <label>Rechercher un point<input type="search" value={inspectSearch} placeholder="Nom ou type…" onChange={e=>setInspectSearch(e.currentTarget.value)}/></label>
+          <div className="nv-preview-inspect-list" role="group" aria-label="Points à modifier">{inspectPoints.filter(h=>(h.title+' '+h.type).toLocaleLowerCase('fr').includes(inspectSearch.trim().toLocaleLowerCase('fr'))).map(h=><button type="button" key={h.id} aria-pressed={inspectId===h.id} onClick={()=>choosePoint(h)}><strong>{h.title||h.type}</strong><small>{h.type==='navigation'?'Navigation':h.type==='lien'?'Lien':h.type==='information'?'Information':h.type==='image'?'Photo':'Vidéo'}</small></button>)}</div>
+          {!inspectPoints.length&&<p className="nv-preview-panel-hint">Aucun point visible dans ce panorama.</p>}
+          {inspectPoint&&<>
+            <label>Nom du point<input value={inspectTitle} maxLength={120} onChange={e=>setInspectTitle(e.currentTarget.value)}/></label>
+            {inspectPoint.type==='information'&&<label>Texte de l’information<textarea value={inspectText} rows={4} maxLength={8000} onChange={e=>setInspectText(e.currentTarget.value)}/></label>}
+            {inspectPoint.type==='lien'&&<label>Adresse du lien<input type="url" value={inspectUrl} onChange={e=>setInspectUrl(e.currentTarget.value)}/></label>}
+            {(inspectPoint.type!=='image'&&inspectPoint.type!=='video'||isPopupMedia(inspectPoint))&&<label>Taille de l’icône · {inspectSize??(inspectPoint.sphere?90:isPopupMedia(inspectPoint)?42:28)} px<input type="range" min={16} max={120} value={inspectSize??(inspectPoint.sphere?90:isPopupMedia(inspectPoint)?42:28)} onChange={e=>setInspectSize(+e.currentTarget.value)}/></label>}
+            {sharedPointNote&&<p className="nv-preview-panel-hint">Ce panorama est référencé dans un ou plusieurs espaces. Modifier son point modifie aussi ces espaces du même projet.</p>}
+            <button type="button" className="nv-preview-panel-primary" disabled={busy} onClick={applyPoint}>{sharedPointNote?'Appliquer au panorama partagé':'Appliquer au point'}</button>
+          </>}
+          </>}
+        </>:<PlanButtonAppearance style={planStyle} barButton={barButton} onChange={patch=>{if(!busy){setMessage('');onChange(patch);}}}/>}
       </>:<>
         <label>Titre <small>(facultatif)</small><input type="text" value={title} maxLength={120} placeholder={currentTool[1]} onChange={e=>setTitle(e.target.value)}/></label>
         {tool==='information'&&<label>Texte de l’information<textarea value={information} rows={5} maxLength={8000} placeholder="Ex. : Les couvertures sont dans le tiroir." onChange={event=>{
@@ -238,12 +277,13 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
   return <DevicePreviewFrame device={device} data={frameData} deviceControls={deviceControls} tools={toolbar} panel={panel} exitRef={exitRef} onExit={onExit} onShare={onShare}
     onEscape={escape} onView={view=>{
       const nextScope=sceneScope(view);
-      if(nextScope!==sceneScope(viewRef.current)){setScope(nextScope);stopPicking();setPendingLink(undefined);setTargetStatus('idle');}
+      if(nextScope!==sceneScope(viewRef.current)){setScope(nextScope);stopPicking();setPendingLink(undefined);setInspectId('');setInspectSearch('');setTargetStatus('idle');}
       viewRef.current=view;
       onView(view);
     }}
     onPick={pick=>{
-      if(!canEdit||busy||(!sourceReady&&tool!=='lien')||pick.request!==currentRequest.current||sceneScope(pick)!==sceneScope(viewRef.current))return;
+      if(inspectRequest&&pick.request===inspectRequest&&pick.pointId&&sceneScope(pick)===sceneScope(viewRef.current)&&!busy){const found=inspectPoints.find(h=>h.id===pick.pointId);if(found)choosePoint(found);return;}
+      if(pick.pointId||!canEdit||busy||(!sourceReady&&tool!=='lien')||pick.request!==currentRequest.current||sceneScope(pick)!==sceneScope(viewRef.current))return;
       stopPicking();
       if(tool==='lien'&&!sourceReady){setPendingLink(pick);setMessage('');requestAnimationFrame(()=>linkField.current?.focus({preventScroll:true}));return;}
       void submit(pick);

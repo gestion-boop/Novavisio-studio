@@ -12,6 +12,8 @@ import {PasswordBox} from './PasswordBox';
 import {XMark} from './XMark';
 import {alwaysOverwrite,setAlwaysOverwrite} from './cloudSync';
 import {checkMigrations,migrationSql,type MigrationItem} from './migrationCheck';
+import {CloudOpeningPreview} from './CloudOpeningPreview';
+import type {OpeningPreview} from './progressiveOpening';
 import {ProgressBar} from './ProgressBar';
 import type {ProgressCounts} from './progress';
 
@@ -58,6 +60,10 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [publishedReady,setPublishedReady]=useState(false);
   const [showPw,setShowPw]=useState(false);
   const [busy,setBusy]=useState('');
+  const [openingPreview,setOpeningPreview]=useState<OpeningPreview|null>(null);
+  const openRequest=useRef(0);
+  useEffect(()=>()=>{openRequest.current++;},[]);
+  const closePanel=()=>{openRequest.current++;setOpeningPreview(null);onClose();};
   // Compteur X/Y du chargement en cours (médias, fichiers envoyés…) : il
   // pilote la barre de progression. En cas d'échec, il RESTE affiché, figé,
   // à côté du message d'erreur — jamais un faux 100 %.
@@ -170,7 +176,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   async function run(label:string,task:()=>Promise<void>){
     setBusy(label);setError('');setLoadCounts(null);
     try{await task();setLoadCounts(null);}catch(e){setError(e instanceof Error?e.message:String(e));}
-    finally{setBusy('');}
+    finally{setBusy('');setOpeningPreview(null);}
   }
   const send=(asNew:boolean)=>run('Envoi…',async()=>{
     const next=await saveToCloud(project,asNew?null:link,reportProgress);
@@ -180,7 +186,12 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   });
   const open=(item:CloudProject,spaceId?:string,intent?:'share'|'export')=>run('Ouverture…',async()=>{
     if(hasUnsavedChanges&&!await confirmAsk('Des modifications du projet actuel ne sont pas encore enregistrées. Ouvrir « '+item.name+' » sans sauvegarder ces modifications ?\n\nClique sur Annuler pour utiliser la disquette avant de changer de projet.'))return;
-    const loaded=await openCloudProject(item.id,reportProgress);
+    const request=++openRequest.current;
+    const cancelled=()=>openRequest.current!==request;
+    setOpeningPreview(null);
+    const loaded=await openCloudProject(item.id,(msg,counts)=>{if(!cancelled())reportProgress(msg,counts);},{spaceId,onPreview:p=>{if(!cancelled())setOpeningPreview(p);},cancelled});
+    if(cancelled())return;
+    setOpeningPreview(null);
     writeLink(loaded.link);setLink(loaded.link);
     onOpen(loaded.project,loaded.link,spaceId,intent);
     onStatus('Visite cloud ouverte (révision '+loaded.link.revision+')');
@@ -355,8 +366,8 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   </div>;};
   const filterBtn=(key:typeof filter,label:string,n:number,Icon:typeof Cloud)=><button type="button" className={'nv-cloud2-nav'+(filter===key?' is-on':'')} aria-pressed={filter===key} onClick={()=>setFilter(key)}><span><Icon size={16} aria-hidden="true"/>{label}</span><b>{n<0?'…':n}</b></button>;
   const sortBtn=(key:typeof sort,label:string,Icon:typeof Cloud)=><button type="button" className={'nv-cloud2-nav'+(sort===key?' is-on':'')} aria-pressed={sort===key} onClick={()=>setSort(key)}><span><Icon size={16} aria-hidden="true"/>{label}</span></button>;
-  return <div className="overlay nv-cloud-overlay" {...overlayClose(onClose)}><div className="modal cloud-panel nv-cloud2 nv-cloud-cards" role="dialog" aria-modal="true" aria-labelledby="nv-cloud2-title" onClick={e=>{e.stopPropagation();setActionMenu(null);setSpaceMenu(null);}}>
-    <button className="close" onClick={onClose} aria-label="Fermer Mes projets Cloud" title="Fermer"><XMark/></button>
+  return <div className="overlay nv-cloud-overlay" {...overlayClose(closePanel)}><div className="modal cloud-panel nv-cloud2 nv-cloud-cards" role="dialog" aria-modal="true" aria-labelledby="nv-cloud2-title" onClick={e=>{e.stopPropagation();setActionMenu(null);setSpaceMenu(null);}}>
+    <button className="close" onClick={closePanel} aria-label="Fermer Mes projets Cloud" title="Fermer"><XMark/></button>
     <header className="nv-cloud2-head">
       <div><h2 id="nv-cloud2-title"><span className="nv-cloud-brand-icon"><Cloud size={22} aria-hidden="true"/></span>Mes projets Cloud</h2>
         <small>{loading&&!counts.all?'Chargement de tes visites…':plural(counts.all,'visite')+(counts.shared>0?' · '+counts.shared+' partagée'+(counts.shared>1?'s':'')+' avec toi':'')+(counts.public>0?' · '+counts.public+' lien'+(counts.public>1?'s':'')+' public'+(counts.public>1?'s':'')+' actif'+(counts.public>1?'s':''):'')}</small></div>
@@ -382,7 +393,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
       {userEmail&&<button type="button" className="nv-cloud2-nav nv-cloud-signout" onClick={()=>void signOut()}><span><LogOut size={16} aria-hidden="true"/>Se déconnecter</span></button>}
     </aside>
     <main className="nv-cloud2-main">
-    {!cloudConfigured?<>
+    {openingPreview?<CloudOpeningPreview preview={openingPreview} progress={loadCounts} onCancel={closePanel}/>:!cloudConfigured?<>
       {isolatedTestBuild?<p className="warning">Version TEST ChatGPT : le Cloud de production est volontairement désactivé. Les projets locaux peuvent être importés et exportés sans modifier tes visites officielles.</p>:<p className="warning">Supabase n’est pas configuré. Définis <code>NEXT_PUBLIC_SUPABASE_URL</code> et <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (clé <b>publishable</b> uniquement) dans les variables d’environnement du déploiement, puis redéploie.</p>}
     </>:!userEmail?<LoginBox intro="Connecte-toi pour sauvegarder tes visites dans Supabase, ou pour ouvrir une visite à laquelle on t’a invité."/>
     :<>
@@ -444,7 +455,7 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
         </div>
       </section>
     </div>}
-    {busy&&<div className="nv-progress-zone" role="status">
+    {busy&&!openingPreview&&<div className="nv-progress-zone" role="status">
       <span className="nv-progress-label">{busy}</span>
       <ProgressBar done={loadCounts?.done} total={loadCounts?.total} label={busy}/>
     </div>}

@@ -1,5 +1,5 @@
 import {directionArrowFor} from './directionArrow';
-import type {StudioProject} from './storage';
+import {isCloudMediaRef,type StudioProject} from './storage';
 
 export type IssueKind='nav'|'dup-nav'|'photo'|'video'|'link'|'info'|'scene-name'|'scene-empty'|'bar-link'|'bar-nav'|'comments'|'other';
 export type CheckIssue={id:string;level:'error'|'warn';text:string;kind:IssueKind;hint:string;sceneId?:string;hotspotId?:string;barId?:string};
@@ -16,6 +16,8 @@ export function checkProject(project:StudioProject):CheckIssue[]{
     const label='« '+(scene.name||'sans nom')+' »';
     if(!scene.name.trim()||/\.(jpe?g|png|webp)$/i.test(scene.name)||/^(img|dsc|pxl|pano)[-_ ]?\d*/i.test(scene.name))
       out.push({level:'warn',kind:'scene-name',hint:'Donne un vrai nom à ce panorama dans le champ ci-contre.',text:'Panorama '+label+' : le nom ressemble à un nom de fichier, pense à le renommer.',sceneId:scene.id});
+    if([scene.dataUrl,scene.nightDataUrl,scene.video360DataUrl,scene.audioDataUrl,...Object.values(scene.stagingViews??{})].some(isCloudMediaRef))
+      out.push({level:'error',kind:'other',hint:'Rouvre le projet pour tenter de récupérer les médias Cloud, ou remplace le média indisponible.',text:'Panorama '+label+' : un média Cloud n’a pas pu être chargé.',sceneId:scene.id});
     if(!scene.hotspots.length)out.push({level:'warn',kind:'scene-empty',hint:'Choisis dans la galerie le prochain panorama : une flèche sera créée ici. Tu pourras la déplacer ensuite.',text:'Panorama '+label+' : aucun point, c’est une impasse pour le visiteur.',sceneId:scene.id});
     // Deux flèches vers le même panorama dans une même scène : la seconde est probablement un doublon.
     const seenTargets=new Map<string,number>();
@@ -30,6 +32,8 @@ export function checkProject(project:StudioProject):CheckIssue[]{
       const base={sceneId:scene.id,hotspotId:h.id};
       if(h.type==='navigation'&&h.target&&hidden.has(h.target))out.push({level:'warn',kind:'nav',hint:'Recoche le panorama de destination ou choisis-en un autre : cette flèche sera retirée de la visite.',text:where+' : la flèche mène à un panorama décoché (masqué de la visite).',...base});
       else if(h.type==='navigation'&&(!h.target||!ids.has(h.target)))out.push({level:'error',kind:'nav',hint:'Choisis le panorama de destination dans la galerie.',text:where+' : la flèche ne mène à aucun panorama.',...base});
+      if([h.imageDataUrl,h.altImageDataUrl,h.videoDataUrl,h.pdf?.data,h.galleryBackgroundImage].some(isCloudMediaRef))
+        out.push({level:'error',kind:h.type==='video'?'video':h.type==='image'?'photo':'other',hint:'Rouvre le projet ou remplace uniquement le fichier introuvable. Vérifie le point avant publication.',text:where+' : média Cloud introuvable.',...base});
       if(h.type==='image'&&!h.imageDataUrl&&!h.imageUrl&&!h.pdf)out.push({level:'error',kind:'photo',hint:'Choisis ou importe la photo dans la fenêtre ouverte.',text:where+' : point photo sans photo.',...base});
       if(h.type==='video'&&!h.videoDataUrl&&!h.videoUrl&&!h.videoEmbed)out.push({level:'error',kind:'video',hint:'Choisis ou importe la vidéo dans la fenêtre ouverte.',text:where+' : point vidéo sans vidéo.',...base});
       if(h.type==='lien'&&!h.url)out.push({level:'error',kind:'link',hint:'Colle l’adresse du lien dans le champ ci-contre.',text:where+' : lien sans adresse.',...base});

@@ -1,0 +1,17 @@
+import {expect,test} from '@playwright/test';
+import {newProject,type StudioProject} from '../src/storage';
+
+test('Audit : remplacement PNG de poids identique conserve ou actualise la vignette',async({page,context})=>{
+ test.setTimeout(100000);await context.route('https://**',route=>route.abort());await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1440,height:900});await page.goto('/visitor.html');
+ const [old,newImage]=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const ctx=c.getContext('2d')!;const byLength=new Map<number,{url:string,r:number,g:number,b:number}>();for(let i=0;i<100;i++){const r=(i*57)%256,g=(i*117+40)%256,b=(i*183+80)%256;ctx.fillStyle=`rgb(${r},${g},${b})`;ctx.fillRect(0,0,512,256);const url=c.toDataURL('image/png');const previous=byLength.get(url.length);if(previous&&Math.abs(previous.r-r)+Math.abs(previous.g-g)+Math.abs(previous.b-b)>200)return [previous.url,url];byLength.set(url.length,{url,r,g,b});}throw Error('Pas de paire de taille identique');});
+ expect(newImage.length).toBe(old.length);expect(newImage).not.toBe(old);
+ const project:StudioProject={...newProject(),name:'Audit vignette fictive',preparationComplete:true,introEnabled:false,bottomBar:[],scenes:[{id:'p1',name:'PAN001',dataUrl:old,hotspots:[{id:'info',type:'information',title:'Point conservé',text:'Fiche',target:'',yaw:0,pitch:0}]}]};
+ await page.evaluate(async snapshot=>{const db=await new Promise<IDBDatabase>((ok,fail)=>{const req=indexedDB.open('novavisio-studio-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onerror=fail;req.onsuccess=()=>ok(req.result);});await new Promise<void>((ok,fail)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(snapshot,'current');tx.oncomplete=()=>ok();tx.onerror=fail;});db.close();},project);
+ await page.goto('/');await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue(project.name,{timeout:20000});const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).press('Enter');
+ const thumbnail=page.getByRole('navigation',{name:'Panoramas de l’atelier'}).locator('img').first();await expect(thumbnail).toBeVisible({timeout:20000});const original=await thumbnail.getAttribute('src');
+ await page.getByRole('button',{name:'Outils',exact:true}).click();await page.getByRole('dialog',{name:'Outils NovaStudio'}).getByRole('button',{name:'Panoramas',exact:true}).click();
+ const chooser=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Remplacer les images'}).click();await (await chooser).setFiles({name:'PAN001.png',mimeType:'image/png',buffer:Buffer.from(newImage.split(',')[1],'base64')});await page.getByRole('alertdialog').getByRole('button',{name:'Confirmer',exact:true}).click();
+ await expect(page.getByText('1 image(s) remplacée(s). Points et réglages conservés.',{exact:false})).toBeVisible({timeout:20000});
+ await expect.poll(async()=>{const src=await thumbnail.getAttribute('src',{timeout:1500}).catch(()=>null);return !!src&&src!==original;},{timeout:20000,message:'La miniature doit changer lorsque l’image source a changé, même à taille identique'}).toBe(true);
+ const after=await thumbnail.getAttribute('src');console.log(JSON.stringify({sameLength:old.length,newLength:newImage.length,staleThumbnail:after===original,newThumbnailVisible:!!after}));
+});
