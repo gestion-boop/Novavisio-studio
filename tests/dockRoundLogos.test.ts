@@ -32,7 +32,7 @@ describe('barre d’édition du bas : des logos ronds',()=>{
       bar.indexOf('nv-dock-auto'),
       bar.indexOf("render('image')"),
       bar.indexOf("render('video')"),
-      bar.indexOf('nv-dock-tools'),
+      bar.indexOf('{onTools&&<button'),
     ];
     for(const i of order)expect(i).toBeGreaterThan(-1);
     expect(order).toEqual([...order].sort((a,b)=>a-b));

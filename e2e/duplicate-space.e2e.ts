@@ -38,7 +38,7 @@ async function requestCopy(page:Page){
   const drawer=page.locator('#nv-workspace-spaces');
   const copy=drawer.getByRole('button',{name:'Dupliquer l’espace Espace Tipi',exact:true});
   if(!await copy.isVisible()){
-    await page.getByRole('button',{name:/Tous les outils : panoramas/}).first().click();
+    await page.locator('button[title="Tous les outils de configuration"]').press('Enter');
     await page.locator('[data-tool-key="spaces"] button').press('Enter');
   }
   await expect(copy).toBeVisible();

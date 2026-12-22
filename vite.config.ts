@@ -19,7 +19,7 @@ export default defineConfig({
     }
   }],
   // Le client et version.json doivent partager exactement le même identifiant.
-  define:{__NV_BUILD_TIME__:JSON.stringify(buildTime)},
+  define:{__NV_BUILD_TIME__:JSON.stringify(buildTime),__NV_TEST_CHATGPT__:JSON.stringify(process.env.VERCEL_GIT_COMMIT_REF==='test-chatgpt'||process.env.VITE_NV_TEST_CHATGPT==='1')},
   base:'./',
   // Accepte aussi les variables nommées NEXT_PUBLIC_* (convention Vercel) — uniquement des valeurs publiques.
   envPrefix:['VITE_','NEXT_PUBLIC_'],

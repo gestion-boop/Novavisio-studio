@@ -130,3 +130,25 @@
 [data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-divider:before{background:#2f5663}
 [data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-gear{background:#183947;color:#d5eff4;border-color:#3d6876}
 [data-nv-editor-theme="night"] .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only::after{box-shadow:none}
+
+/* Studio toolbar / module chrome uses one semantic accent, independent of visit colors.
+   Save/status indicators keep their own semantic state colors. */
+.nv-studio-pro .nv-dock-row .nv-dock-icon,
+[data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-icon{
+  color:var(--nv-editor-accent)!important;
+  background:color-mix(in srgb,var(--nv-editor-accent) 13%,var(--nv-editor-surface))!important;
+  border-color:color-mix(in srgb,var(--nv-editor-accent) 23%,var(--nv-editor-surface))!important;
+}
+.nv-studio-pro .nv-dock-row .nv-dock-btn.is-active .nv-dock-icon,
+[data-nv-editor-theme="night"] .nv-studio-pro .nv-dock-row .nv-dock-btn.is-active .nv-dock-icon{
+  color:#fff!important;background:#087580!important;border-color:#087580!important;
+}
+.nv-pilot-tools .nv-app-tile-icon{
+  background:color-mix(in srgb,var(--nv-editor-accent) 18%,var(--nv-editor-surface))!important;
+  color:var(--nv-editor-accent)!important;
+}
+.nv-studio-pro .topbar.nv-topbar-v3 :is(.nv-editor-theme-switch,.nv-v3-undo,.nv-v3-redo,.nv-v3-share,.nv-v3-bell),
+[data-nv-editor-theme="night"] .nv-studio-pro .topbar.nv-topbar-v3 :is(.nv-editor-theme-switch,.nv-v3-undo,.nv-v3-redo,.nv-v3-share,.nv-v3-bell){color:var(--nv-editor-accent)}
+.nv-studio-pro :is(.nv-dock-btn,.nv-v3-icon-btn,.mode-btn):focus-visible,.nv-pilot-tools .nv-app-tile:focus-visible{
+  outline:2px solid var(--nv-editor-accent);outline-offset:2px;
+}

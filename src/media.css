@@ -119,8 +119,8 @@
 
 /* Les boutons de fermeture des vidéos reprennent la palette des boutons de la visite. */
 .nv-video-close{
-  background:var(--nv-button-bg,#481c27);
-  border-color:var(--nv-button-outline,#eac8c8);
+  background:var(--nv-button-bg,#087580);
+  border-color:var(--nv-button-outline,#087580);
   color:var(--nv-icon-color,#fff);
   transition:filter .15s ease,transform .15s ease;
 }
@@ -378,6 +378,10 @@ button:has(.nv-sound-pressed):active .nv-sound-glyph .nv-sound-normal{opacity:0}
 }
 :root:not(#nv-x) .nv-immersive-zoom > .nv-immersive-zoom-close:hover {
   background:var(--nv-close-hover,color-mix(in srgb,var(--nv-button-bg,#fff) 78%,white))!important;
+  color:var(--nv-close-hover-ink,var(--nv-close-ink,var(--nv-icon-color,#222)))!important;
+}
+:root[data-close-color]:not(#nv-x) .nv-immersive-zoom > .nv-immersive-zoom-close:active {
+  background:var(--nv-close-pressed)!important;color:var(--nv-close-pressed-ink)!important;
 }
 :root:not(#nv-x) .nv-immersive-zoom > .nv-immersive-zoom-close:focus-visible {
   outline:2px solid currentColor;outline-offset:3px;

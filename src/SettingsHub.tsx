@@ -27,7 +27,7 @@ const LABELS:Record<string,string>={
 };
 const KEYWORDS:Record<string,string>={languages:'français anglais espagnol allemand néerlandais italien drapeaux',agent:'immobilier profil',users:'partage invitation équipe',panoramas:'scène ajouter supprimer galerie',windows:'animation durée ouverture fondu popup galerie plan',halo:'contour doré photo vidéo',names:'rectangle pièce titre',close:'croix fermeture couleur icône',button:'glossy pack normal survol pressé taille zoom roue crantée',vr:'casque réalité virtuelle hauteur regard WebXR',download:'zip télécharger photos vidéos médias visiteurs','media-icons':'icônes popups photo vidéo défaut prochaines'};
 
-export function SettingsHub({sections,open,onOpenChange,onSave}:{sections:HubSection[];open:string|null;onOpenChange:(key:string|null)=>void;onSave?:()=>void}){
+export function SettingsHub({sections,open,onOpenChange,onSave,compact=false}:{compact?:boolean;sections:HubSection[];open:string|null;onOpenChange:(key:string|null)=>void;onSave?:()=>void}){
   const [query,setQuery]=useState('');
   const [localFamily,setLocalFamily]=useState<string|null>(null);
   const byKey=new Map(sections.map(s=>[s.key,s]));
@@ -44,7 +44,7 @@ export function SettingsHub({sections,open,onOpenChange,onSave}:{sections:HubSec
   const visible=sections.filter(s=>matchesSearch((LABELS[s.key]??s.title)+' '+s.title+' '+(s.hint??'')+' '+(KEYWORDS[s.key]??''),query));
   const openSection=(s:HubSection)=>{if(s.onClick){s.onClick();return;}setLocalFamily(familyKeyOf(s.key)??null);onOpenChange(s.key);};
   const label=(s:HubSection)=>LABELS[s.key]??s.title;
-  return <div className={'nv-settings-hub nv-setfam'+(open?' has-open':'')}>
+  return <div className={'nv-settings-hub nv-setfam'+(open?' has-open':'')+(compact?' nv-set-compact':'')}>
     <div className="nv-settings-search" role="search"><Search size={18}/><input type="search" aria-label="Rechercher un réglage" placeholder="Rechercher un réglage…" value={query} onChange={e=>{setQuery(e.target.value);onOpenChange(null);}}/></div>
     {query.trim()?<div className="nv-set-results">
       {visible.length?visible.map(s=><button key={s.key} type="button" className="nv-set-result" onClick={()=>{openSection(s);setQuery('');}}>
@@ -52,6 +52,9 @@ export function SettingsHub({sections,open,onOpenChange,onSave}:{sections:HubSec
         <span className="nv-set-result-text"><strong>{label(s)}</strong><small>{families.find(f=>f.keys.includes(s.key))?.title??''}{s.hint?' · '+s.hint:''}</small></span>
         {s.onClick?<MoveUpRight size={16}/>:<ChevronRight size={16}/>}</button>)
       :<p className="nv-set-empty">Aucun réglage correspondant.</p>}
+    </div>:compact?<div className="nv-set-compact-layout">
+      {open&&byKey.get(open)?.content!==undefined?<><button type="button" className="nv-set-back" onClick={()=>onOpenChange(null)}><ChevronLeft size={17}/> Tous les réglages</button><h3>{label(byKey.get(open)!)}</h3><div className="nv-set-section-body nv-hub-detail-body">{byKey.get(open)?.content}</div></>:families.map(f=><section className="nv-set-compact-family" key={f.key}><h3>{f.title}</h3>{famSections(f).map(s=><button type="button" key={s.key} className="nv-set-row" onClick={()=>openSection(s)}><span className="nv-set-row-text"><strong>{label(s)}</strong>{s.hint&&<small>{s.hint}</small>}</span>{s.onClick?<MoveUpRight size={16}/>:<ChevronRight size={16}/>}</button>)}</section>)}
+      {onSave&&<button type="button" className="nv-set-save" onClick={onSave}>Enregistrer le brouillon</button>}
     </div>:<div className="nv-set-layout">
       <nav className="nv-set-nav" aria-label="Familles de réglages">
         {families.map(f=>{const isCurrent=f.key===detailFamily.key;return <section key={f.key} className={'nv-set-family'+(isCurrent?' is-current':'')}>
@@ -86,7 +89,7 @@ export function SettingsHub({sections,open,onOpenChange,onSave}:{sections:HubSec
               <ChevronRight size={18}/>
             </button>)}
         </div>
-        {onSave&&<button type="button" className="nv-set-save" onClick={onSave}>Enregistrer les réglages</button>}
+        {onSave&&<button type="button" className="nv-set-save" onClick={onSave}>Enregistrer le brouillon</button>}
       </div>
     </div>}
   </div>;

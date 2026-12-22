@@ -1,0 +1,61 @@
+/* Atelier V2 : volet des outils contextuel. Le panorama reste visible et manipulable. */
+.nv-studio-pro dialog.nv-pilot-tools.nv-web-tools.nv-tools-panel {
+  inset:72px 14px auto auto; width:min(440px,calc(100vw - 28px));height:auto;
+  max-height:calc(100dvh - 156px);border:1px solid var(--nv-ui-border,#32515d);border-radius:16px;
+  box-shadow:0 12px 40px #071a2a3d;overflow:auto;overscroll-behavior:contain;
+}
+.nv-tools-panel::backdrop{background:transparent!important}
+.nv-studio-pro dialog.nv-tools-panel .nv-tools-curtain-inner{display:block;min-height:0;width:100%;padding:16px;box-sizing:border-box}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-header{display:flex;align-items:flex-start;gap:8px;padding:0 0 8px;flex-direction:column;margin-bottom:8px}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-brand{max-width:calc(100% - 44px);gap:8px}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-brand img{width:34px;height:34px}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-brand h2{font-size:18px;line-height:1.3}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-brand p{font-size:11px}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-brand small{display:none}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-actions{max-width:none;justify-content:flex-start;gap:6px;flex-wrap:wrap}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-actions button{min-height:30px;font-size:11px;padding:4px 8px}
+.nv-studio-pro dialog.nv-tools-panel .nv-pilot-tools-close{position:absolute;inset:0 0 auto auto;translate:none;transform:none;width:35px;height:35px;min-height:35px}
+.nv-studio-pro dialog.nv-tools-panel .nv-tools-families{display:block!important;gap:0;min-height:0}
+.nv-studio-pro dialog.nv-tools-panel .nv-tools-family{display:block;max-height:none;min-height:0;margin:6px 0;padding:8px 10px}
+.nv-studio-pro dialog.nv-tools-panel .nv-tools-family h3{margin:0 0 5px;padding:0 0 5px;font-size:12px}
+.nv-studio-pro dialog.nv-tools-panel .nv-tools-family .nv-tiles,.nv-studio-pro dialog.nv-tools-panel .nv-tools-order>.nv-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.nv-studio-pro dialog.nv-tools-panel .nv-tools-family .nv-app-tile{min-height:40px;height:auto;padding:5px 6px;white-space:normal;gap:6px}
+.nv-studio-pro dialog.nv-tools-panel .nv-app-tile-label{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+.nv-studio-pro dialog.nv-tools-panel .nv-app-tile-icon{width:24px;min-width:24px;height:24px}
+.nv-studio-pro dialog.nv-tools-panel .nv-app-tile-icon svg{width:16px;height:16px}
+.nv-workspace-tools-search{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #6e9ca4;border-radius:10px;background:transparent;color:inherit;margin:5px 0 12px}
+.nv-workspace-tools-search input{border:0;background:transparent;outline:0;min-width:0;width:100%;color:inherit;font:inherit}
+.nv-workspace-tools-search:focus-within{outline:2px solid #008b98}
+.nv-audit-test-badge{align-self:center;white-space:nowrap;padding:4px 8px;border:1px solid #00818a;border-radius:12px;color:#00727c;background:#e4f5f5;font-weight:800;font-size:10px}
+.nv-set-compact .nv-set-compact-family{margin-top:9px}
+.nv-set-compact .nv-set-compact-family h3{font-size:12px;margin:6px 0;color:inherit}
+.nv-set-compact .nv-set-row{min-height:40px}
+.nv-set-compact .nv-set-save{margin-top:12px}
+@media(max-width:750px){.nv-studio-pro dialog.nv-pilot-tools.nv-web-tools.nv-tools-panel{inset:auto 0 58px 0;width:100%;max-height:calc(100dvh - 76px);border-radius:16px 16px 0 0}.nv-studio-pro dialog.nv-tools-panel .nv-tools-curtain-inner{padding:9px}}
+@media(prefers-reduced-motion:reduce){.nv-studio-pro dialog.nv-tools-panel{animation:none!important}}
+/* Filmstrip léger : aucune requête de panorama haute résolution supplémentaire. */
+.nv-audit-rail{position:absolute;z-index:24;left:12px;top:14px;width:154px;max-height:calc(100% - 155px);background:#f8fbfbee;color:#14313c;border:1px solid #b5cbd0;border-radius:13px;box-shadow:0 6px 24px #0e344326;display:flex;flex-direction:column;overflow:hidden;backdrop-filter:blur(8px)}
+.nv-audit-rail.is-collapsed{width:auto;overflow:visible}
+.nv-audit-rail button{font:600 11px/1.3 system-ui;color:inherit;cursor:pointer;min-width:0}
+.nv-audit-rail-toggle,.nv-audit-scope,.nv-audit-add{display:flex;align-items:center;gap:7px;border:0;background:transparent;text-align:left;width:100%;padding:9px}
+.nv-audit-rail-toggle{color:#006f7c!important;font-weight:800!important}
+.nv-audit-rail-toggle small{margin-left:auto;color:#496b74}
+.nv-audit-rail-body{display:flex;flex-direction:column;min-height:0;padding:0 7px 7px;gap:5px}
+.nv-audit-scope,.nv-audit-add{padding:7px 5px;border:1px solid #b9d1d5;border-radius:7px;background:#fff}
+.nv-audit-scope span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-audit-rail-search{display:flex;align-items:center;gap:5px;border:1px solid #b9d1d5;border-radius:7px;padding:5px;background:#fff}
+.nv-audit-rail-search input{width:100%;min-width:0;outline:0;background:none;color:inherit;border:0;font:11px system-ui}
+.nv-audit-rail-scroll{overflow:auto;min-height:0;display:grid;gap:5px}
+.nv-audit-rail-scene{border:1px solid #d3e1e3;background:#fff;display:flex;align-items:center;gap:6px;border-radius:7px;padding:5px;text-align:left;width:100%}
+.nv-audit-rail-scene.is-active{border-color:#008b98;background:#e4f6f7;box-shadow:inset 2px 0 #008b98}
+.nv-audit-rail-scene>span:last-child{min-width:0;overflow-wrap:anywhere;flex:1}
+.nv-audit-rail-scene small{display:block;color:#a05422;font-weight:500;font-size:9px}
+.nv-audit-rail-thumb{width:45px;height:34px;flex:none;border-radius:4px;background:#e0eaec;display:grid;place-items:center;overflow:hidden;color:#3e7781}
+.nv-audit-rail-thumb img{width:100%;height:100%;object-fit:cover}
+.nv-audit-rail button:focus-visible,.nv-audit-rail input:focus-visible{outline:2px solid #007b88;outline-offset:-2px}
+html[data-nv-editor-theme="night"] .nv-audit-rail,.nv-editor-night .nv-audit-rail{background:#132932ee;color:#e3f6f6;border-color:#345661}
+@media(max-width:1099px){.nv-audit-rail{display:none}}
+html[data-nv-editor-theme="night"] .nv-audit-rail :is(.nv-audit-scope,.nv-audit-add,.nv-audit-rail-scene,.nv-audit-rail-search){background:#173745;border-color:#416472;color:#e3f6f6}
+html[data-nv-editor-theme="night"] .nv-audit-rail .nv-audit-rail-scene.is-active{background:#0b4b55;border-color:#6ed4d3}
+html[data-nv-editor-theme="night"] .nv-audit-rail-toggle{color:#8ce5e3!important}
+html[data-nv-editor-theme="night"] .nv-audit-rail-toggle small{color:#b4d7de}

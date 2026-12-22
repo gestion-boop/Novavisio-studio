@@ -102,3 +102,10 @@
 .nv-preview-link-icon-row button{display:grid;place-items:center;min-width:30px;min-height:33px;padding:3px;border:1px solid var(--nv-quick-line);border-radius:7px;background:var(--nv-quick-card);color:var(--nv-quick-ink);cursor:pointer}
 .nv-preview-link-icons label{display:grid;gap:3px;margin-top:8px;font-size:12px}
 .nv-preview-link-icons select{min-width:0;width:100%;min-height:33px;padding:2px 6px;border:1px solid var(--nv-quick-line);border-radius:6px;background:var(--nv-quick-card);color:var(--nv-quick-ink)}
+
+/* Same monochrome accent as Atelier; never alter the reader iframe palette. */
+.nv-preview-footer .nv-preview-action svg,
+[data-nv-editor-theme="night"] .nv-preview-footer .nv-preview-action svg{color:var(--nv-editor-accent,#087580)}
+.nv-preview-footer .nv-preview-action:focus-visible,.nv-preview-footer .nv-preview-exit:focus-visible{
+  outline:2px solid var(--nv-editor-accent,#087580);outline-offset:2px;
+}

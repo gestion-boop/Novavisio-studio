@@ -35,6 +35,19 @@ describe('imports cloisonnés',()=>{
     expect(names(libraryForVisitSpace({...p,mediaLibrary:edit},studio))).toEqual([p2.name]);
     expect(names(edit)).toContain(stale.name);
   });
+  it('preserves a foreign owned or shared legacy library entry even when its content is inserted in the current space',()=>{
+    const foyer:StudioSpace={id:'foyer',name:'Foyer',sceneIds:['1']};
+    const studio:StudioSpace={id:'studio',name:'Studio',sceneIds:['2']};
+    const foreign={...photo('photo-studio'),spaceId:'studio'},shared=photo('legacy-shared');
+    const p={mediaLibrary:[foreign,shared],scenes:[scene('1',point('image',foreign),point('image',shared)),scene('2',point('image',shared))]};
+    expect(libraryForVisitSpace(p,foyer)).toEqual([]);
+    expect(names(visitMedia(p,'image',foyer))).toEqual([foreign.name,shared.name]);
+    const edit=replaceVisitSpaceLibrary(p,foyer,[photo('new-foyer')]);
+    expect(edit).toEqual([foreign,shared,{...photo('new-foyer'),spaceId:'foyer'}]);
+    expect(libraryForVisitSpace({...p,mediaLibrary:edit},studio)).toEqual([foreign]);
+    const stale=replaceVisitSpaceLibrary(p,foyer,[{...foreign,name:'écrasement interdit'},photo('new-foyer'),photo('new-foyer')]);
+    expect(stale).toEqual(edit);
+  });
   it('retains a photo already inserted even if the user takes it out of the library',()=>{
     const p=photo('affiche');
     expect(visitMedia({mediaLibrary:[],scenes:[scene('s',point('image',p))]},'image')[0]).toMatchObject({name:'affiche',origin:'projet'});

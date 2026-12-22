@@ -1452,6 +1452,22 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
     onClose();
   };
 
+  // Un chemin court, sans analyse web ni génération d’intro : le reste se règle dans l’atelier.
+  const quickCreate = async () => {
+    if (creating) return;
+    setCreating(true);
+    setAnalysisError('');
+    try {
+      const initial=newProject();
+      await onApply({...initial,name:cleanClientName(projectName,website)||cleanClientName(clientName,website)||'Nouvelle visite 360°',
+        preparationComplete:true,introEnabled:false,languages:selectedLanguages,
+        ...(initialClient?.profile?{clientProfile:initialClient.profile}:{}),
+        ...(initialClient?.immosphera?{vrEnabled:true}:{})});
+      clearExpressDraft(); onClose();
+    } catch (error) {
+      setAnalysisError(error instanceof Error?error.message:String(error));
+    } finally {setCreating(false);}
+  };
   const close = () => { if (!creating) onClose(); };
 
   return (
@@ -3132,6 +3148,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
             {flowStep === 1 && (clientName.trim() || sourceUrl.trim()) && (
               <button type="button" className="nv-ai-btn-ghost" onClick={resetExpress}>Effacer le brouillon</button>
             )}
+            {flowStep<=2&&<button type="button" className="nv-ai-btn-primary" onClick={()=>void quickCreate()} disabled={creating} title="Créer un brouillon local et ouvrir l’atelier sans devoir passer toutes les étapes">Création rapide · ouvrir l’atelier</button>}
             <button type="button" className="nv-ai-btn-ghost" onClick={close}>Annuler</button>
             {flowStep > 1 && (
               <button type="button" className="nv-ai-btn-ghost" onClick={() => { setShowAnalysis(false); setFlowStep((flowStep - 1) as CreationStep); }}>

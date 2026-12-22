@@ -170,10 +170,10 @@ describe('barrePilule et planHautDroite : options par projet, désactivées par 
     expect(reglesPilule).not.toContain('#1c7ed6');
   });
 
-  it('le bandeau du nom de la pièce laisse la place au bouton Plan haut droite',()=>{
+  it('le bandeau du nom de la pièce se place sous Plan centré',()=>{
     const css=read('visitor.css');
-    expect(css).toContain('.tour-app:has(.tour-plan-pill) .nv-tour-room-heading');
-    expect(css).toContain('right:calc(max(10px,env(safe-area-inset-right)) + 148px)');
+    expect(css).toContain('.tour-app:has(>.tour-plan-pill)>.nv-tour-room-heading');
+    expect(css).toContain('top:var(--nv-plan-next-row);left:50%;right:auto;transform:translateX(-50%)');
   });
 
   it('visitor.css réserve la pilule à la classe et ne touche pas les règles de base',()=>{
@@ -209,6 +209,6 @@ describe('barrePilule et planHautDroite : options par projet, désactivées par 
     expect((main.match(/checked=\{project\.barStyle\.barrePilule===true\}/g)??[]).length).toBe(2);
     expect((main.match(/checked=\{project\.barStyle\.planHautDroite===true\}/g)??[]).length).toBe(2);
     expect(main).toContain('Barre pilule : barre du bas blanche en pilule, libellés sous les boutons, bouton actif rempli de la couleur du skin');
-    expect(main).toContain('Bouton Plan en haut à droite : le plan s’affiche en grand au clic et se referme au second clic');
+    expect(main).toContain('Bouton Plan centré en haut : le plan s’affiche en grand au clic et se referme au second clic');
   });
 });

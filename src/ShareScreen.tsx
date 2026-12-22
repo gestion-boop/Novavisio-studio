@@ -1,9 +1,10 @@
+import {isolatedTestBuild} from './testEnvironment';
 import './shareScreen.css';
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {overlayClose} from './overlayClose';
 import {cloudConfigured,supabase,readLink,writeLink,type CloudLink} from './cloud';
-import {SHARE_DAYS,autoPublishOn,setAutoPublish,createShareLink,getPublication,listShares,publicationActive,publishPermanent,revokeShare,shareStatus,shareUrl,unpublish,wrapperHtml,type Publication,type ShareDays,type ShareRow} from './share';
+import {SHARE_DAYS,createShareLink,getPublication,listShares,publicationActive,publishPermanent,revokeShare,shareStatus,shareUrl,unpublish,wrapperHtml,type Publication,type ShareDays,type ShareRow} from './share';
 import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import {readSpaceCloudLink,writeSpaceCloudLink,type StudioSpace} from './spaces';
@@ -146,13 +147,13 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
     onStatus('Lien temporaire créé : valable '+days+' jours');
     await refresh(res.link.projectId);
   });
-  const publish=()=>run('Préparation…',async()=>{
+  const publish=async()=>{if(!await confirmAsk('Publier uniquement « '+project.name+' » ('+project.scenes.length+' panoramas) ? Les autres visites et espaces ne seront pas modifiés.'))return;return run('Préparation…',async()=>{
     const res=await publishPermanent(project,link,reportProgress,!space);
     if(space)writeSpaceCloudLink(space.id,'public',res.link);else writeLink(res.link);
     setLink(res.link);setPub(res.publication);setPubNote('');
     onStatus('Visite publiée : l’adresse permanente est à jour');
     await refresh(res.link.projectId);
-  });
+  });};
   const stopPublication=async ()=>{
     if(!link||!await confirmAsk('Arrêter la publication ? L’adresse permanente cessera de fonctionner (rien n’est supprimé : tu pourras republier).'))return;
     void run('Arrêt…',async()=>{await unpublish(link.projectId);onStatus('Publication arrêtée');await refresh(link.projectId);});
@@ -208,7 +209,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
   const active=publicationActive(pub);
   const permanentUrl=active&&pub?shareUrl(pub.token):'';
   const behind=!!(active&&link&&pub&&link.revision>pub.published_revision);
-  const stateLabel=!pub?'Non publiée':!active?'Publication arrêtée':behind?'Modifications non publiées':'Publiée';
+  const stateLabel=!pub?'Non publiée':!active?'Publication arrêtée':behind?'Révisions non publiées':'Lien publié · brouillon distinct';
   const scopeLabel=space?'Espace « '+space.name+' »':'Projet complet';
   const goBlock=(key:ShareScreenFocus)=>{
     const el=blockRefs.current[key];
@@ -223,7 +224,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
     <header className="nv-share-head">
       <div className="nv-share-head-text">
         <h2>Partage</h2>
-        <p>{project.name||'Visite'} · {scopeLabel} · Un seul écran : publier, copier le lien, donner accès</p>
+        <p>{project.name||'Visite'} · {scopeLabel} · {project.scenes.length} panoramas · Publier, copier le lien, donner accès</p>
       </div>
       <div className="nv-share-switch" role="group" aria-label="Affichage du partage">
         <button type="button" className="is-on" aria-pressed="true">Nouvel écran</button>
@@ -232,14 +233,14 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
       <button type="button" className="close" aria-label="Fermer le partage" onClick={onClose}><XMark/></button>
     </header>
 
-    {!cloudConfigured?<p className="warning">Supabase n’est pas configuré sur ce déploiement : les liens publics sont indisponibles.</p>
+    {!cloudConfigured?<p className="warning">{isolatedTestBuild?'Version TEST locale : les liens publics de production sont volontairement indisponibles.':'Supabase n’est pas configuré sur ce déploiement : les liens publics sont indisponibles.'}</p>
     :!userEmail?<LoginBox intro="Pour envoyer un lien, connecte-toi d’abord (lien magique par e-mail, ou e-mail et mot de passe)."/>
     :<div className="nv-share-grid">
       <div className="nv-share-left">
         <section className="nv-share-card nv-share-state" aria-label="État de la visite">
           <div className="nv-share-card-label">État de la visite</div>
           <p className="nv-share-state-title"><span className={'nv-share-dot'+(active?(behind?' is-late':' is-on'):'')} aria-hidden="true"/>{stateLabel}</p>
-          {active&&pub&&<p className="nv-share-state-line">Révision {pub.published_revision} · {behind?'des enregistrements plus récents ne sont pas publiés':'à jour avec le dernier enregistrement'}</p>}
+          {active&&pub&&<p className="nv-share-state-line">Révision {pub.published_revision} · {behind?'des révisions plus récentes ne sont pas publiées':'révision en ligne, indépendante du brouillon'}</p>}
           {!active&&pub&&<p className="nv-share-state-line">Adresse fermée depuis le {fmt(pub.revoked_at??pub.published_at)}.</p>}
           {!pub&&<p className="nv-share-state-line">Aucun lien permanent pour l’instant : publie la visite pour le créer.</p>}
           <p className="nv-share-state-line">{scopeLabel} · {project.scenes.length} panorama{project.scenes.length>1?'s':''}</p>
@@ -288,9 +289,9 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
               {link&&<div><span>Dernier enregistrement Cloud</span><b>révision {link.revision}</b></div>}
               {behind
                 ?<p className="warning-inline">Des enregistrements plus récents ne sont <b>pas encore publiés</b> : les visiteurs voient encore la révision {pub.published_revision}. Clique sur « Mettre à jour maintenant » ci-dessous.</p>
-                :link&&<p className="hint-inline">✓ La visite en ligne est à jour avec le dernier enregistrement Cloud de cet appareil.</p>}
+                :link&&<p className="hint-inline">La version en ligne reste indépendante du brouillon. Une égalité de numéro de révision ne confirme pas que les dernières modifications sont publiées.</p>}
             </div>
-            <label className="toggle-row"><input type="checkbox" defaultChecked={autoPublishOn()} onChange={e=>setAutoPublish(e.target.checked)}/> Mettre à jour ce lien à chaque enregistrement</label>
+            <p className="hint-inline">✓ Sauvegarde séparée : aucun lien public ne change lors d’un enregistrement. Publie explicitement cette cible pour actualiser les visiteurs.</p>
             <div className="nv-share-qr-row">
               <QrCodeView text={permanentUrl}/>
               <div>
@@ -310,7 +311,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
           <p className="nv-share-text">{active&&pub
             ?behind
               ?'Version en ligne : révision '+pub.published_revision+' — des modifications plus récentes ne sont pas publiées. Les visiteurs voient encore l’ancienne version.'
-              :'Version en ligne : révision '+pub.published_revision+' — aucune modification en attente. Les visiteurs voient la visite à jour.'
+              :'Version en ligne : révision '+pub.published_revision+' — le brouillon peut contenir des changements non publiés.'
             :'La visite n’est pas en ligne : aucun visiteur ne peut l’ouvrir.'}</p>
           <div className="nv-share-actions">
             {active
@@ -318,7 +319,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
               :<button type="button" className="primary" disabled={!!busy||!project.scenes.length||!!pubNote} onClick={()=>void publish()}>{pub?'Republier la visite':'Publier la visite'}</button>}
             {active&&<button type="button" className="nv-share-stop" disabled={!!busy} onClick={()=>void stopPublication()}>Arrêter la publication</button>}
           </div>
-          {active&&<p className="nv-share-text">« Mettre à jour maintenant » lance le contrôle automatique du projet, publie {space?'cet espace':'les publications actives'} et affiche le rapport — le même flux que la tuile « Publier » des Outils.</p>}
+          {active&&<p className="nv-share-text">« Mettre à jour maintenant » lance le contrôle automatique du projet, publie {space?'cet espace uniquement':'le projet complet uniquement'} et affiche le rapport — le même flux que la tuile « Publier » des Outils.</p>}
           {!project.scenes.length&&<p className="warning-inline">Importe au moins un panorama avant de publier.</p>}
         </section>
 

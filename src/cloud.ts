@@ -1,3 +1,4 @@
+import {isolatedTestBuild} from './testEnvironment';
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
@@ -11,9 +12,9 @@ import type {ProgressHandler} from './progress';
  * - Media are content-addressed objects in a private bucket; existing objects are never replaced.
  */
 const env=import.meta.env;
-const URL_ENV=env.VITE_SUPABASE_URL??env.NEXT_PUBLIC_SUPABASE_URL;
+const URL_ENV=isolatedTestBuild?undefined:(env.VITE_SUPABASE_URL??env.NEXT_PUBLIC_SUPABASE_URL);
 // Clé publique uniquement (anon / publishable). Jamais service_role.
-const KEY_ENV=env.VITE_SUPABASE_ANON_KEY??env.VITE_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const KEY_ENV=isolatedTestBuild?undefined:(env.VITE_SUPABASE_ANON_KEY??env.VITE_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 function isPublicSupabaseKey(key:string):boolean{
   if(/^sb_publishable_/.test(key))return true;
   if(/^sb_secret_/.test(key))return false;

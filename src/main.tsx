@@ -19,6 +19,8 @@ import {canRememberPointMedia,indexLegacyPointPdfs,rememberPointMedia} from './p
 import {isBookPackName} from './generalIconCatalog';
 import {inayaVisitSpanish} from './inayaVisit';
 import './webDesktopTools.css';
+import './auditWorkspace.css';
+import {isolatedTestBuild} from './testEnvironment';
 import {sphereDiameter} from './sphereMotion';
 import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
@@ -129,7 +131,7 @@ const CloudPanel=lazyNamed(()=>import('./CloudPanel'),'CloudPanel');
 import {ClientPanel,type ClientLink} from './ClientPanel';
 const ClientsDirectory=lazyNamed(()=>import('./ClientsDirectory'),'ClientsDirectory');
 import type {ImportedClientVideo} from './novagenVideos';
-import {useCloudSync,fingerprint,type SyncState} from './cloudSync';
+import {useCloudSync,type SyncState} from './cloudSync';
 import {readDraft,recoveryScope,type DraftSummary} from './recoveryDraft';
 import {useRecoveryDraft} from './useRecoveryDraft';
 import {PasswordBox} from './PasswordBox';
@@ -141,7 +143,7 @@ import {PointGlyphIcon,PointStyleControls,ProjectPointPalette} from './PointStyl
 import {addPointGlyph,defaultPointGlyphs,pointPalette,setPointPalette,type PointGlyph,type PointIconPalette} from './pointIconPalette';
 import './pointsPanel.css';
 import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
-import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl} from './share';
+import {refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl} from './share';
 import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
 import {SharePanel} from './SharePanel';
 import {ShareScreen,type ShareScreenFocus} from './ShareScreen';
@@ -386,11 +388,11 @@ function App(){
   /** Détourage en cours : contour (yaw, pitch) tracé sur le panorama autour d'un objet placé devant l'écran incrusté. */
   const [maskDraw,setMaskDraw]=useState<{id:string;points:[number,number][]}|null>(null);
   /** Réglages en grande fenêtre (navigation, réglages, aperçu) ; désactivable pour revenir à l'ancienne colonne. */
-  const [wideSheet,setWideSheet]=useState(()=>{try{return window.localStorage.getItem('nvstudio-wide-sheet')!=='0';}catch{return true;}});
+  const [wideSheet,setWideSheet]=useState(()=>{try{return window.localStorage.getItem('nvstudio-wide-sheet-v2')==='1';}catch{return false;}});
   const toggleWideSheet=()=>{
     // L'interface complète n'existe pas dans l'Aperçu ni pendant la pose d'un point : on en sort pour qu'elle s'ouvre vraiment.
     if(!wideSheet){setPreview(false);setMode(null);}
-    setWideSheet(v=>{const n=!v;try{window.localStorage.setItem('nvstudio-wide-sheet',n?'1':'0');}catch{/* préférence non mémorisée */}return n;});
+    setWideSheet(v=>{const n=!v;try{window.localStorage.setItem('nvstudio-wide-sheet-v2',n?'1':'0');}catch{/* préférence non mémorisée */}return n;});
   };
   const [vrMenuOpen,setVrMenuOpen]=useState(false);
   const [informationEdit,setInformationEdit]=useState<{sceneId:string;pointId:string}|null>(null);
@@ -753,6 +755,7 @@ function App(){
   const [fullscreenCommandDrawerOpen,setFullscreenCommandDrawerOpen]=useState(false);
   const [quickLinkMode,setQuickLinkMode]=useState(true);
   const [toolsMenuOpen,setToolsMenuOpen]=useState(false);
+  const [toolSearch,setToolSearch]=useState('');
   const desktopToolsDialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const dialog=desktopToolsDialog.current;
@@ -760,7 +763,7 @@ function App(){
     const show=toolsMenuOpen&&!creationFullscreen;
     if(show){
       dialog.classList.remove('is-closing');
-      if(!dialog.open)dialog.showModal();
+      if(!dialog.open)dialog.show();
       return;
     }
     if(!dialog.open)return;
@@ -775,7 +778,7 @@ function App(){
   // « Retour » : quand une fenêtre s'ouvre depuis le rideau d'outils ou le menu Partager, la croix ramène à ce rideau / menu.
   const returnTo=useRef<'tools'|'share'|null>(null);
   function backFrom(){const r=returnTo.current;returnTo.current=null;if(r==='tools')setToolsMenuOpen(true);else if(r==='share')setShareMenuOpen(true);}
-  function leaveTools(){returnTo.current='tools';setToolsMenuOpen(false);}
+  function leaveTools(){returnTo.current=null;setToolsMenuOpen(false);}
   function leaveShare(){returnTo.current='share';setShareMenuOpen(false);}
   // Écran unique « Partage » : point d'entrée par défaut du partage (menus, tuiles, Paramètres).
   function openShare(focusTo:ShareScreenFocus|null=null){setShareFocus(focusTo);setShareLegacy(false);setShareOpen(true);}
@@ -1663,8 +1666,11 @@ function App(){
   // Rideau des outils (tuiles) : sous l'en-tête, ou dans le plein écran de création.
   function toolsCurtain(fs:boolean){
     const groups=[{title:'Gestion de la visite',keys:['panoramas','spaces','plan','points']},{title:'Personnalisation',keys:['icons','bar','skins','elements']},{title:'Multimédia',keys:['medialib','music','intro']},{title:'Configuration',keys:['settings','vrmenu','agents']},{title:'Clients et collaboration',keys:['client','notes','comments']}];
+    const searchable=(k:string)=>{const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      const aliases:Record<string,string>={settings:'croix fermeture couleur fenêtres plan bouton langues',plan:'étages œil repères carte',panoramas:'vues cible arrivée jour nuit avant après retouche',points:'hotspot info navigation sphère',bar:'pilule boutons palette',icons:'pictos halo icône',medialib:'import fichier média photos vidéos pdf',intro:'accueil ouverture iris',music:'audio son',spaces:'dupliquer visite espace galerie',skins:'thème modèle charte',elements:'cadre 3d vidéo lien',client:'coordonnées contact',agents:'mandat immobilier conseiller'};
+      return normalize((toolMeta(k)?.label??'')+' '+k+' '+(aliases[k]??'')).includes(normalize(toolSearch.trim()));};
     const renderTiles=(keys:string[])=><div className={'nv-tiles'+(dragTool?' nv-tiles-is-dragging':'')} role="list">
-              {keys.map(key=>{
+              {keys.filter(searchable).map(key=>{
                 const meta=toolMeta(key);
                 if(!meta)return null;
                 const isDragging=dragTool===key;
@@ -1692,7 +1698,7 @@ function App(){
                 );
               })}
             </div>;
-    if(!fs)return <dialog ref={desktopToolsDialog} id="nv-header-tools-options" className="nv-pilot-tools nv-web-tools" aria-labelledby="nv-web-tools-title"
+    if(!fs)return <dialog ref={desktopToolsDialog} id="nv-header-tools-options" className="nv-pilot-tools nv-web-tools nv-tools-panel" aria-labelledby="nv-web-tools-title"
       onCancel={event=>{event.preventDefault();if(!dragTool)setToolsMenuOpen(false);}}>
       <div className="nv-tools-curtain-inner">
         <header className="nv-pilot-tools-header">
@@ -1706,10 +1712,11 @@ function App(){
             <button type="button" onClick={()=>setToolsMenuOpen(false)}><Minimize2 size={16}/> Réduire</button>
           </div>
         </header>
+        <label className="nv-workspace-tools-search"><Search size={16}/><input type="search" aria-label="Rechercher un outil" placeholder="Rechercher un outil ou un réglage…" value={toolSearch} onChange={e=>setToolSearch(e.target.value)}/></label>
         {customToolsOrder&&<div className="nv-tools-order"><div className="nv-tiles-title"><small>Glisse les outils pour les réorganiser (ou Alt + Flèches)</small></div>{renderTiles(toolOrder)}</div>}
         <div className="nv-tools-families">
-          {!customToolsOrder&&groups.map(group=><section key={group.title} className="nv-tools-family"><h3>{group.title}</h3>{renderTiles(group.keys)}</section>)}
-          <section className="nv-tools-family"><h3>Fichier et équipe</h3><div className="nv-tiles">
+          {!customToolsOrder&&groups.filter(group=>group.keys.some(searchable)).map(group=><section key={group.title} className="nv-tools-family"><h3>{group.title}</h3>{renderTiles(group.keys)}</section>)}
+          {!toolSearch.trim()&&<section className="nv-tools-family"><h3>Fichier et équipe</h3><div className="nv-tiles">
 
               <div className="nv-tile-wrap"><button type="button" tabIndex={toolsMenuOpen?0:-1} className={'nv-app-tile nv-tile-save'+(hasUnsavedWork?' is-dirty':'')}
                 disabled={!ready||savingManually||!!lock} onClick={()=>{setToolsMenuOpen(false);void manualSave();}} title={savingManually?'Enregistrement en cours…':hasUnsavedWork?'Des modifications ne sont pas enregistrées : enregistrer (⌘S / Ctrl+S)':'Tout est enregistré — enregistrer quand même (⌘S / Ctrl+S)'}
@@ -1734,7 +1741,8 @@ function App(){
                 title="Travailler à deux sur le même projet : voir la souris de l’autre et se passer la main">
                 <span className="nv-app-tile-icon"><Users size={22}/></span><span className="nv-app-tile-label">Écran partagé</span></button></div>
               <div className="nv-tile-wrap nv-tile-hand"><WriteHand onStatus={setStatus}/></div>
-          </div></section>
+          </div></section>}
+          {toolSearch.trim()&&!TOOL_KEYS.some(searchable)&&<p className="hint">Aucun outil correspondant.</p>}
         </div>
         <footer className="nv-pilot-tools-footer"><span>Atelier 360°</span><span><kbd>Échap</kbd> Revenir à l’atelier</span></footer>
       </div>
@@ -1790,7 +1798,7 @@ function App(){
     if(next==='icons'){setSelectedId('');setSelectedBarId('');setLibraryFor(null);setIconSection('general');setMode(null);}
   }
   useEffect(()=>{
-    if(!toolsMenuOpen)return;
+    if(!toolsMenuOpen){setToolSearch('');return;}
     const outside=(event:PointerEvent)=>{const t=event.target as Node;if(!toolsMenuRef.current?.contains(t)&&!fsToolsRef.current?.contains(t)&&!(t instanceof Element&&t.closest('.nv-dock-tools')))setToolsMenuOpen(false);};
     const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setToolsMenuOpen(false);};
     document.addEventListener('pointerdown',outside);
@@ -2103,15 +2111,17 @@ function App(){
     window.addEventListener('beforeunload',onBeforeUnload);
     return ()=>window.removeEventListener('beforeunload',onBeforeUnload);
   },[hasUnsavedWork,recoveryDocument,recovery.isProtected]);
-  const lastAutoPublish=useRef(0);
   const nameGuardOk=useRef(new Set<string>());
-  async function manualSave(publishing=false,silent=false,refreshPublished=true):Promise<boolean>{
+  async function manualSave(publishing=false,silent=false,_refreshPublished=true):Promise<boolean>{
     if(!ready||savingManually||savingRef.current)return false;
     if(lock?.kind==='unreadable'||lock?.kind==='conflict'){
       setStatus('Enregistrement bloqué : vérifie le conflit ou récupère le projet');
       return false;
     }
     const snapshot=projectRef.current;
+    // Une sélection d’espace obsolète ne doit jamais retomber sur le projet complet.
+    const selectedSpace=activeSpaceId?(snapshot.spaces??[]).find(sp=>sp.id===activeSpaceId):undefined;
+    if(publishing&&activeSpaceId&&!selectedSpace){setStatus('Publication annulée : l’espace choisi n’existe plus. Sélectionne à nouveau la cible.');return false;}
     // Un projet sans panorama n'est jamais envoyé au Cloud (cloudSync) : on le dit clairement au lieu d'afficher « Sauvegarde impossible ».
     if(!snapshot.scenes.length){
       if(hasUnsavedWork)await recovery.checkpoint();
@@ -2156,76 +2166,29 @@ function App(){
         savedRef.current=snapshot;
         recoveryOwner.current??=cloud.getUserId();
         recovery.confirmSaved(snapshot,recoveryDocument,projectRef.current===snapshot);
-        // Enregistrer met aussi à jour les liens permanents DÉJÀ actifs (réglable dans l’écran « Partage ») ; jamais de nouveau lien, jamais les liens temporaires.
-        const autoRefresh=refreshPublished&&!publishing&&!preview&&!previewDraftOnlyRef.current&&autoPublishOn()&&!(silent&&Date.now()-lastAutoPublish.current<45_000);
+        // Enregistrer ne publie jamais. Seul le geste explicite Publier atteint ce bloc.
         if(projectRef.current===snapshot)previewDraftOnlyRef.current=false;
-        if(autoRefresh)lastAutoPublish.current=Date.now();
-        if(publishing||autoRefresh){
-        // Publier actualise explicitement les liens publics actifs :
-        // le projet complet et chacun des espaces possèdent leur propre
-        // publication stable. Les partages temporaires restent immuables.
-        let updated=0;
-        const errors:string[]=[];
-        const report:{ok:boolean;text:string}[]=[];
-        const master=readLink();
-        const allTargets=[
-          {name:'Projet complet',space:null as StudioSpace|null,link:master},
-          ...(snapshot.spaces??[]).map(space=>({
-            name:space.name,space,link:readSpaceCloudLink(space.id,'public')
-          }))
-        ];
-        // « Publier » avec un espace sélectionné : on ne publie QUE cet espace (pas le projet complet ni les autres espaces).
-        // Idem pour l'actualisation automatique à l'enregistrement : avec un espace ouvert, seul cet espace est renvoyé (pas les autres, ni le projet complet).
-        const selectedSpace=(publishing||autoRefresh)?(snapshot.spaces??[]).find(sp=>sp.id===activeSpaceId):undefined;
-        const targets=selectedSpace?allTargets.filter(t=>t.space?.id===selectedSpace.id):allTargets;
-        // Chaque cible (projet complet, espaces) est un projet Cloud distinct : on les envoie 4 par 4 au lieu d'une par une, et en actualisation automatique on saute celles dont le contenu n'a pas changé depuis leur dernière publication.
-        const runTarget=async(target:typeof targets[number])=>{
-          if(!target.link&&target.space){
-            if(publishing)report.push({ok:false,text:'Espace « '+target.name+' » : ignoré, aucun lien public enregistré sur cet appareil (publie-le une fois depuis l’écran « Partage » avec cet espace ouvert).'});
-            return;
-          }
+        if(publishing){
+          const target={name:selectedSpace?selectedSpace.name:'Projet complet',space:selectedSpace??null,link:selectedSpace?readSpaceCloudLink(selectedSpace.id,'public'):readLink()};
+          const report:{ok:boolean;text:string}[]=[];
+          // Une seule cible : aucune révision publiée pour les autres espaces, même depuis l'onglet projet complet.
           try{
             const scoped=projectForSpaceExport(snapshot,target.space,true);
-            const pubFpKey=target.link?'nvstudio-pubfp:'+target.link.projectId:'';
-            const pubFp=pubFpKey?fingerprint(scoped):'';
-            if(!publishing&&pubFpKey&&(()=>{try{return localStorage.getItem(pubFpKey)===pubFp;}catch{return false;}})())return;
-            const run=(link:typeof target.link)=>(target.space||!publishing?refreshActivePublication:publishPermanent)(scoped,link,
-              progress=>setStatus('Publication '+target.name+' · '+progress));
-            let result;
-            try{result=await run(target.link);}
-            catch(err){
-              // Une autre personne (ou un autre appareil) a ajouté une révision entre-temps : publier ajoute simplement la suivante, rien n'est écrasé.
-              const m=err instanceof Error?/révision (\d+) alors que cette copie/.exec(err.message):null;
-              if(m&&target.link&&(publishing||(!silent&&await confirmAsk(
-                'Le lien public de « '+target.name+' » a reçu des versions plus récentes (jusqu’à la révision '+m[1]+') depuis ta copie.\n\nPublier ta version par-dessus, comme révision '+(Number(m[1])+1)+' ? Les révisions précédentes restent dans l’historique du Cloud : rien n’est supprimé.'))))
-                result=await run({...target.link,revision:Number(m[1])});
-              else throw err;
-            }
-            if(!result){
-              if(publishing)report.push({ok:false,text:target.name+' : aucune publication active à mettre à jour (clique sur « Publier la visite » dans l’écran « Partage »).'});
-              return;
-            }
-            if(pubFpKey)try{localStorage.setItem(pubFpKey,pubFp);}catch{/* stockage indisponible */}
+            if(!scoped.scenes.length)throw new Error('Cet espace ne contient aucun panorama publiable.');
+            if(target.space&&!target.link)throw new Error('Aucun lien public enregistré : ouvre Partage pour publier précisément cet espace.');
+            const progress=(message:string)=>setStatus('Publication '+target.name+' · '+message);
+            const result=target.space?await refreshActivePublication(scoped,target.link,progress):await publishPermanent(scoped,target.link,progress);
+            if(!result)throw new Error('Aucune publication active : utilise « Publier la visite » dans Partage.');
             if(target.space)writeSpaceCloudLink(target.space.id,'public',result.link);
             else writeLink(result.link);
-            updated++;
             report.push({ok:true,text:target.name+' : publié · révision '+result.link.revision+' · '+shareUrl(result.publication.token)});
+            setStatus('Brouillon enregistré · seule la cible « '+target.name+' » a été publiée');
           }catch(error){
-            const msg=target.name+' : '+(error instanceof Error?error.message:String(error));
-            errors.push(msg);report.push({ok:false,text:msg});
+            const msg=error instanceof Error?error.message:String(error);
+            report.push({ok:false,text:target.name+' : publication non confirmée · '+msg});
+            setStatus('Brouillon enregistré · aucune nouvelle publication confirmée : '+msg);
           }
-        };
-        {
-          let next=0;
-          await Promise.all(Array.from({length:Math.min(4,targets.length)},async()=>{while(next<targets.length){const t=targets[next++];await runTarget(t);}}));
-        }
-        if(publishing)setPublishReport(report);
-        if(errors.length){
-          setStatus('Sauvegardé · Publication partielle/échouée : '+errors.join(' | '));
-        }else{
-          setStatus((synced?'Enregistré dans Supabase':'Enregistré localement · Cloud non synchronisé')+
-            (updated?' · '+updated+' lien'+(updated>1?'s':'')+' public'+(updated>1?'s':'')+' actualisé'+(updated>1?'s':''):''));
-        }
+          setPublishReport(report);
         }else setStatus('Enregistré dans le Cloud · Cliquez sur Publier pour actualiser la visite en ligne');
       }else{
         if(!publishing&&!readLink()&&!silent){
@@ -2714,7 +2677,7 @@ function App(){
     setStatus((target.type==='image'?'Point photo':'Point vidéo')+' créé sans média : choisis-le avec « '+(target.type==='image'?'Choisir une photo déjà utilisée':'Choisir une vidéo déjà utilisée')+' », ou règle son icône et sa taille.');
   }
   function mediaPickerEl(){
-    return mediaPicker?<MediaPicker key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} kind={mediaPicker.type} project={project} space={currentSpace?.sceneIds.includes(mediaPicker.sceneId)?currentSpace:null} onPick={pickFromLibrary} onDeleteLibrary={id=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:({...p,mediaLibrary:(p.mediaLibrary??[]).filter(m=>m.id!==id)}))} onImport={importFromPicker} extraImport={mediaPicker.type==='image'?<PointPdfInput label="Importer un PDF depuis l’ordinateur" onImport={file=>attachPointPdf(file,mediaPicker.sceneId,mediaPicker.hotspotId)}/>:undefined} onClose={closeMediaPicker} banner={issueFocus?<IssueBanner focus={issueFocus}/>:undefined}/>:null;
+    return mediaPicker?<MediaPicker key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} kind={mediaPicker.type} project={project} space={currentSpace?.sceneIds.includes(mediaPicker.sceneId)?currentSpace:null} onPick={pickFromLibrary} onDeleteLibrary={id=>setProject(p=>{if(mediaVisitAtRender!==mediaVisit.current)return p;const scope=currentSpace?(p.spaces??[]).find(sp=>sp.id===currentSpace.id):null;if(currentSpace&&(!scope||!libraryForVisitSpace(p,scope).some(m=>m.id===id)))return p;return {...p,mediaLibrary:(p.mediaLibrary??[]).filter(m=>m.id!==id)};})} onImport={importFromPicker} extraImport={mediaPicker.type==='image'?<PointPdfInput label="Importer un PDF depuis l’ordinateur" onImport={file=>attachPointPdf(file,mediaPicker.sceneId,mediaPicker.hotspotId)}/>:undefined} onClose={closeMediaPicker} banner={issueFocus?<IssueBanner focus={issueFocus}/>:undefined}/>:null;
   }
   const [splitTargetId,setSplitTargetId]=useState<string>('');
   const defaultSplitTarget=(sourceId:string):Scene|undefined=>{
@@ -3429,7 +3392,7 @@ function App(){
   const showSettingsButton=project.settingsButtonVisible??!infoEntry;
   const bottomInfo=info&&preview&&project.bottomBar.some(b=>b.id===info.id&&infoSettingsBarItem(b));
   const [windowDemo,setWindowDemo]=useState(false);
-  useEffect(()=>{applyCloseColor(project.closeIconId?undefined:project.closeButtonColor,project.closeButtonInk);},[project.closeButtonColor,project.closeButtonInk,project.closeIconId]);
+  useEffect(()=>{applyCloseColor(project.closeIconId?undefined:(project.closeButtonColor??effectiveBar.button),project.closeButtonInk??(project.closeButtonColor?undefined:effectiveBar.icon));},[project.closeButtonColor,project.closeButtonInk,project.closeIconId,effectiveBar.button,effectiveBar.icon]);
   useEffect(()=>{document.documentElement.toggleAttribute('data-no-frame-halo',!!project.hideFrameHalo);return ()=>document.documentElement.removeAttribute('data-no-frame-halo');},[project.hideFrameHalo]);
   useEffect(()=>{setTransitionMs(project.transitionMs,project.transitionStyle);},[project.transitionMs,project.transitionStyle]);
   useEffect(()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';document.documentElement.style.setProperty('--nv-win-dur',(project.windowAnimationMs??700)+'ms');},[project.windowAnimation,project.windowAnimationMs]);
@@ -5277,6 +5240,7 @@ function App(){
       </div>
       <ProjectNameField name={project.name}
         onChange={value=>setProject(current=>({...current,name:value}))}/>
+      {isolatedTestBuild&&<span className="nv-audit-test-badge" title="Espace TEST séparé : aucune donnée du Cloud de production ni publication publique possible">TEST · local</span>}
       {mediaRestore?<div className="nv-top-media-progress">
         <span className="nv-top-media-caption">{mediaRestore.label}</span>
         <ProgressBar done={mediaRestore.counts?.done} total={mediaRestore.counts?.total} label={mediaRestore.label}/>
@@ -5557,7 +5521,7 @@ function App(){
       autoFixCount={autoFixChanges.length}
       onAutoFix={()=>{const r=autoFixProject(project);try{setProject(validateProject(r.project));setStatus(r.changes.length?'Corrections appliquées ('+r.changes.length+'). Vérifie les flèches créées et déplace-les vers la bonne direction.':'Rien à corriger automatiquement.');}catch(e){setStatus('Correction impossible : '+String(e));}}}/>}
     {commentsOpen&&<CommentsPanel comments={project.comments??[]} scenes={project.scenes} currentSceneId={cameraRef.current.sceneId||activeId} onAdd={addComment} onGo={goToComment} onToggle={toggleComment} onDelete={deleteComment} onClose={()=>{setCommentsOpen(false);backFrom();}}/>}
-    {welcome&&!publishConfirm&&!publishReport&&<aside className="nv-welcome" role="status" aria-label="Depuis ta dernière visite">
+    {welcome&&project.preparationComplete&&!publishConfirm&&!publishReport&&<aside className="nv-welcome" role="status" aria-label="Depuis ta dernière visite">
       <h3>👋 {welcome.since?'Depuis ta dernière visite ('+new Date(welcome.since).toLocaleDateString('fr-FR',{day:'2-digit',month:'long'})+')':'À savoir sur ce projet'}</h3>
       <ul>
         {welcome.notifs>0&&<li>{welcome.notifs} événement{welcome.notifs>1?'s':''} (enregistrements, notes, captures)</li>}
@@ -5567,7 +5531,7 @@ function App(){
       <div className="nv-welcome-actions">
         {welcome.notifs>0&&<button type="button" onClick={()=>{setWelcome(null);setBellOpen(true);}}>Voir l’historique</button>}
         {welcome.comments>0&&<button type="button" onClick={()=>{setWelcome(null);setCommentsOpen(true);}}>Voir les commentaires</button>}
-        {welcome.errors>0&&<button type="button" onClick={()=>{setWelcome(null);setPublishConfirm(true);}}>Contrôler le projet</button>}
+        {welcome.errors>0&&<button type="button" onClick={()=>{setWelcome(null);setCheckOpen(true);}}>Contrôler le projet</button>}
         <button type="button" onClick={()=>setWelcome(null)}>OK</button>
       </div>
     </aside>}
@@ -5792,6 +5756,15 @@ function App(){
       <main className="editor">
         {(()=>{const splitAuto=autoNavigation&&!preview&&!!active&&visibleScenes.length>=2;const splitTarget=splitAuto?(visibleScenes.find(sc=>sc.id===splitTargetId&&sc.id!==active.id)??defaultSplitTarget(active.id)):undefined;return (
         <div className={'view-area'+(devicePreviewData?' nv-device-preview-active':'')+(splitAuto?' nv-split-active':'')+(creationFullscreenFallback?' nv-creation-fullscreen-fallback':'')+popupThemeClass} ref={viewAreaRef} style={barCss}>
+          {!preview&&!creationFullscreen&&!splitAuto&&!(pointsWorkspace&&!rightHidden)&&!classicDestinationOpen&&active&&<div className={'nv-audit-rail'+(leftHidden?' is-collapsed':'')}>
+            <button type="button" className="nv-audit-rail-toggle" onClick={()=>setLeftHidden(v=>!v)} aria-expanded={!leftHidden} aria-label={leftHidden?'Afficher la colonne des panoramas':'Replier la colonne des panoramas'} title={leftHidden?'Afficher les panoramas':'Replier les panoramas'}><Images size={17}/><span>Panoramas</span><small>{visibleScenes.length}</small></button>
+            {!leftHidden&&<nav aria-label="Panoramas de l’atelier" className="nv-audit-rail-body">
+              <button type="button" className="nv-audit-scope" onClick={()=>setSpacesDrawerOpen(true)} title="Sélectionner un espace"><Layers size={15}/><span>{currentSpace?.name??'Projet complet'}</span><ChevronDown size={14}/></button>
+              <label className="nv-audit-rail-search"><Search size={14}/><input type="search" aria-label="Chercher dans les panoramas de l’atelier" placeholder="Rechercher…" value={sceneSearch} onChange={e=>setSceneSearch(e.target.value)}/></label>
+              <button type="button" onClick={()=>upload.current?.click()} className="nv-audit-add"><Plus size={16}/> Importer</button>
+              <div className="nv-audit-rail-scroll">{filteredScenes.map(sc=><button type="button" className={'nv-audit-rail-scene'+(sc.id===activeId?' is-active':'')} key={sc.id} onClick={()=>selectScene(sc.id)} aria-current={sc.id===activeId?'true':undefined} title={displaySceneName(sc.name)+(sc.excluded?' · exclu de la visite':'')}><span className="nv-audit-rail-thumb">{sceneThumbs[sc.id]?<img src={sceneThumbs[sc.id]} alt="" loading="lazy"/>:<Globe size={18}/>}</span><span>{displaySceneName(sc.name)}{sc.excluded&&<small>Non publié</small>}</span></button>)}</div>
+            </nav>}
+          </div>}
           {desktopPreview&&!devicePreviewData&&<button ref={desktopPreviewToolsRef} type="button" className="nv-desktop-preview-tools nv-no-fx"
             aria-label="Éditer : revenir à l’éditeur" aria-keyshortcuts="Escape" title="Revenir à l’éditeur (Échap pour quitter l’aperçu)"
             onClick={()=>{leaveDesktopPreview(true);if(creationFullscreen)void toggleCreationFullscreen();}}>
@@ -7041,7 +7014,7 @@ function App(){
         {panel==='agencies'&&<div className="properties"><AgencyDirectoryPanel managementOpen={agentsOpen} onManage={()=>setAgentsOpen(true)}/></div>}
         {panel==='settings' && <div className="properties nv-settings-premium">
           <div className="nv-module-heading"><span className="nv-module-heading-icon"><SettingsIcon size={25}/></span><div><strong>Paramètres de la visite</strong><small>Réglages généraux · tous les panoramas</small></div></div>
-          <SettingsHub open={hubOpen.settings??null} onOpenChange={k=>setHubOpen(h=>({...h,settings:k}))} onSave={()=>{void manualSave();}} sections={[
+          <SettingsHub compact={!wideNow} open={hubOpen.settings??null} onOpenChange={k=>setHubOpen(h=>({...h,settings:k}))} onSave={()=>{void manualSave();}} sections={[
 {key:'languages',title:"Langues de la visite",hint:"Langues et traductions",icon:<Globe size={26}/>,tone:'#387dc3',content:<>
 
             <p className="hint">Les visiteurs choisissent leur langue avec les drapeaux. Coche ici celles que tu proposes ; le texte traduit se saisit ensuite dans chaque point Information.</p>
@@ -7457,7 +7430,7 @@ function App(){
         </div>
         {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview nv-gallery-live"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{displaySceneName(sc.name)}</option>)}</select>{panoSection==='daynight'?<p className="hint">Les deux aperçus 360° sont côte à côte dans les réglages.</p>:<><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade showZones={editingFlightZones} liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}</>}<small>Glisse pour tourner · molette pour zoomer</small>{(()=>{const idx=visibleScenes.findIndex(sc=>sc.id===active.id);const sp=(project.spaces??[]).find(s2=>s2.sceneIds.includes(active.id));const nav=active.hotspots.filter(h=>h.type==='navigation').length;return <div className="nv-pano-selected-card"><strong>Panorama sélectionné</strong><span>Scène {idx+1}{idx===0?' · Accueil':''}</span><span>{sp?'Espace : '+sp.name:'Projet complet'}</span><span>{nav} point{nav>1?'s':''} de navigation</span></div>;})()}</>:<p>Aucun panorama sélectionné.</p>}</section>}
         {wideNow&&panel==='tool'&&active&&<section className="nv-unified-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active.name)}</strong><div className="nv-unified-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div><small>Glisse pour tourner · molette pour zoomer</small><button type="button" className="primary" onClick={()=>{setMode(toolSettings);setRightHidden(false);}}>＋ Placer un point dans le panorama principal</button></section>}
-        {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active?.name??'Visite')}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{displaySceneName(active.name)}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview"><div className="nv-close-demo"><div className="nv-close-demo-head"><span>Point info</span><span className="nv-close-demo-x">{closeIcon?<img src={closeIcon.dataUrl} alt=""/>:<span style={{color:project.closeButtonColor??'#f5b324'}}>✕</span>}</span></div><div className="nv-close-demo-lines"><i/><i/></div></div><small>La croix telle que le visiteur la voit, sur chaque fenêtre. Sa couleur et son icône se règlent dans la section « Croix de fermeture ».</small></div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
+        {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active?.name??'Visite')}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{displaySceneName(active.name)}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview"><div className="nv-close-demo"><div className="nv-close-demo-head"><span>Point info</span><span className="nv-close-demo-x">{closeIcon?<img src={closeIcon.dataUrl} alt=""/>:<span style={{background:'var(--nv-close-bg)',color:'var(--nv-close-ink)'}}>✕</span>}</span></div><div className="nv-close-demo-lines"><i/><i/></div></div><small>La croix telle que le visiteur la voit, sur chaque fenêtre. Sa couleur et son icône se règlent dans la section « Croix de fermeture ».</small></div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
         {wideNow&&panel!=='panoramas'&&panel!=='tool'&&panel!=='settings'&&panel!=='agencies'&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:panel==='bar'&&barFused?'bar':undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='icons'?selectedId:undefined} onSelectBar={panel==='bar'?id=>{setSelectedBarId(id);setHubOpen(h=>({...h,bar:'buttons'}));}:panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
       </aside>
     </div>
@@ -7583,7 +7556,7 @@ function App(){
       canPlace={!!activeId&&cameraRef.current.sceneId===activeId} onClose={()=>setInterestOpen(false)} onPlace={placeInterestPoint}
       onPatch={patch=>setProject(p=>({...p,...(patch.category!==undefined?{interestCategory:patch.category}:{}),...(patch.info!==undefined?{interestInfo:patch.info}:{}),...(patch.points!==undefined?{interestPoints:patch.points}:{})}))}/>}
     {summaryOpen&&<ProjectSummaryDialog project={project} onClose={()=>setSummaryOpen(false)} onPatch={fn=>{setProject(p=>({...p,...fn(p)}));setStatus('Traductions mises à jour · enregistre avec la disquette.');}}/>}
-    {publishConfirm&&<div className="nv-publish-overlay"><section role="alertdialog" aria-modal="true" aria-label="Publier sur NovaVisio" className="nv-publish-warning"><h2>⚠ Attention : publication sur NovaVisio</h2><p>La mise à jour va s’appliquer sur NovaVisio. Le projet et les espaces déjà publiés seront actualisés pour les visiteurs. Les liens publics restent identiques.</p><p>Publier actualise tout de suite les liens publics actifs. Et si la case « Mettre à jour ce lien à chaque enregistrement » est cochée dans l’écran Partage, chaque enregistrement actualise aussi le lien permanent automatiquement.</p>
+    {publishConfirm&&<div className="nv-publish-overlay"><section role="alertdialog" aria-modal="true" aria-label="Publier sur NovaVisio" className="nv-publish-warning"><h2>⚠ Attention : publication sur NovaVisio</h2><p><strong>Cible unique : {currentSpace?'Espace « '+currentSpace.name+' »':'Projet complet · '+project.name}</strong> · {projectForSpaceExport(project,currentSpace,true).scenes.length} panoramas.</p><p>Seule cette cible est publiée pour les visiteurs. Les autres visites et espaces gardent leurs versions et leurs liens. Enregistrer un brouillon ne modifie aucun lien public.</p>
       {publishIssues.length===0?<p className="nv-publish-ok">✓ Contrôle automatique : rien d’anormal détecté.</p>:<>
         <p><b>Contrôle automatique : {publishIssues.length} point{publishIssues.length>1?'s':''} à vérifier</b></p>
         <ul className="nv-publish-check">{publishIssues.slice(0,40).map((is,i)=><li key={i} className={'is-'+is.level}><span>{is.level==='error'?'⛔':'⚠️'}</span><span>{is.text}</span>

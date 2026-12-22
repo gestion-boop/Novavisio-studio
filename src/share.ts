@@ -95,7 +95,8 @@ export async function getPublication(projectId:string):Promise<Publication|null>
 }
 /** Enregistre la visite telle qu'elle est maintenant (nouvelle révision) puis fait pointer l'adresse permanente dessus. */
 export async function publishPermanent(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler,storeMasterLink=true):Promise<{link:CloudLink;publication:Publication}>{
-  const saved=await saveRebased(project,link,onProgress);
+  // Refuser une copie périmée plutôt que rebaser silencieusement et publier une ancienne version.
+  const saved=await saveToCloud(project,link,onProgress);
   if(storeMasterLink)writeLink(saved);
   onProgress('Publication…');
   const {data,error}=await supabase().rpc('nvstudio_publish',{p_project:saved.projectId,p_revision:saved.revision});
@@ -110,7 +111,7 @@ export async function publishPermanent(project:StudioProject,link:CloudLink|null
   return {link:saved,publication:confirmed};
 }
 /**
- * Publie automatiquement après un enregistrement manuel, uniquement si le lien
+ * Actualise explicitement le lien choisi, uniquement si le lien
  * permanent est actuellement actif. N'active jamais une publication arrêtée,
  * ne crée aucun nouveau lien et ne touche pas aux liens temporaires.
  */
@@ -122,9 +123,9 @@ export async function refreshActivePublication(
   if(!publicationActive(existing))return null;
   return publishPermanent(project,link,onProgress,false);
 }
-/** Mise à jour automatique du lien permanent à chaque enregistrement (activée par défaut ; ne touche jamais aux liens temporaires). */
-export const autoPublishOn=():boolean=>{try{return localStorage.getItem('nvstudio-autopublish')!=='0';}catch{return true;}};
-export const setAutoPublish=(on:boolean)=>{try{localStorage.setItem('nvstudio-autopublish',on?'1':'0');}catch{/* stockage indisponible */}};
+/** Ancienne préférence conservée pour compatibilité. La publication automatique est désactivée. */
+export const autoPublishOn=():boolean=>false;
+export const setAutoPublish=(_on:boolean)=>{try{localStorage.removeItem('nvstudio-autopublish');}catch{/* stockage indisponible */}};
 export async function unpublish(projectId:string){
   const {error}=await supabase().rpc('nvstudio_unpublish',{p_project:projectId});
   if(error)throw new Error(friendly(error.message));

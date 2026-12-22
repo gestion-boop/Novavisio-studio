@@ -1,3 +1,4 @@
+import {isolatedTestBuild} from './testEnvironment';
 import './publicationState.css';
 import './cloudCards.css';
 import {Cloud,Grid2X2,UserRound,Users,Link2,Clock3,List,PanelsTopLeft,Settings2,Search,Plus,ChevronDown,MoreHorizontal,BriefcaseBusiness,KeyRound,LogOut,RotateCw} from 'lucide-react';
@@ -382,14 +383,14 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     </aside>
     <main className="nv-cloud2-main">
     {!cloudConfigured?<>
-      <p className="warning">Supabase n’est pas configuré. Définis <code>NEXT_PUBLIC_SUPABASE_URL</code> et <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (clé <b>publishable</b> uniquement) dans les variables d’environnement du déploiement, puis redéploie.</p>
+      {isolatedTestBuild?<p className="warning">Version TEST ChatGPT : le Cloud de production est volontairement désactivé. Les projets locaux peuvent être importés et exportés sans modifier tes visites officielles.</p>:<p className="warning">Supabase n’est pas configuré. Définis <code>NEXT_PUBLIC_SUPABASE_URL</code> et <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (clé <b>publishable</b> uniquement) dans les variables d’environnement du déploiement, puis redéploie.</p>}
     </>:!userEmail?<LoginBox intro="Connecte-toi pour sauvegarder tes visites dans Supabase, ou pour ouvrir une visite à laquelle on t’a invité."/>
     :<>
       {mismatch&&linked&&<div className="nv-cloud2-warn" role="alert">⚠ <div><b>Projet ouvert dans l’éditeur : « {project.name} »</b> — lié au Cloud « {linked.name} ». Les noms ne correspondent pas : à l’enregistrement, une confirmation te sera demandée. Pour garder deux projets séparés, utilise « Envoyer comme nouvelle visite ».</div></div>}
       {showSettings&&<section className="nv-cloud2-settings" aria-label="Réglages Cloud">
         <label className="toggle-row cloud-auto" title="Quand le Cloud a une version plus récente, ta version la remplace sans conflit. La version remplacée reste archivée dans l’historique.">
           <input type="checkbox" defaultChecked={alwaysOverwrite()} onChange={e=>setAlwaysOverwrite(e.target.checked)}/>
-          <span><b>Toujours écraser la version précédente</b><small>Réglage sensible : en cas de conflit, ta version remplace celle du Cloud sans confirmation. La version remplacée reste archivée dans l’historique.</small></span>
+          <span><b>Autoriser l’écrasement automatique (déconseillé)</b><small>Désactivé par défaut. Laisse décoché pour protéger tes deux versions et comparer avant de décider.</small></span>
         </label>
       {onLocalDraftChange&&<label className="toggle-row cloud-auto"><input type="checkbox" checked={localDraftOn} onChange={e=>onLocalDraftChange(e.target.checked)}/> <span><b>Copie de secours dans ce navigateur</b><small>{localDraftOn?'Un brouillon est gardé sur cet appareil entre deux enregistrements. Décoche pour passer en « Cloud seulement » (aucune écriture locale ; seule la disquette enregistre).':'« Cloud seulement » : rien n’est écrit dans le navigateur pour les projets Cloud. Enregistre avec la disquette pour ne rien perdre.'}</small></span></label>}
       {!manualMode&&<label className="toggle-row cloud-auto"><input type="checkbox" checked={autoEnabled} onChange={e=>onAutoChange(e.target.checked)}/> <span><b>Sauvegarde instantanée dans Supabase</b><small>{autoLabel}</small></span></label>}
