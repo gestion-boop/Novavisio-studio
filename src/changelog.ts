@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-21',items:[
+    'Nouveaux points (information, lien, photo, vidéo) : halo lumineux actif d’office, dans la couleur des pictogrammes de la barre du bas ; les points existants ne changent pas.',
     'Effets interactifs des points : la couleur du halo proposée par défaut est celle des pictogrammes de la barre du bas (modifiable).',
     'Éditeur : l’effet choisi pour un point (halo, respiration, rebond…) s’anime directement sur le point sélectionné dans le panorama, sans passer par l’aperçu.',
     'Nouvelle page publique : boîte à clés de L’Instant Narbonnais (code 0212), drapeau en haut à droite avec liste verticale des langues. Code corrigé aussi sur l’ancienne page boîte à clés.',

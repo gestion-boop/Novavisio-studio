@@ -27,7 +27,7 @@ import {isDirectVideoLink,type LinkPlaybackOptions} from './linkPlayback';
 import {frameSignalFor, roomNameGlobalPatch, roomNameGlobalState} from './storage';
 import {ImmersiveZoom,ImmersiveZoomSettingsPanel} from './immersiveZoom';
 import {SettingsHub} from './SettingsHub';
-import {InteractiveEffectsPanel} from './interactiveEffects';
+import {InteractiveEffectsPanel,newPointEffect} from './interactiveEffects';
 import {ImageLinkSettings} from './ImageLinkSettings';
 import {MediaDownloadSettings} from './MediaDownloadSettings';
 import {closeIconCssVars} from './closeIconVars';
@@ -2586,6 +2586,7 @@ function App(){
       return;
     }
     const point:Hotspot={id:uid(),type,title,text:'',target:'',yaw:placement.yaw,pitch:placement.pitch,
+      ...{interactiveEffect:newPointEffect(projectRef.current.barStyle.icon)},
       ...(placement.night?{phase:'night' as const}:{}),
     };
     let imported:string|undefined;
@@ -4326,6 +4327,7 @@ function App(){
     const h:Hotspot={
       id:uid(),type:mode,title:mode==='navigation'?'Aller vers…':mode==='lien'?'Ouvrir un lien':mode==='image'?'Photo':mode==='video'?'Vidéo':'Informations',
       text:'',target:'',yaw,pitch,
+      ...(mode!=='navigation'?{interactiveEffect:newPointEffect(project.barStyle.icon)}:{}),
       ...(nightActive?{phase:'night' as const}:{}),
       ...(favorite?{iconId:favorite.iconId,hoverIconId:favorite.hoverIconId,
         pressedIconId:favorite.pressedIconId,iconSize:favorite.iconSize}:{}),
