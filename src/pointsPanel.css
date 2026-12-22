@@ -211,4 +211,12 @@
 .nv-simple-point-actions>button:not(.primary):hover,.nv-simple-point-actions>button[aria-expanded=true]{border-color:var(--nv-editor-accent,#0b7f8a);color:var(--nv-editor-accent,#0b7f8a)}
 
 /* Avis d’accueil : en haut au centre, sous la barre, pour ne jamais recouvrir les panneaux de droite ni la barre du bas. */
-body .nv-welcome{right:auto;left:50%;bottom:auto;top:76px;transform:translateX(-50%)}
+body .nv-welcome{right:auto;left:16px;bottom:auto;top:76px;transform:none}
+
+/* Colonne de réglages : les 5 types tiennent sur une ligne (icône au-dessus du libellé), sans déborder à droite. */
+.nv-studio-pro .right.panel.nv-unified-tool .nv-right-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;overflow:hidden}
+.nv-studio-pro .right.panel.nv-unified-tool .nv-right-tabs .nv-tool-tab{min-width:0;width:100%;flex-direction:column;justify-content:center;gap:3px;padding:6px 2px;text-align:center;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-studio-pro .right.panel.nv-unified-tool .nv-right-tabs .nv-tool-tab-icon{width:26px;height:26px;min-width:0}
+/* Un peu d'air à droite de la colonne et du texte à l'intérieur. */
+.nv-studio-pro.nv-sheet-open:not(.nv-wide) .workspace>.right.panel{right:14px;padding-inline:16px}
+.nv-studio-pro .right.panel.nv-unified-tool{overflow-x:hidden}
