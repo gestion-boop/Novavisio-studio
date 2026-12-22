@@ -76,9 +76,14 @@ describe('lot P2 : noms de panoramas en double',()=>{
     const dups=duplicateSceneNames([{name:'Chambre 19,9 m²'},{name:'Salon'},{name:'Chambre 19,9 m²'},{name:'  Salon  '},{name:''},{name:'Cuisine'}]);
     expect([...dups].sort()).toEqual(['Chambre 19,9 m²','Salon']);
   });
+  it('détecte les doublons sur le nom AFFICHÉ : suffixes techniques différents, même nom affiché (cas réel Mandat 229)',()=>{
+    const dups=duplicateSceneNames([{name:'Salle de bains 8,6 m² (PAN020)'},{name:'Salle de bains 8,6 m² (PAN023)'},{name:'Chambre 19,9 m² (PAN024)'},{name:'Salon (PAN001)'}]);
+    expect([...dups]).toEqual(['Salle de bains 8,6 m²']);
+  });
   it('la galerie de l’éditeur affiche le badge « Nom en double »',()=>{
     const main=read('main.tsx');
     expect(main).toContain('duplicateSceneNamesSet');
+    expect(main).toContain('duplicateSceneNamesSet.has(displaySceneName(s.name))');
     expect(main).toContain('nv-duplicate-badge');
     expect(main).toContain('Nom en double');
   });
@@ -146,6 +151,12 @@ describe('lot P2 : réglages orphelins et textes par défaut',()=>{
     const vr=read('VrMenuEditor.tsx');
     expect(vr).toContain("saved?'Tout est enregistré.':'Enregistre la visite avec la disquette pour conserver ces réglages.'");
     expect(read('main.tsx')).toContain('saved={!hasUnsavedWork}');
+  });
+  it('l’état d’enregistrement est aussi affiché en vue simulation (l’écran s’ouvre en sim)',()=>{
+    const vr=read('VrMenuEditor.tsx');
+    // Deux occurrences de la ligne d’état : pied de la colonne en mode édition ET pied de la vue simulation.
+    expect((vr.match(/Tout est enregistré\./g)??[]).length).toBeGreaterThanOrEqual(2);
+    expect(vr).toContain("mode === 'sim' && <p className=\"nv-vrx-align\">{saved?'Tout est enregistré.'");
   });
   it('la couleur par défaut du bouton d’intro est le bleu de la charte',()=>{
     expect(read('introDesign.ts')).toContain("button:'#224a95'");

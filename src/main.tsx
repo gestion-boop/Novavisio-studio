@@ -6721,7 +6721,7 @@ function App(){
               <small>Scène {visibleScenes.findIndex(scene=>scene.id===s.id)+1}
                 {s.id===visibleScenes[0]?.id?' · Accueil':''} · {s.hotspots.length} point{s.hotspots.length>1?'s':''}</small>
               {sceneHasMissingMedia(s)&&<span className="nv-missing-badge">⚠ Média manquant</span>}
-              {duplicateSceneNamesSet.has(s.name.trim())&&<span className="nv-duplicate-badge" title="Un autre panorama porte exactement le même nom : les deux se confondent dans la visite. Renomme l’un des deux (bouton Renommer) pour les distinguer.">Nom en double</span>}
+              {duplicateSceneNamesSet.has(displaySceneName(s.name))&&<span className="nv-duplicate-badge" title="Un autre panorama porte exactement le même nom : les deux se confondent dans la visite. Renomme l’un des deux (bouton Renommer) pour les distinguer.">Nom en double</span>}
             </span>
           </button>
           <button type="button" className={'nv-scene-include'+(s.excluded?'':' is-on')} role="checkbox" aria-checked={!s.excluded}
