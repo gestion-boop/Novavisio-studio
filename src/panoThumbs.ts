@@ -67,7 +67,7 @@ export function createPanoThumbService(opts: {
   width?: number;
 }): PanoThumbService {
   const makeVariant = opts.makeVariant ?? ((blob: Blob, w: number, q: number) => makePanoramaVariant(blob, w, q));
-  const concurrency = Math.max(1, opts.concurrency ?? 3);
+  const concurrency = Math.max(1, opts.concurrency ?? 4);
   const maxCache = Math.max(8, opts.maxCache ?? 64);
   const width = opts.width ?? PANORAMA_THUMB_WIDTH;
   const entries = new Map<string, ThumbEntry>();

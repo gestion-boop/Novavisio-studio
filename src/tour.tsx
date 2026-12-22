@@ -510,6 +510,17 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     project.bottomBar?.forEach(b=>{if(b.type==='navigation'&&b.target)ids.add(b.target);});
     requestThumbs([...ids]);
   },[project,sceneId,requestThumbs,thumbService]);
+  // Vignettes de la grille « Espaces » : préparées en arrière-plan peu après l'arrivée sur le premier panorama,
+  // pour qu'elles soient déjà là à l'ouverture (avant, elles n'étaient demandées qu'à l'ouverture de la grille).
+  const prefetchKey=project?project.scenes.length+':'+(project.scenes[0]?.id??''):'';
+  useEffect(()=>{
+    if(!prefetchKey)return;
+    const t=window.setTimeout(()=>{
+      const p=projectRef.current;if(!p)return;
+      for(const sc of p.scenes)if(sc.dataUrl)thumbService.request(sc.id,sc.dataUrl);
+    },2500);
+    return ()=>window.clearTimeout(t);
+  },[prefetchKey,thumbService]);
   // Visites exportées (autonomes) : le premier panorama est chargé en aperçu
   // 2048, affiché dès réception, puis remplacé en place par la pleine
   // résolution — avant, PSV attendait le fichier complet derrière un écran fixe.

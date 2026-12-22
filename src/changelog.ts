@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-21',items:[
+    'Visite : les vignettes de la grille des espaces sont préparées en arrière-plan dès l’arrivée, elles sont prêtes à l’ouverture (4 chargements en parallèle au lieu de 3).',
     'Nouvelle page d’intro L’Instant Narbonnais : ouverture iris anthracite et or, logo, FR/EN/ES/DE selon la langue du visiteur (à utiliser comme introduction de la visite).',
     'Galerie Instant Narbonnais : visionneuse photo plus soignée (fond flouté chaud, cadre blanc autour de la photo, flèches dorées).',
     'Pages intégrées (galerie, site) : le bandeau coloré du haut est de nouveau supprimé, seule la croix reste au milieu en haut.',
