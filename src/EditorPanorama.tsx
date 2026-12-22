@@ -132,12 +132,12 @@ export function markerFor(h:Hotspot,icons:CustomIcon[],viewerHeight:number,selec
   const redCross='<button type="button" class="nv-marker-remove-auto" aria-label="Supprimer cet élément" title="Supprimer cet élément"><XMark/></button>';
   const animated=preview&&!isSphere&&!arrow?effectHtml(h,content):content;
   const html=autoArrow?'<span class="nv-drag-target nv-nav-auto-marker" data-nv-marker-id="'+h.id+'">'+content+redCross+'</span>':
-    editing?'<span class="nv-drag-target" data-nv-marker-id="'+h.id+'">'+content+
+    editing?'<span class="nv-drag-target" data-nv-marker-id="'+h.id+'">'+(!isSphere&&!arrow?effectHtml(h,content):content)+
       '<button type="button" class="nv-marker-move-grip" aria-label="Déplacer ce point" title="Glisser pour déplacer ce point">✥</button>'+redCross+'</span>':animated;
   return {id:h.id,position:{yaw:h.yaw,pitch:displayPitch(h,all)},
     html,className:arrow&&h.type==='information'&&preview?'nv-direction-passive':back?'nv-return-marker':'',
     size:{width,height},anchor:'center center',tooltip:h.type==='navigation'?cleanNavigationTitle(h.title):h.title,
-    ...(isSphere?{data:{nvSphere:{effect:preview?h.interactiveEffect:undefined,size:sz,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:preview?h.sphereBounce:0,ripple:preview?h.sphereRipple:0}}}:{})};
+    ...(isSphere?{data:{nvSphere:{effect:preview||editing?h.interactiveEffect:undefined,size:sz,target:h.target,rim:h.sphereRimColor,themeColor:h.sphereThemeColor,fill:h.sphereFillColor,accent:h.sphereAccentColor,glow:h.sphereRimIntensity,zoom:h.sphereZoom,bounce:preview||editing?h.sphereBounce:0,ripple:preview||editing?h.sphereRipple:0}}}:{})};
 }
 /** Contour de détourage en cours de tracé, mis à jour par le composant avant chaque synchronisation des marqueurs. */
 let maskDraftNow:[number,number][]|undefined;
