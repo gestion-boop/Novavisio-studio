@@ -334,7 +334,12 @@ export type ImportedButtonSet = DefaultNavigationIcon & {id:string;name:string};
 export type ProjectComment = {id:string;sceneId:string;yaw:number;pitch:number;text:string;author:string;at:number;done?:boolean;issueId?:string};
 /** Positions in percentages of the plan image, independent of screen size. */
 export type FloorPlanPoint = {sceneId:string;x:number;y:number};
-export type FloorPlan = {id?:string;imageDataUrl:string;name:string;points:FloorPlanPoint[];/** Espace auquel appartient le plan, absent pour un plan du projet principal (anciens plans inclus). */spaceId?:string;/** Étage du plan : 0 = rez-de-chaussée, 1 = 1er étage, -1 = sous-sol. Absent = non précisé. */level?:number};
+/** Calibration d'échelle d'un plan : un segment de référence tracé sur l'image
+ * (points en % de l'image) dont on connaît la longueur réelle en mètres.
+ * `imageWidth`/`imageHeight` (pixels de l'image source au moment du calibrage)
+ * permettent de convertir les % en pixels malgré les proportions de l'image. */
+export type PlanCalibration = {x1:number;y1:number;x2:number;y2:number;meters:number;imageWidth?:number;imageHeight?:number};
+export type FloorPlan = {id?:string;imageDataUrl:string;name:string;points:FloorPlanPoint[];/** Espace auquel appartient le plan, absent pour un plan du projet principal (anciens plans inclus). */spaceId?:string;/** Étage du plan : 0 = rez-de-chaussée, 1 = 1er étage, -1 = sous-sol. Absent = non précisé. */level?:number;/** Orientation du nord sur le plan, en degrés (0 = nord en haut du plan, sens horaire). Absent = non réglé. */northDeg?:number;/** Échelle du plan, définie par un segment de référence. Absent = plan non calibré. */calibration?:PlanCalibration};
 /** Libellé court d'un étage : RDC, 1, 2… ; sans étage précisé, le numéro d'ordre du plan. */
 export const planLevelLabel=(plan:Pick<FloorPlan,'level'>,index:number):string=>plan.level===undefined?String(index+1):plan.level===0?'RDC':plan.level<0?'S'+Math.abs(plan.level):String(plan.level);
 /** Plans triés du plus bas au plus haut ; ceux sans étage gardent leur ordre, après les autres. */
@@ -451,6 +456,12 @@ export function validateProject(value:unknown):StudioProject {
       typeof plan.name!=='string'||plan.name.length>200||!Array.isArray(plan.points)||plan.points.length>500||
       (plan.spaceId!==undefined&&(typeof plan.spaceId!=='string'||plan.spaceId.length>100||!plan.spaceId.trim()))||
       (plan.level!==undefined&&(!Number.isInteger(plan.level)||plan.level<-5||plan.level>60))||
+      (plan.northDeg!==undefined&&(!Number.isFinite(plan.northDeg)||plan.northDeg<0||plan.northDeg>=360))||
+      (plan.calibration!==undefined&&(!plan.calibration||typeof plan.calibration!=='object'||
+        ![plan.calibration.x1,plan.calibration.y1,plan.calibration.x2,plan.calibration.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=100)||
+        !Number.isFinite(plan.calibration.meters)||plan.calibration.meters<=0||plan.calibration.meters>100000||
+        (plan.calibration.imageWidth!==undefined&&(!Number.isFinite(plan.calibration.imageWidth)||plan.calibration.imageWidth<=0))||
+        (plan.calibration.imageHeight!==undefined&&(!Number.isFinite(plan.calibration.imageHeight)||plan.calibration.imageHeight<=0))))||
       (plan.id!==undefined&&(typeof plan.id!=='string'||plan.id.length>120||!plan.id.trim())))
       throw new Error('Plan de la visite invalide');
     if(plan.id){

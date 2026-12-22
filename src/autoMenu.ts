@@ -477,7 +477,10 @@ export function generateAutoIntroPreset(params: {
     default:
       styleId = 'premium';
       animation = 'fade';
-      subtitle = `Bienvenue · Visitez ${clientName} en immersion 360°`;
+      // Texte générique propre (lot P2) : l'ancien défaut injectait le nom du
+      // client dans « Visitez … en immersion 360° », ce qui donnait par exemple
+      // « Visitez Visite 360° en immersion 360° » quand le nom était générique.
+      subtitle = 'Bienvenue · Découvrez la visite en immersion 360°';
       buttonLabel = 'Découvrir';
   }
 

@@ -93,3 +93,18 @@ export function navigationTitleFor(destinationName:string|undefined|null):string
   const dest=visitorSceneName(destinationName,'');
   return dest?`Aller vers ${dest}`:'Panorama suivant';
 }
+
+/**
+ * Noms de panoramas portés par AU MOINS deux scènes (comparaison du nom
+ * stocké, espaces de bord ignorés, noms vides exclus). Sert à signaler les
+ * doublons dans la galerie de l'éditeur (lot P2) : deux pièces homonymes se
+ * confondent dans la visite, mais rien n'est renommé automatiquement.
+ */
+export function duplicateSceneNames(scenes:readonly {name:string}[]):Set<string>{
+  const counts=new Map<string,number>();
+  for(const scene of scenes){
+    const name=(scene.name??'').trim();
+    if(name)counts.set(name,(counts.get(name)??0)+1);
+  }
+  return new Set([...counts].filter(([,n])=>n>=2).map(([name])=>name));
+}

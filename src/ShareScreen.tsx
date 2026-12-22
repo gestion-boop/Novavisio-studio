@@ -250,13 +250,12 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
           <button type="button" onClick={()=>goBlock('access')}>Qui a accès</button>
         </nav>
         <section className="nv-share-card nv-share-note">
-          <strong>Ce que cet écran unique remplace</strong>
+          <strong>Un seul endroit par sujet</strong>
           <ul>
-            <li>Les 2 menus « Partager » aux entrées différentes</li>
-            <li>Le fichier index.html proposé à 4 endroits, sous 3 noms</li>
-            <li>Les utilisateurs gérés à 3 endroits différents</li>
-            <li>2 chemins pour publier, aux effets différents</li>
-            <li>Le « lien privé » qui n’est pas un lien : ici, c’est « Inviter »</li>
+            <li>Publier la visite : le bloc « Publier / mettre à jour » de cet écran</li>
+            <li>Le fichier index.html : le bloc « Intégrer la visite » de cet écran, sous ce seul nom</li>
+            <li>Les utilisateurs et leurs droits : le bloc « Qui a accès à cette visite » de cet écran</li>
+            <li>Donner accès à une personne : « Inviter » (le formulaire d’invitation), depuis ce même bloc</li>
           </ul>
         </section>
       </div>
@@ -363,7 +362,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
           </div>
           <p className="nv-share-text">Un seul fichier, à envoyer une seule fois à NovaTour. Ensuite, « Mettre à jour » suffit.</p>
           <div className="nv-share-actions">
-            <button type="button" className="quiet" disabled={!active} title="Variante avec l’intro préchargée dans le fichier : à renvoyer à NovaTour quand l’adresse ou la durée de l’intro change" onClick={downloadWrapper}>Variante avec intro intégrée</button>
+            <button type="button" className="quiet" disabled={!active} title="Le même fichier index.html, avec l’intro préchargée dedans : à renvoyer à NovaTour quand l’adresse ou la durée de l’intro change" onClick={downloadWrapper}>Télécharger index.html avec intro intégrée</button>
           </div>
           {!active&&<p className="nv-share-text">Publie d’abord la visite : l’intégration pointe sur le lien permanent.</p>}
         </section>

@@ -4,7 +4,7 @@ import {Cloud,Grid2X2,UserRound,Users,Link2,Clock3,List,PanelsTopLeft,Settings2,
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useRef,useState} from 'react';
 import {overlayClose} from './overlayClose';
-import {cloudConfigured,supabase,signOut,listCloudProjects,listOwnedProjectRecipients,saveToCloud,replaceCloudPanoramaImages,regenerateCloudPanoramaVariants,openCloudProject,openCloudRevision,listCloudRevisions,listCloudSpaces,listActivePublicationIds,sameProjectName,deleteCloudProject,readLink,writeLink,type CloudProject,type CloudLink,type CloudRevision,type CloudSpace} from './cloud';
+import {cloudConfigured,supabase,signOut,listCloudProjects,listOwnedProjectRecipients,saveToCloud,saveWorking,replaceCloudPanoramaImages,regenerateCloudPanoramaVariants,openCloudProject,openCloudRevision,listCloudRevisions,listCloudSpaces,listActivePublicationIds,sameProjectName,deleteCloudProject,readLink,writeLink,type CloudProject,type CloudLink,type CloudRevision,type CloudSpace} from './cloud';
 import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import {PasswordBox} from './PasswordBox';
@@ -27,6 +27,9 @@ type Props={
   /** Copie de secours dans le navigateur pour les projets Cloud (désactivée = « Cloud seulement »). */
   localDraftOn?:boolean;onLocalDraftChange?:(on:boolean)=>void;
   manualMode?:boolean;
+  /** Renommage du projet OUVERT dans l'éditeur : l'éditeur détient sa copie de
+   * travail, donc le renommage passe par lui (le Cloud suit à l'enregistrement). */
+  onRenameOpenProject?:(name:string)=>void;
 };
 /** Cache local de la dernière liste affichée (métadonnées légères uniquement,
  * rattaché au compte) : à l'ouverture du panneau, les cartes de la dernière
@@ -46,7 +49,7 @@ function clearProjectsCache(){
   try{localStorage.removeItem(PROJECTS_CACHE_KEY);}catch{/* idem */}
 }
 
-export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOpen,onStatus,autoEnabled,onAutoChange,autoLabel,manualMode=false,localDraftOn=true,onLocalDraftChange}:Props){
+export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOpen,onStatus,autoEnabled,onAutoChange,autoLabel,manualMode=false,localDraftOn=true,onLocalDraftChange,onRenameOpenProject}:Props){
   const [userEmail,setUserEmail]=useState<string|null>(null);
   // Chargement initial : tant que la première liste n'est pas arrivée (ni le
   // cache), le panneau affiche « Chargement… » plutôt qu'un faux « 0 visite /
@@ -77,6 +80,8 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
   const [spaces,setSpaces]=useState<CloudSpace[]>([]);
   const [spaceMenu,setSpaceMenu]=useState<string|null>(null);
   const [toDelete,setToDelete]=useState<CloudProject|null>(null);
+  const [toRename,setToRename]=useState<CloudProject|null>(null);
+  const [renameName,setRenameName]=useState('');
   const [migrations,setMigrations]=useState<MigrationItem[]|null>(null);
   const [copiedSql,setCopiedSql]=useState('');
   const [deleteWord,setDeleteWord]=useState('');
@@ -260,6 +265,35 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     await refresh();
     void next;
   });
+  /** Duplique une visite dans une NOUVELLE visite cloud (« Copie de … »), à partir de son état le plus récent (copie de travail si elle existe). L'original et le projet affiché dans l'éditeur ne sont pas touchés. */
+  const duplicate=(item:CloudProject)=>run('Duplication de « '+item.name+' »…',async()=>{
+    if(!await confirmAsk('Dupliquer « '+item.name+' » ?\n\nUne nouvelle visite cloud « Copie de '+item.name+' » est créée avec tout son contenu (panoramas, points, plans, espaces). L’originale ne change pas.'))return;
+    const loaded=await openCloudProject(item.id,reportProgress);
+    if(loaded.missingMedia.length)throw new Error('Duplication impossible : '+loaded.missingMedia.length+' média(s) de cette visite sont introuvables dans le Cloud ('+loaded.missingMedia.map(m=>m.fileName).join(', ')+'). Ouvre la visite et répare ses médias avant de la dupliquer.');
+    const copyName=('Copie de '+item.name).slice(0,200);
+    await saveToCloud({...loaded.project,name:copyName},null,reportProgress);
+    onStatus('Visite dupliquée : « '+copyName+' »');
+    await refresh();
+  });
+  /** Renomme une visite. Projet ouvert dans l'éditeur : le renommage passe par l'éditeur (sa copie de travail fait foi, le Cloud suit à l'enregistrement). Autre projet : la copie de travail cloud est réenregistrée avec le nouveau nom, contenu inchangé. */
+  const confirmRename=()=>{
+    const item=toRename;
+    const name=renameName.trim().slice(0,200);
+    if(!item||!name||name===item.name)return;
+    setToRename(null);setRenameName('');
+    if(link?.projectId===item.id&&onRenameOpenProject){
+      onRenameOpenProject(name);
+      setItems(items=>items.map(i=>i.id===item.id?{...i,name}:i));
+      return;
+    }
+    void run('Renommage de « '+item.name+' »…',async()=>{
+      const loaded=await openCloudProject(item.id,reportProgress);
+      if(loaded.missingMedia.length)throw new Error('Renommage impossible : '+loaded.missingMedia.length+' média(s) de cette visite sont introuvables dans le Cloud. Ouvre la visite et répare ses médias avant de la renommer.');
+      await saveWorking({...loaded.project,name},loaded.link,reportProgress);
+      onStatus('Visite renommée : « '+name+' »');
+      await refresh();
+    });
+  };
   // ---- Liste affichée : recherche, filtre, tri, regroupement par client (début du nom avant « - ») ----
   const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const clientOf=(item:CloudProject)=>item.clientName?.trim()||item.name.split(/\s+[-–]\s+/)[0].trim()||item.name;
@@ -296,7 +330,9 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
     const canRegen=!item.shared&&(!!item.autosave||item.revision>0);
     const canHistory=item.revision>0;
     const canDelete=!item.shared;
-    const hasMenu=canReplace||canRegen||canHistory||canDelete;
+    const canDuplicate=!item.shared;
+    const canRename=!item.shared;
+    const hasMenu=canReplace||canRegen||canHistory||canDelete||canDuplicate||canRename;
     const menuOpen=actionMenu===item.id;
     return <div key={item.id} className={'nv-cloud2-item'+(child?' is-child':'')+(link?.projectId===item.id?' is-current':'')}>
     <div className="nv-cloud2-row">
@@ -336,6 +372,8 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
             </label>}
             {canRegen&&<button type="button" role="menuitem" className="nv-cloud2-menu-item" disabled={!!busy} title="Fabrique les versions web et aperçu des panoramas déjà dans le Cloud, pour une visite publique rapide" onClick={()=>{setActionMenu(null);void regenVariants(item);}}>Régénérer les versions légères</button>}
             {canHistory&&<button type="button" role="menuitem" className="nv-cloud2-menu-item" disabled={!!busy} onClick={()=>{setActionMenu(null);void showHistory(item);}}>{historyFor===item.id?'Masquer les sauvegardes':'Sauvegardes'}</button>}
+            {canDuplicate&&<button type="button" role="menuitem" className="nv-cloud2-menu-item" disabled={!!busy} title="Crée une nouvelle visite cloud avec tout le contenu de celle-ci, sous le nom « Copie de … »" onClick={()=>{setActionMenu(null);void duplicate(item);}}>Dupliquer</button>}
+            {canRename&&<button type="button" role="menuitem" className="nv-cloud2-menu-item" disabled={!!busy} title="Change le nom de la visite partout où il s’affiche" onClick={()=>{setActionMenu(null);setRenameName(item.name);setToRename(item);}}>Renommer…</button>}
             {canDelete&&<button type="button" role="menuitem" className="nv-cloud2-menu-item is-danger" disabled={!!busy} onClick={()=>{setActionMenu(null);setDeleteWord('');setToDelete(item);}}>Supprimer…</button>}
           </span>}
         </span>}
@@ -453,6 +491,19 @@ export function CloudPanel({project,onClose,onOpenClients,hasUnsavedChanges,onOp
         <div className="nv-banner-actions">
           <button type="button" className="quiet" onClick={()=>{setToDelete(null);setDeleteWord('');}}>Annuler</button>
           <button type="button" className="nv-cloud-delete-go" disabled={!!busy||deleteWord.trim().toLowerCase()!=='supprimer'} onClick={confirmDelete}>Supprimer définitivement</button>
+        </div>
+      </section>
+    </div>}
+    {toRename&&<div className="overlay nv-cloud-delete-overlay" onClick={e=>{e.stopPropagation();}}>
+      <section className="modal nv-cloud-delete-dialog" role="dialog" aria-modal="true" aria-label="Renommer la visite" onClick={e=>e.stopPropagation()}>
+        <h2>Renommer « {toRename.name} »</h2>
+        <p>Le nouveau nom s’affichera dans le Cloud, dans l’éditeur et sur la visite publiée (à la prochaine publication).</p>
+        <label>Nouveau nom
+          <input value={renameName} onChange={e=>setRenameName(e.target.value)} autoComplete="off" autoFocus maxLength={200}
+            onKeyDown={e=>{if(e.key==='Enter')confirmRename();if(e.key==='Escape')setToRename(null);}}/></label>
+        <div className="nv-banner-actions">
+          <button type="button" className="quiet" onClick={()=>setToRename(null)}>Annuler</button>
+          <button type="button" className="primary" disabled={!!busy||!renameName.trim()||renameName.trim()===toRename.name} onClick={confirmRename}>Renommer</button>
         </div>
       </section>
     </div>}

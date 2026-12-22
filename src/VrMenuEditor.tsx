@@ -66,7 +66,7 @@ function actionHint(id: string, project: StudioProject): string {
 }
 
 /** Interface du casque : aperçu direct fidèle + éditeur sans doublons. */
-export function VrMenuEditor({project, setProject, onClose}: {project: StudioProject; setProject: Dispatch<SetStateAction<StudioProject>>; onClose: () => void}) {
+export function VrMenuEditor({project, setProject, onClose, saved}: {project: StudioProject; setProject: Dispatch<SetStateAction<StudioProject>>; onClose: () => void; /** État d'enregistrement global (même source que la disquette de la barre) : le pied de cet écran dit le même état, jamais son contraire (lot P2). */ saved?: boolean}) {
   const menu = vrMenuOf(project);
   const actions = availableVrActions(project);
   const labelOf = (id: string) => actions.find((a) => a.id === id)?.label ?? id;
@@ -397,7 +397,7 @@ export function VrMenuEditor({project, setProject, onClose}: {project: StudioPro
             Ouvrir l’interface dès l’entrée dans le casque</label>
           <button type="button" className="nv-vrx-reset" disabled={!project.vrMenu || JSON.stringify(project.vrMenu) === JSON.stringify(DEFAULT_VR_MENU)}
             onClick={() => {setProject((p) => ({...p, vrMenu: undefined})); setSelected(null);}}><RotateCcw size={14}/> Interface par défaut</button>
-          <small>Enregistre la visite avec la disquette pour conserver ces réglages.</small>
+          <small>{saved?'Tout est enregistré.':'Enregistre la visite avec la disquette pour conserver ces réglages.'}</small>
         </div>
       </aside>}
     </div>

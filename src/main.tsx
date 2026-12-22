@@ -34,7 +34,7 @@ import {closeIconCssVars} from './closeIconVars';
 import {readVideo360,readVideoStill,registerLocalVideo,localVideoFor} from './video360';
 import {barUsesIconImage, barButtonColorVars, BAR_BUTTON_COLORS, isRestaurantMenuButton} from './storage';
 import {createSphereNamesMemo,sphereNamesFor} from './sphereLabel';
-import {cleanNavigationTitle,displaySceneName,navigationTitleFor,visitorSceneName} from './sceneDisplayName';
+import {cleanNavigationTitle,displaySceneName,duplicateSceneNames,navigationTitleFor,visitorSceneName} from './sceneDisplayName';
 import {lazyNamed} from './lazyDialog';
 import {confirmAsk,ConfirmHost} from './confirmDialog';
 import {phaseOf} from './phase';
@@ -44,7 +44,7 @@ import {fitCornersToAspect} from './frameOcclusion';
 import type {FrameSphericalCorners} from './storage';
 import {withClientAutomation} from './clientAutomation';
 import {applyAgentBarContact} from './agentBarContact';
-import {AgencyDirectoryPanel,AgentBarContactPicker,AgentPicker,AgentsDialog} from './AgentsDialog';
+import {AgentBarContactPicker,AgentPicker,AgentsDialog} from './AgentsDialog';
 import {applyAgent,applyAgentCard,emptyAgent,hasConflictingAgentCard} from './agents';
 import {StudioPreview} from './StudioPreview';
 import {BarItemSymbol} from './BarItemSymbol';
@@ -2289,6 +2289,9 @@ function App(){
     if(sceneFilter==='without'&&scene.hotspots.length)return false;
     return true;
   });
+  // Noms de panoramas en double dans la vue courante (lot P2) : signalés dans
+  // la galerie par un badge, jamais renommés automatiquement.
+  const duplicateSceneNamesSet=duplicateSceneNames(visibleScenes);
   // Existing drag order works on the complete master list only.
   const sceneSortEnabled=!currentSpace&&!sceneSearch.trim()&&sceneFilter==='all';
   const visibleIds=new Set(visibleScenes.map(scene=>scene.id));
@@ -3431,6 +3434,14 @@ function App(){
   }
   function patchIntroDesign(patch:Partial<IntroDesign>){
     setProject(p=>({...p,introDesign:{backgroundColor:INTRO_DEFAULT_COLORS.background,buttonColor:INTRO_DEFAULT_COLORS.button,...(p.introDesign??DEFAULT_INTRO_DESIGN),...patch}}));
+  }
+  /** Activation UNIQUE de l'introduction (lot P2) : un seul interrupteur arme
+   * les deux mécaniques (automatique NovaStudio AI et externe par URL) ; la
+   * priorité existante décide laquelle s'affiche (l'URL externe d'abord).
+   * Avant, deux interrupteurs « Activer l'introduction » coexistaient dans le
+   * même panneau et pouvaient se contredire. */
+  function setIntroActivation(on:boolean){
+    setProject(p=>({...p,introEnabled:on,introDesign:{backgroundColor:INTRO_DEFAULT_COLORS.background,buttonColor:INTRO_DEFAULT_COLORS.button,...(p.introDesign??DEFAULT_INTRO_DESIGN),enabled:on}}));
   }
   async function importIntroLogo(file?:File){
     if(!file)return;
@@ -6607,7 +6618,7 @@ function App(){
           <button type="button" className={panel==='bar'?'is-active':''} onClick={()=>{setMode(null);setPanel('bar');if(!selectedBarId&&project.bottomBar.length)setSelectedBarId(project.bottomBar[0].id);}}>Barre<small>{project.bottomBar.length}</small></button>
           <button type="button" className={undefined} onClick={()=>{setMode(null);setSelectedId('');setPanoSection('name');setPanel('panoramas');}}>Panorama</button>
           <button type="button" className={panel==='settings'?'is-active':''} onClick={()=>{setMode(null);setPanel('settings');}}>Visite</button>
-          <button type="button" className={panel==='agencies'?'is-active':''} onClick={()=>{setMode(null);setPanel('agencies');}}>Agence immobilière</button>
+          <button type="button" onClick={()=>{setMode(null);setAgentsOpen(true);}} title="Un seul endroit pour les agences et les agents : la fenêtre de gestion (aussi dans Outils → Agents immobiliers)">Agence immobilière</button>
         </nav>}
         <div className="nv-studio-body">
         {panel!=='points'&&panel!=='icons'&&panel!=='panoramas'&&panel!=='agencies'&&currentSpace&&<><SpaceCover name={currentSpace.name} value={currentSpace.coverDataUrl} onChange={coverDataUrl=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,coverDataUrl}:space)}))}/><SpaceRoomNameOptions space={currentSpace} onChange={v=>setProject(p=>({...p,spaces:p.spaces?.map(space=>space.id===currentSpace.id?{...space,...v}:space)}))}/></>}
@@ -6710,6 +6721,7 @@ function App(){
               <small>Scène {visibleScenes.findIndex(scene=>scene.id===s.id)+1}
                 {s.id===visibleScenes[0]?.id?' · Accueil':''} · {s.hotspots.length} point{s.hotspots.length>1?'s':''}</small>
               {sceneHasMissingMedia(s)&&<span className="nv-missing-badge">⚠ Média manquant</span>}
+              {duplicateSceneNamesSet.has(s.name.trim())&&<span className="nv-duplicate-badge" title="Un autre panorama porte exactement le même nom : les deux se confondent dans la visite. Renomme l’un des deux (bouton Renommer) pour les distinguer.">Nom en double</span>}
             </span>
           </button>
           <button type="button" className={'nv-scene-include'+(s.excluded?'':' is-on')} role="checkbox" aria-checked={!s.excluded}
@@ -6944,10 +6956,11 @@ function App(){
         </div>}
         {panel==='intro' && <div className="properties nv-intro-premium">
           <div className="nv-module-heading"><span className="nv-module-heading-icon"><Play size={25}/></span><div><strong>Introduction de la visite</strong><small>Logo, accueil et animations</small></div></div>
-          <div className="nv-intro-summary"><span>{project.introDesign?.enabled?'Introduction automatique activée':'Introduction automatique désactivée'}</span><b>{project.introDuration??6} s</b></div>
+          <div className="nv-intro-summary"><span>{(project.introUrl??'').startsWith('https://')&&project.introEnabled?'Introduction externe activée':project.introDesign?.enabled?'Introduction automatique activée':'Introduction désactivée'}</span><b>{project.introDuration??6} s</b></div>
+          <label className="toggle-row"><input type="checkbox" checked={!!project.introDesign?.enabled||project.introEnabled} onChange={e=>setIntroActivation(e.target.checked)}/> Activer l’introduction</label>
+          <p className="hint">Un seul interrupteur pour l’introduction : si une adresse externe est renseignée plus bas, c’est elle qui s’affiche ; sinon, l’introduction automatique ci-dessous.</p>
           <div className="section-title">INTRODUCTION AUTOMATIQUE <span className="counter">NovaStudio AI</span></div>
           <p className="hint">Une introduction créée ici, sans site externe : texte, logo, style et animation. Elle s’efface seule à la durée réglée plus bas, ou dès que le visiteur clique sur le bouton.</p>
-          <label className="toggle-row"><input type="checkbox" checked={!!project.introDesign?.enabled} onChange={e=>patchIntroDesign({enabled:e.target.checked})}/> Activer l’introduction automatique</label>
           {(project.introUrl??'').startsWith('https://')&&<p className="warning-inline">Une adresse d’introduction externe est déjà définie plus bas : elle reste prioritaire. Vide ce champ pour utiliser l’introduction automatique.</p>}
           <InspectorSection title="Style et texte de bienvenue" initiallyOpen>
           <div className="section-title">STYLE</div>
@@ -7007,7 +7020,7 @@ function App(){
           <button type="button" className="primary nv-intro-test" disabled={!project.introDesign} onClick={()=>setIntroPreview(true)}><Play size={17}/> Prévisualiser l’introduction</button>
           <InspectorSection title="Introduction externe (facultatif)">
           <p className="hint">Chaque visite possède son URL d’introduction. L’introduction apparaît au lancement puis passe automatiquement au premier panorama, sans bouton supplémentaire.</p>
-          <label className="toggle-row"><input type="checkbox" checked={project.introEnabled} onChange={e=>setProject(p=>({...p,introEnabled:e.target.checked}))}/> Activer l’introduction</label>
+          <p className="hint">L’activation se fait par l’interrupteur unique « Activer l’introduction » en haut de ce panneau — il n’y a plus de second interrupteur ici. Avec une adresse HTTPS renseignée et l’introduction activée, c’est cette introduction externe qui s’affiche, à la place de l’automatique.</p>
           <label>Adresse HTTPS de l'introduction
             <input type="url" value={project.introUrl} placeholder="https://intro-au-bureau-narbonne.vercel.app/" onChange={e=>setProject(p=>({...p,introUrl:e.target.value}))}/>
           </label>
@@ -7030,6 +7043,10 @@ function App(){
           <InspectorSection title="Bouton Plan centré en haut" initiallyOpen>
             <PlanButtonAppearance style={effectiveBar} barButton={project.bottomBar.find(item=>item.type==='plan')?.buttonColors} onChange={changeBarStyle}/>
           </InspectorSection>
+          <InspectorSection title="Affichage dans la visite">
+            <label className="toggle-row"><input type="checkbox" checked={project.planShortcuts!==false} onChange={e=>setProject(p=>({...p,planShortcuts:e.target.checked}))}/> Raccourcis de la barre dans la fenêtre du plan</label>
+            <p className="hint">Les boutons de la barre du bas (Photos, Informations, Galerie…) proposés sous le plan quand le visiteur l’ouvre. Ce réglage (planShortcuts) existait dans les données du projet sans aucun écran pour le modifier : il est désormais ici.</p>
+          </InspectorSection>
           <InspectorSection title={currentSpace?'Plans de l’espace « '+currentSpace.name+' »':'Plans du projet principal'} initiallyOpen>
             <p className="hint-inline">{currentSpace?'Ces plans et leurs repères sont propres à cet espace. Les autres espaces conservent leurs propres plans et panoramas.':'Ces plans appartiennent au projet principal. Choisis un espace pour lui attribuer ses propres plans.'}</p>
             <FloorPlanEditor renderPreview={id=>{const scene=project.scenes.find(sc=>sc.id===id);return scene?<FullscreenGalleryHoverPreview scene={scene} thumb={sceneThumbs[id]}/>:null;}} plans={plansInSpace(project,currentSpace)} scenes={visibleScenes} thumbs={sceneThumbs} onChange={plans=>setProject(p=>updatePlansInSpace(p,currentSpace,plans))}
@@ -7038,7 +7055,6 @@ function App(){
               onPreview={()=>{setPreview(true);setRightHidden(true);setIntroVisible(false);setFloorPlanOpen(true);}}/>
           </InspectorSection>
         </div>}
-        {panel==='agencies'&&<div className="properties"><AgencyDirectoryPanel managementOpen={agentsOpen} onManage={()=>setAgentsOpen(true)}/></div>}
         {panel==='settings' && <div className="properties nv-settings-premium">
           <div className="nv-module-heading"><span className="nv-module-heading-icon"><SettingsIcon size={25}/></span><div><strong>Paramètres de la visite</strong><small>Réglages généraux · tous les panoramas</small></div></div>
           <SettingsHub open={hubOpen.settings??null} onOpenChange={k=>setHubOpen(h=>({...h,settings:k}))} onSave={()=>{void manualSave();}} sections={[
@@ -7283,9 +7299,9 @@ function App(){
             </label>)}
           </InspectorSection>)}
           {!project.audioTracks?.length&&<p className="hint">Aucune musique importée. Commence par ajouter un fichier audio.</p>}
-          <InspectorSection title="Fenêtre de choix du son (couleurs)">
-          <p className="hint">C’est la fenêtre « Profitez de la visite immersive » qui s’affiche au début : règle ici ses couleurs (fond, texte, boutons, contours). Les mêmes réglages sont aussi dans l’onglet Intro.</p>
-          <SoundChoiceAppearance project={project} theme={effectiveBar} onChange={soundChoiceStyle=>setProject(p=>({...p,soundChoiceStyle}))}/>
+          <InspectorSection title="Fenêtre de choix du son">
+          <p className="hint">C’est la fenêtre « Profitez de la visite immersive » qui s’affiche au début de la visite, juste après l’introduction. Ses couleurs se règlent à UN seul endroit : l’onglet Intro, section « Fenêtre de choix du son » (avant, ce réglage existait aussi ici, en double).</p>
+          <button type="button" className="style-reset" onClick={()=>setPanel('intro')}>Régler la fenêtre de choix du son (onglet Intro)</button>
           </InspectorSection>
           <InspectorSection title="Boutons son de la visite">
           <p className="hint">À la fin de l’introduction, le visiteur choisit « Avec le son » ou « Sans le son ». Les mêmes boutons sont utilisés dans les liens publics, privés et les exports. Ils peuvent être personnalisés depuis ta bibliothèque d’icônes.</p>
@@ -7600,7 +7616,7 @@ function App(){
     })()}
     {skinsOpen&&<SkinLibrary project={project} setProject={setProject} onClose={()=>setSkinsOpen(false)}/>}
     {agentsOpen&&<AgentsDialog onClose={()=>setAgentsOpen(false)}/>}
-    {vrMenuOpen&&<VrMenuEditor project={project} setProject={setProject} onClose={()=>setVrMenuOpen(false)}/>}
+    {vrMenuOpen&&<VrMenuEditor project={project} setProject={setProject} onClose={()=>setVrMenuOpen(false)} saved={!hasUnsavedWork}/>}
     <input ref={placedMediaInput} hidden type="file" aria-label="Importer le média placé" onChange={e=>{
       const file=e.currentTarget.files?.[0],placement=pendingMediaPlacement.current;
       if(!file){e.currentTarget.dispatchEvent(new Event('cancel'));return;}
@@ -7627,6 +7643,7 @@ function App(){
       onInvite={()=>setPrivateOpen(true)}/>}
     {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);setShareAccessTick(t=>t+1);}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
     {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={hasUnsavedWork} onStatus={setStatus}
+      onRenameOpenProject={name=>{setProject(p=>({...p,name}));setStatus('Visite renommée « '+name+' » dans l’éditeur : enregistre avec la disquette pour mettre à jour le Cloud.');}}
       autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} localDraftOn={localDraftOn} onLocalDraftChange={changeLocalDraft} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
       onOpen={(p:StudioProject,link:CloudLink,spaceId?:string,intent?:'share'|'export')=>{
         if(spaceId&&intent)setPendingSpaceIntent({spaceId,intent});
