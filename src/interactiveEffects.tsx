@@ -2,7 +2,7 @@ import {ARROW_DIRECTIONS,DEFAULT_DIRECTION_ARROW,directionArrowFor,directionArro
 import {useState,type CSSProperties} from 'react';
 import {frameSignalFor,DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,type Hotspot,type InteractiveEffect} from './storage';
 import './interactiveEffects.css';
-const labels={none:'Aucun effet',bounce:'Rebond lent',pulse:'Respiration',halo:'Halo lumineux',shine:'Reflet lumineux',outline:'Contour pulsé',dot:'Doigt animé (affiches) / indicateur'} as const;
+const labels={none:'Aucun effet',bounce:'Rebond lent',pulse:'Respiration',halo:'Halo (onde pulsée)',shine:'Reflet lumineux',outline:'Contour pulsé',dot:'Doigt animé (affiches) / indicateur'} as const;
 /** Effet donné d'office aux NOUVEAUX points (hors navigation) : halo lumineux dans la couleur des pictos de la barre du bas ; les points existants ne changent pas. */
 export function newPointEffect(color?:string):InteractiveEffect{
   return {...DEFAULT_INTERACTIVE_EFFECT,kind:'halo',color:color&&/^#[0-9a-f]{6}$/i.test(color)?color:DEFAULT_INTERACTIVE_EFFECT.color};

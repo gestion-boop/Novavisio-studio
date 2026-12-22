@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-21',items:[
+    'Effet « Halo » des points : vraie onde pulsée (deux anneaux qui partent du point et s’élargissent en s’effaçant), dans la couleur choisie.',
     'Nouveaux points (information, lien, photo, vidéo) : halo lumineux actif d’office, dans la couleur des pictogrammes de la barre du bas ; les points existants ne changent pas.',
     'Effets interactifs des points : la couleur du halo proposée par défaut est celle des pictogrammes de la barre du bas (modifiable).',
     'Éditeur : l’effet choisi pour un point (halo, respiration, rebond…) s’anime directement sur le point sélectionné dans le panorama, sans passer par l’aperçu.',
