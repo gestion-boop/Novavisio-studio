@@ -89,7 +89,10 @@ describe('fenêtre « Préparer mon projet » supprimée (décision Sylvain 2026
     expect(main).toContain('MediaIconDefaults project={project}');
     expect(main).toContain('Icônes des popups photo et vidéo par défaut');
     expect(main).toContain('Autoriser le mode casque VR dans cette visite');
-    expect(main).toContain('Dimensions de la barre');
+    // Lot P1 : les dimensions de la barre ne vivent plus que dans le panneau
+    // canonique « Barre et icônes » (bloc BarDimensions câblé en slot) — le
+    // réglage est conservé, à un seul endroit.
+    expect(main).toContain('dimensions={barDimensionsBlock}');
   });
 });
 

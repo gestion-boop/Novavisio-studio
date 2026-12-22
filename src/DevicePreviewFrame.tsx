@@ -1,11 +1,11 @@
 import {Share2} from 'lucide-react';
 import {useCallback,useLayoutEffect,useRef,useState,type CSSProperties,type Ref,type ReactNode} from 'react';
-import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,DEVICE_PREVIEW_VIEW,DEVICE_PREVIEW_PICK,isPreviewView,isPreviewPick,previewDevices,type PreviewView,type PreviewPick,type DevicePreviewData,type PreviewDevice} from './devicePreview';
+import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,DEVICE_PREVIEW_VIEW,DEVICE_PREVIEW_PICK,DEVICE_PREVIEW_SELECT,DEVICE_PREVIEW_JUMP,isPreviewView,isPreviewPick,isPreviewSelect,previewDevices,type PreviewView,type PreviewPick,type PreviewSelect,type PreviewJump,type DevicePreviewData,type PreviewDevice} from './devicePreview';
 import './devicePreview.css';
 
 const previewSource='./visitor.html?studio_preview=1';
 
-export function DevicePreviewFrame({device,data,onView,onExit,onShare,onEscape,exitRef,deviceControls,tools,panel,onPick}:{device:PreviewDevice;data:DevicePreviewData;onView?:(view:PreviewView)=>void;onExit?:()=>void;onShare?:()=>void;onEscape?:()=>void;exitRef?:Ref<HTMLButtonElement>;deviceControls?:ReactNode;tools?:ReactNode;panel?:ReactNode;onPick?:(pick:PreviewPick)=>void}){
+export function DevicePreviewFrame({device,data,onView,onExit,onShare,onEscape,exitRef,deviceControls,tools,panel,onPick,onSelect,jumpSignal}:{device:PreviewDevice;data:DevicePreviewData;onView?:(view:PreviewView)=>void;onExit?:()=>void;onShare?:()=>void;onEscape?:()=>void;exitRef?:Ref<HTMLButtonElement>;deviceControls?:ReactNode;tools?:ReactNode;panel?:ReactNode;onPick?:(pick:PreviewPick)=>void;onSelect?:(sel:PreviewSelect)=>void;jumpSignal?:{jump:PreviewJump;nonce:number}|null}){
   const desktop=device==='desktop';
   const viewport=useRef<HTMLDivElement>(null);
   const frame=useRef<HTMLIFrameElement>(null);
@@ -70,10 +70,28 @@ export function DevicePreviewFrame({device,data,onView,onExit,onShare,onEscape,e
         if(isPreviewPick(pick))onPick?.(pick);
       }catch{/* La visite ne transmet que depuis le lecteur Studio. */}
     };
+    const receiveSelect=(event:Event)=>{
+      try{
+        if(iframe.contentWindow?.location.href!==new URL(previewSource,document.baseURI).href)return;
+        const sel=(event as CustomEvent<unknown>).detail;
+        if(isPreviewSelect(sel))onSelect?.(sel);
+      }catch{/* La visite ne transmet que depuis le lecteur Studio. */}
+    };
     iframe.addEventListener(DEVICE_PREVIEW_VIEW,receive);
     iframe.addEventListener(DEVICE_PREVIEW_PICK,receivePick);
-    return ()=>{iframe.removeEventListener(DEVICE_PREVIEW_VIEW,receive);iframe.removeEventListener(DEVICE_PREVIEW_PICK,receivePick);};
-  },[onView,onPick]);
+    iframe.addEventListener(DEVICE_PREVIEW_SELECT,receiveSelect);
+    return ()=>{iframe.removeEventListener(DEVICE_PREVIEW_VIEW,receive);iframe.removeEventListener(DEVICE_PREVIEW_PICK,receivePick);iframe.removeEventListener(DEVICE_PREVIEW_SELECT,receiveSelect);};
+  },[onView,onPick,onSelect]);
+  // Ordre « aller à la destination de cette sphère » vers la visite.
+  const jumpNonce=jumpSignal?.nonce;
+  useLayoutEffect(()=>{
+    if(!jumpSignal)return;
+    const target=frame.current?.contentWindow;
+    try{
+      if(!target||target.location.href!==new URL(previewSource,document.baseURI).href)return;
+      target.dispatchEvent(new CustomEvent<PreviewJump>(DEVICE_PREVIEW_JUMP,{detail:jumpSignal.jump}));
+    }catch{/* La visite ne reçoit que depuis le lecteur Studio. */}
+  },[jumpNonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(()=>{if(lastSent.current)send();},[send]);
   useLayoutEffect(()=>{
     if(!onEscape)return;

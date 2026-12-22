@@ -55,9 +55,14 @@ describe('boutonsRelief3D : option par projet, désactivée par défaut',()=>{
     expect(accentue).toContain('var(--nv-button-bg');
   });
 
-  it('la case des réglages de la barre suit le même repli décoché, aux deux endroits',()=>{
+  it('la case des réglages de la barre suit le même repli décoché (panneau unique « Barre et icônes »)',()=>{
+    // Lot P1 : la barre ne s'édite plus qu'à un seul endroit. La case a quitté
+    // les deux anciens écrans de main.tsx pour le panneau canonique, avec le
+    // même repli « ===true » (décochée sans valeur enregistrée).
+    const panel=read('BarIconsPanel.tsx');
+    const cases=panel.match(/checked=\{style\.boutonsRelief3D===true\}/g)??[];
+    expect(cases.length).toBe(1);
     const main=read('main.tsx');
-    const cases=main.match(/checked=\{project\.barStyle\.boutonsRelief3D===true\}/g)??[];
-    expect(cases.length).toBe(2);
+    expect(main.match(/checked=\{project\.barStyle\.boutonsRelief3D===true\}/g)??[]).toEqual([]);
   });
 });

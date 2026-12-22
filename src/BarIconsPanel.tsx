@@ -21,8 +21,13 @@ import './barIconsPanel.css';
  * propriétés (slots) et donc câblés sur les mêmes états et handlers. Les seuls
  * champs rendus ici (couleurs de la barre, disposition, bascules globales)
  * appellent exactement les mêmes handlers que les anciens écrans
- * (changeBarStyle / setProject). Les anciens écrans restent atteignables via
- * « Écrans séparés » (voir main.tsx).
+ * (changeBarStyle / setProject).
+ *
+ * Lot P1 : ce panneau est la SEULE surface d'édition de la barre du bas. Les
+ * anciens écrans séparés (hub « bar » et page barV2 de main.tsx) ont été
+ * supprimés ; leurs blocs « Couleurs et contours » complets et « Harmoniser
+ * les boutons » sont reçus en slots (colorsFull / uniform) et s'ouvrent ICI,
+ * sous les réglages du bouton — aucun réglage n'a été perdu.
  */
 
 /** Aperçu des 3 états du bouton, côte à côte et en grand (Normal / Survol / Pressé). */
@@ -124,7 +129,7 @@ function LogoPalette({logo,onChangeBarStyle}:{logo?:string;onChangeBarStyle:(pat
   </div>;
 }
 
-export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,generalLibrary,packsLibrary,dimensions,onChangeBarStyle,onPatchProject,onOpenSkins,onOpenClassic,onSaveProject}:{
+export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,generalLibrary,packsLibrary,dimensions,colorsFull,uniform,onChangeBarStyle,onPatchProject,onOpenSkins,onSaveProject}:{
   project:StudioProject;
   selectedBar:BottomBarItem|null;
   /** Liste existante des boutons (tri par poignées, sélection, suppression, ajout, modèle) — bloc JSX de main.tsx. */
@@ -137,16 +142,20 @@ export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,gener
   packsLibrary:ReactNode;
   /** Dimensions existantes de la barre (taille commune + largeur) — bloc JSX de main.tsx (BarDimensions). */
   dimensions:ReactNode;
+  /** Bloc « Couleurs et contours » complet des anciens écrans séparés — bloc JSX de main.tsx, intégré ici (lot P1). */
+  colorsFull:ReactNode;
+  /** Bloc « Harmoniser les boutons » (BarUniformPanel) des anciens écrans séparés — bloc JSX de main.tsx, intégré ici (lot P1). */
+  uniform:ReactNode;
   onChangeBarStyle:(patch:Partial<BarStyle>)=>void;
   onPatchProject:(patch:Partial<StudioProject>)=>void;
   onOpenSkins:()=>void;
-  onOpenClassic:(section?:string)=>void;
   onSaveProject:()=>void;
 }){
   const style=project.barStyle;
+  const [extra,setExtra]=useState<'colors'|'uniform'|null>(null);
   return <div className="nv-fused">
     <div className="section-title">BARRE ET ICÔNES <span className="counter">{project.bottomBar.length}</span></div>
-    <p className="hint">Un seul panneau pour toute la barre du bas : clique un bouton dans la liste, tout se règle ici. L’aperçu en direct reste visible à droite.</p>
+    <p className="hint">Un seul panneau pour toute la barre du bas : ajouter, modifier, ordonner, supprimer — clique un bouton dans la liste, tout se règle ici. L’aperçu en direct reste visible à droite.</p>
     <div className="nv-fused-grid">
       <div className="nv-fused-left">
         <section className="nv-fused-card">
@@ -197,13 +206,15 @@ export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,gener
                 <ColorField label="Contour" value={style.buttonOutline} onChange={value=>onChangeBarStyle({buttonOutline:value})}/>
                 <ColorField label="Pictogramme" value={style.icon} onChange={value=>onChangeBarStyle({icon:value})}/>
                 <small className="nv-fused-note">Couleurs de la barre, communes à tous les boutons.</small>
-                <button type="button" className="nv-fused-more" onClick={()=>onOpenClassic('colors')}>Toutes les couleurs et contours →</button>
+                <button type="button" className="nv-fused-more" aria-expanded={extra==='colors'} onClick={()=>setExtra(e=>e==='colors'?null:'colors')}>Toutes les couleurs et contours {extra==='colors'?'▴':'▾'}</button>
               </div>
               <div className="nv-fused-dims">
                 {dimensions}
-                <button type="button" className="nv-fused-more" onClick={()=>onOpenClassic('uniform')}>Harmoniser les boutons →</button>
+                <button type="button" className="nv-fused-more" aria-expanded={extra==='uniform'} onClick={()=>setExtra(e=>e==='uniform'?null:'uniform')}>Harmoniser les boutons {extra==='uniform'?'▴':'▾'}</button>
               </div>
             </div>
+            {extra==='colors'&&<div className="nv-fused-extra">{colorsFull}</div>}
+            {extra==='uniform'&&<div className="nv-fused-extra">{uniform}</div>}
             <button type="button" className="nv-fused-save" onClick={onSaveProject}>Enregistrer le bouton</button>
           </section>
         </>:<p className="hint">Sélectionne un bouton dans la liste pour le modifier.</p>}

@@ -30,8 +30,6 @@ type Props={
   onPublishFlow:()=>void;
   /** Ouvre le formulaire d'invitation existant (PrivatePanel, renommé « Inviter »). */
   onInvite:()=>void;
-  /** Bascule vers l'ancienne fenêtre « Lien public » (SharePanel), conservée telle quelle. */
-  onShowLegacy:()=>void;
 };
 
 /** QR code du lien permanent, dessiné localement (voir qrCode.ts) : fond blanc, modules bleu nuit. */
@@ -55,10 +53,11 @@ function QrCodeView({text}:{text:string}){
  * et qui a accès. Il réutilise les mêmes fonctions et confirmations que
  * l'ancienne fenêtre « Lien public » (share.ts) et le flux de publication de
  * la tuile « Publier » (contrôle automatique + rapport, via onPublishFlow) :
- * aucun comportement de publication n'est modifié. L'ancienne fenêtre reste
- * atteignable par la bascule « Ancienne fenêtre » dans l'en-tête.
+ * aucun comportement de publication n'est modifié. Depuis le lot P1, c'est le
+ * SEUL écran de partage/publication : l'ancienne fenêtre « Lien public »
+ * (SharePanel) n'est plus atteignable depuis l'interface.
  */
-export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPublishFlow,onInvite,onShowLegacy}:Props){
+export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPublishFlow,onInvite}:Props){
   // Échap ferme l'écran (même garde que l'ancienne fenêtre Partager).
   useEffect(()=>{
     const onKey=(e:KeyboardEvent)=>{
@@ -224,10 +223,6 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
       <div className="nv-share-head-text">
         <h2>Partage</h2>
         <p>{project.name||'Visite'} · {scopeLabel} · Un seul écran : publier, copier le lien, donner accès</p>
-      </div>
-      <div className="nv-share-switch" role="group" aria-label="Affichage du partage">
-        <button type="button" className="is-on" aria-pressed="true">Nouvel écran</button>
-        <button type="button" aria-pressed="false" onClick={onShowLegacy}>Ancienne fenêtre</button>
       </div>
       <button type="button" className="close" aria-label="Fermer le partage" onClick={onClose}><XMark/></button>
     </header>

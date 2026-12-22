@@ -269,3 +269,5 @@
    icônes »), button.quiet de la bibliothèque dans generalIconLibrary.css
    (« Couleurs de la barre »), titres de l'écran d'aperçu dans creation.css
    (.nv-sp-screen). Rien à surcharger ici. */
+/* Blocs intégrés des anciens écrans séparés (lot P1) : couleurs complètes, harmoniser. */
+.nv-fused-extra{margin-top:12px;border-top:1px solid var(--nv-editor-line,#cadbe0);padding-top:12px;min-width:0}

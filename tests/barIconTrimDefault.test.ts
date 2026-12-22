@@ -40,9 +40,14 @@ describe('barIconTrim : décoché par défaut',()=>{
     }
   });
 
-  it('la case des réglages de la barre suit le même repli décoché',()=>{
+  it('la case des réglages de la barre suit le même repli décoché (panneau unique « Barre et icônes »)',()=>{
+    // Lot P1 : la barre ne s'édite plus qu'à un seul endroit. La case a quitté
+    // les deux anciens écrans de main.tsx pour le panneau canonique, avec le
+    // même repli « ===true » (décochée sans valeur enregistrée).
+    const panel=read('BarIconsPanel.tsx');
+    const cases=panel.match(/checked=\{project\.barIconTrim===true\}/g)??[];
+    expect(cases.length).toBe(1);
     const main=read('main.tsx');
-    const cases=main.match(/checked=\{project\.barIconTrim===true\}/g)??[];
-    expect(cases.length).toBe(2);
+    expect(main.match(/checked=\{project\.barIconTrim===true\}/g)??[]).toEqual([]);
   });
 });

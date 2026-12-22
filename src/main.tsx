@@ -1,4 +1,4 @@
-import {resolvePreviewLinkIcon} from './previewLinkIcon';
+import {resolvePreviewLinkIcon,type PreviewLinkIcon} from './previewLinkIcon';
 import {isMovFile,isVideoImport,prepareVideoFile,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
 import {PreviewWorkspace,type PreviewPointInput} from './PreviewQuickSettings';
 import {lastPreviewSphere,previewSphereStyle} from './previewNavigation';
@@ -143,13 +143,12 @@ import './pointsPanel.css';
 import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl} from './share';
 import {readSpaceCloudLink,writeSpaceCloudLink} from './spaces';
-import {SharePanel} from './SharePanel';
 import {ShareScreen,type ShareScreenFocus} from './ShareScreen';
 import {PrivatePanel} from './PrivatePanel';
 import {PanoramaGallery,hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignaturePanoramaLayout,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,preserveNarboGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
-import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,Copy,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
+import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,Copy,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
@@ -661,7 +660,6 @@ function App(){
   const [shareOpen,setShareOpen]=useState(false);
   // Écran unique « Partage » (étape 5) : bloc mis en avant à l'ouverture (raccourcis) et bascule vers l'ancienne fenêtre.
   const [shareFocus,setShareFocus]=useState<ShareScreenFocus|null>(null);
-  const [shareLegacy,setShareLegacy]=useState(false);
   const [shareAccessTick,setShareAccessTick]=useState(0);
   const [clientOpen,setClientOpen]=useState(false);
   const [privateOpen,setPrivateOpen]=useState(false);
@@ -778,7 +776,7 @@ function App(){
   function leaveTools(){returnTo.current='tools';setToolsMenuOpen(false);}
   function leaveShare(){returnTo.current='share';setShareMenuOpen(false);}
   // Écran unique « Partage » : point d'entrée par défaut du partage (menus, tuiles, Paramètres).
-  function openShare(focusTo:ShareScreenFocus|null=null){setShareFocus(focusTo);setShareLegacy(false);setShareOpen(true);}
+  function openShare(focusTo:ShareScreenFocus|null=null){setShareFocus(focusTo);setShareOpen(true);}
   async function shareFromPreview(){
     // The existing share screen is outside the panorama's fullscreen element.
     if(document.fullscreenElement===viewAreaRef.current&&document.fullscreenElement){
@@ -792,7 +790,7 @@ function App(){
     returnTo.current=null;
     openShare('permanent');
   }
-  function closeShare(){setShareOpen(false);setShareLegacy(false);setShareFocus(null);backFrom();}
+  function closeShare(){setShareOpen(false);setShareFocus(null);backFrom();}
   const [notesOpen,setNotesOpen]=useState(false);
   // Le rideau des outils descend TOUJOURS jusqu'à la ligne du haut de la barre du bas (ou du pied de page si elle est absente), quelle que soit la vue ou son contenu.
   useEffect(()=>{
@@ -818,10 +816,10 @@ function App(){
     return ()=>{window.clearTimeout(t);window.removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',fit);};
   },[toolsMenuOpen,creationFullscreen]);
   const [hubOpen,setHubOpen]=useState<Record<string,string|null>>({});
-  const [barV2,setBarV2Raw]=useState(()=>{try{return localStorage.getItem('nvstudio-bar-ui-v2')==='1';}catch{return false;}});
-  const setBarV2=(on:boolean)=>{setBarV2Raw(on);try{localStorage.setItem('nvstudio-bar-ui-v2',on?'1':'0');}catch{/* préférence non enregistrée */}};
-  // Panneau fusionné « Barre et icônes » (maquette validée par Sylvain le 2026-12-20) : entrée par défaut du flux barre/icônes ; les anciens écrans séparés restent atteignables via la bascule.
-  const [barFused,setBarFused]=useState(true);
+  // Panneau fusionné « Barre et icônes » (maquette validée par Sylvain le 2026-12-20) :
+  // depuis le lot P1, c'est la SEULE surface d'édition de la barre — l'ancienne
+  // bascule vers les écrans séparés et la page barV2 ont été retirées, leurs
+  // réglages intégrés au panneau.
   const [pointPaletteOpen,setPointPaletteOpen]=useState(false);
   const [panelBack,setPanelBack]=useState<{panel:PanelTab;hub:Record<string,string|null>;barId:string;pointId:string}|null>(null);
   const prevPanelRef=useRef<PanelTab>('points');
@@ -1349,6 +1347,12 @@ function App(){
   const deviceTransitionRevision=useRef(0);
   function showPreview(device:PreviewDevice){
     if(!preview&&document.activeElement instanceof HTMLElement)previewEntryRef.current=document.activeElement;
+    // Cadrage conservé (P1-2) : on fige la position COURANTE de l'éditeur
+    // (panorama + angle exacts affichés) comme amorce de l'aperçu, au lieu de
+    // laisser l'aperçu repartir de la vue d'arrivée enregistrée de la scène.
+    if(!preview&&activeId&&cameraRef.current.sceneId===activeId){
+      previewViewRef.current={...cameraRef.current,night:nightSceneId===activeId,spaceId:currentSpace?.id??null};
+    }
     const revision=++deviceTransitionRevision.current;
     deviceTransitionRef.current?.skipTransition();
     const update=()=>{
@@ -1702,7 +1706,7 @@ function App(){
           </div></div>
           <div className="nv-pilot-tools-actions">
             <button type="button" aria-pressed={customToolsOrder} onClick={()=>setCustomToolsOrder(v=>!v)}><LayoutGrid size={16}/>{customToolsOrder?'Par famille':'Mon ordre'}</button>
-            <button type="button" className="nv-pilot-see" onClick={()=>{setToolsMenuOpen(false);setMode(null);setSelectedId('');setPreview(true);setIntroVisible(false);}} disabled={!active}><Eye size={16}/> Voir le panorama</button>
+            <button type="button" className="nv-pilot-see" onClick={()=>showPreview('desktop')} disabled={!active}><Eye size={16}/> Voir le panorama</button>
             <button type="button" onClick={()=>setToolsMenuOpen(false)}><Minimize2 size={16}/> Réduire</button>
           </div>
         </header>
@@ -1785,7 +1789,7 @@ function App(){
     if(!rightHidden&&panel===next){setRightHidden(true);return;}
     setPanel(next);
     setRightHidden(false);
-    if(next==='bar'){setMode(null);setSelectedId('');setSelectedBarId('');setHubOpen(h=>({...h,bar:null}));}
+    if(next==='bar'){setMode(null);setSelectedId('');setSelectedBarId('');}
     if(next==='panoramas'){setPanoSection('gallery');setSelectedId('');setSelectedBarId('');setMode(null);}
     if(next==='icons'){setSelectedId('');setSelectedBarId('');setLibraryFor(null);setIconSection('general');setMode(null);}
   }
@@ -2308,7 +2312,13 @@ function App(){
     const remembered=previewViewRef.current;
     const sceneId=remembered&&devicePreviewProject.scenes.some(s=>s.id===remembered.sceneId)?remembered.sceneId:activeId;
     const camera:PreviewView=remembered?.sceneId===sceneId?remembered:{...cameraRef.current,night:nightSceneId===sceneId,via:arrivedVia?.sceneId===sceneId?{fromSceneId:arrivedVia.fromSceneId,hotspotId:arrivedVia.hotspotId}:undefined};
-    return {project:devicePreviewProject,sceneId,entryId:activeId,view:camera.sceneId===sceneId?camera:undefined};
+    // Caméra de l'éditeur pas encore synchronisée sur cette scène (projet qui
+    // vient de s'ouvrir, scène choisie sans mouvement de caméra) : amorce
+    // explicite sur la vue que l'éditeur affiche — la vue d'arrivée enregistrée
+    // de LA scène ouverte, jamais une autre scène ni l'entrée du projet.
+    const target=devicePreviewProject.scenes.find(s=>s.id===sceneId);
+    const view=camera.sceneId===sceneId?camera:target?{sceneId,yaw:target.arrivalYaw??0,pitch:target.arrivalPitch??0,zoom:panoramaArrivalZoom(target),night:nightSceneId===sceneId,via:camera.via}:undefined;
+    return {project:devicePreviewProject,sceneId,entryId:activeId,view};
   },[devicePreviewProject,activeId,nightSceneId,arrivedVia]);
   const tourActive=useMemo(()=>active?sceneForSpaceDisplay(project,active,currentSpace,preview):null,[active,currentSpace,preview,project]);
   useEffect(()=>{
@@ -2622,6 +2632,33 @@ function App(){
       if(!previewIcon&&!point.iconId){try{const styled=addPointGlyph(withMedia,point,defaultPointGlyphs[point.type]);nextPoint=styled.point;icons=styled.icons;}catch{/* Full icon libraries retain the existing fallback. */}}
       return {...withMedia,icons,scenes:current.scenes.map(s=>s.id===placement.sceneId?{...s,hotspots:[...s.hotspots,nextPoint]}:s)};
     });
+  }
+  /** Édition d'un point existant DEPUIS l'aperçu (clic sur le point → panneau de
+   * la vague) : mêmes effets que patchPoint de l'éditeur (titre → drapeau retour,
+   * peau galerie Narbo préservée), mais adressé par identifiants, sans quitter l'aperçu. */
+  function patchPreviewPoint(sceneId:string,hotspotId:string,update:Partial<Hotspot>){
+    previewDraftOnlyRef.current=true;
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{...sc,hotspots:sc.hotspots.map(h=>{
+      if(h.id!==hotspotId)return h;
+      const next=update.title!==undefined?keepReturnFlag(h,update.title):h;
+      const adjusted=hasPointGallery(h)?preserveNarboGallerySkin(p.name,pointGalleryItem(h),update as Partial<BottomBarItem>):update;
+      return {...next,...update,...('galleryFrameSkin' in adjusted?{galleryFrameSkin:adjusted.galleryFrameSkin}:{})};
+    })})}));
+  }
+  function deletePreviewPoint(sceneId:string,hotspotId:string){
+    previewDraftOnlyRef.current=true;
+    setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{...sc,hotspots:sc.hotspots.filter(h=>h.id!==hotspotId)})}));
+    if(selectedId===hotspotId)dismissDeletedPoint(hotspotId);
+    setStatus('Point supprimé du panorama · Enregistre le brouillon pour le conserver.');
+  }
+  /** Icône d'un point Lien choisie dans l'aperçu : même résolution que la création
+   * (resolvePreviewLinkIcon peut ajouter le pictogramme à la bibliothèque du projet). */
+  function setPreviewPointLinkIcon(sceneId:string,point:Hotspot,choice:PreviewLinkIcon){
+    try{
+      const resolved=resolvePreviewLinkIcon(projectRef.current,point,choice);
+      previewDraftOnlyRef.current=true;
+      setProject(p=>({...p,icons:resolved.icons,scenes:p.scenes.map(sc=>sc.id!==sceneId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.id===point.id?{...h,iconId:resolved.point.iconId,hoverIconId:resolved.point.hoverIconId,pressedIconId:resolved.point.pressedIconId}:h)})}));
+    }catch(e){setStatus(e instanceof Error?e.message:'Cette icône n’est plus disponible dans ce projet.');}
   }
   async function addAltFrameImage(file?:File){
     const visit=mediaVisit.current;
@@ -3461,7 +3498,7 @@ function App(){
     const own=linkSpace?.barUrls?.[item.id];if(own!==undefined)item={...item,url:own};
     if(!preview){
       // Un clic sur une icône de la barre ouvre directement ses réglages (section « Boutons et actions » dépliée, bouton sélectionné).
-      setSelectedBarId(item.id);setHubOpen(h=>({...h,bar:'buttons'}));setPanel('bar');setSelectedId('');setRightHidden(false);
+      setSelectedBarId(item.id);setPanel('bar');setSelectedId('');setRightHidden(false);
       // Bouton encore vide : on règle tout de suite le bon type d'action d'après son titre (panorama, appel, site, infos…).
       const rec=recommendedType(barKind(item));
       if(item.type!=='plan'&&!isRestaurantMenuButton(item)&&rec&&rec!==item.type&&!item.url&&!item.text&&!(item.gallery?.length))setProject(p=>({...p,bottomBar:p.bottomBar.map(b=>b.id===item.id?{...b,type:rec,...(rec==='gallery'?{gallery:b.gallery??[]}:{})}:b)}));
@@ -3940,7 +3977,6 @@ function App(){
     }
     if(panel==='bar'){
       if(selectedBarId)return ()=>setSelectedBarId('');
-      if(hubOpen.bar)return ()=>setHubOpen(h=>({...h,bar:null}));
     }
     if(panel==='points'){
       if(selected)return ()=>{setToolSettings(selected.type);setSelectedId('');setPanel('tool');setMode(null);};
@@ -4605,7 +4641,7 @@ function App(){
   // ils alimentent à la fois les anciens écrans (SectionHub ci-dessous) et le
   // panneau fusionné « Barre et icônes », sans dupliquer la logique d'édition.
   const barButtonList=(<>
-<div className="bar-items-list" data-sort-scope="visit-bar">{project.bottomBar.map(item=><div key={item.id} {...barSort.itemProps(item.id)}><div className="nv-bar-list-sort">{barSort.grip(item.id,item.title)}<button className={'bar-item-row '+(selectedBarId===item.id?'current':'')} aria-expanded={selectedBarId===item.id} onClick={()=>{setHubOpen(h=>({...h,bar:'buttons'}));setSelectedBarId(current=>current===item.id?'':item.id);}}>
+<div className="bar-items-list" data-sort-scope="visit-bar">{project.bottomBar.map(item=><div key={item.id} {...barSort.itemProps(item.id)}><div className="nv-bar-list-sort">{barSort.grip(item.id,item.title)}<button className={'bar-item-row '+(selectedBarId===item.id?'current':'')} aria-expanded={selectedBarId===item.id} onClick={()=>{setSelectedBarId(current=>current===item.id?'':item.id);}}>
             <span className="bar-item-symbol"><BarItemSymbol style={project.barStyle} item={item} icons={project.icons}/></span>
             <span>{item.title}</span><small>{isRestaurantMenuButton(item)?'Carte':item.type==='plan'?'Plan':item.type==='navigation'?'Scène':item.type==='information'?'Info':item.type==='gallery'?'Galerie':'Lien'}</small>
           </button><button type="button" className="nv-bar-row-delete" title={'Supprimer le bouton '+item.title} aria-label={'Supprimer le bouton '+item.title} onClick={()=>{setProject(p=>({...p,bottomBar:p.bottomBar.filter(b=>b.id!==item.id)}));if(selectedBarId===item.id)setSelectedBarId('');setStatus('Bouton « '+item.title+' » supprimé de la barre.');}}><Trash2 size={15}/></button></div></div>)}</div>
@@ -4705,6 +4741,33 @@ function App(){
       onApply={set=>{const patch={iconId:(set.normal??set.hover??set.pressed)?.id,hoverIconId:set.hover?.id,pressedIconId:set.pressed?.id};patchBar({...patch,useCustomIcon:true});setStatus('Jeu « '+set.name+' » appliqué au bouton.');}}/>
   ):null;
   const barDimensionsBlock=<BarDimensions style={project.barStyle} onChange={changeBarStyle} size={project.bottomBar.length?Math.max(...project.bottomBar.map(barIconSize)):48} onSize={size=>setProject(p=>withBarSize(p,size))}/>;
+  // Lot P1-4b : le panneau fusionné « Barre et icônes » est la SEULE surface
+  // d'édition de la barre. Les anciens écrans séparés (SectionHub « bar » et
+  // page barV2) sont supprimés ; leurs deux blocs qui n'existaient pas encore
+  // dans le panneau fusionné y sont intégrés tels quels, aucun réglage perdu :
+  // couleurs et contours complets, et harmonisation des boutons.
+  const barColorsFullBlock=<><ClientColorProposals project={project} onPick={style=>{setProject(p=>applyLogoBarPaletteToProject(p,style));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/><div className="style-settings nv-bar-colors-controls">
+    <button type="button" className="tool" onClick={()=>{setPanel('icons');setLibraryFor('global-close-icon');}}>✕ Configurer la croix de fermeture de tous les popups</button>
+    {generalLibraryBlock(selectedBar?{barId:selectedBar.id}:undefined,selectedBar?'au bouton « '+selectedBar.title+' »':'')}
+    <div className="style-colors">
+      {barColorFields.map(field=><label className="style-color-field" key={field.key}>
+        <span>{field.label}</span>
+        <span className="style-picker"><input type="color" value={project.barStyle[field.key]} aria-label={field.label} onChange={e=>changeBarStyle({[field.key]:e.target.value})}/><small>{project.barStyle[field.key]}</small></span>
+      </label>)}
+    </div>
+    {project.bottomBar.some(item=>item.iconId)&&<label className="toggle-row">
+      <input type="checkbox" checked={project.barStyle.useBarGlyphs===true} onChange={e=>changeBarStyle({useBarGlyphs:e.target.checked})}/>
+      Utiliser les pictogrammes intégrés aux couleurs de la barre (décoche pour retrouver le pack)
+    </label>}
+    <label>Épaisseur du contour de la barre : {project.barStyle.outlineWidth} px
+      <input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label>
+    <label>Épaisseur du contour des boutons : {project.barStyle.buttonOutlineWidth} px
+      <input type="range" min="0" max="8" step="1" value={project.barStyle.buttonOutlineWidth} onChange={e=>changeBarStyle({buttonOutlineWidth:Number(e.target.value)})}/></label>
+    <label>Arrondi de la barre : {project.barStyle.roundness} px
+      <input type="range" min="0" max="60" step="1" value={project.barStyle.roundness} onChange={e=>changeBarStyle({roundness:Number(e.target.value)})}/></label>
+    <button type="button" className="style-reset" onClick={()=>changeBarStyle({...defaultBarStyle(),useBarGlyphs:true,logoPalette:false})}>Restaurer les couleurs par défaut</button>
+  </div></>;
+  const barUniformBlock=<BarUniformPanel project={project} selectedBar={selectedBar} setProject={setProject} onStyle={changeBarStyle} onMessage={setStatus} theme={effectiveBar}/>;
   /** Carte « Vue d'arrivée » d'un point de navigation : bloc unique, rendu dans la colonne de
       droite du panneau fusionné « Points » — c'est là, et seulement là, que la vue d'arrivée se
       règle (avant : la même carte était recopiée dans l'onglet « Arrivée » de l'inspecteur). */
@@ -5182,6 +5245,9 @@ function App(){
           <button type="button" className="nv-client-top-btn" onClick={()=>{setAiAssistantOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}} title="NovaStudio AI — Création intelligente"><span className="nv-drawer-item-label"><Sparkles size={17} color="#38bdf8"/> NovaStudio AI</span></button>
           <button type="button" className="nv-client-top-btn" onClick={()=>{setClientOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}}>
             <Users size={17}/><span className="nv-drawer-item-label">Clients</span>
+          </button>
+          <button type="button" className="nv-client-top-btn" title="La fiche de cette visite (établissement, coordonnées, liens, logos) — le même écran que Outils → Clients, en un clic depuis l’en-tête" onClick={()=>{setNavigationDrawerOpen(false);setOpenTopMenu(null);setPanel('client');setRightHidden(false);}}>
+            <Info size={17}/><span className="nv-drawer-item-label">Fiche de la visite</span>
           </button>
           <div className="nv-header-menu-list" ref={topMenusRef}>
           <div className="nv-menu-root">
@@ -5814,8 +5880,9 @@ function App(){
             onView={rememberPreviewView} project={project} canEdit={!lock} spaceId={currentSpace?.id}
             onExit={()=>{leaveDesktopPreview(false);if(creationFullscreen)void toggleCreationFullscreen();}}
             exitRef={desktopPreviewToolsRef} deviceControls={deviceModeSwitch()} onShare={()=>void shareFromPreview()} sharingOpen={shareOpen} onAdd={addPreviewPoint} onSaveTarget={savePreviewTargetView}
-            planStyle={effectiveBar} barButton={project.bottomBar.find(item=>item.type==='plan')?.buttonColors}
-            onChange={patch=>{previewDraftOnlyRef.current=true;changeBarStyle(patch);}} onSave={()=>manualSave(false,false,false)}/>:<>
+            onPatchPoint={patchPreviewPoint} onDeletePoint={deletePreviewPoint} onSetPointLinkIcon={setPreviewPointLinkIcon}
+            onOpenBarPanel={()=>{leaveDesktopPreview(false);setPanel('bar');setRightHidden(false);setMode(null);}}
+            onSave={()=>manualSave(false,false,false)}/>:<>
           <div className={splitAuto?'nv-split-pane nv-split-left':'nv-viewer-host'}>
           {splitAuto&&<div className="nv-split-head"><span className="nv-split-badge">1. DÉPART · {displaySceneName(active.name)}</span></div>}
           {active?<Panorama flightDraw={editingFlightZones&&flightDraw?.sceneId===active.id&&(!tourActive||tourActive.id===active.id)?flightDraw.kind:undefined} onFlightDraw={finishFlightZone} showZones={editingFlightZones} photoGrade={(tourActive??active)?.grade??null} maskDraft={maskDraw&&maskDraw.id===selectedId?maskDraw.points:undefined} onMaskClick={maskDraw&&maskDraw.id===selectedId?(yaw,pitch)=>setMaskDraw(d=>d&&{...d,points:[...d.points,[yaw,pitch]]}):undefined} sphereImage={sphereImage} sphereNames={sphereNames} scene={renderScene??active} icons={project.icons} mode={mode} preview={preview} autoNavigation={autoNavigation&&!preview} night={nightActive} nightTexture={nightTexture} stagingTexture={preview&&staging?.sceneId===active.id?active.stagingViews?.[staging.id]:undefined} onCreate={autoNavigation&&mode==='navigation'?(y,p)=>{if(guide?.phase==='back')setStatus('Étape retour : tourne la vue puis clique sur « Valider le retour ».');else if(splitAuto)placeSplitArrow(y,p,true);else openAutoGallery(y,p);}:newPoint} turn={turnRequest} onPick={selectPointForEditing} arrival={active&&nextArrivalRef.current?.sceneId===active.id?nextArrivalRef.current:null} onNavigate={(id,via)=>{if(via&&active){goThroughArrow(via,active.id);return;}if(!visibleIds.has(id))return;selectScene(id);}} onInfo={h=>{setFrame(null);if(hasPointGallery(h)){setInfo(null);setPointGalleryId(h.id);return;}setInfoLanguage(activeLanguages[0]??'fr');setInfo(h);}} onLink={openLinkInTour} onImage={(h,from)=>{setInfo(null);setFrame(null);if(h.pdf){setImageZoom(null);setPointPdfModal({pdf:h.pdf,title:h.title});return;}setZoomFrom(from??null);setImageZoom(h);}} onVideo={(h,from)=>{setZoomFrom(from??null);setVideoZoom(h);setInfo(null);setFrame(null);}} selectedId={selectedId}
@@ -6310,18 +6377,11 @@ function App(){
                         onChange={e=>patchBar({iconSize:Number(e.target.value)})}/>
                     </label>
                   </div>}
-                  <InspectorSection title="Dimensions de la barre"><><BarDimensions style={project.barStyle} onChange={changeBarStyle} size={project.bottomBar.length?Math.max(...project.bottomBar.map(barIconSize)):48} onSize={size=>setProject(p=>withBarSize(p,size))}/><label className="toggle-row"><input type="checkbox" checked={project.barIconTrim===true} onChange={e=>setProject(p=>({...p,barIconTrim:e.target.checked}))}/> Remplir les boutons : rogner les marges transparentes des icônes (toutes à la même taille)</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.boutonsRelief3D===true} onChange={e=>changeBarStyle({boutonsRelief3D:e.target.checked})}/> Boutons en relief 3D : ombre portée et reflet accentués sur les boutons ronds de la barre</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.barrePilule===true} onChange={e=>changeBarStyle({barrePilule:e.target.checked})}/> Barre pilule : barre du bas blanche en pilule, libellés sous les boutons, bouton actif rempli de la couleur du skin</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.planHautDroite===true} onChange={e=>changeBarStyle({planHautDroite:e.target.checked})}/> Bouton Plan centré en haut : le plan s’affiche en grand au clic et se referme au second clic</label></></InspectorSection>
-                  <div className="nv-quick-section-title">Apparence de la barre</div>
-                  <div className="nv-quick-colors">
-                    {([
-                      ['background','Fond'],
-                      ['outline','Contour'],
-                      ['button','Boutons'],
-                      ['icon','Pictogrammes']
-                    ] as const).map(([key,label])=><label key={key}>{label}
-                      <input type="color" value={project.barStyle[key]} onChange={e=>changeBarStyle({[key]:e.target.value})}/>
-                    </label>)}
-                  </div>
+                  <div className="nv-quick-section-title">Réglages de la barre</div>
+                  <p className="nv-quick-hint">Dimensions, couleurs, relief, pilule, bouton Plan : la barre ne se règle plus qu’à un seul endroit, le panneau « Barre et icônes ».</p>
+                  <button type="button" className="nv-quick-primary" onClick={()=>{setFullscreenToolsOpen(false);setCreationFullscreen(false);setPanel('bar');setRightHidden(false);}}>
+                    <PanelBottom size={15}/> Ouvrir le panneau Barre et icônes
+                  </button>
                 </>}
                 {fullscreenToolsTab==='scene'&&<div className="nv-quick-fields">
                   <div className="nv-name-row"><label className="nv-name-main">Nom du panorama
@@ -6803,81 +6863,13 @@ function App(){
           )}
         </div>}
         {panel==='bar' && <div className="properties nv-visitor-bar-settings">
-          <div className="nv-fused-toggle" role="group" aria-label="Affichage du panneau de la barre">
-            <button type="button" aria-pressed={barFused} onClick={()=>setBarFused(true)}>Panneau fusionné</button>
-            <button type="button" aria-pressed={!barFused} onClick={()=>setBarFused(false)}>Écrans séparés</button>
-          </div>
-          {barFused?<BarIconsPanel project={project} selectedBar={selectedBar}
+          <BarIconsPanel project={project} selectedBar={selectedBar}
             buttonList={barButtonList} buttonEditor={barButtonEditor}
             generalLibrary={fusedGeneralLibrary} packsLibrary={fusedPacksLibrary} dimensions={barDimensionsBlock}
+            colorsFull={barColorsFullBlock} uniform={barUniformBlock}
             onChangeBarStyle={changeBarStyle} onPatchProject={patch=>setProject(p=>({...p,...patch}))}
             onOpenSkins={()=>setSkinsOpen(true)}
-            onOpenClassic={section=>{setBarFused(false);if(section)setHubOpen(h=>({...h,bar:section}));}}
-            onSaveProject={()=>void manualSave()}/>:<>
-          <div className="section-title">BARRE DE NAVIGATION <span className="counter">{project.bottomBar.length}</span></div>
-          <p className="hint">Ces icônes apparaissent en bas de la visite. Clique sur un bouton dans le panorama ou dans la liste pour le modifier.</p>
-          {(()=>{const barSections=[
-            {key:'buttons',title:'Boutons et actions',badge:project.bottomBar.length,hint:'Ajouter, modifier, ordonner, supprimer',icon:<PanelBottom size={26}/>,tone:'#9b68e0',content:<>
-
-          {barButtonList}
-          {barButtonEditor}
-            </>},
-            {key:'colors',title:'Couleurs et contours',hint:'Fond, boutons… ou d’après le logo',icon:<Palette size={26}/>,tone:'#ff8a3d',content:<><ClientColorProposals project={project} onPick={style=>{setProject(p=>applyLogoBarPaletteToProject(p,style));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/><div className="style-settings nv-bar-colors-controls">
-            <button type="button" className="tool" onClick={()=>{setPanel('icons');setLibraryFor('global-close-icon');}}>✕ Configurer la croix de fermeture de tous les popups</button>
-            {generalLibraryBlock(selectedBar?{barId:selectedBar.id}:undefined,selectedBar?'au bouton « '+selectedBar.title+' »':'')}
-            <div className="style-colors">
-              {barColorFields.map(field=><label className="style-color-field" key={field.key}>
-                <span>{field.label}</span>
-                <span className="style-picker"><input type="color" value={project.barStyle[field.key]} aria-label={field.label} onChange={e=>changeBarStyle({[field.key]:e.target.value})}/><small>{project.barStyle[field.key]}</small></span>
-              </label>)}
-            </div>
-            {project.bottomBar.some(item=>item.iconId)&&<label className="toggle-row">
-              <input type="checkbox" checked={project.barStyle.useBarGlyphs===true} onChange={e=>changeBarStyle({useBarGlyphs:e.target.checked})}/>
-              Utiliser les pictogrammes intégrés aux couleurs de la barre (décoche pour retrouver le pack)
-            </label>}
-            <label>Épaisseur du contour de la barre : {project.barStyle.outlineWidth} px
-              <input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label>
-            <label>Épaisseur du contour des boutons : {project.barStyle.buttonOutlineWidth} px
-              <input type="range" min="0" max="8" step="1" value={project.barStyle.buttonOutlineWidth} onChange={e=>changeBarStyle({buttonOutlineWidth:Number(e.target.value)})}/></label>
-            <label>Arrondi de la barre : {project.barStyle.roundness} px
-              <input type="range" min="0" max="60" step="1" value={project.barStyle.roundness} onChange={e=>changeBarStyle({roundness:Number(e.target.value)})}/></label>
-            <button type="button" className="style-reset" onClick={()=>changeBarStyle({...defaultBarStyle(),useBarGlyphs:true,logoPalette:false})}>Restaurer les couleurs par défaut</button>
-          </div>
-</>},
-            {key:'size',title:'Dimensions de la barre',hint:project.barStyle.height?project.barStyle.height+' px':'Taille automatique',icon:<Ruler size={26}/>,tone:'#2bb3d6',content:<><><BarDimensions style={project.barStyle} onChange={changeBarStyle} size={project.bottomBar.length?Math.max(...project.bottomBar.map(barIconSize)):48} onSize={size=>setProject(p=>withBarSize(p,size))}/><label className="toggle-row"><input type="checkbox" checked={project.barIconTrim===true} onChange={e=>setProject(p=>({...p,barIconTrim:e.target.checked}))}/> Remplir les boutons : rogner les marges transparentes des icônes (toutes à la même taille)</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.boutonsRelief3D===true} onChange={e=>changeBarStyle({boutonsRelief3D:e.target.checked})}/> Boutons en relief 3D : ombre portée et reflet accentués sur les boutons ronds de la barre</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.barrePilule===true} onChange={e=>changeBarStyle({barrePilule:e.target.checked})}/> Barre pilule : barre du bas blanche en pilule, libellés sous les boutons, bouton actif rempli de la couleur du skin</label><label className="toggle-row"><input type="checkbox" checked={project.barStyle.planHautDroite===true} onChange={e=>changeBarStyle({planHautDroite:e.target.checked})}/> Bouton Plan centré en haut : le plan s’affiche en grand au clic et se referme au second clic</label></></>},
-            {key:'uniform',title:'Harmoniser les boutons',hint:'Tailles, marges et styles communs',icon:<SlidersHorizontal size={26}/>,tone:'#12a99c',content:<BarUniformPanel project={project} selectedBar={selectedBar} setProject={setProject} onStyle={changeBarStyle} onMessage={setStatus} theme={effectiveBar}/>},
-            {key:'skins',title:'Skins',hint:'Enregistrer ou appliquer',icon:<Layers size={26}/>,tone:'#2fbf8f',onClick:()=>setSkinsOpen(true)}
-          ];
-          const mainColors=barColorFields.filter(f=>f.key==='background'||f.key==='button'||f.key==='icon');
-          const advColors=barColorFields.filter(f=>!mainColors.includes(f));
-          const colorField=(field:typeof barColorFields[number])=><label className="style-color-field" key={field.key}>
-            <span>{field.label}</span>
-            <span className="style-picker"><input type="color" value={project.barStyle[field.key]} aria-label={field.label} onChange={e=>changeBarStyle({[field.key]:e.target.value})}/><small>{project.barStyle[field.key]}</small></span>
-          </label>;
-          if(!barV2)return <><button type="button" className="nv-bar2-try" onClick={()=>setBarV2(true)}>✨ Essayer la nouvelle page Barre (test)</button>
-            <SectionHub id="bar" open={hubOpen.bar??null} onOpenChange={k=>setHubOpen(h=>({...h,bar:k}))} forceOpen={null} sections={barSections}/></>;
-          return <div className="nv-bar2">
-            <div className="nv-bar2-head"><span>Tout se règle ici, l’aperçu à droite bouge en direct.</span><button type="button" onClick={()=>setBarV2(false)}>Ancienne page</button></div>
-            <section className="nv-bar2-card"><h3 className="nv-bar2-title">Boutons <small>{project.bottomBar.length}</small></h3><div className="nv-bar2-split">{barSections.find(x=>x.key==='buttons')?.content}{!selectedBar&&<p className="nv-bar2-placeholder">← Choisis un bouton pour le modifier ici.</p>}</div></section>
-            <section className="nv-bar2-card"><h3 className="nv-bar2-title">Style de la barre</h3>
-              <div className="style-colors nv-bar2-colors">{mainColors.map(colorField)}</div>
-              <details className="nv-bar2-adv"><summary>Réglages avancés <small>logo, contours, arrondi, dimensions, harmoniser, croix</small></summary>
-                <ClientColorProposals project={project} onPick={style=>{setProject(p=>applyLogoBarPaletteToProject(p,style));setStatus('Palette appliquée à la barre. Enregistre avec la disquette.');}}/>
-                <div className="style-colors nv-bar2-colors">{advColors.map(colorField)}</div>
-                <label>Épaisseur du contour de la barre : {project.barStyle.outlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.outlineWidth} onChange={e=>changeBarStyle({outlineWidth:Number(e.target.value)})}/></label>
-                <label>Épaisseur du contour des boutons : {project.barStyle.buttonOutlineWidth} px<input type="range" min="0" max="8" step="1" value={project.barStyle.buttonOutlineWidth} onChange={e=>changeBarStyle({buttonOutlineWidth:Number(e.target.value)})}/></label>
-                <label>Arrondi de la barre : {project.barStyle.roundness} px<input type="range" min="0" max="60" step="1" value={project.barStyle.roundness} onChange={e=>changeBarStyle({roundness:Number(e.target.value)})}/></label>
-                {project.bottomBar.some(item=>item.iconId)&&<label className="toggle-row"><input type="checkbox" checked={project.barStyle.useBarGlyphs===true} onChange={e=>changeBarStyle({useBarGlyphs:e.target.checked})}/> Pictogrammes intégrés aux couleurs de la barre (décoche pour retrouver le pack)</label>}
-                <button type="button" className="tool" onClick={()=>{setPanel('icons');setLibraryFor('global-close-icon');}}>✕ Croix de fermeture des popups</button>
-                {generalLibraryBlock(selectedBar?{barId:selectedBar.id}:undefined,selectedBar?'au bouton « '+selectedBar.title+' »':'')}
-                {barSections.find(x=>x.key==='size')?.content}
-                {barSections.find(x=>x.key==='uniform')?.content}
-                <button type="button" className="tool" onClick={()=>setSkinsOpen(true)}>Skins : enregistrer ou appliquer</button>
-                <button type="button" className="style-reset" onClick={()=>changeBarStyle({...defaultBarStyle(),useBarGlyphs:true,logoPalette:false})}>Restaurer les couleurs d’origine</button>
-              </details>
-            </section>
-          </div>;})()}
-          </>}
+            onSaveProject={()=>void manualSave()}/>
         </div>}
         {panel==='medialib' && <div className="properties">
           <InspectorSection title="Photos, vidéos et PDF de cette visite" initiallyOpen>
@@ -7466,7 +7458,7 @@ function App(){
         {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview nv-gallery-live"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{displaySceneName(sc.name)}</option>)}</select>{panoSection==='daynight'?<p className="hint">Les deux aperçus 360° sont côte à côte dans les réglages.</p>:<><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade showZones={editingFlightZones} liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}</>}<small>Glisse pour tourner · molette pour zoomer</small>{(()=>{const idx=visibleScenes.findIndex(sc=>sc.id===active.id);const sp=(project.spaces??[]).find(s2=>s2.sceneIds.includes(active.id));const nav=active.hotspots.filter(h=>h.type==='navigation').length;return <div className="nv-pano-selected-card"><strong>Panorama sélectionné</strong><span>Scène {idx+1}{idx===0?' · Accueil':''}</span><span>{sp?'Espace : '+sp.name:'Projet complet'}</span><span>{nav} point{nav>1?'s':''} de navigation</span></div>;})()}</>:<p>Aucun panorama sélectionné.</p>}</section>}
         {wideNow&&panel==='tool'&&active&&<section className="nv-unified-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active.name)}</strong><div className="nv-unified-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div><small>Glisse pour tourner · molette pour zoomer</small><button type="button" className="primary" onClick={()=>{setMode(toolSettings);setRightHidden(false);}}>＋ Placer un point dans le panorama principal</button></section>}
         {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active?.name??'Visite')}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{displaySceneName(active.name)}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview"><div className="nv-close-demo"><div className="nv-close-demo-head"><span>Point info</span><span className="nv-close-demo-x">{closeIcon?<img src={closeIcon.dataUrl} alt=""/>:<span style={{color:project.closeButtonColor??'#f5b324'}}>✕</span>}</span></div><div className="nv-close-demo-lines"><i/><i/></div></div><small>La croix telle que le visiteur la voit, sur chaque fenêtre. Sa couleur et son icône se règlent dans la section « Croix de fermeture ».</small></div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
-        {wideNow&&panel!=='panoramas'&&panel!=='tool'&&panel!=='settings'&&panel!=='agencies'&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:panel==='bar'&&barFused?'bar':undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='icons'?selectedId:undefined} onSelectBar={panel==='bar'?id=>{setSelectedBarId(id);setHubOpen(h=>({...h,bar:'buttons'}));}:panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
+        {wideNow&&panel!=='panoramas'&&panel!=='tool'&&panel!=='settings'&&panel!=='agencies'&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:panel==='bar'?'bar':undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='icons'?selectedId:undefined} onSelectBar={panel==='bar'?id=>{setSelectedBarId(id);}:panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
       </aside>
     </div>
     {clientOpen&&<ClientsDirectory
@@ -7629,12 +7621,10 @@ function App(){
     <input ref={replaceIconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void replaceIconEverywhere(e.target.files?.[0])}/>
     <input ref={videoInput} hidden type="file" accept={VIDEO_FILE_ACCEPT} onChange={e=>void addVideo(e.target.files?.[0])}/>
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
-    {shareOpen&&!shareLegacy&&<ShareScreen project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick}
+    {shareOpen&&<ShareScreen project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick}
       onClose={closeShare} onStatus={setStatus}
-      onPublishFlow={()=>{setShareOpen(false);setShareLegacy(false);setShareFocus(null);setPublishConfirm(true);}}
-      onInvite={()=>setPrivateOpen(true)}
-      onShowLegacy={()=>setShareLegacy(true)}/>}
-    {shareOpen&&shareLegacy&&<SharePanel project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} onClose={closeShare} onStatus={setStatus} onShowNew={()=>setShareLegacy(false)}/>}
+      onPublishFlow={()=>{setShareOpen(false);setShareFocus(null);setPublishConfirm(true);}}
+      onInvite={()=>setPrivateOpen(true)}/>}
     {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);setShareAccessTick(t=>t+1);}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
     {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={hasUnsavedWork} onStatus={setStatus}
       autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} localDraftOn={localDraftOn} onLocalDraftChange={changeLocalDraft} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
