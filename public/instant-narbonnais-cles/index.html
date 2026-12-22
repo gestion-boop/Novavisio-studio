@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Boîte à clés · L’Instant Narbonnais</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#ece4d2;color:#1d3235;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;place-items:center;padding:24px 14px}
+.card{position:relative;width:min(930px,100%);background:#faf6ec;border:1px solid #d9c79a;border-radius:34px;padding:34px 34px 38px;box-shadow:0 0 0 8px #faf6ec,0 0 0 9px #d9c79a,0 18px 44px rgba(80,60,20,.14);text-align:center}
+.logo{width:150px;height:150px;border-radius:50%;display:block;margin:0 auto;box-shadow:0 0 0 3px #faf6ec,0 0 0 4px #c99a52}
+.kicker{margin:22px 0 0;font-size:15px;letter-spacing:.22em;text-transform:uppercase;font-weight:700;color:#8a5a1c}
+h1{margin:6px 0 0;font:400 clamp(44px,9vw,84px)/1.05 Georgia,"Times New Roman",serif;color:#1d3235}
+.sub{margin:22px 0 28px;font-size:clamp(19px,3vw,26px);font-weight:600}
+.code{display:inline-flex;gap:14px;background:#233f43;padding:22px;border-radius:26px;max-width:100%}
+.code span{width:clamp(56px,15vw,148px);height:clamp(72px,19vw,140px);display:grid;place-items:center;color:#f6efe1;font:700 clamp(44px,11vw,96px)/1 system-ui,sans-serif;border:1px solid rgba(255,255,255,.18);border-radius:18px;background:#2a4a4e}
+.sep{display:flex;align-items:center;gap:22px;max-width:380px;margin:34px auto 14px;color:#a37a2f}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:#c99a52}
+.sep i{width:50px;height:50px;border:1.5px solid #c99a52;border-radius:50%;display:grid;place-items:center}
+.sep svg{width:26px;height:26px}
+.welcome{margin:0;font:400 clamp(24px,4vw,38px)/1.2 Georgia,"Times New Roman",serif}
+.lang{position:absolute;top:26px;right:30px;z-index:5;text-align:left}
+.lang>button{display:flex;align-items:center;gap:8px;height:54px;padding:0 14px;border:1px solid #d9c79a;border-radius:14px;background:#fffdf7;cursor:pointer;color:#1d3235}
+.lang>button svg.ch{width:16px;height:16px;transition:transform .2s}
+.lang.open>button svg.ch{transform:rotate(180deg)}
+.fl{width:28px;height:19px;border-radius:3px;display:block;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.menu{display:none;position:absolute;top:calc(100% + 6px);right:0;flex-direction:column;gap:4px;padding:8px;border:1px solid #d9c79a;border-radius:14px;background:#fffdf7;box-shadow:0 12px 28px rgba(60,45,20,.2)}
+.lang.open .menu{display:flex}
+.menu button{display:grid;place-items:center;width:52px;height:42px;border:0;border-radius:9px;background:transparent;cursor:pointer}
+.menu button:hover,.menu button[aria-current=true]{background:#efe5cd}
+@media(max-width:640px){.card{padding:24px 16px 28px;border-radius:26px}.logo{width:110px;height:110px;margin-top:34px}.lang{top:14px;right:14px}.code{gap:8px;padding:12px;border-radius:18px}.code span{border-radius:12px}}
+</style></head><body>
+<main class="card">
+<div class="lang" id="lang">
+ <button type="button" id="cur" aria-haspopup="true" aria-expanded="false" aria-label="Langue"><span id="curflag"></span><svg class="ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+ <div class="menu" id="menu" role="menu"></div>
+</div>
+<img class="logo" src="media/logo.webp" width="150" height="150" alt="L’Instant Narbonnais">
+<p class="kicker" data-k="kicker">Arrivée autonome</p>
+<h1 data-k="h1">Boîte à clés</h1>
+<p class="sub" data-k="sub">Compose ce code pour récupérer les clés.</p>
+<div class="code" aria-label="Code 0212"><span>0</span><span>2</span><span>1</span><span>2</span></div>
+<div class="sep"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg></i></div>
+<p class="welcome" data-k="welcome">Bienvenue à L’Instant Narbonnais</p>
+</main>
+<script>
+(function(){
+var F={
+fr:'<svg class="fl" viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>',
+en:'<svg class="fl" viewBox="0 0 60 40"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="12"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="7"/></svg>',
+es:'<svg class="fl" viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
+de:'<svg class="fl" viewBox="0 0 3 2"><rect width="3" height="2" fill="#ffce00"/><rect width="3" height="1.34" fill="#dd0000"/><rect width="3" height=".67" fill="#000"/></svg>',
+it:'<svg class="fl" viewBox="0 0 3 2"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>'};
+var NAMES={fr:'Français',en:'English',es:'Español',de:'Deutsch',it:'Italiano'};
+var T={
+fr:{kicker:'Arrivée autonome',h1:'Boîte à clés',sub:'Compose ce code pour récupérer les clés.',welcome:'Bienvenue à L’Instant Narbonnais'},
+en:{kicker:'Self check-in',h1:'Key box',sub:'Enter this code to collect the keys.',welcome:'Welcome to L’Instant Narbonnais'},
+es:{kicker:'Llegada autónoma',h1:'Caja de llaves',sub:'Marca este código para recoger las llaves.',welcome:'Bienvenido a L’Instant Narbonnais'},
+de:{kicker:'Selbstständige Ankunft',h1:'Schlüsselbox',sub:'Gib diesen Code ein, um die Schlüssel zu holen.',welcome:'Willkommen im L’Instant Narbonnais'},
+it:{kicker:'Arrivo autonomo',h1:'Cassetta delle chiavi',sub:'Digita questo codice per ritirare le chiavi.',welcome:'Benvenuto a L’Instant Narbonnais'}};
+var box=document.getElementById('lang'),btn=document.getElementById('cur'),menu=document.getElementById('menu'),cf=document.getElementById('curflag');
+Object.keys(F).forEach(function(l){var b=document.createElement('button');b.type='button';b.dataset.l=l;b.setAttribute('role','menuitem');b.setAttribute('aria-label',NAMES[l]);b.title=NAMES[l];b.innerHTML=F[l];b.onclick=function(){set(l);close()};menu.appendChild(b)});
+function set(l){document.documentElement.lang=l;cf.innerHTML=F[l];document.querySelectorAll('[data-k]').forEach(function(e){e.textContent=T[l][e.dataset.k]});document.title=T[l].h1+' · L’Instant Narbonnais';menu.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-current',b.dataset.l===l)})}
+function close(){box.classList.remove('open');btn.setAttribute('aria-expanded','false')}
+btn.onclick=function(e){e.stopPropagation();var o=box.classList.toggle('open');btn.setAttribute('aria-expanded',o)};
+document.addEventListener('click',close);document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+var q=new URLSearchParams(location.search).get('lang'),n=(navigator.language||'fr').slice(0,2).toLowerCase();set(T[q]?q:(T[n]?n:'fr'));
+})();
+</script></body></html>
