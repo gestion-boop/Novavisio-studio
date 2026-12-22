@@ -6,6 +6,8 @@
 <title>Souvenirs Augmentés – Présentation</title>
 <meta name="description" content="Souvenirs Augmentés – Présentation vidéo : et si le plus beau des présents était un souvenir ?">
 <style>
+#playback-action{border:0;font:inherit;font-weight:800;cursor:pointer}#playback-action[hidden]{display:none}
+
 :root{--blue:#1499ff;--deep:#0a6fd0;--pink:#ff80b0;--pink2:#e0488a;--yellow:#feb531}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow-x:hidden}
@@ -46,15 +48,49 @@ video{width:100%;height:100%;display:block;border-radius:22px;background:#000;ob
   <img class="logo" src="logo.png" alt="Souvenirs Augmentés">
   <h1>Souvenirs Augmentés</h1>
   <p class="q">Et si le plus beau des <b>PRÉSENTS</b>… était un <b class="s">SOUVENIR</b> ?</p>
-  <p class="hint">Touchez la vidéo pour lancer la présentation avec le son.</p>
+  <p class="hint" id="playback-hint" aria-live="polite">La présentation démarre automatiquement.</p><button id="playback-action" class="cta" type="button" hidden>Activer le son</button>
   <a class="cta" href="https://www.souvenirsaugmentes.com" target="_blank" rel="noopener">Découvrir souvenirsaugmentes.com</a>
  </div>
- <div class="phone"><video src="presentation.mp4" poster="poster.jpg" controls playsinline preload="metadata" title="Souvenirs Augmentés – Présentation"></video></div>
+ <div class="phone"><video id="presentation" src="presentation.mp4" poster="poster.jpg" controls playsinline preload="metadata" title="Souvenirs Augmentés – Présentation"></video></div>
 </main>
 <script>
 (function(){var b=document.getElementById('bg'),C=['#ffe3ef','#fff2cf','#d7efff','#ffd0e2','#fde7a6'];
 for(var i=0;i<9;i++){var e=document.createElement('div');e.className='fr';e.style.setProperty('--s',(70+Math.random()*70)+'px');e.style.setProperty('--x',(Math.random()*92)+'%');e.style.setProperty('--r',(Math.random()*30-15)+'deg');e.style.setProperty('--c',C[i%C.length]);e.style.animationDuration=(26+Math.random()*24)+'s';e.style.animationDelay=(-Math.random()*40)+'s';b.appendChild(e)}
 for(i=0;i<16;i++){var d=document.createElement('div'),z=8+Math.random()*34;d.className='bb';d.style.width=d.style.height=z+'px';d.style.left=Math.random()*100+'%';d.style.animationDuration=(14+Math.random()*16)+'s';d.style.animationDelay=(-Math.random()*30)+'s';b.appendChild(d)}})();
+</script>
+<script>
+(function(){
+ const video=document.getElementById('presentation'),hint=document.getElementById('playback-hint'),action=document.getElementById('playback-action');
+ const auto=new URLSearchParams(location.search).get('nvAutoplay')!=='0';
+ let lastSound;
+ function refresh(){
+  const playing=!video.paused&&!video.ended, audible=playing&&!video.muted&&video.volume>0;
+  if(window.parent!==window&&audible!==lastSound){lastSound=audible;window.parent.postMessage({nvSound:audible},'*');}
+  if(playing){
+   hint.textContent=audible?'Présentation en cours.':'La vidéo est en cours de lecture sans son.';
+   action.hidden=audible;action.textContent='Activer le son';
+  } else {
+   hint.textContent=video.ended?'Présentation terminée.':'Touchez la vidéo pour lancer la présentation avec le son.';
+   action.hidden=false;action.textContent=video.ended?'Revoir la vidéo':'Lancer la vidéo avec le son';
+  }
+ }
+ ['playing','pause','ended','volumechange'].forEach(event=>video.addEventListener(event,refresh));
+ action.addEventListener('click',async()=>{
+  video.muted=false;if(video.volume===0)video.volume=1;if(video.ended)video.currentTime=0;
+  try{await video.play();}catch{}refresh();
+ });
+ async function start(){
+  if(!auto){refresh();return;}
+  // L'ouverture du point est une action volontaire : essayer d'abord avec son.
+  try{await video.play();}catch(error){
+   // Les navigateurs qui bloquent le son automatique peuvent démarrer en muet.
+   if(error.name==='NotAllowedError'){video.muted=true;try{await video.play();}catch{}}
+  }
+  refresh();
+ }
+ start();
+ window.addEventListener('pagehide',()=>{video.pause();if(window.parent!==window)window.parent.postMessage({nvSound:false},'*');});
+})();
 </script>
 </body>
 </html>
