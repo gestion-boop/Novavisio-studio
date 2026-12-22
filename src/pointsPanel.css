@@ -202,3 +202,10 @@
 .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only:has(.nv-simple-add-menu){overflow:visible;z-index:44}
 .nv-studio-pro .toolbar.nv-dock.nv-dock-creation-only:has(.nv-simple-add) .nv-dock-row{min-width:0!important;justify-content:center}
 .nv-simple-add{min-height:44px;display:grid;align-items:center}
+
+/* Le bouton « Palette du projet » prend l’aspect des autres boutons secondaires de l’éditeur. */
+.nv-simple-point-actions>button:not(.primary){
+  min-height:36px;padding:0 14px;border-radius:999px;border:1.5px solid var(--nv-editor-line,#d8e2e4);
+  background:var(--nv-editor-surface,#fff);color:var(--nv-editor-ink,#14272c);font:600 13px/1 inherit;font-family:inherit;cursor:pointer;
+}
+.nv-simple-point-actions>button:not(.primary):hover,.nv-simple-point-actions>button[aria-expanded=true]{border-color:var(--nv-editor-accent,#0b7f8a);color:var(--nv-editor-accent,#0b7f8a)}
