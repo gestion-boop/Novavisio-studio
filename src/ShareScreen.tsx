@@ -1,6 +1,7 @@
 import './shareScreen.css';
 import {confirmAsk} from './confirmDialog';
 import {useEffect,useMemo,useRef,useState} from 'react';
+import type {Session} from '@supabase/supabase-js';
 import {overlayClose} from './overlayClose';
 import {cloudConfigured,supabase,readLink,writeLink,type CloudLink} from './cloud';
 import {SHARE_DAYS,autoPublishOn,setAutoPublish,createShareLink,getPublication,listShares,publicationActive,publishPermanent,revokeShare,shareStatus,shareUrl,unpublish,wrapperHtml,type Publication,type ShareDays,type ShareRow} from './share';
@@ -78,9 +79,12 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   const [counts,setCounts]=useState<ProgressCounts|null>(null);
   const [error,setError]=useState('');
   const masterId=useRef(readLink()?.projectId).current;
-  const [scopeReady,setScopeReady]=useState(!space);
+  const [scopeReady,setScopeReady]=useState(false);
+  const [pubCheck,setPubCheck]=useState<'loading'|'ready'|'error'>('loading');
+  const readSeq=useRef(0);
+  const retryRead=useRef<()=>void>(()=>{});
   const [existingUrl,setExistingUrl]=useState('');
-  const [link,setLink]=useState<CloudLink|null>(space?null:readLink());
+  const [link,setLink]=useState<CloudLink|null>(null);
   const [shares,setShares]=useState<ShareRow[]>([]);
   const [pub,setPub]=useState<Publication|null>(null);
   const [pubNote,setPubNote]=useState('');
@@ -102,33 +106,48 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     return ()=>window.clearTimeout(t);
   },[focus,userEmail]);
 
-  async function refresh(projectId:string|undefined){
-    if(!projectId){setShares([]);setPub(null);return;}
-    try{setPub(await getPublication(projectId));setPubNote('');}catch(e){setPub(null);setPubNote(e instanceof Error?e.message:String(e));}
-    try{setShares(await listShares(projectId));}catch(e){setError(e instanceof Error?e.message:String(e));}
+  // Publication state is unknown until the scoped lookup and publication read both succeed.
+  // Neither opening the dialog nor retrying a failed read creates a Cloud revision.
+  async function refresh(projectId:string|undefined,seq=++readSeq.current){
+    setPubCheck('loading');setScopeReady(false);setPubNote('');setShares([]);
+    try{
+      const next=projectId?await getPublication(projectId):null;
+      if(seq!==readSeq.current)return;
+      setPub(next);setPubCheck('ready');setScopeReady(true);
+    }catch(e){if(seq===readSeq.current){setPub(null);setPubCheck('error');setPubNote(e instanceof Error?e.message:String(e));}return;}
+    try{
+      const rows=projectId?await listShares(projectId):[];
+      if(seq===readSeq.current)setShares(rows);
+    }catch(e){if(seq===readSeq.current)setError(e instanceof Error?e.message:String(e));}
   }
   useEffect(()=>{
     if(!cloudConfigured)return;
     const db=supabase();
-    let closed=false;
-    const load=async(session:boolean)=>{
-      if(!session){setScopeReady(!space);setShares([]);setPub(null);return;}
-      if(!space){await refresh(link?.projectId);return;}
-      if(!masterId){setPubNote('Enregistre d’abord le projet principal dans le Cloud pour créer un lien propre à cet espace.');return;}
-      setScopeReady(false);
+    let closed=false,authSeen=false,lastUser:string|null|undefined;
+    const load=async()=>{
+      const seq=++readSeq.current;
+      setScopeReady(false);setPubCheck('loading');setPubNote('');setPub(null);setLink(null);setShares([]);setError('');
       try{
-        const resolved=await resolvePublicSpaceLink(masterId,space.id);
-        if(closed)return;
-        setLink(resolved);setScopeReady(true);await refresh(resolved?.projectId);
-      }catch(e){if(!closed)setPubNote(e instanceof Error?e.message:String(e));}
+        if(space&&!masterId)throw Error('Enregistre d’abord le projet principal dans le Cloud pour vérifier le lien de cet espace.');
+        const resolved=space?await resolvePublicSpaceLink(masterId!,space.id):readLink();
+        if(closed||seq!==readSeq.current)return;
+        setLink(resolved);await refresh(resolved?.projectId,seq);
+      }catch(e){if(!closed&&seq===readSeq.current){setPubCheck('error');setPubNote(e instanceof Error?e.message:String(e));}}
     };
-    void db.auth.getSession().then(({data})=>{
-      setUserEmail(data.session?.user.email??null);void load(!!data.session);
-    });
-    const {data:sub}=db.auth.onAuthStateChange((_e,session)=>{
-      setUserEmail(session?.user.email??null);void load(!!session);
-    });
-    return ()=>{closed=true;sub.subscription.unsubscribe();};
+    const auth=(session:Session|null)=>{
+      if(closed)return;
+      const id=session?.user.id??null;
+      setUserEmail(session?.user.email??null);
+      if(lastUser===id)return;
+      lastUser=id;++readSeq.current;
+      setScopeReady(false);setPubCheck('loading');setPub(null);setShares([]);setLink(null);setCreated(null);setExistingUrl('');setPubNote('');
+      // Supabase's auth callback holds an internal lock; make no awaited client calls inside it.
+      if(id)window.setTimeout(()=>{if(!closed&&lastUser===id)void load();},0);
+    };
+    retryRead.current=()=>{if(lastUser&&!closed)void load();};
+    void db.auth.getSession().then(({data})=>{if(!authSeen)auth(data.session);});
+    const {data:sub}=db.auth.onAuthStateChange((_e,session)=>{authSeen=true;auth(session);});
+    return ()=>{closed=true;++readSeq.current;retryRead.current=()=>{};sub.subscription.unsubscribe();};
   // This component is remounted for each master/space in main.tsx.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
@@ -146,11 +165,13 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   }
   const reportProgress=(msg:string,c?:ProgressCounts)=>{setBusy(msg);if(c)setCounts(c);};
   async function run(label:string,task:()=>Promise<void>){
+    if(!verified){setError('Vérifie d’abord le lien permanent avant de modifier le partage.');return;}
     setBusy(label);setError('');setCounts(null);
     try{await task();setCounts(null);}catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy('');}
   }
   const scopedProject=()=>{
+    if(!verified)throw Error('Vérifie d’abord le lien permanent avant de partager.');
     if(!space)return project;
     if(!scopeReady||!masterId||readLink()?.projectId!==masterId)throw Error('Enregistre le projet et vérifie le lien de cet espace avant de partager.');
     return scopeSnapshot(project,masterId,space.id);
@@ -187,11 +208,11 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     await refresh(res.link.projectId);
   });
   const stopPublication=async ()=>{
-    if(!link||!await confirmAsk('Arrêter la publication ? L’adresse permanente cessera de fonctionner (rien n’est supprimé : tu pourras republier).'))return;
+    if(!verified||!link||!await confirmAsk('Arrêter la publication ? L’adresse permanente cessera de fonctionner (rien n’est supprimé : tu pourras republier).'))return;
     void run('Arrêt…',async()=>{await unpublish(link.projectId);onStatus('Publication arrêtée');await refresh(link.projectId);});
   };
   const copyIntegration=async (format:'url'|'iframe')=>{
-    if(!pub||!publicationActive(pub))return;
+    if(!verified||!pub||!publicationActive(pub))return;
     const url=shareUrl(pub.token);
     const esc=(v:string)=>v.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const value=format==='url'?url:'<iframe src="'+esc(url)+'" title="'+esc(project.name||'Visite 360°')+'" style="display:block;width:100%;height:clamp(320px,65vh,700px);border:0" allow="fullscreen; autoplay; accelerometer; gyroscope; magnetometer; xr-spatial-tracking" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>';
@@ -204,7 +225,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   };
   /** Fichier stable (le seul proposé en principal) : seulement la visite ; l'intro est affichée par la visite elle-même. */
   const downloadStableWrapper=()=>{
-    if(!pub)return;
+    if(!verified||!publicationActive(pub)||!pub)return;
     const blob=new Blob([wrapperHtml(shareUrl(pub.token),project.name||'Visite 360°','',6)],{type:'text/html'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=url;a.download='index.html';
@@ -213,14 +234,14 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   };
   /** Variante secondaire : intro préchargée dans le fichier, à renvoyer à NovaTour quand l'adresse ou la durée de l'intro change. */
   const downloadWrapper=()=>{
-    if(!pub)return;
+    if(!verified||!publicationActive(pub)||!pub)return;
     const blob=new Blob([wrapperHtml(shareUrl(pub.token),project.name||'Visite 360°',project.introEnabled?project.introUrl:'',project.introDuration??6)],{type:'text/html'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=url;a.download='index.html';
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   };
   const downloadQr=()=>{
-    if(!pub||!publicationActive(pub))return;
+    if(!verified||!pub||!publicationActive(pub))return;
     const blob=new Blob([qrCodeSvg(shareUrl(pub.token))],{type:'image/svg+xml'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=url;a.download='qr-lien-permanent.svg';
@@ -228,7 +249,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     onStatus('QR code du lien permanent téléchargé (fichier SVG, pour affiches et flyers).');
   };
   const revoke=async (row:ShareRow)=>{
-    if(!await confirmAsk('Désactiver ce lien tout de suite ? Les personnes qui l’ont reçu n’auront plus accès à la visite.'))return;
+    if(!verified||!await confirmAsk('Désactiver ce lien tout de suite ? Les personnes qui l’ont reçu n’auront plus accès à la visite.'))return;
     void run('Désactivation…',async()=>{await revokeShare(row.id);onStatus('Lien désactivé');await refresh(link?.projectId);});
   };
   const selectLinkText=(e:React.SyntheticEvent<HTMLElement>)=>{
@@ -238,10 +259,11 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     sel?.removeAllRanges();sel?.addRange(range);
   };
 
-  const active=publicationActive(pub);
+  const verified=pubCheck==='ready'&&scopeReady;
+  const active=verified&&publicationActive(pub);
   const permanentUrl=active&&pub?shareUrl(pub.token):'';
   const behind=!!(active&&link&&pub&&link.revision>pub.published_revision);
-  const stateLabel=!pub?'Non publiée':!active?'Publication arrêtée':behind?'Modifications non publiées':'Publiée';
+  const stateLabel=pubCheck==='loading'?'Vérification en cours…':pubCheck==='error'?'État non vérifié':!pub?'Non publiée':!active?'Publication arrêtée':behind?'Modifications non publiées':'Publiée';
   const scopeLabel=space?'Espace « '+space.name+' »':'Projet complet';
   const goBlock=(key:ShareScreenFocus)=>{
     const el=blockRefs.current[key];
@@ -269,8 +291,9 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
           <div className="nv-share-card-label">État de la visite</div>
           <p className="nv-share-state-title"><span className={'nv-share-dot'+(active?(behind?' is-late':' is-on'):'')} aria-hidden="true"/>{stateLabel}</p>
           {active&&pub&&<p className="nv-share-state-line">Révision {pub.published_revision} · {behind?'des enregistrements plus récents ne sont pas publiés':'à jour avec le dernier enregistrement'}</p>}
-          {!active&&pub&&<p className="nv-share-state-line">Adresse fermée depuis le {fmt(pub.revoked_at??pub.published_at)}.</p>}
-          {!pub&&<p className="nv-share-state-line">Aucun lien permanent pour l’instant : publie la visite pour le créer.</p>}
+          {verified&&!active&&pub&&<p className="nv-share-state-line">Adresse fermée depuis le {fmt(pub.revoked_at??pub.published_at)}.</p>}
+          {!verified&&<p className="nv-share-state-line">{pubCheck==='loading'?'Recherche du lien permanent : aucune publication ni changement d’adresse.':'Le lien permanent n’a pas pu être vérifié. Réessaie sans republier.'}</p>}
+          {verified&&!pub&&<p className="nv-share-state-line">{space?'Aucun lien permanent associé à cet espace n’a été trouvé.':'Aucun lien permanent pour l’instant.'}</p>}
           <p className="nv-share-state-line">{scopeLabel} · {project.scenes.length} panorama{project.scenes.length>1?'s':''}</p>
           {space&&<p className="nv-share-state-warn">Tu partages uniquement cet espace. Aucun autre espace ne figure dans ces liens ; les publications du projet complet restent distinctes.</p>}
           {active&&<a className="nv-share-open-visit" href={permanentUrl} target="_blank" rel="noopener">Ouvrir la visite ↗</a>}
@@ -302,7 +325,8 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
             {active&&<span className="nv-share-online"><span className="nv-share-dot is-on" aria-hidden="true"/> En ligne</span>}
           </div>
           <p className="nv-share-text">{space?'Lien permanent réservé à cet espace. Les autres espaces ont leur propre lien.':'Le même lien pour NovaTour, le site du client et NovaCRM. Il ne change jamais.'}</p>
-          {pubNote&&<p className="warning-inline">{pubNote}</p>}
+          {pubNote&&<p className="warning-inline" role="alert">{pubNote}</p>}
+          {pubCheck==='error'&&<button type="button" className="quiet" disabled={!!busy} onClick={()=>retryRead.current()}>Réessayer la vérification</button>}
           {active&&pub?<>
             <div className="nv-share-url" role="textbox" aria-readonly="true" aria-label="Lien permanent (cliquer pour tout sélectionner)" tabIndex={0} onClick={selectLinkText} onFocus={selectLinkText} title="Cliquer pour sélectionner tout le lien">{permanentUrl}</div>
             <div className="nv-share-actions">
@@ -328,9 +352,9 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
               </div>
             </div>
           </>:<>
-            {pub&&<p className="nv-share-text">Publication arrêtée le {fmt(pub.revoked_at??pub.published_at)}. L’adresse est fermée.</p>}
-            <p className="nv-share-text">{space&&!scopeReady?'Vérification du lien propre à cet espace…':'Pas encore de lien permanent associé : il se crée avec « Publier la visite ».'}</p>
-            {space&&scopeReady&&!link&&<div className="nv-share-actions" style={{display:'grid',gap:6}}>
+            {verified&&pub&&<p className="nv-share-text">Publication arrêtée le {fmt(pub.revoked_at??pub.published_at)}. L’adresse est fermée.</p>}
+            <p className="nv-share-text">{pubCheck==='loading'?'Vérification du lien permanent…':pubCheck==='error'?'État du lien inconnu. Relance la vérification sans republier.':pub?'Tu peux réactiver la même adresse.':'Aucun lien permanent associé trouvé. Si un lien a déjà été distribué, réassocie-le avant de publier.'}</p>
+            {space&&verified&&!link&&<div className="nv-share-actions" style={{display:'grid',gap:6}}>
               <p className="nv-share-text">{hasLegacyPublicSpaceLink(space.id)?'Un ancien lien existe dans ce navigateur, mais son projet source est ambigu. Il ne sera pas réutilisé automatiquement.':'Tu peux réassocier un lien permanent existant sans le modifier.'}</p>
               <input aria-label="Lien permanent existant" value={existingUrl} onChange={e=>setExistingUrl(e.target.value)} placeholder="Coller le lien NovaStudio…" type="url"/>
               <button type="button" className="quiet" disabled={!!busy||!existingUrl.trim()} onClick={()=>void attachExisting()}>Associer un lien existant</button>
@@ -344,11 +368,11 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
             ?behind
               ?'Version en ligne : révision '+pub.published_revision+' — des modifications plus récentes ne sont pas publiées. Les visiteurs voient encore l’ancienne version.'
               :'Version en ligne : révision '+pub.published_revision+' — aucune modification en attente. Les visiteurs voient la visite à jour.'
-            :'La visite n’est pas en ligne : aucun visiteur ne peut l’ouvrir.'}</p>
+            :!verified?'Vérification du lien avant toute publication. La visite existante reste inchangée.':'Aucune publication active trouvée pour cette visite.'}</p>
           <div className="nv-share-actions">
             {active
-              ?<button type="button" className="primary" disabled={!!busy||!scopeReady||!project.scenes.length} onClick={onPublishFlow}>Mettre à jour maintenant</button>
-              :<button type="button" className="primary" disabled={!!busy||!scopeReady||!project.scenes.length||!!pubNote} onClick={()=>void publish()}>{pub?'Republier la visite':'Publier la visite'}</button>}
+              ?<button type="button" className="primary" disabled={!!busy||!verified||!project.scenes.length} onClick={()=>{if(verified)onPublishFlow();}}>Mettre à jour maintenant</button>
+              :<button type="button" className="primary" disabled={!!busy||!verified||!project.scenes.length||!!pubNote} onClick={()=>void publish()}>{pub?'Republier la visite':'Publier la visite'}</button>}
             {active&&<button type="button" className="nv-share-stop" disabled={!!busy} onClick={()=>void stopPublication()}>Arrêter la publication</button>}
           </div>
           {active&&<p className="nv-share-text">« Mettre à jour maintenant » lance le contrôle automatique du projet, publie {space?'cet espace':'les publications actives'} et affiche le rapport — le même flux que la tuile « Publier » des Outils.</p>}
@@ -363,11 +387,11 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
               <strong>{d}</strong><small>jours</small></button>)}
           </div>
           <div className="nv-share-actions">
-            <button type="button" className="primary" disabled={!!busy||!scopeReady||!project.scenes.length} onClick={()=>void create()}>Créer le lien temporaire ({days} jours)</button>
+            <button type="button" className="primary" disabled={!!busy||!verified||!project.scenes.length} onClick={()=>void create()}>Créer le lien temporaire ({days} jours)</button>
           </div>
           {!project.scenes.length&&<p className="warning-inline">Importe au moins un panorama avant de créer un lien.</p>}
           <p className="nv-share-text">Créer un lien temporaire enregistre d’abord une nouvelle révision Cloud de la visite telle qu’elle est maintenant.</p>
-          {created&&<div className="nv-share-result">
+          {verified&&created&&<div className="nv-share-result">
             <div className="nv-share-card-label">Lien prêt{created.copied?' · copié dans le presse-papiers':''}</div>
             <div className="nv-share-url" role="textbox" aria-readonly="true" aria-label="Lien temporaire créé (cliquer pour tout sélectionner)" tabIndex={0} onClick={selectLinkText} onFocus={selectLinkText}>{created.url}</div>
             <div className="nv-share-actions">
@@ -376,7 +400,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
             </div>
             <p className="nv-share-text">Valable jusqu’au <b>{fmt(created.expires)}</b>.</p>
           </div>}
-          {shares.length>0&&<>
+          {verified&&shares.length>0&&<>
             <h4 className="nv-share-list-title">Liens temporaires déjà créés pour cette visite</h4>
             <ul className="nv-share-list">{shares.map(row=>{
               const st=shareStatus(row);
@@ -403,7 +427,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
           <div className="nv-share-actions">
             <button type="button" className="quiet" disabled={!active} title="Le même fichier index.html, avec l’intro préchargée dedans : à renvoyer à NovaTour quand l’adresse ou la durée de l’intro change" onClick={downloadWrapper}>Télécharger index.html avec intro intégrée</button>
           </div>
-          {!active&&<p className="nv-share-text">Publie d’abord la visite : l’intégration pointe sur le lien permanent.</p>}
+          {!active&&<p className="nv-share-text">{verified?'Publie d’abord la visite : l’intégration pointe sur le lien permanent.':'Le lien permanent doit être vérifié avant de télécharger le fichier.'}</p>}
         </section>
 
         {busy&&<div className="nv-progress-zone" role="status">
@@ -425,7 +449,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
           <div className="nv-share-card-label">Aperçu visiteur</div>
           {active
             ?<iframe className="nv-share-preview" title="Aperçu de la visite publiée" src={permanentUrl} loading="lazy"/>
-            :<div className="nv-share-preview nv-share-preview-empty">La visite n’est pas publiée : l’aperçu de ce que voit le visiteur apparaîtra ici.</div>}
+            :<div className="nv-share-preview nv-share-preview-empty">{verified?'Aucune publication active trouvée : l’aperçu apparaîtra ici si la visite est en ligne.':pubCheck==='loading'?'Vérification de la visite publiée…':'Aperçu indisponible : vérifie d’abord le lien permanent.'}</div>}
           <p className="nv-share-text">Ce que voit le visiteur en ouvrant le lien permanent : la visite publiée, avec sa barre et ses sphères.</p>
         </section>
         <section className="nv-share-card" ref={setBlockRef('access')} aria-label="Qui a accès à cette visite">
