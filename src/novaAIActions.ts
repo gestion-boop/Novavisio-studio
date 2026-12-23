@@ -1,4 +1,4 @@
-import {getFloorPlans,roomNameVisible,updateBarStyle,isSafeVideoData,DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,frameSignalFor,type BarStyle,type StudioProject,type Scene,type Hotspot} from './storage';
+import {uid,type BottomBarItem,getFloorPlans,roomNameVisible,updateBarStyle,isSafeVideoData,DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,frameSignalFor,type BarStyle,type StudioProject,type Scene,type Hotspot} from './storage';
 import {pointContrast,pointPalette,setPointPalette,styledPointGlyph} from './pointIconPalette';
 import {resolveSceneTransition} from './transitionPrefs';
 import {GRADE_KEYS,GRADE_LABELS,ZERO_GRADE,type PhotoGrade} from './photoGrade';
@@ -7,6 +7,7 @@ import {directionArrowFor} from './directionArrow';
 import {infoSettingsBarItem} from './InayaInfoSettings';
 import {planButtonPalette} from './planButtonTheme';
 import {NOVAAI_MODEL_MEMORY} from './novaAIMemory';
+import {barKind} from './barKind';
 import {proposeMissingNavigation} from './novaAINavigationDraft';
 
 /** Single closed registry: schema, scope, docs, shortcut and writer share one descriptor.
@@ -22,6 +23,7 @@ type Fields=Record<string,Field<unknown>>;
 type Values<F extends Fields>={[P in keyof F]:F[P] extends Field<infer V>?V:never};
 type Payload<K extends string,F extends Fields>={kind:K;cible?:NovaAITarget}&Values<F>;
 type Prepared={next:StudioProject;lines:NovaAIPreviewLine[]};
+const agentCallLink=(phone:string)=>{const number=phone.replace(/^(\+33|0033)\s*\(0\)/,'$1').replace(/[\s().-]/g,'');return /^\+?\d{6,15}$/.test(number)?'tel:'+number:'';};
 const HEX=/^#[0-9a-f]{6}$/i;
 const color=(value:unknown):value is string=>typeof value==='string'&&HEX.test(value);
 const obj=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -206,6 +208,18 @@ const bar=new RegExp(`^(?:mets?|mettre|applique) (?:la )?barre(?: du bas)?(?: av
    if(t.point){if(t.point.type!=='navigation'||!p.scenes.some(s=>s.id===t.point!.target&&!s.excluded))return fail('Sélectionne une flèche reliée à un panorama visible.');return pointPatch(p,t,{...patch,arrivalCustom:true},line);}
    return scenePatch(p,t.scene!,patch,{...line,warning:'Les flèches avec vue d’arrivée personnalisée restent prioritaires.'});
  },q=>{const m=/^vue (?:cible|d['’]arrivee) (panorama|point) yaw (-?\d+(?:\.\d+)?) pitch (-?\d+(?:\.\d+)?) zoom (\d+(?:\.\d+)?)$/.exec(q);if(m)return {kind:'arrival-view',cible:{portee:m[1]==='point'?'point':'panorama'},yaw:Number(m[2]),pitch:Number(m[3]),zoom:Number(m[4])};}),
+ describe('bar-button-add',{button:option('call','gallery','both')},{doc:'Ajouter Appel et/ou Galerie des panoramas à la barre du bas, sans changer le style ni inventer de numéro.',synonyms:['bouton appel','appel et galerie','bouton galerie','telephone','appeler','ajouter bouton','barre du bas','galerie panoramas'],scopes:['projet'],defaultScope:'projet',reads:['bottomBar','barStyle','clientProfile','scenes','spaces'],writes:['bottomBar.*'],risk:'R2',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
+  requireWholeProject(ctx);if((p.spaces?.length??0)>1)return fail('Plusieurs espaces indépendants : configure ces boutons par espace pour ne pas partager le téléphone ou les panoramas entre visites. Aucun changement.');
+  const added:BottomBarItem[]=[],lines:NovaAIPreviewLine[]=[];const common={target:'',text:'',url:''};
+  const call=a.button==='call'||a.button==='both',gallery=a.button==='gallery'||a.button==='both';
+  if(call){const existing=p.bottomBar.find(b=>b.type==='lien'&&barKind(b)==='phone');
+   if(existing){const ready=/^tel:\+?\d{6,15}$/.test(existing.url);lines.push({label:'Bouton Appel',before:'Présent',after:ready?'Conservé':'À configurer',...(!ready?{warning:'Le bouton existe. Renseigne son numéro dans les réglages natifs ; aucun numéro inventé.'}:{})});}
+   else{const phone=p.clientProfile?.agentPhone?.trim()||p.clientProfile?.phone?.trim()||'';const url=agentCallLink(phone);added.push({id:'novaai-call-'+uid(),title:url?'Appel':'Appel à configurer',type:'lien',...common,url,builtinIcon:'phone'});lines.push({label:'Bouton Appel',before:'Absent',after:url?'Ajouté':'Appel à configurer',warning:url?'Numéro existant de la fiche réutilisé localement. Aucun appel émis.':'Aucun numéro dans la fiche. Bouton de brouillon inactif : clique dessus dans l’éditeur pour renseigner le numéro. Export HTML bloqué tant que le lien d’appel est absent.'});}}
+  if(gallery){const existing=p.bottomBar.find(b=>b.type==='gallery'&&!b.gallerySpaceIds?.length);
+   if(existing){lines.push({label:'Bouton Galerie',before:'Présent',after:'Conservé'});}
+   else{const allowed=p.spaces?.length===1?new Set(p.spaces[0].sceneIds):null;const visible=p.scenes.filter(s=>!s.excluded&&(!allowed||allowed.has(s.id)));if(!visible.length)return fail('Aucun panorama visible dans cette visite : la galerie serait vide. Aucun changement.');added.push({id:uid(),title:'Galerie',type:'gallery',...common,builtinIcon:'grid',gallery:visible.map(s=>({sceneId:s.id,label:s.name}))});lines.push({label:'Bouton Galerie',before:'Absent',after:'Ajouté',warning:visible.length+' panorama(s) visible(s), style actuel conservé.'});}}
+  return {next:added.length?{...p,bottomBar:[...p.bottomBar,...added]}:p,lines};
+ },q=>{const m=/^(?:(?:en bas(?: de la visite)?|dans la barre du bas)[ ,]+)?(?:d['’])?(?:ajoute|ajouter|rajoute|rajouter|mets|mettre) (?:le |les |un |des )?(?:boutons? )?(appel(?:er)?|telephone|galerie(?: des panoramas)?)(?: et (?:le |la |un )?(?:bouton )?(appel(?:er)?|telephone|galerie(?: des panoramas)?))?(?: (?:en bas|dans la barre du bas))?$/.exec(q);if(!m)return;const first=m[1].startsWith('galerie')?'gallery':'call',second=m[2]?(m[2].startsWith('galerie')?'gallery':'call'):null;return {kind:'bar-button-add',button:second&&second!==first?'both':first};}),
  describe('bar-width',{px:range(240,1400)},{doc:'Largeur fixe de la barre visiteur en pixels (pas taille bouton).',synonyms:['largeur de la barre','barre large','barre etroite','largeur barre'],scopes:['projet'],defaultScope:'projet',reads:['barStyle.width','bottomBar'],writes:['barStyle.width'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
   requireWholeProject(ctx);if(!p.bottomBar.length)return fail('Aucun bouton dans la barre du visiteur.');
   return {next:{...p,barStyle:{...p.barStyle,width:a.px}},lines:[{label:'Largeur de la barre du visiteur',before:p.barStyle.width?p.barStyle.width+' px':'Automatique',after:a.px+' px',warning:'La largeur reste adaptée à la taille de l’écran.'}]};
@@ -390,11 +404,12 @@ export function buildNovaAIModelActionRequest(request:string):string{
 export function modelActionPlan(text:unknown,allowedKinds?:readonly string[],protocol:2|3=2):NovaAIActionPlan{
  if(typeof text!=='string'||text.length>3000)return fail('Nova n’a pas fourni de plan JSON valide. Aucune action.');
  try{const raw:unknown=JSON.parse(text.trim());if(!obj(raw)||!Array.isArray(raw.actions))return fail();
+ if(exact(raw,['version','actions'])&&raw.version===1&&raw.actions.length===0)throw new NovaAIUnknownRequest();
  const actions=raw.actions.map(a=>{
    if(!obj(a))return a;
    if(a.cible===null){const clean={...a};delete clean.cible;return clean;}
    if(obj(a.cible)&&a.cible.ref===null&&exact(a.cible,['portee','ref']))return {...a,cible:{portee:a.cible.portee}};
    return a;
  });
- const p=validateNovaAIActionPlan({...raw,actions});if(p.actions.some(a=>(byKind.get(a.kind)?.model===false&&!(protocol===3&&byKind.get(a.kind)?.dynamicModel))||(allowedKinds&&!allowedKinds.includes(a.kind))))return fail();return p;}catch{return fail('Nova n’a pas fourni de plan JSON valide ou exécutable. Aucune action.');}
+ const p=validateNovaAIActionPlan({...raw,actions});if(p.actions.some(a=>(byKind.get(a.kind)?.model===false&&!(protocol===3&&byKind.get(a.kind)?.dynamicModel))||(allowedKinds&&!allowedKinds.includes(a.kind))))return fail();return p;}catch(error){if(error instanceof NovaAIUnknownRequest)throw error;return fail('Nova n’a pas fourni de plan JSON valide ou exécutable. Aucune action.');}
 }

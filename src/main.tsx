@@ -162,7 +162,7 @@ import {PanoramaGallery,hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignatu
 import {useSceneThumbs} from './thumbs';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
 import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,Copy,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
-import {pendingNovaAINavigation,checkProject,type CheckIssue} from './projectCheck';
+import {pendingNovaAICall,pendingNovaAINavigation,checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
 import {ProjectCheckPanel} from './ProjectCheckPanel';
@@ -805,6 +805,7 @@ function App(){
   // Écran unique « Partage » : point d'entrée par défaut du partage (menus, tuiles, Paramètres).
   function openShare(focusTo:ShareScreenFocus|null=null){
     const snapshot=projectRef.current;
+    if(isolatedTestBuild&&pendingNovaAICall(snapshot)){setCheckOpen(true);setStatus('Renseigne le numéro du bouton Appel NovaAI avant le partage.');return;}
     if(isolatedTestBuild&&pendingNovaAINavigation(snapshot)>0){
       const scope=(snapshot.spaces??[]).find(s=>s.id===activeSpaceId)??null;
       if(pendingNovaAINavigation(projectForSpaceExport(snapshot,scope,true))>0){
@@ -2450,6 +2451,7 @@ function App(){
   async function exportTour(spaceId?:string|null,confirmProvisional=false){
     const space=spaceId===undefined?currentSpace:(spaceId?(project.spaces??[]).find(sp=>sp.id===spaceId)??null:null);
     const scoped=projectForSpaceExport(project,space,true);
+    if(pendingNovaAICall(scoped)){setCheckOpen(true);setStatus('Renseigne le numéro du bouton Appel NovaAI avant l’export HTML.');return;}
     if(pendingNovaAINavigation(scoped)>0&&!confirmProvisional){setExportDialog({spaceId:space?.id??null});return;}
     if(!scoped.scenes.length){setStatus('Cet espace ne contient aucun panorama à exporter');return;}
     setExporting(true);

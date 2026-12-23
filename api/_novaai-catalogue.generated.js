@@ -1870,6 +1870,89 @@ export default {
       }
     },
     {
+      "kind": "bar-button-add",
+      "doc": "Ajouter Appel et/ou Galerie des panoramas à la barre du bas, sans changer le style ni inventer de numéro.",
+      "synonyms": [
+        "bouton appel",
+        "appel et galerie",
+        "bouton galerie",
+        "telephone",
+        "appeler",
+        "ajouter bouton",
+        "barre du bas",
+        "galerie panoramas"
+      ],
+      "scopes": [
+        "projet"
+      ],
+      "defaultScope": "projet",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bar-button-add"
+            ]
+          },
+          "button": {
+            "type": "string",
+            "enum": [
+              "call",
+              "gallery",
+              "both"
+            ]
+          },
+          "cible": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "portee": {
+                    "type": "string",
+                    "enum": [
+                      "projet"
+                    ]
+                  },
+                  "ref": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Libellé exact fourni ou ici ; null pour projet ou sélection actuelle"
+                  }
+                },
+                "required": [
+                  "portee",
+                  "ref"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "button",
+          "cible"
+        ]
+      },
+      "parameters": {
+        "button": {
+          "type": "string",
+          "enum": [
+            "call",
+            "gallery",
+            "both"
+          ]
+        }
+      }
+    },
+    {
       "kind": "bar-width",
       "doc": "Largeur fixe de la barre visiteur en pixels (pas taille bouton).",
       "synonyms": [
@@ -2894,5 +2977,5 @@ export default {
       "parameters": {}
     }
   ],
-  "revision": "3e18458eb551c3d6b0c468c0086274b523cef0a5072523ef9b8941ae9b2d0bd2"
+  "revision": "bb1938643c21f36d9ebe21233a0b4e67dd41d4ee020188d6b078c36f43ef9d1b"
 };

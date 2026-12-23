@@ -1,4 +1,4 @@
-import {pendingNovaAINavigation} from './projectCheck';
+import {pendingNovaAICall,pendingNovaAINavigation} from './projectCheck';
 import {isSafePdfData} from './pdfMedia';
 import type JSZip from 'jszip';
 import type {StudioProject} from './storage';
@@ -131,6 +131,7 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   const entry=manifest[key];
   if(!entry.file)throw Error('Script du lecteur absent du manifeste.');
 
+  if(pendingNovaAICall(source))throw Error('Renseigne le numéro du bouton Appel NovaAI avant l’export HTML.');
   const pending=pendingNovaAINavigation(source);const folderName=slug(source.name)+(pending?'-brouillon':'');
   const {default:Zip}=await import('jszip');
   const zip=new Zip();

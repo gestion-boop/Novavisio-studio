@@ -1,6 +1,7 @@
 import {describe,it,expect,vi} from 'vitest';
 import {newProject,validateProject,type StudioProject} from '../src/storage';
 import {novaAIActionCatalogue,prepareNovaAIProjectActions,parseNovaAIActionRequest,validateNovaAIActionPlan,modelActionPlan,buildNovaAIModelActionRequest,selectNovaAIModelCatalogue,novaAIChangedPaths,novaAIModelSchema,assertNovaAIRequestPrivacy,NovaAIUnknownRequest,type NovaAIAction} from '../src/novaAIActions';
+import {pendingNovaAICall,checkProject} from '../src/projectCheck';
 import {readNovaAIJournal,writeNovaAIJournal,clearNovaAIJournal} from '../src/novaAIJournal';
 import {NOVAAI_DOMAIN_RULES} from '../src/novaAIMemory';
 const img='data:image/jpeg;base64,AAAA';
@@ -23,8 +24,8 @@ const actions:NovaAIAction[]=[
 ];
 function prepare(project:StudioProject,action:NovaAIAction,context=ctx){return prepareNovaAIProjectActions(project,{version:1,actions:[action]},context);}
 describe('Registre unique et mutations bornées',()=>{
- it('expose 30 kinds uniques avec schéma, docs, risques, scope et chemins',()=>{
-  expect(novaAIActionCatalogue).toHaveLength(30);expect(new Set(novaAIActionCatalogue.map(d=>d.kind)).size).toBe(30);
+ it('expose 31 kinds uniques avec schéma, docs, risques, scope et chemins',()=>{
+  expect(novaAIActionCatalogue).toHaveLength(31);expect(new Set(novaAIActionCatalogue.map(d=>d.kind)).size).toBe(31);
   for(const d of novaAIActionCatalogue){expect(d.doc).not.toBe('');if(d.kind!=='navigation-draft')expect(Object.keys(d.schema).length).toBeGreaterThan(0);expect(d.writes.length).toBeGreaterThan(0);expect(d.reads.length).toBeGreaterThan(0);}
  });
  it.each(actions)('valide, prévisualise, préserve le snapshot, revalide le projet: $kind',a=>{
@@ -121,4 +122,25 @@ describe('Mémoire métier statique et journal privé local',()=>{
    for(let i=0;i<60;i++)writeNovaAIJournal(token,'unknown',undefined,store);expect(readNovaAIJournal(token,store)).toHaveLength(50);
    clearNovaAIJournal(token,store);expect(readNovaAIJournal(token,store)).toEqual([]);
  });
+});
+
+
+it('distingue réponse modèle vide valide et JSON invalide, sans plan vide exécutable',()=>{
+ const empty={version:1,actions:[]};
+ for(const protocol of [2,3] as const)expect(()=>modelActionPlan(JSON.stringify(empty),undefined,protocol)).toThrow(NovaAIUnknownRequest);
+ expect(()=>validateNovaAIActionPlan(empty)).toThrow();
+ for(const raw of ['pas du JSON','{\"version\":2,\"actions\":[]}','{\"version\":1,\"actions\":[],\"extra\":true}','{}','[]','{\"version\":1,\"actions\":[{\"kind\":\"inconnu\"}]}']){
+  try{modelActionPlan(raw,undefined,3);throw Error('accepté à tort');}catch(e){expect(e).not.toBeInstanceOf(NovaAIUnknownRequest);expect((e as Error).message).toContain('Aucune action');}
+ }
+});
+
+
+it('ajoute appel et galerie natifs, garde charte et ordre, refuse numéro absent et espaces multiples',()=>{
+ const base={...p(),spaces:[],bottomBar:[{id:'home',title:'Départ',type:'navigation' as const,target:'p1',text:'',url:'',builtinIcon:'home'}],clientProfile:{...p().clientProfile,phone:'04 68 00 00 01',agentPhone:'06 00 00 00 02'} as StudioProject['clientProfile']};
+ const q=parseNovaAIActionRequest("en bas d'ajouter le bouton appel et galerie");expect(q.actions).toEqual([{kind:'bar-button-add',button:'both'}]);
+ const r=prepareNovaAIProjectActions(base,q,ctx);expect(r.next.bottomBar.map(b=>b.title)).toEqual(['Départ','Appel','Galerie']);expect(r.next.bottomBar[1].url).toBe('tel:0600000002');expect(r.next.bottomBar[2].gallery?.map(g=>g.sceneId)).toEqual(['p1','p2','p3']);expect(r.next.barStyle).toBe(base.barStyle);expect(r.next.scenes).toBe(base.scenes);expect(prepareNovaAIProjectActions(r.next,q,ctx).next).toBe(r.next);
+ const missing=prepareNovaAIProjectActions({...base,clientProfile:undefined,bottomBar:[r.next.bottomBar[2]]},q,ctx);expect(missing.next.bottomBar.map(b=>b.title)).toEqual(['Galerie','Appel à configurer']);expect(missing.next.bottomBar[1].url).toBe('');expect(pendingNovaAICall(missing.next)).toBe(true);expect(checkProject(missing.next).some(i=>i.kind==='bar-link'&&i.level==='error')).toBe(true);expect(pendingNovaAICall({...missing.next,bottomBar:missing.next.bottomBar.map(b=>b.id.startsWith('novaai-call-')?{...b,url:'tel:0600000002'}:b)})).toBe(false);expect(pendingNovaAICall({...base,bottomBar:[{...r.next.bottomBar[1],id:'legacy',url:''}]})).toBe(false);expect(()=>prepareNovaAIProjectActions({...base,spaces:p().spaces},q,ctx)).toThrow('Plusieurs espaces');expect(()=>prepareNovaAIProjectActions(base,q,{...ctx,spaceId:'sp'})).toThrow('Projet complet');
+ expect(selectNovaAIModelCatalogue('ajouter bouton appel et galerie',3).some(d=>d.kind==='bar-button-add')).toBe(true);expect(selectNovaAIModelCatalogue('ajouter bouton appel et galerie',2).some(d=>d.kind==='bar-button-add')).toBe(false);
+ for(const text of ['Ajoute les boutons appel et galerie dans la barre du bas','Ajouter le bouton galerie et appel','Ajoute un bouton téléphone'])expect(parseNovaAIActionRequest(text).actions[0].kind).toBe('bar-button-add');
+ for(const text of ['Supprime appel et galerie','Ne rajoute pas les boutons appel et galerie','Ajoute un point appel'])expect(()=>parseNovaAIActionRequest(text)).toThrow(NovaAIUnknownRequest);
 });

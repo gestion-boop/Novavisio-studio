@@ -4,6 +4,8 @@ import {isCloudMediaRef,type StudioProject} from './storage';
 export type IssueKind='nav'|'dup-nav'|'photo'|'video'|'link'|'info'|'scene-name'|'scene-empty'|'novaai-provisional'|'bar-link'|'bar-nav'|'comments'|'other';
 export type CheckIssue={id:string;level:'error'|'warn';text:string;kind:IssueKind;hint:string;sceneId?:string;hotspotId?:string;barId?:string};
 
+export function pendingNovaAICall(project:Pick<StudioProject,'bottomBar'>):boolean{return project.bottomBar.some(b=>b.id.startsWith('novaai-call-')&&(b.type!=='lien'||!/^tel:\+?\d{6,15}$/.test(b.url.trim())));}
+
 export function pendingNovaAINavigation(project:Pick<StudioProject,'scenes'>):number{return project.scenes.filter(s=>!s.excluded).reduce((n,s)=>n+s.hotspots.filter(h=>h.type==='navigation'&&h.novaAIProvisional===true).length,0);}
 
 /** Contrôle avant publication : repère ce qui sera visible vide ou cassé pour les visiteurs. */
