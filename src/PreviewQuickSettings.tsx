@@ -13,7 +13,7 @@ import {visitMedia} from './visitMedia';
 import {displaySceneName} from './sceneDisplayName';
 import {sphereDiameter} from './sphereMotion';
 import type {PreviewJump,PreviewPick,PreviewSelect,PreviewView,DevicePreviewData,PreviewDevice} from './devicePreview';
-import type {Hotspot,Scene,StudioProject} from './storage';
+import {isCloudMediaRef,type Hotspot,type Scene,type StudioProject} from './storage';
 import './previewQuickSettings.css';
 
 export type PreviewPointInput={type:'navigation'|'information'|'lien'|'image'|'video';title:string;text?:string;url?:string;linkIcon?:PreviewLinkIcon;file?:File;mediaKey?:string;targetId?:string;placement:PreviewPick;onConversionProgress?:(percent:number)=>void};
@@ -330,7 +330,7 @@ export function PreviewWorkspace({device,data,project,canEdit,spaceId,deviceCont
           <label>{tool==='image'?'Fichier photo':'Fichier vidéo'}<input type="file" accept={tool==='image'?'image/*,.heic,.heif':VIDEO_FILE_ACCEPT} onChange={e=>{const f=e.currentTarget.files?.[0];setFile(f);setMediaKey('');if(f)arm();else stopPicking();}}/></label>
           {library.length>0&&<label>ou média de cet espace<select value={mediaKey} onChange={e=>{
             const key=e.target.value;setMediaKey(key);setFile(undefined);if(key)arm();else stopPicking();const input=document.getElementById(panelId)?.querySelector<HTMLInputElement>('input[type=file]');if(input)input.value='';
-          }}><option value="">Choisir un média existant…</option>{library.map(item=><option key={item.key} value={item.key}>{item.name}</option>)}</select></label>}
+          }}><option value="">Choisir un média existant…</option>{library.map(item=><option key={item.key} value={item.key} disabled={isCloudMediaRef(item.dataUrl)}>{item.name}{isCloudMediaRef(item.dataUrl)?' · Média non chargé (bibliothèque)':''}</option>)}</select></label>}
         </>}
         {pickRequest?<div className="nv-preview-pick-prompt" aria-live="polite"><Crosshair size={19} aria-hidden="true"/>
           <span><strong>Clique dans le panorama</strong><small>{tool==='lien'&&!sourceReady?'Tu peux placer l’icône avant de coller l’adresse.':'Le point est ajouté au brouillon à l’endroit cliqué.'}</small></span>

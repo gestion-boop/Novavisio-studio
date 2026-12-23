@@ -3,8 +3,8 @@ import {newProject} from '../src/storage';
 import {scopeCacheKey,scopeSnapshot,localPublicSpaceLink,rememberPublicSpaceLink,resolvePublicSpaceLink} from '../src/publicSpaceLink';
 import {projectForSpaceExport} from '../src/spaces';
 
-const mocks=vi.hoisted(()=>({from:vi.fn(),latest:vi.fn(),read:vi.fn()}));
-vi.mock('../src/cloud',()=>({supabase:()=>({from:mocks.from}),cloudLatestRevision:mocks.latest,readLink:mocks.read}));
+const mocks=vi.hoisted(()=>({rpc:vi.fn(),from:vi.fn(),latest:vi.fn(),read:vi.fn()}));
+vi.mock('../src/cloud',()=>({supabase:()=>({from:mocks.from,rpc:mocks.rpc}),cloudLatestRevision:mocks.latest,readLink:mocks.read}));
 vi.mock('../src/share',()=>({getPublication:vi.fn(),publicationActive:vi.fn()}));
 const memory=new Map<string,string>();
 beforeEach(()=>{
@@ -24,19 +24,22 @@ describe('permanent links are scoped to both master and space',()=>{
     expect(()=>rememberPublicSpaceLink('parentA','dupe',{projectId:'parentA',revision:3})).toThrow('projet complet');
   });
   it('finds the scoped child using the server, without a prior local cache',async()=>{
-    const order=vi.fn().mockReturnValue({limit:vi.fn().mockResolvedValue({data:[{project_id:'childA',revision:8},{project_id:'childA',revision:7}],error:null})});
-    const contains=vi.fn().mockReturnValue({order});
-    const maybeSingle=vi.fn().mockResolvedValue({data:{scope:{masterId:'parentA',spaceId:'dupe'}},error:null});
-    mocks.from.mockReturnValueOnce({select:()=>({contains})}).mockReturnValueOnce({select:()=>({eq:()=>({eq:()=>({maybeSingle})})})});
-    mocks.latest.mockResolvedValue(8);
+    mocks.rpc.mockResolvedValue({data:[{child_project_id:'childA',latest_revision:8,latest_master_id:'parentA',latest_space_id:'dupe'}],error:null});
     await expect(resolvePublicSpaceLink('parentA','dupe')).resolves.toEqual({projectId:'childA',revision:8});
-    expect(contains).toHaveBeenCalledWith('snapshot',{publicScope:{masterId:'parentA',spaceId:'dupe'}});
+    expect(mocks.rpc).toHaveBeenCalledWith('nvstudio_find_public_scope',{p_master:'parentA',p_space:'dupe'});expect(mocks.from).not.toHaveBeenCalled();expect(mocks.latest).not.toHaveBeenCalled();
   });
-  it('rejects ambiguous duplicate child associations instead of picking one',async()=>{
-    mocks.from.mockReturnValueOnce({select:()=>({contains:()=>({order:()=>({limit:async()=>({data:[{project_id:'a',revision:3},{project_id:'b',revision:4}],error:null})})})})});
-    await expect(resolvePublicSpaceLink('parent','space')).rejects.toThrow('Plusieurs liens');
-    expect(mocks.latest).not.toHaveBeenCalled();
-  });
+  const row={child_project_id:'childA',latest_revision:9,latest_master_id:'parentA',latest_space_id:'dupe'};
+  it.each([
+    ['ambiguous',[row,{...row,child_project_id:'other'}],'Plusieurs liens'],
+    ['master is child',[{...row,child_project_id:'parentA'}],'autre projet'],
+    ['latest scope differs',[{...row,latest_space_id:'other'}],'autre projet'],
+    ['latest revision invalid',[{...row,latest_revision:0}],'autre projet'],
+    ['malformed',null,'Impossible de vérifier'],
+  ])('fails closed: %s',async(_name,data,message)=>{mocks.rpc.mockResolvedValue({data,error:null});await expect(resolvePublicSpaceLink('parentA','dupe')).rejects.toThrow(String(message));expect(mocks.from).not.toHaveBeenCalled();expect(mocks.latest).not.toHaveBeenCalled();});
+  it('RPC unavailable never falls back to a scan or local cache',async()=>{rememberPublicSpaceLink('parentA','dupe',{projectId:'childA',revision:3});mocks.rpc.mockResolvedValue({data:null,error:{message:'unavailable'}});await expect(resolvePublicSpaceLink('parentA','dupe')).rejects.toThrow('Impossible de vérifier');expect(mocks.from).not.toHaveBeenCalled();});
+  it('cached-only association requires explicit recovery',async()=>{rememberPublicSpaceLink('parentA','dupe',{projectId:'childA',revision:3});mocks.rpc.mockResolvedValue({data:[],error:null});await expect(resolvePublicSpaceLink('parentA','dupe')).rejects.toThrow('Réassocie explicitement');expect(mocks.from).not.toHaveBeenCalled();});
+  it('cache conflict is rejected without replacing the cache',async()=>{rememberPublicSpaceLink('parentA','dupe',{projectId:'other',revision:3});mocks.rpc.mockResolvedValue({data:[row],error:null});await expect(resolvePublicSpaceLink('parentA','dupe')).rejects.toThrow('Deux associations');expect(localPublicSpaceLink('parentA','dupe')?.projectId).toBe('other');});
+  it('empty successful result with no cache returns null',async()=>{mocks.rpc.mockResolvedValue({data:[],error:null});await expect(resolvePublicSpaceLink('parentA','dupe')).resolves.toBeNull();});
   it('strips scope metadata from copied exports; scoped publishing explicitly stamps the new master',()=>{
     const source=scopeSnapshot(newProject(),'parent1','space');
     expect(projectForSpaceExport(source,null,true).publicScope).toBeUndefined();

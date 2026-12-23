@@ -28,12 +28,11 @@ test('permanent links are stable after slow and failed checks, with no writes or
     }
     if(path.endsWith('/nvstudio_revisions')){
       const condition=url.searchParams.get('snapshot');
-      if(condition?.startsWith('cs.')){
-        const scope=JSON.parse(condition.slice(3)).publicScope;
-        result=bindings.filter(b=>b.masterId===scope.masterId&&b.spaceId===scope.spaceId).map(b=>({project_id:b.child,revision:7}));
-      }else if(select.includes('scope:snapshot'))result=bindings.filter(b=>b.child===id).map(b=>({scope:{masterId:b.masterId,spaceId:b.spaceId}}));
+      if(condition?.startsWith('cs.'))throw Error('Broad JSON scan forbidden');
+      else if(select.includes('scope:snapshot'))result=bindings.filter(b=>b.child===id).map(b=>({scope:{masterId:b.masterId,spaceId:b.spaceId}}));
       else result=[{revision:7}];
     }
+    if(path.endsWith('/nvstudio_find_public_scope')){const scope=route.request().postDataJSON();result=bindings.filter(b=>b.masterId===scope.p_master&&b.spaceId===scope.p_space).map(b=>({child_project_id:b.child,latest_revision:7,latest_master_id:b.masterId,latest_space_id:b.spaceId}));}
     if(path.endsWith('/nvstudio_publications')){reads++;if(readGate)await readGate;if(failReadOnce){failReadOnce=false;await route.fulfill({status:403,json:{message:'Lecture momentanément impossible'},headers:{'access-control-allow-origin':'*'}});return;}result=bindings.filter(b=>b.child===id).map(b=>({token:b.token,published_revision:7,published_at:'2026-01-01T10:00:00Z',revoked_at:null}));}
     if(path.endsWith('/nvstudio_write_state'))result={canWrite:true,holderEmail:user.email,participants:[]};
     if(method==='POST'&&/nvstudio_(?:publish|add_revision|create_share|save_working)/.test(path))writes.push(path);

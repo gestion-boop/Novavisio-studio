@@ -278,3 +278,34 @@
   background:#fff;color:#254778;outline:2px solid #83b9fc;outline-offset:1px;
 }
 .nv-studio-pro .right.panel.nv-gallery360 .scenes .nv-scene-home:disabled{opacity:.55;cursor:not-allowed}
+
+/* The centred close control must occupy its own grid cell, never overlay
+   the project/scene title. Title row uses the actual panel width at any zoom. */
+.nv-studio-pro .right.panel:is(.nv-points-simple,.nv-gallery360) .nv-inspector-top:has(>.nv-gallery360-title){
+  display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);grid-template-rows:auto auto;
+  align-items:center;gap:6px;min-height:0;
+}
+.nv-studio-pro .right.panel:is(.nv-points-simple,.nv-gallery360) .nv-inspector-top>.nv-inspector-back{
+  grid-area:1/1;justify-self:start;max-width:100%;margin:0;white-space:normal;
+}
+.nv-studio-pro .right.panel:is(.nv-points-simple,.nv-gallery360) .nv-inspector-top>button[aria-label="Fermer les réglages"]{
+  grid-area:1/2;position:static;translate:none;justify-self:center;margin:0;
+}
+.nv-studio-pro .right.panel:is(.nv-points-simple,.nv-gallery360) .nv-inspector-top>.nv-wide-toggle{
+  grid-area:1/3;position:static;translate:none;justify-self:end;margin:0;max-width:100%;white-space:normal;line-height:1.15;height:auto;min-height:42px;padding:5px 8px;
+}
+.nv-studio-pro .right.panel:is(.nv-points-simple,.nv-gallery360) .nv-inspector-top>.nv-gallery360-title,
+.nv-studio-pro.nv-wide .right.panel.nv-gallery360 .nv-inspector-top>.nv-gallery360-title{
+  grid-area:2/1/3/-1;position:static;translate:none;margin:0;width:100%;min-width:0;
+}
+.nv-studio-pro .right.panel:is(.nv-points-simple,.nv-gallery360) .nv-gallery360-title strong{
+  white-space:normal;overflow-wrap:anywhere;line-height:1.2;
+}
+.nv-studio-pro .right.panel.nv-points-simple .nv-qe-head .nv-simple-title strong{
+  display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.25;
+}
+/* The legacy full-size inspector stylesheet uses !important for these two
+   placements; override only the gallery header, not other full-size panels. */
+.nv-studio-pro.nv-wide .right.panel.nv-gallery360 .nv-inspector-top:has(>.nv-gallery360-title){display:grid!important;grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);justify-content:stretch!important}
+.nv-studio-pro.nv-wide .right.panel.nv-gallery360 .nv-inspector-top>.nv-inspector-back{position:static;translate:none}
+.nv-studio-pro.nv-wide .right.panel.nv-gallery360 .nv-inspector-top>.nv-wide-toggle{position:static!important;translate:none;width:auto!important;max-width:100%;white-space:normal}

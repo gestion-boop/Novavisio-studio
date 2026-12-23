@@ -1,6 +1,6 @@
 import {assertNovaAICloudTarget,assertNovaAIPublicationAllowed} from './novaAIDraftPolicy';
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
-import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
+import {validateProject,isValidClientLogoUrl,isCloudMediaRef,isSafeVideoData,type StudioProject,type ClientProfile} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
 import {makePanoramaVariant,panoramaVariantOf,PANORAMA_WEB_WIDTH,PANORAMA_WEB_QUALITY,PANORAMA_STORED_PREVIEW_WIDTH,PANORAMA_STORED_PREVIEW_QUALITY,PANORAMA_THUMB_WIDTH,PANORAMA_THUMB_QUALITY} from './panoVariants';
 import type {ProgressHandler} from './progress';
@@ -784,19 +784,31 @@ export async function regenerateCloudPanoramaVariants(
 async function downloadMediaWithRetry(path:string,onRetry:()=>void,attempts=3,timeoutMs=60_000):Promise<Blob>{
   let last='';
   for(let i=1;i<=attempts;i++){
+    const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
     try{
       const result=await Promise.race([
-        supabase().storage.from(BUCKET).download(path),
-        new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error('délai dépassé')),timeoutMs))
+        supabase().storage.from(BUCKET).download(path,undefined,{signal:controller.signal}),
+        new Promise<never>((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('délai dépassé'));},timeoutMs);})
       ]);
       if(!result.error&&result.data)return result.data;
       last=result.error?.message??'média vide';
     }catch(err){last=err instanceof Error?err.message:String(err);}
+    finally{clearTimeout(timer);}
     if(i<attempts)onRetry();
   }
   throw new Error('Impossible de récupérer un média du cloud après '+attempts+' essais : '+last+' ('+path.slice(-24)+'). Vérifie ta connexion puis rouvre la visite.');
 }
 /** Média du Cloud resté introuvable pendant l'ouverture d'un projet : son emplacement garde la référence d'origine. */
+/** Read one already-referenced video; never create or upload any object. */
+export async function recoverCloudVideo(project:StudioProject,ref:string):Promise<string>{
+  if(!isCloudMediaRef(ref)||!mediaSlots(project).some(slot=>slot.kind==='video'&&slot.get()===ref))throw new Error('Cette vidéo ne fait pas partie de la visite ouverte.');
+  const cached=mediaByRef.get(ref);
+  if(cached&&isSafeVideoData(cached)&&!isCloudMediaRef(cached)){hydratedRef.set(cached,ref);return cached;}
+  const blob=await downloadMediaWithRetry(ref.slice(MEDIA_PREFIX.length),()=>{},1,180_000);
+  const data=await blobToDataUrl(blob);
+  if(!isSafeVideoData(data)||isCloudMediaRef(data))throw new Error('Le fichier récupéré ne correspond pas à une vidéo MP4 ou WebM lisible.');
+  mediaByRef.set(ref,data);hydratedRef.set(data,ref);return data;
+}
 export type MissingCloudMedia={ref:string;fileName:string;kind:MediaKind};
 /** Nom du fichier d'une référence `nvmedia:` (dernier segment du chemin de stockage). */
 const mediaFileName=(ref:string)=>{const path=ref.slice(MEDIA_PREFIX.length);return path.split('/').pop()||path;};

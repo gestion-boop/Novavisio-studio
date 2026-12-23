@@ -21,7 +21,7 @@ import {PointPdfDialog} from './PointPdfDialog';
 import ProjectNameField from './ProjectNameField';
 import {PointPdfSettings,PointPdfInput} from './PointPdfSettings';
 import {readPointPdf,type PointPdf} from './pdfMedia';
-import {libraryForVisitSpace,replaceVisitSpaceLibrary,visitMedia} from './visitMedia';
+import {libraryForVisitSpace,replaceVisitSpaceLibrary,visitMedia,placedVideosOutsideLibrary,referencePlacedVideo,restoreVideoReference} from './visitMedia';
 import {canRememberPointMedia,indexLegacyPointPdfs,rememberPointMedia} from './pointMediaMemory';
 import {isBookPackName} from './generalIconCatalog';
 import {inayaVisitSpanish} from './inayaVisit';
@@ -147,7 +147,7 @@ import {BarIconsPanel} from './BarIconsPanel';
 import {PointGlyphIcon,PointStyleControls,ProjectPointPalette} from './PointStyleControls';
 import {addPointGlyph,adoptPointPalette,defaultPointGlyphs,pointPalette,pointPaletteFromBar,setPointPalette,type PointGlyph,type PointIconPalette} from './pointIconPalette';
 import './pointsPanel.css';
-import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,type CloudLink} from './cloud';
+import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,recoverCloudVideo,type CloudLink} from './cloud';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl} from './share';
 import {resolvePublicSpaceLink,rememberPublicSpaceLink,scopeSnapshot} from './publicSpaceLink';
 import {ShareScreen,type ShareScreenFocus} from './ShareScreen';
@@ -363,6 +363,7 @@ function App(){
   const mediaVisitAtRender=mediaVisit.current;
   const invalidateMediaImports=useCallback(()=>{
     mediaVisit.current++;
+    videoRetry.current=null;setRetryingVideo(null);
     pendingMediaPlacement.current=null;
     setMediaPicker(null);setClientVideoPlacement(null);setPhotoFeedback('');
   },[]);
@@ -1030,6 +1031,26 @@ function App(){
   /** Fichiers du Cloud introuvables à l'ouverture : leurs emplacements gardent la référence d'origine (voir cloud.ts). */
   const cloudMissing=useMemo(()=>missingCloudMedia(project),[project]);
   const missingSignature=cloudMissing.map(m=>m.ref).join('|');
+  const [retryingVideo,setRetryingVideo]=useState<string|null>(null);
+  const videoRetry=useRef<{visit:number;ref:string}|null>(null);
+  async function retryMissingVideo(ref:string){
+    if(videoRetry.current?.visit===mediaVisit.current)return;
+    const visit=mediaVisit.current;const current=projectRef.current;
+    const request={visit,ref};videoRetry.current=request;setRetryingVideo(ref);setStatus('Récupération de la vidéo Cloud déjà présente…');
+    try{
+      const data=await recoverCloudVideo(current,ref);
+      if(videoRetry.current!==request||mediaVisit.current!==visit)return;
+      // Hydration is not an edit or a publication. Keep the saved baseline in
+      // sync without adding history operations, and only replace the exact ref.
+      const before=projectRef.current;const next=restoreVideoReference(before,ref,data);
+      const baseline=savedRef.current;
+      if(baseline)savedRef.current=baseline===before?next:restoreVideoReference(baseline,ref,data);
+      setProjectRaw(p=>mediaVisit.current===visit?(p===before?next:restoreVideoReference(p,ref,data)):p);
+      setStatus('Vidéo récupérée · les points et la bibliothèque existants sont conservés.');
+    }catch(error){if(videoRetry.current===request&&mediaVisit.current===visit)setStatus('Vidéo non récupérée : '+(error instanceof Error?error.message:String(error))+' · référence conservée.');}
+    finally{if(videoRetry.current===request){videoRetry.current=null;setRetryingVideo(null);}}
+  }
+
   const autoFixChanges=useMemo(()=>ready?autoFixProject(project).changes:[],[project,ready]);
   const ignoredIds=useMemo(()=>new Set(project.ignoredChecks??[]),[project.ignoredChecks]);
   const projectIssues=useMemo(()=>allProjectIssues.filter(issue=>!ignoredIds.has(issue.id)),[allProjectIssues,ignoredIds]);
@@ -2660,6 +2681,7 @@ function App(){
       }else{
         const chosen=visitMedia(projectRef.current,type,scope(projectRef.current)).find(item=>item.key===mediaKey&&!item.pdf);
         if(!chosen)throw Error('Choisis un média de cet espace.');
+        if(chosen.dataUrl?.startsWith('nvmedia:'))throw Error('Ce média Cloud n’est pas chargé. Récupère-le dans la bibliothèque avant de le réutiliser.');
         if(type==='image'&&chosen.dataUrl&&(isSafeFrameImage(chosen.dataUrl)||isCloudMediaRef(chosen.dataUrl)))point.imageDataUrl=chosen.dataUrl;
         else if(type==='video'&&chosen.dataUrl&&(isSafeVideoData(chosen.dataUrl)||isCloudMediaRef(chosen.dataUrl)))point.videoDataUrl=chosen.dataUrl;
         else if(type==='video'&&chosen.url&&isSafeMediaUrl(chosen.url))point.videoUrl=chosen.url;
@@ -2788,6 +2810,7 @@ function App(){
   }
   function pickFromLibrary(item:{name:string;dataUrl?:string;url?:string;pdf?:PointPdf}){
     const target=mediaPicker;if(!target)return;
+    if(item.dataUrl?.startsWith('nvmedia:')){setStatus('Récupère ce média dans la bibliothèque avant de le réutiliser.');return;}
     if(item.pdf&&target.type==='image'){applyPointPdf(item.pdf,target.sceneId,target.hotspotId);return;}
     setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id!==target.sceneId?sc:{...sc,hotspots:sc.hotspots.map(h=>h.id!==target.hotspotId?h:{
       ...h,
@@ -2805,7 +2828,7 @@ function App(){
     setStatus((target.type==='image'?'Point photo':'Point vidéo')+' créé sans média : choisis-le avec « '+(target.type==='image'?'Choisir une photo déjà utilisée':'Choisir une vidéo déjà utilisée')+' », ou règle son icône et sa taille.');
   }
   function mediaPickerEl(){
-    return mediaPicker?<MediaPicker key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} kind={mediaPicker.type} project={project} space={currentSpace?.sceneIds.includes(mediaPicker.sceneId)?currentSpace:null} onPick={pickFromLibrary} onDeleteLibrary={id=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:({...p,mediaLibrary:(p.mediaLibrary??[]).filter(m=>m.id!==id)}))} onImport={importFromPicker} extraImport={mediaPicker.type==='image'?<PointPdfInput label="Importer un PDF depuis l’ordinateur" onImport={file=>attachPointPdf(file,mediaPicker.sceneId,mediaPicker.hotspotId)}/>:undefined} onClose={closeMediaPicker} banner={issueFocus?<IssueBanner focus={issueFocus}/>:undefined}/>:null;
+    return mediaPicker?<MediaPicker key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} kind={mediaPicker.type} project={project} onRetryVideo={ref=>void retryMissingVideo(ref)} retryingVideo={retryingVideo} space={currentSpace?.sceneIds.includes(mediaPicker.sceneId)?currentSpace:null} onPick={pickFromLibrary} onDeleteLibrary={id=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:({...p,mediaLibrary:(p.mediaLibrary??[]).filter(m=>m.id!==id)}))} onImport={importFromPicker} extraImport={mediaPicker.type==='image'?<PointPdfInput label="Importer un PDF depuis l’ordinateur" onImport={file=>attachPointPdf(file,mediaPicker.sceneId,mediaPicker.hotspotId)}/>:undefined} onClose={closeMediaPicker} banner={issueFocus?<IssueBanner focus={issueFocus}/>:undefined}/>:null;
   }
   const [splitTargetId,setSplitTargetId]=useState<string>('');
   const defaultSplitTarget=(sourceId:string):Scene|undefined=>{
@@ -5852,6 +5875,7 @@ function App(){
         Fichier{cloudMissing.length>1?'s':''} manquant{cloudMissing.length>1?'s':''} : <span className="nv-missing-files">{cloudMissing.map(m=>m.fileName).join(', ')}</span><br/>
         L’élément qui utilise chaque fichier (panorama, point vidéo, photo…) est conservé dans le projet et marqué « Média manquant » : ouvre-le pour remplacer le fichier, ou supprime l’élément. Enregistrer ne réessaiera pas d’envoyer le fichier absent et conservera sa référence d’origine.</p>
       <div className="nv-banner-actions">
+        {cloudMissing.filter(m=>m.kind==='video').map(m=><button type="button" className="quiet" key={m.ref} disabled={!!retryingVideo} onClick={()=>void retryMissingVideo(m.ref)}>{retryingVideo===m.ref?'Récupération…':'Récupérer la vidéo : '+m.fileName}</button>)}
         <button type="button" className="quiet" onClick={()=>setMissingDismissed(missingSignature)}>Masquer (réapparaîtra à la prochaine ouverture)</button>
       </div>
     </div>}
@@ -6973,7 +6997,7 @@ function App(){
         </div>}
         {panel==='medialib' && <div className="properties">
           <InspectorSection title="Photos, vidéos et PDF de cette visite" initiallyOpen>
-            <MediaLibraryPanel key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} items={libraryForVisitSpace(project,currentSpace)} capacity={300-(project.mediaLibrary?.length??0)+libraryForVisitSpace(project,currentSpace).length} onChange={items=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:syncBarPhotoCategories({...p,mediaLibrary:replaceVisitSpaceLibrary(p,currentSpace,items)}))} selected={selected}
+            <MediaLibraryPanel key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} items={libraryForVisitSpace(project,currentSpace)} placedVideos={placedVideosOutsideLibrary(project,currentSpace)} onRetryVideo={ref=>void retryMissingVideo(ref)} retryingVideo={retryingVideo} onReferenceVideo={source=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:referencePlacedVideo(p,currentSpace,source))} capacity={300-(project.mediaLibrary?.length??0)+libraryForVisitSpace(project,currentSpace).length} onChange={items=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:syncBarPhotoCategories({...p,mediaLibrary:replaceVisitSpaceLibrary(p,currentSpace,items)}))} selected={selected}
               categories={project.photoCategories??[]} onCategoriesChange={photoCategories=>setProject(p=>{
                 if(mediaVisitAtRender!==mediaVisit.current)return p;
                 const keys=new Set(photoCategories.map(category=>category.id));

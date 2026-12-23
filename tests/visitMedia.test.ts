@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
-import {libraryForVisitSpace,replaceVisitSpaceLibrary,visitMedia} from '../src/visitMedia';
-import type {Hotspot,MediaLinkItem,Scene} from '../src/storage';
+import {libraryForVisitSpace,replaceVisitSpaceLibrary,visitMedia,placedVideosOutsideLibrary,referencePlacedVideo,restoreVideoReference} from '../src/visitMedia';
+import {newProject,type Hotspot,type MediaLinkItem,type Scene} from '../src/storage';
 import type {StudioSpace} from '../src/spaces';
 
 const photo=(id:string,data='data:image/png;base64,'+id):MediaLinkItem=>({id,kind:'photo',name:id,provider:'local',url:'',data});
@@ -44,4 +44,33 @@ describe('imports cloisonnés',()=>{
     const a=photo('a','data:image/png;base64,B'+tail),b=photo('b','data:image/png;base64,C'+tail);
     expect(names(visitMedia({mediaLibrary:[a,b],scenes:[]},'image'))).toEqual(['a','b']);
   });
+});
+
+
+describe('vidéos encore placées hors bibliothèque',()=>{
+ const clip=video('Combi'),other=video('Autre');
+ const a:StudioSpace={id:'a',name:'Ciel',sceneIds:['1','2']},b:StudioSpace={id:'b',name:'Autre',sceneIds:['3']};
+ const p={...newProject(),scenes:[scene('1',point('video',clip)),scene('2',point('video',clip)),scene('3',point('video',other))],spaces:[a,b],mediaLibrary:[]};
+ it('récupère uniquement les vidéos vraiment posées dans le bon espace, sans écrire ni dupliquer',()=>{
+  expect(placedVideosOutsideLibrary(p,a)).toEqual([expect.objectContaining({name:'Combi',uses:2,scenes:['1','2'],unavailable:false})]);
+  expect(placedVideosOutsideLibrary(p,b).map(v=>v.name)).toEqual(['Autre']);
+  expect(p.mediaLibrary).toEqual([]);
+  expect(referencePlacedVideo(p,b,clip.data!)).toBe(p);
+  const added=referencePlacedVideo(p,a,clip.data!);
+  expect(added.mediaLibrary).toEqual([expect.objectContaining({data:clip.data,spaceId:'a',pointArchive:true})]);
+  expect(added.scenes).toBe(p.scenes);
+  expect(referencePlacedVideo(added,a,clip.data!)).toBe(added);
+  expect(placedVideosOutsideLibrary(added,a)).toEqual([]);
+  const removed={...added,mediaLibrary:[]};expect(placedVideosOutsideLibrary(removed,a)).toHaveLength(1);expect(removed.mediaLibrary).toEqual([]);
+ });
+ it('une vidéo non chargée reste identifiable, sa référence est remplacée sans toucher ses points ni autres médias',()=>{
+  const ref='nvmedia:uid/projet/combi.webm';const missing={...clip,data:ref};const original={...p,scenes:[scene('1',{...point('video',missing),yaw:1.2}),scene('2',point('video',missing)),scene('3',point('video',other))]};
+  expect(placedVideosOutsideLibrary(original,a)[0]).toMatchObject({unavailable:true,uses:2});
+  expect(referencePlacedVideo(original,a,ref)).toBe(original);
+  const hydrated=restoreVideoReference(original,ref,clip.data!);
+  expect(hydrated.scenes[0].hotspots[0]).toEqual({...original.scenes[0].hotspots[0],videoDataUrl:clip.data});
+  expect(hydrated.scenes[1].hotspots[0].videoDataUrl).toBe(clip.data);
+  expect(hydrated.scenes[2]).toBe(original.scenes[2]);expect(hydrated.mediaLibrary).toEqual([]);
+  expect(restoreVideoReference(hydrated,ref,clip.data!)).toBe(hydrated);
+ });
 });

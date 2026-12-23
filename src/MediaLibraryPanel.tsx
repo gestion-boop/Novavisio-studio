@@ -1,8 +1,9 @@
+import type {PlacedVideo} from './visitMedia';
 import {isVideoImport,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
 import {confirmAsk} from './confirmDialog';
 import {useRef,useState} from 'react';
 import {ExternalLink,FileText,Trash2,Copy,Images,Image,Video,Upload,Link2,Search,Tags,Plus,Check} from 'lucide-react';
-import {uid,readImage,type Hotspot,type MediaLinkItem,type PhotoCategory} from './storage';
+import {uid,readImage,isCloudMediaRef,type Hotspot,type MediaLinkItem,type PhotoCategory} from './storage';
 import {addPhotoCategory,assignPhotoCategory,detachPhotoCategory,removePhotoCategory,renamePhotoCategory} from './photoCategories';
 import {detectProvider,providerLabel,resolveLink} from './mediaLinks';
 import {assertPdfFile} from './pdfMedia';
@@ -19,7 +20,8 @@ async function shrinkPhoto(file:File):Promise<string>{
   const x=c.getContext('2d')!;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);bmp.close();
   return c.toDataURL('image/jpeg',0.88);
 }
-export function MediaLibraryPanel({items,onChange,selected,onApply,categories,onCategoriesChange,capacity=300}:{
+export function MediaLibraryPanel({items,onChange,selected,onApply,categories,onCategoriesChange,capacity=300,placedVideos=[],onReferenceVideo,onRetryVideo,retryingVideo}:{
+  placedVideos?:PlacedVideo[];onReferenceVideo?:(source:string)=>void;onRetryVideo?:(ref:string)=>void;retryingVideo?:string|null;
   items:MediaLinkItem[];capacity?:number;onChange:(items:MediaLinkItem[])=>void;
   selected:Hotspot|null;onApply:(item:MediaLinkItem)=>void;
   categories?:PhotoCategory[];onCategoriesChange?:(categories:PhotoCategory[])=>void;
@@ -153,6 +155,10 @@ export function MediaLibraryPanel({items,onChange,selected,onApply,categories,on
       <button type="button" className="is-primary" onClick={applyBulk}><Check size={15}/> Affecter</button>
       <button type="button" onClick={()=>setChecked(new Set())}>Tout décocher</button>
     </div>}
+    {(filter==='all'||filter==='video')&&placedVideos.some(v=>v.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))&&<section aria-label="Vidéos déjà utilisées hors bibliothèque" className="nv-medialib-link">
+      <strong>Vidéos déjà utilisées dans les panoramas (hors bibliothèque)</strong><p className="hint">Ces vidéos sont déjà posées dans cette visite. Elles ne seront pas ajoutées automatiquement à la bibliothèque.</p>
+      <ul className="nv-medialib-list">{placedVideos.filter(v=>v.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(v=><li key={v.key}><Video size={22}/><div className="nv-medialib-info"><strong>{v.name}</strong><small>{v.uses} point(s) · {v.scenes.slice(0,3).join(', ')}{v.scenes.length>3?'…':''} · {v.unavailable?'Média Cloud non chargé':'Déjà dans la visite'}</small></div><div className="nv-medialib-actions">{v.unavailable?<button type="button" disabled={!!retryingVideo} onClick={()=>onRetryVideo?.(v.source)}>{retryingVideo===v.source?'Récupération…':'Récupérer la vidéo'}</button>:<button type="button" disabled={items.length>=capacity} onClick={()=>onReferenceVideo?.(v.source)}>Référencer dans la bibliothèque</button>}</div></li>)}</ul>
+    </section>}
     {shown.length===0&&<p className="hint-inline">{items.length?'Aucun média correspondant.':'Aucun élément pour le moment.'}</p>}
     <ul className="nv-medialib-list" data-sort-scope="nv-medialib">
       {shown.map(item=>{
@@ -177,6 +183,7 @@ export function MediaLibraryPanel({items,onChange,selected,onApply,categories,on
             {r.problem&&<small className="warning-inline">{r.problem}</small>}
           </div>
           <div className="nv-medialib-actions">
+            {item.kind==='video'&&isCloudMediaRef(item.data)&&<button type="button" disabled={!!retryingVideo} onClick={()=>onRetryVideo?.(item.data!)}>{retryingVideo===item.data?'Récupération…':'Récupérer la vidéo'}</button>}
             {item.kind==='pdf'&&<button type="button" aria-label={'Voir '+item.name} title="Voir le PDF" onClick={()=>setPreviewId(item.id)}><ExternalLink size={15}/></button>}
             {canApply&&<button type="button" className="is-primary" onClick={()=>onApply(item)} title="Utiliser dans le point sélectionné">Utiliser</button>}
             {item.provider!=='local'&&item.kind!=='pdf'&&<><a href={item.url} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien" title="Ouvrir le lien"><ExternalLink size={15}/></a>

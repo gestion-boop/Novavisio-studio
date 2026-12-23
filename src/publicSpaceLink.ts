@@ -44,23 +44,17 @@ async function latestScope(projectId:string,revision:number):Promise<unknown>{
 }
 /** Find the scoped child using the revision metadata (works on another browser).
  * A legacy local ID alone is never sufficient. Multiple children fail closed. */
+export class UnverifiedCachedScopeError extends Error{constructor(){super('Une association locale existe sans périmètre Cloud vérifié. Réassocie explicitement le lien avant de publier.');this.name='UnverifiedCachedScopeError';}}
 export async function resolvePublicSpaceLink(masterId:string,spaceId:string):Promise<CloudLink|null>{
   if(!masterId)return null;
-  const wanted=marker(masterId,spaceId);
-  const {data,error}=await supabase().from('nvstudio_revisions').select('project_id,revision')
-    .contains('snapshot',{publicScope:wanted}).order('revision',{ascending:false}).limit(1000);
-  if(error)throw Error('Impossible de vérifier le lien public propre à cet espace. Réessaie avant de publier.');
-  const ids=[...new Set((data??[]).map(r=>String(r.project_id)))];
-  if(ids.includes(masterId)||ids.length>1)throw Error('Plusieurs liens sont associés à cet espace. Aucun ne sera modifié automatiquement.');
-  const cached=localPublicSpaceLink(masterId,spaceId);
-  if(ids[0]&&cached&&cached.projectId!==ids[0])throw Error('Deux associations de lien différentes ont été trouvées. Aucune publication automatique.');
-  const id=ids[0]??cached?.projectId;
-  if(!id)return null;
-  const revision=await cloudLatestRevision(id);
-  const origin=await latestScope(id,revision);
-  if((origin||ids[0])&&!equalScope(origin,wanted))throw Error('Ce lien appartient à un autre projet ou espace.');
-  // A local explicit association can be unmarked until the next publication.
-  const link={projectId:id,revision};rememberPublicSpaceLink(masterId,spaceId,link);return link;
+  const {data,error}=await supabase().rpc('nvstudio_find_public_scope',{p_master:masterId,p_space:spaceId});
+  if(error||!Array.isArray(data))throw Error('Impossible de vérifier le lien public propre à cet espace. Réessaie avant de publier.');
+  if(data.length>1)throw Error('Plusieurs liens sont associés à cet espace. Aucun ne sera modifié automatiquement.');
+  const cached=localPublicSpaceLink(masterId,spaceId),row=data[0];
+  if(!row){if(cached)throw new UnverifiedCachedScopeError();return null;}
+  if(typeof row.child_project_id!=='string'||row.child_project_id===masterId||!Number.isInteger(row.latest_revision)||row.latest_revision<1||row.latest_master_id!==masterId||row.latest_space_id!==spaceId)throw Error('Ce lien appartient à un autre projet ou espace.');
+  if(cached&&cached.projectId!==row.child_project_id)throw Error('Deux associations de lien différentes ont été trouvées. Aucune publication automatique.');
+  const link={projectId:row.child_project_id,revision:row.latest_revision};rememberPublicSpaceLink(masterId,spaceId,link);return link;
 }
 /** Explicitly recover a pre-existing permalink without modifying its content.
  * Reject foreign scope markers, master links, and a different set of panoramas. */

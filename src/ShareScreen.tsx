@@ -8,7 +8,7 @@ import {SHARE_DAYS,autoPublishOn,setAutoPublish,createShareLink,getPublication,l
 import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import type {StudioSpace} from './spaces';
-import {resolvePublicSpaceLink,rememberPublicSpaceLink,hasLegacyPublicSpaceLink,scopeSnapshot,verifyExistingSpaceLink} from './publicSpaceLink';
+import {resolvePublicSpaceLink,rememberPublicSpaceLink,hasLegacyPublicSpaceLink,scopeSnapshot,verifyExistingSpaceLink,UnverifiedCachedScopeError,localPublicSpaceLink} from './publicSpaceLink';
 import {XMark} from './XMark';
 import {ProgressBar} from './ProgressBar';
 import type {ProgressCounts} from './progress';
@@ -84,6 +84,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   const readSeq=useRef(0);
   const retryRead=useRef<()=>void>(()=>{});
   const [existingUrl,setExistingUrl]=useState('');
+  const [recoverCached,setRecoverCached]=useState(false);const legacyProof=useRef<{url:string;projectId:string}|null>(null);
   const [link,setLink]=useState<CloudLink|null>(null);
   const [shares,setShares]=useState<ShareRow[]>([]);
   const [pub,setPub]=useState<Publication|null>(null);
@@ -126,20 +127,20 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     let closed=false,authSeen=false,lastUser:string|null|undefined;
     const load=async()=>{
       const seq=++readSeq.current;
-      setScopeReady(false);setPubCheck('loading');setPubNote('');setPub(null);setLink(null);setShares([]);setError('');
+      setScopeReady(false);setRecoverCached(false);legacyProof.current=null;setPubCheck('loading');setPubNote('');setPub(null);setLink(null);setShares([]);setError('');
       try{
         if(space&&!masterId)throw Error('Enregistre d’abord le projet principal dans le Cloud pour vérifier le lien de cet espace.');
         const resolved=space?await resolvePublicSpaceLink(masterId!,space.id):readLink();
         if(closed||seq!==readSeq.current)return;
         setLink(resolved);await refresh(resolved?.projectId,seq);
-      }catch(e){if(!closed&&seq===readSeq.current){setPubCheck('error');setPubNote(e instanceof Error?e.message:String(e));}}
+      }catch(e){if(!closed&&seq===readSeq.current){setRecoverCached(e instanceof UnverifiedCachedScopeError);setPubCheck('error');setPubNote(e instanceof Error?e.message:String(e));}}
     };
     const auth=(session:Session|null)=>{
       if(closed)return;
       const id=session?.user.id??null;
       setUserEmail(session?.user.email??null);
       if(lastUser===id)return;
-      lastUser=id;++readSeq.current;
+      lastUser=id;++readSeq.current;setRecoverCached(false);legacyProof.current=null;
       setScopeReady(false);setPubCheck('loading');setPub(null);setShares([]);setLink(null);setCreated(null);setExistingUrl('');setPubNote('');
       // Supabase's auth callback holds an internal lock; make no awaited client calls inside it.
       if(id)window.setTimeout(()=>{if(!closed&&lastUser===id)void load();},0);
@@ -164,8 +165,8 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     }
   }
   const reportProgress=(msg:string,c?:ProgressCounts)=>{setBusy(msg);if(c)setCounts(c);};
-  async function run(label:string,task:()=>Promise<void>){
-    if(!verified){setError('Vérifie d’abord le lien permanent avant de modifier le partage.');return;}
+  async function run(label:string,task:()=>Promise<void>,recoverOnly=false){
+    if(!verified&&!(recoverOnly&&recoverCached)){setError('Vérifie d’abord le lien permanent avant de modifier le partage.');return;}
     setBusy(label);setError('');setCounts(null);
     try{await task();setCounts(null);}catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy('');}
@@ -178,7 +179,8 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   };
   const freshLink=async()=>{
     if(!space||!masterId)return link;
-    const verified=await resolvePublicSpaceLink(masterId,space.id);
+    let verified:CloudLink|null;
+    try{verified=await resolvePublicSpaceLink(masterId,space.id);}catch(e){if(!(e instanceof UnverifiedCachedScopeError)||!legacyProof.current||!link||legacyProof.current.projectId!==link.projectId)throw e;verified=await verifyExistingSpaceLink(legacyProof.current.url,masterId,space.id,project);}
     if(link&&verified?.projectId!==link.projectId||!link&&verified)throw Error('Le lien de cet espace vient de changer. Ferme et rouvre Partage avant de publier.');
     return verified;
   };
@@ -187,11 +189,13 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     setLink(saved);
   };
   const attachExisting=()=>run('Vérification du lien…',async()=>{
-    if(!space||!masterId||!scopeReady||link)throw Error('Cet espace a déjà un lien ou n’est pas enregistré.');
-    const found=await verifyExistingSpaceLink(existingUrl,masterId,space.id,project);
+    if(!space||!masterId||(!scopeReady&&!recoverCached)||link)throw Error('Cet espace a déjà un lien ou n’est pas enregistré.');
+    const seq=readSeq.current,url=existingUrl;const found=await verifyExistingSpaceLink(url,masterId,space.id,project);
+    const cached=localPublicSpaceLink(masterId,space.id);if(cached&&cached.projectId!==found.projectId)throw Error('Le lien proposé ne correspond pas à l’association locale. Aucun lien modifié.');
     if(!await confirmAsk('Associer ce lien existant à cet espace ? Il contient les mêmes panoramas. La visite publique ne sera pas republiée.'))return;
-    retainLink(found);setExistingUrl('');await refresh(found.projectId);onStatus('Lien existant associé sur cet appareil, sans republication. Il sera retrouvé dans le Cloud à sa prochaine publication.');
-  });
+    if(seq!==readSeq.current||readLink()?.projectId!==masterId)throw Error('Le compte ou projet actif a changé.');
+    legacyProof.current={url,projectId:found.projectId};setRecoverCached(false);retainLink(found);setExistingUrl('');await refresh(found.projectId);onStatus('Lien existant associé sur cet appareil, sans republication. Il sera retrouvé dans le Cloud à sa prochaine publication.');
+  },true);
   const create=()=>run('Préparation…',async()=>{
     const res=await createShareLink(scopedProject(),await freshLink(),days,reportProgress,!space);
     retainLink(res.link);
@@ -354,7 +358,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
           </>:<>
             {verified&&pub&&<p className="nv-share-text">Publication arrêtée le {fmt(pub.revoked_at??pub.published_at)}. L’adresse est fermée.</p>}
             <p className="nv-share-text">{pubCheck==='loading'?'Vérification du lien permanent…':pubCheck==='error'?'État du lien inconnu. Relance la vérification sans republier.':pub?'Tu peux réactiver la même adresse.':'Aucun lien permanent associé trouvé. Si un lien a déjà été distribué, réassocie-le avant de publier.'}</p>
-            {space&&verified&&!link&&<div className="nv-share-actions" style={{display:'grid',gap:6}}>
+            {space&&(verified||recoverCached)&&!link&&<div className="nv-share-actions" style={{display:'grid',gap:6}}>
               <p className="nv-share-text">{hasLegacyPublicSpaceLink(space.id)?'Un ancien lien existe dans ce navigateur, mais son projet source est ambigu. Il ne sera pas réutilisé automatiquement.':'Tu peux réassocier un lien permanent existant sans le modifier.'}</p>
               <input aria-label="Lien permanent existant" value={existingUrl} onChange={e=>setExistingUrl(e.target.value)} placeholder="Coller le lien NovaStudio…" type="url"/>
               <button type="button" className="quiet" disabled={!!busy||!existingUrl.trim()} onClick={()=>void attachExisting()}>Associer un lien existant</button>

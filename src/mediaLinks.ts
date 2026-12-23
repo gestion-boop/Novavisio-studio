@@ -1,4 +1,4 @@
-import type {MediaLinkItem} from './storage';
+import {isCloudMediaRef,type MediaLinkItem} from './storage';
 
 /**
  * Bibliothèque Photos et Vidéos : de simples LIENS vers des fichiers hébergés ailleurs (Google Drive, kDrive, autre site).
@@ -33,6 +33,7 @@ export type Resolved={
 export function resolveLink(item:Pick<MediaLinkItem,'kind'|'url'|'provider'|'data'>):Resolved{
   if(item.provider==='local'){
     if(!item.data)return {problem:'Fichier absent'};
+    if(isCloudMediaRef(item.data))return {problem:'Média Cloud non chargé — la référence d’origine est conservée.'};
     return item.kind==='photo'?{image:item.data,thumb:item.data}:item.kind==='pdf'?{pdf:item.data}:{video:item.data};
   }
   const url=item.url.trim();
