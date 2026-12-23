@@ -1,0 +1,4 @@
+import {expect,it} from 'vitest';import {calculateNovaAIAnchor} from '../src/novaAIFabAnchor';
+it('aligne le bord inférieur du bouton sur le haut de la vague à 6px',()=>expect(calculateNovaAIAnchor(900,1440,{left:0,right:1440,top:836,bottom:900},[],108,43)).toBe(70));
+it('écarte le bouton seulement si commande visiteur chevauche le coin',()=>{const wave={left:0,right:390,top:780,bottom:844};expect(calculateNovaAIAnchor(844,390,wave,[{left:10,right:250,top:718,bottom:774}],42,42)).toBe(70);expect(calculateNovaAIAnchor(844,390,wave,[{left:300,right:383,top:718,bottom:774}],42,42)).toBe(132);});
+it('fallback stable sans dock visible et limite viewport',()=>{expect(calculateNovaAIAnchor(900,1440,null,[],108,43)).toBe(70);expect(calculateNovaAIAnchor(100,390,{left:0,right:390,top:2,bottom:100},[],42,42)).toBe(50);});

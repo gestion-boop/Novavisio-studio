@@ -1,3 +1,4 @@
+import {ensurePanoramaPreview} from './panoPreview';
 import {variantView} from './panoramaComparison';
 import {drawFlightZone,showFlightGuides,type FlightKind,type FlightZone} from './flightZone';
 import {cleanNavigationTitle} from './sceneDisplayName';
@@ -292,12 +293,15 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     transition.current=sceneTransition;
     const photoGradeHandle=installPhotoGrade(viewer);gradeRef.current=photoGradeHandle;photoGradeHandle.set(gradeNow.current??null);
     loadedSceneRef.current=scene.id;
+    let cameraReady=false;
     const reportCamera=()=>{
-      if(loadedSceneRef.current!==actions.current.scene.id||transition.current?.pending)return;
+      if(!cameraReady||loadedSceneRef.current!==actions.current.scene.id||transition.current?.pending)return;
       const camera=viewer.getPosition();
       actions.current.onCameraChange(camera.yaw,camera.pitch,panoramaZoomFromViewerLevel(viewer.getZoomLevel()));
     };
-    viewer.addEventListener('ready',reportCamera);
+    let previewWarmTimer:number|undefined;
+    const schedulePreview=()=>{window.clearTimeout(previewWarmTimer);const source=currentTextureRef.current;previewWarmTimer=window.setTimeout(()=>{if(active&&viewerRef.current===viewer&&currentTextureRef.current===source)void ensurePanoramaPreview(source);},500);};
+    viewer.addEventListener('ready',()=>{cameraReady=true;reportCamera();schedulePreview();});
     viewer.addEventListener('position-updated',reportCamera);
     let zoomFrame=0;
     const onZoom=()=>{
@@ -362,7 +366,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
       if(active&&loadGeneration===initialRequest&&actions.current.scene.id===scene.id)
         actions.current.onSceneError?.(scene.id);
     });
-    return ()=>{active=false;stopRecovery();sceneTransition.destroy();transition.current=null;sphereLayer.detach();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
+    return ()=>{active=false;window.clearTimeout(previewWarmTimer);stopRecovery();sceneTransition.destroy();transition.current=null;sphereLayer.detach();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
   },[]);
   useEffect(()=>{
     const viewer=viewerRef.current;
@@ -381,6 +385,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
       const destination=a.scene.id===scene.id?a.scene:scene;
       loadedSceneRef.current=scene.id;
       currentTextureRef.current=texture;
+      window.setTimeout(()=>{if(viewerRef.current===viewer&&currentTextureRef.current===texture)void ensurePanoramaPreview(texture);},500);
       sunRef.current?.set(night?undefined:destination.sunFlare);
       butterfliesRef.current?.set(!a.night&&destination.ambientButterflies===true?destination.id:undefined,destination.flightZones?.butterflies);
       birdsRef.current?.set(!a.night&&destination.ambientBirds===true?destination.id:undefined,destination.flightZones?.birds);
@@ -415,7 +420,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     }else if(dayViewRef.current){position={yaw:dayViewRef.current.yaw,pitch:dayViewRef.current.pitch};zoom=dayViewRef.current.zoom;dayViewRef.current=null;}
     void viewer.setPanorama(texture,{
       showLoader:false,transition:window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom
-    }).then(success=>{if(success&&!disposed)currentTextureRef.current=texture;})
+    }).then(success=>{if(success&&!disposed){currentTextureRef.current=texture;window.setTimeout(()=>{if(viewerRef.current===viewer&&currentTextureRef.current===texture)void ensurePanoramaPreview(texture);},500);}})
       .catch(()=>{/* Garde la photo précédente si la variante ne charge pas. */});
     return ()=>{disposed=true;};
   },[scene.id,night,nightTexture,stagingTexture,scene.dataUrl]);

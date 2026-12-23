@@ -3,6 +3,7 @@ import {pilotOwnerCheck} from './NovaAIPilotMenu';
 import {preparePilotCopy} from './novaAIPilotCopy';
 import {holdNovaAIPublication,keepNovaAIHold,requiresNovaAIReview,assertNovaAICloudTarget} from './novaAIDraftPolicy';
 import {parseNovaAIActionRequest,prepareNovaAIProjectActions,type NovaAIActionPreview} from './novaAIActions';
+import {getCachedPanoramaPreview} from './panoPreview';
 import {NovaAIPilotMenu} from './NovaAIPilotMenu';
 import {resolvePreviewLinkIcon,type PreviewLinkIcon} from './previewLinkIcon';
 import {isMovFile,isVideoImport,prepareVideoFile,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
@@ -2329,7 +2330,10 @@ function App(){
     // de LA scène ouverte, jamais une autre scène ni l'entrée du projet.
     const target=devicePreviewProject.scenes.find(s=>s.id===sceneId);
     const view=camera.sceneId===sceneId?camera:target?{sceneId,yaw:target.arrivalYaw??0,pitch:target.arrivalPitch??0,zoom:panoramaArrivalZoom(target),night:nightSceneId===sceneId,via:camera.via}:undefined;
-    return {project:devicePreviewProject,sceneId,entryId:activeId,view};
+    const source=!view?.night?target?.dataUrl:undefined;
+    const url=source&&getCachedPanoramaPreview(source);
+    const initialPreview=source&&url?{sceneId,source,url}:undefined;
+    return {project:devicePreviewProject,sceneId,entryId:activeId,view,initialPreview};
   },[devicePreviewProject,activeId,nightSceneId,arrivedVia]);
   const tourActive=useMemo(()=>active?sceneForSpaceDisplay(project,active,currentSpace,preview):null,[active,currentSpace,preview,project]);
   useEffect(()=>{
@@ -4675,6 +4679,9 @@ function App(){
       const requested=view.spaceId?scopes.find(space=>space.id===view.spaceId&&space.sceneIds.includes(view.sceneId)):undefined;
       setActiveSpaceId(id=>requested?.id??(scopes.some(space=>space.id===id&&space.sceneIds.includes(view.sceneId))?id:null));
       nextArrivalRef.current=view;
+      // A quick return to Aperçu can precede the editor texture’s first ready
+      // event. Keep the confirmed visitor camera, not an earlier scene’s pose.
+      cameraRef.current={sceneId:view.sceneId,yaw:view.yaw,pitch:view.pitch,zoom:view.zoom};
       setArrivedVia(view.via?{sceneId:view.sceneId,...view.via}:null);
       setActiveId(view.sceneId);
       setNightSceneId(view.night?view.sceneId:null);
@@ -7718,7 +7725,7 @@ function App(){
     <input ref={replaceIconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void replaceIconEverywhere(e.target.files?.[0])}/>
     <input ref={videoInput} hidden type="file" accept={VIDEO_FILE_ACCEPT} onChange={e=>void addVideo(e.target.files?.[0])}/>
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
-    <NovaAIDirectPanel userId={cloud.userId} ready={ready&&!lock&&!savingManually} hold={requiresNovaAIReview(project)} documentId={recoveryDocument} getContext={()=>({...directContext.current,snapshot:projectRef.current})} getSensitive={()=>{const p=projectRef.current,c=p.clientProfile;return [p.name,c?.name,c?.address,c?.city,c?.phone,c?.agentPhone,c?.email,c?.website,c?.bookingUrl].filter((v):v is string=>typeof v==='string'&&v.length>=4);}} onPrepare={prepareDirectNovaAI} onApply={applyDirectNovaAI} onExportCopy={exportDirectNovaAICopy} onCancel={()=>{directPending.current=null;}}/>
+    <NovaAIDirectPanel userId={cloud.userId} ready={ready&&!lock&&!savingManually} hold={requiresNovaAIReview(project)} documentId={recoveryDocument} preview={preview} device={previewDevice} getContext={()=>({...directContext.current,snapshot:projectRef.current})} getSensitive={()=>{const p=projectRef.current,c=p.clientProfile;return [p.name,c?.name,c?.address,c?.city,c?.phone,c?.agentPhone,c?.email,c?.website,c?.bookingUrl].filter((v):v is string=>typeof v==='string'&&v.length>=4);}} onPrepare={prepareDirectNovaAI} onApply={applyDirectNovaAI} onExportCopy={exportDirectNovaAICopy} onCancel={()=>{directPending.current=null;}}/>
     {shareOpen&&!requiresNovaAIReview(project)&&<ShareScreen key={(readLink()?.projectId??'local')+':'+(currentSpace?.id??'master')} project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick} explicitHomePublication={scopeRequiresExplicitPublication(project,activeSpaceId)}
       onClose={closeShare} onStatus={setStatus}
       onPublishFlow={()=>{setShareOpen(false);setShareFocus(null);setPublishConfirm(true);}}

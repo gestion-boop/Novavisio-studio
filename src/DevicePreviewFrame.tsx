@@ -1,3 +1,4 @@
+import {retainPanoramaPreview} from './panoPreview';
 import {Share2} from 'lucide-react';
 import {useCallback,useLayoutEffect,useRef,useState,type CSSProperties,type Ref,type ReactNode} from 'react';
 import {DEVICE_PREVIEW_EVENT,DEVICE_PREVIEW_EXIT,DEVICE_PREVIEW_VIEW,DEVICE_PREVIEW_PICK,DEVICE_PREVIEW_SELECT,DEVICE_PREVIEW_JUMP,isPreviewView,isPreviewPick,isPreviewSelect,previewDevices,type PreviewView,type PreviewPick,type PreviewSelect,type PreviewJump,type DevicePreviewData,type PreviewDevice} from './devicePreview';
@@ -12,6 +13,7 @@ export function DevicePreviewFrame({device,data,onView,onExit,onShare,onEscape,e
   const dock=useRef<HTMLElement>(null);
   const [size,setSize]=useState({width:0,height:0});
   const lastSent=useRef<DevicePreviewData>();
+  useLayoutEffect(()=>data.initialPreview?.url?retainPanoramaPreview(data.initialPreview.url):undefined,[data.initialPreview?.url]);
   const [failed,setFailed]=useState(false);
   const {label,width,height}=desktop?{label:'Ordinateur',width:1,height:1}:previewDevices[device];
   const scale=Math.min(1,Math.max(0,size.width-20)/width,Math.max(0,size.height-20)/height);

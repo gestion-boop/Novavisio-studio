@@ -2,6 +2,8 @@
  * Default-off. This route consumes an atomic daily reservation before a single model request. */
 import {novaAITestAuthConfig,novaAITestOrigin,verifyNovaAITestOwner} from './_novaai-pilot-auth.js';
 import {makeDynamicEnvelope,validDynamicPlan,dynamicCatalogueVersion} from './_novaai-dynamic-catalogue.js';
+import {readMemoryRulesForModel} from './_novaai-memory.js';
+import {isMemoryUUID} from '../shared/novaaiMemoryContract.js';
 
 export const NOVAAI_PROD_ORIGIN='https://novavisio-studio.vercel.app';
 export const NOVAAI_PROD_WEBHOOK='https://novastudio-ai-test.app.n8n.cloud/webhook/novaai-production-v1';
@@ -21,11 +23,12 @@ function parseInput(req){
  let body=req.body;
  try{
   if(typeof body==='string'){if(Buffer.byteLength(body)>16000)return null;body=JSON.parse(body);}
-  if(!exact(body,['message','requestId','mode'])||Buffer.byteLength(JSON.stringify(body))>16000)return null;
+  if(!(exact(body,['message','requestId','mode'])||exact(body,['message','requestId','mode','memory']))||Buffer.byteLength(JSON.stringify(body))>16000)return null;
  }catch{return null;}
  const message=typeof body.message==='string'?body.message.trim():'';
  if(!message||message.length>3000||body.mode!=='actions-v3'||typeof body.requestId!=='string'||!UUID.test(body.requestId))return null;
- return {message,requestId:body.requestId.toLowerCase()};
+ if(body.memory!==undefined&&(!exact(body.memory,['consent','projectId'])||body.memory.consent!==true||!(body.memory.projectId===null||isMemoryUUID(body.memory.projectId))))return null;
+ return {message,requestId:body.requestId.toLowerCase(),...(body.memory?{memory:{projectId:body.memory.projectId}}:{})};
 }
 async function boundedJSON(response,max){
  if(!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||'')||Number(response.headers.get('content-length')||0)>max||!response.body)return null;
@@ -55,7 +58,7 @@ function planFromResponse(raw,chosen,secrets){
  return nova;
 }
 const send=(res,status,value)=>res.status(status).json(value);
-export function createNovaAIProdHandler({env=process.env,authFetcher=globalThis.fetch,quotaFetcher=globalThis.fetch,fetcher=globalThis.fetch}={}){
+export function createNovaAIProdHandler({env=process.env,authFetcher=globalThis.fetch,quotaFetcher=globalThis.fetch,memoryFetcher=globalThis.fetch,fetcher=globalThis.fetch}={}){
  return async function handler(req,res){
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
   const c=configuration(env);
@@ -68,7 +71,12 @@ export function createNovaAIProdHandler({env=process.env,authFetcher=globalThis.
   if(!c.ready)return send(res,503,{error:'NovaAI production non configurée.'});
   const input=parseInput(req);
   if(!input||hasAny(input.message,[auth.bearer,c.auth.key,c.n8nSecret]))return send(res,400,{error:'Demande invalide. Aucun secret ni donnée client.'});
-  const dynamic=makeDynamicEnvelope(input.message,input.requestId);
+  let remembered=[];
+  if(input.memory){
+   if(env.NOVAAI_MEMORY_READY!=='1')return send(res,503,{error:'Mémoire privée non activée. Aucune demande externe envoyée.'});
+   try{remembered=await readMemoryRulesForModel({auth,c,projectId:input.memory.projectId,fetcher:memoryFetcher});}catch{return send(res,503,{error:'Mémoire privée indisponible. Aucune demande externe envoyée.'});}
+  }
+  const dynamic=makeDynamicEnvelope(input.message,input.requestId,remembered);
   if(!dynamic)return send(res,400,{error:'Demande ou sous-catalogue invalide : retire les données privées et raccourcis le texte.'});
   let reservation;
   try{reservation=await reserve({c,bearer:auth.bearer,requestId:input.requestId,quotaFetcher});}catch{return send(res,503,{error:'Quota indisponible. Aucune demande externe envoyée.'});}

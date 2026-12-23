@@ -45,8 +45,12 @@ test('Édition ↔ Aperçu : conserve la pièce, la direction et le zoom',async(
     await page.mouse.move(r.x+r.width*.66,r.y+r.height*.55,{steps:5});
     await page.mouse.up();
     await page.mouse.wheel(0,-195);
+    // Wait for Photo Sphere Viewer’s eased wheel movement before reading its
+    // committed camera. The switch itself remains immediate, without a delay.
+    await page.waitForTimeout(300);
   };
   await expect(page.locator('.nv-viewer-host .psv-canvas').first()).toBeVisible({timeout:20000});
+  await expect(page.locator('.nv-viewer-host .psv-loader').first()).toBeHidden({timeout:20000});
   await drag('.nv-viewer-host .psv-canvas');
   const open=()=>page.getByRole('button',{name:'Aperçu',exact:true}).press('Enter');
   await open();

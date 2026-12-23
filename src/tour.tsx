@@ -162,6 +162,7 @@ type ViewerProps={
   image:(h:Hotspot,from?:ZoomOrigin|null)=>void;
   video:(h:Hotspot,from?:ZoomOrigin|null)=>void;
   onReady:(sceneId:string)=>void;
+  initialPreview?:string;onInitialError?:()=>void;
   onDisplayed:(sceneId:string)=>void;
   onView?:(view:PreviewView)=>void;
   onPickPosition?:(position:{yaw:number;pitch:number})=>void;
@@ -171,7 +172,7 @@ type ViewerProps={
   onSelectHotspot?:(h:Hotspot)=>void;
   onSceneError:(sceneId:string)=>void;
 };
-function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTexture,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,dragRequest,onDropScene,lang='fr'}:ViewerProps&{lang?:string}){
+function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTexture,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,dragRequest,onDropScene,initialPreview,onInitialError,lang='fr'}:ViewerProps&{lang?:string}){
   // Un détourage (objet devant un écran) est prêt : on réaffiche les cadres pour le montrer.
   const [occTick,setOccTick]=useState(0);
   useEffect(()=>{const on=()=>setOccTick(n=>n+1);window.addEventListener('nv-occluder-ready',on);return()=>window.removeEventListener('nv-occluder-ready',on);},[]);
@@ -194,6 +195,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
   const transition=useRef<ReturnType<typeof createSceneTransition>|null>(null);
   const gradeRef=useRef<GradeHandle|null>(null);
   const currentTexture=useRef(scene.dataUrl);
+  const [initialPreviewReady,setInitialPreviewReady]=useState(false);
+  const previewStart=useRef({texture:initialPreview,sceneId:scene.id});
   const comparisonLoad=useRef<{sceneId:string;texture:string}|null>(null);
   const reportViewRef=useRef<(committed?:boolean)=>void>();
   const handlers=useRef({sphereImage,scene,icons,arrival,navigate,info,linked,image,video,onReady,onDisplayed,onSceneError,onView,onPickPosition,onSelectHotspot,dragRequest,onDropScene,night,nightTexture,stagingTexture});
@@ -214,17 +217,18 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
   };
   useEffect(()=>{
     if(!container.current)return;
-    const initialTexture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
+    const initialTexture=night&&nightTexture?nightTexture:stagingTexture||initialPreview||scene.dataUrl;
     const initialArrival=arrival?.sceneId===scene.id?arrival:null;
     const instance=new Viewer({
       container:container.current,
-      panorama:initialTexture,
+      ...(onInitialError?{}:{panorama:initialTexture}),
       navbar:[],defaultZoomLvl:panoramaViewerZoomLevel(initialArrival?.zoom??panoramaArrivalZoom(scene)),
       defaultYaw:initialArrival?.yaw??scene.arrivalYaw??0,defaultPitch:initialArrival?.pitch??scene.arrivalPitch??0,
       minFov:PANORAMA_MIN_FOV,maxFov:PANORAMA_MAX_FOV,fisheye:false,loadingTxt:'',
       defaultTransition:{effect:'fade',rotation:false,speed:260},
       plugins:[MarkersPlugin]
     });
+    if(!instance.getPlugin(MarkersPlugin)){onInitialError?.();return ()=>{try{instance.destroy();}catch{/* WebGL unavailable */}};}
     viewer.current=instance;
     currentTexture.current=initialTexture;
     const sphereLayer=attachSphereLayer(instance,id=>handlers.current.sphereImage(id));
@@ -237,7 +241,12 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     const photoGrade=installPhotoGrade(instance);gradeRef.current=photoGrade;photoGrade.set(handlers.current.scene.grade??null);
     loadedScene.current=scene.id;
     // Notify when the first 360° texture is decoded: only then dismiss the intro.
-    let ready=false;
+    let ready=false;let upgradeTimer:number|undefined;let active=true,loadGeneration=0,currentFailed=false;
+    if(onInitialError){
+      instance.addEventListener('panorama-load',()=>{loadGeneration++;currentFailed=false;});
+      instance.addEventListener('panorama-error',event=>{if(event.panorama===instance.config.panorama)currentFailed=true;else if(!currentFailed)instance.hideError();});
+      instance.addEventListener('panorama-loaded',event=>{if(event.data.panorama===instance.config.panorama){currentFailed=false;instance.hideError();}});
+    }
     const reportView=(committed=false)=>{
       const a=handlers.current;
       if(!ready||!a.onView||loadedScene.current!==a.scene.id||(!committed&&(transition.current?.pending||comparisonLoad.current)))return;
@@ -248,6 +257,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     instance.addEventListener('ready',()=>{
       ready=true;
       handlers.current.onReady(scene.id);
+      if(initialPreview)upgradeTimer=window.setTimeout(()=>setInitialPreviewReady(true),160);
       handlers.current.onDisplayed(scene.id);
       reportView();
     });
@@ -318,7 +328,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     // Léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(instance,()=>handlers.current.scene,()=>loadedScene.current===handlers.current.scene.id);
     const stopRecovery=watchWebGL(container.current,()=>instance.needsUpdate());
-    return ()=>{host?.removeEventListener('dragover',dragOver,true);host?.removeEventListener('drop',drop,true);stopRecovery();sceneTransition.destroy();transition.current=null;comparisonLoad.current=null;sphereLayer.detach();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
+    if(onInitialError){const initialRequest=loadGeneration+1;void instance.setPanorama(initialTexture).catch(()=>{if(active&&!ready&&loadGeneration===initialRequest)onInitialError();});}
+    return ()=>{active=false;window.clearTimeout(upgradeTimer);host?.removeEventListener('dragover',dragOver,true);host?.removeEventListener('drop',drop,true);stopRecovery();sceneTransition.destroy();transition.current=null;comparisonLoad.current=null;sphereLayer.detach();stopBounce();if(pending)cancelAnimationFrame(pending);observer.disconnect();viewer.current=null;loadedScene.current=null;instance.destroy();};
   },[]);
   useEffect(()=>{const instance=viewer.current;if(!instance)return;const handle=createSunFlare(instance);sunRef.current=handle;return ()=>{handle.destroy();sunRef.current=null;};},[]);
   useEffect(()=>{if(loadedScene.current===scene.id&&!transition.current?.pending)sunRef.current?.set(night?undefined:scene.sunFlare);},[scene.id,scene.sunFlare,night]);
@@ -372,6 +383,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
   useEffect(()=>{
     const instance=viewer.current;
     if(!instance||loadedScene.current!==scene.id)return;
+    if(previewStart.current.texture&&previewStart.current.sceneId===scene.id&&transition.current?.pending)return;
+    if(previewStart.current.texture&&previewStart.current.sceneId===scene.id&&!initialPreviewReady)return;
     const texture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     const comparing=!!(scene.comparison||legacyComparison(scene));
     const interrupted=comparisonLoad.current;
@@ -411,11 +424,12 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
         instance.hideError();
       }
     };
+    const upgradingPreview=!!previewStart.current.texture&&currentTexture.current===previewStart.current.texture&&!goingNight&&!request;
     void instance.setPanorama(texture,{showLoader:false,
-      transition:currentTexture.current===texture||window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},position,zoom})
+      transition:upgradingPreview?false:currentTexture.current===texture||window.matchMedia('(prefers-reduced-motion: reduce)').matches?false:{effect:'fade',rotation:false,speed:stagingTexture?480:750},...(upgradingPreview?{}:{position,zoom})})
       .then(settled,()=>settled(false));
     return ()=>{disposed=true;};
-  },[scene.id,night,nightTexture,stagingTexture,scene.dataUrl]);
+  },[scene.id,night,nightTexture,stagingTexture,scene.dataUrl,initialPreviewReady]);
   useEffect(()=>{
     const instance=viewer.current;
     // Images, icon files and screen videos may arrive after the main panorama.
@@ -434,7 +448,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
  *    le chargement d'un panorama pas encore téléchargé).
  */
 const sphereNamesMemo=createSphereNamesMemo();
-export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,initialView,onPreviewView,previewPickRequest,previewDragRequest,onPreviewPick,onPreviewSelect,registerJump,pointSelect,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;initialView?:PreviewView;onPreviewView?:(view:PreviewView)=>void;previewPickRequest?:string;previewDragRequest?:string;onPreviewPick?:(pick:PreviewPick)=>void;onPreviewSelect?:(sel:PreviewSelect)=>void;registerJump?:(fn:(jump:PreviewJump)=>void)=>void;pointSelect?:boolean;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
+export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,onSceneSettled,initialSceneId,initialView,studioInitialPreview,onPreviewView,previewPickRequest,previewDragRequest,onPreviewPick,onPreviewSelect,registerJump,pointSelect,studioPreview=false}:{project?:StudioProject;initialSceneId?:string;initialView?:PreviewView;studioInitialPreview?:{sceneId:string;source:string;url:string};onPreviewView?:(view:PreviewView)=>void;previewPickRequest?:string;previewDragRequest?:string;onPreviewPick?:(pick:PreviewPick)=>void;onPreviewSelect?:(sel:PreviewSelect)=>void;registerJump?:(fn:(jump:PreviewJump)=>void)=>void;pointSelect?:boolean;studioPreview?:boolean;onNeedScene?:(id:string)=>void;onNeedStaging?:(sceneId:string,id:StagingStyle)=>Promise<boolean>;onPreviewScenes?:(ids:string[])=>void;onSceneSettled?:(id:string,paused:boolean)=>void}){
   // Mode casque : dérivé de l'URL sans toucher au projet ni à sa publication.
   const vrEntry=new URLSearchParams(window.location.search).get('vr')==='1';
   const [vrPromptDismissed,setVrPromptDismissed]=useState(false);
@@ -483,6 +497,15 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const [introEnding,setIntroEnding]=useState(false);
   const [introFrameReady,setIntroFrameReady]=useState(false);
   const [firstPanoramaReady,setFirstPanoramaReady]=useState(false);
+  const [startupError,setStartupError]=useState(false);
+  const [startupAttempt,setStartupAttempt]=useState(0);
+  const [startupSlow,setStartupSlow]=useState(false);
+  useEffect(()=>{
+    if(!studioPreview||firstPanoramaReady||startupError)return;
+    setStartupSlow(false);
+    const timeout=window.setTimeout(()=>setStartupSlow(true),15000);
+    return ()=>window.clearTimeout(timeout);
+  },[studioPreview,firstPanoramaReady,startupAttempt,startupError]);
   const tipiThumbs=tipiPanoramaThumbs(project?.scenes);
   useEffect(()=>{
     if(!firstPanoramaReady||!tipiThumbs)return;
@@ -524,7 +547,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   // 640 stockée, sinon aperçu 2048 réduit en vignette) pour tout ce qui
   // s'affiche en petit.
   const thumbServiceRef=useRef<PanoThumbService|null>(null);
-  if(!thumbServiceRef.current)thumbServiceRef.current=createPanoThumbService({fetchBlob:fetchBlobFromUrl});
+  if(!thumbServiceRef.current)thumbServiceRef.current=createPanoThumbService({fetchBlob:fetchBlobFromUrl,...(studioPreview?{concurrency:1}:{})});
   const thumbService=thumbServiceRef.current;
   const [,setThumbTick]=useState(0);
   useEffect(()=>thumbService.subscribe(()=>setThumbTick(n=>n+1)),[thumbService]);
@@ -536,26 +559,26 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   },[thumbService]);
   // Les destinations des sphères de la pièce courante sont demandées en priorité.
   useEffect(()=>{
-    if(!project)return;
+    if(!project||(studioPreview&&(!firstPanoramaReady||displayedSceneId!==sceneId)))return;
     const cur=project.scenes.find(s=>s.id===sceneId)??project.scenes[0];
     if(!cur)return;
-    if(cur.dataUrl)thumbService.request(cur.id,cur.dataUrl);
+    if(cur.dataUrl&&!studioPreview)thumbService.request(cur.id,cur.dataUrl);
     const ids=new Set<string>();
     cur.hotspots?.forEach(h=>{if(h.type==='navigation'&&h.target)ids.add(h.target);});
     project.bottomBar?.forEach(b=>{if(b.type==='navigation'&&b.target)ids.add(b.target);});
     requestThumbs([...ids]);
-  },[project,sceneId,requestThumbs,thumbService]);
+  },[project,sceneId,requestThumbs,thumbService,studioPreview,firstPanoramaReady,studioPreview?displayedSceneId:undefined]);
   // Vignettes de la grille « Espaces » : préparées en arrière-plan peu après l'arrivée sur le premier panorama,
   // pour qu'elles soient déjà là à l'ouverture (avant, elles n'étaient demandées qu'à l'ouverture de la grille).
   const prefetchKey=project?project.scenes.length+':'+(project.scenes[0]?.id??''):'';
   useEffect(()=>{
-    if(!prefetchKey)return;
+    if(!prefetchKey||(studioPreview&&(!firstPanoramaReady||displayedSceneId!==sceneId)))return;
     const t=window.setTimeout(()=>{
       const p=projectRef.current;if(!p)return;
       for(const sc of p.scenes)if(sc.dataUrl)thumbService.request(sc.id,sc.dataUrl);
-    },2500);
+    },studioPreview?5000:2500);
     return ()=>window.clearTimeout(t);
-  },[prefetchKey,thumbService]);
+  },[prefetchKey,thumbService,studioPreview,firstPanoramaReady,studioPreview?displayedSceneId:undefined,studioPreview?sceneId:undefined]);
   // Visites exportées (autonomes) : le premier panorama est chargé en aperçu
   // 2048, affiché dès réception, puis remplacé en place par la pleine
   // résolution — avant, PSV attendait le fichier complet derrière un écran fixe.
@@ -610,7 +633,8 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     return ()=>{window.clearTimeout(fade);window.clearTimeout(finish);};
   },[showIntro,introFrameReady,project?.introEnabled,project?.introUrl,project?.introDuration]);
   const reportPanoramaReady=(id:string)=>{
-    if(id!==firstSceneId)return;
+    if(!studioPreview&&id!==firstSceneId)return;
+    setStartupError(false);
     setFirstPanoramaReady(true);
     // The external wrapper can use this to know the viewer is ready;
     // the intro timer itself does not depend on this event.
@@ -644,7 +668,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const warmCurrentId=(project?.scenes?.find(sc=>sc.id===sceneId)??project?.scenes?.[0])?.id;
   useEffect(()=>{
     const scenes=project?.scenes;
-    if(!Array.isArray(scenes)||!warmCurrentId)return;
+    if(!Array.isArray(scenes)||!warmCurrentId||(studioPreview&&(!firstPanoramaReady||displayedSceneId!==sceneId)))return;
     const cur=scenes.find(sc=>sc.id===warmCurrentId);
     if(!cur)return;
     const ids=new Set<string>();
@@ -654,10 +678,10 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     [scenes[index-1],scenes[index+1]].forEach(sc=>{if(sc)ids.add(sc.id);});
     ids.delete(cur.id);
     const urls=[...ids].map(id=>scenes.find(sc=>sc.id===id)?.dataUrl);
-    const t=window.setTimeout(()=>warmPanoramas(urls),400);
+    const t=window.setTimeout(()=>warmPanoramas(urls),studioPreview?2000:400);
     return ()=>window.clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[warmCurrentId]);
+  },[warmCurrentId,studioPreview,firstPanoramaReady,studioPreview?displayedSceneId:undefined,studioPreview?sceneId:undefined]);
   const vrPromptOpen=vrAllowed&&vrEntry&&!vrPromptDismissed&&!vrActive;
   // Plan is a visit control, not a control of the foreground window.
   // Unmounting it also takes it out of the keyboard tab order.
@@ -675,6 +699,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const SettingsGlyph=topLeftSettings?Menu:Settings;
   const current=project.scenes.find(s=>s.id===sceneId)??project.scenes[0];
   const panoScene=current.dataUrl?current:project.scenes.find(sc=>sc.id===displayedSceneId&&sc.dataUrl);
+  const startupMissing=studioPreview&&!panoScene;
   // Entrée exportée : tant que l'aperçu du premier panorama n'est pas là, le
   // masque de démarrage (avec progression) reste affiché ; ensuite la texture
   // servie est l'aperçu, remplacée en place par la pleine résolution.
@@ -685,6 +710,9 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const sphereImageOf=(id:string)=>{
     const thumb=thumbService.get(id);
     if(thumb)return thumb;
+    // Studio: a sphere may show its placeholder briefly; never decode each
+    // neighbouring full texture while the current entry is loading.
+    if(studioPreview)return undefined;
     const url=project.scenes.find(x=>x.id===id)?.dataUrl;
     return isLocalMediaUrl(url)?url:undefined;
   };
@@ -797,7 +825,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
       <strong title={displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}>{displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}</strong>
       {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString(lang,{maximumFractionDigits:2})} m²</span>}
     </div>}
-    {panoScene&&sceneRender&&!entryBlocked?<Pano lang={lang} sphereNames={sphereNames} sphereImage={sphereImageOf} scene={entryTex&&panoScene.id===entryTex.sceneId?{...sceneRender,dataUrl:entryTex.url}:sceneRender} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onView={onPreviewView?view=>onPreviewView({...view,spaceId:gallerySpace,via:previewArrivalLink.current?.sceneId===view.sceneId?previewArrivalLink.current.via:undefined}):undefined} onPickPosition={studioPreview&&previewPickRequest&&onPreviewPick&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
+    {panoScene&&sceneRender&&!entryBlocked?<Pano key={studioPreview?startupAttempt:undefined} initialPreview={studioPreview&&!startupAttempt&&!firstPanoramaReady&&studioInitialPreview?.sceneId===panoScene.id&&studioInitialPreview.source===sceneRender.dataUrl?studioInitialPreview.url:undefined} onInitialError={studioPreview?()=>{if(studioInitialPreview&&!startupAttempt){setStartupAttempt(1);}else setStartupError(true);}:undefined} lang={lang} sphereNames={sphereNames} sphereImage={sphereImageOf} scene={entryTex&&panoScene.id===entryTex.sceneId?{...sceneRender,dataUrl:entryTex.url}:sceneRender} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onView={onPreviewView?view=>onPreviewView({...view,spaceId:gallerySpace,via:previewArrivalLink.current?.sceneId===view.sceneId?previewArrivalLink.current.via:undefined}):undefined} onPickPosition={studioPreview&&previewPickRequest&&onPreviewPick&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
       ({yaw,pitch})=>onPreviewPick({request:previewPickRequest,sceneId:panoScene.id,spaceId:gallerySpace,yaw,pitch,night:nightSceneId===panoScene.id&&!!panoNightTexture}):undefined}
     dragRequest={studioPreview&&previewDragRequest&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?previewDragRequest:undefined} onDropScene={studioPreview&&previewDragRequest&&onPreviewPick&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
       (targetId,{yaw,pitch})=>onPreviewPick({request:previewDragRequest,targetId,sceneId:panoScene.id,spaceId:gallerySpace,yaw,pitch,night:nightSceneId===panoScene.id&&!!panoNightTexture}):undefined}
@@ -893,9 +921,9 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     })()}
     {openPdfPoint?.pdf&&<PointPdfDialog pdf={openPdfPoint.pdf} title={pick(openPdfPoint.title,openPdfPoint.titleTranslations,lang)} variant="tour" closeLabel={ui('close',lang)} onClose={()=>setOpenPdfId(null)}/>}
     {(photo?.imageDataUrl||photo?.imageUrl)&&(zoomFrom?.immersive&&photo.immersiveZoom?.enabled?<ImmersiveZoom origin={zoomFrom.immersive} settings={photo.immersiveZoom} closePosition={resolveClosePosition(project.closeButtonPosition)} alt={pick(photo.title,photo.titleTranslations,lang)} closeTheme={{...cssVars,...popupThemeVars(viewTheme)}} customClose={!!popupCloseIcon} onClose={()=>setPhoto(null)}/>:<ZoomImage canDownload={project.allowMediaDownload===true} variant="tour" animation={photo.openAnimation??project.windowAnimation} frameStyle={photo.imageFrameStyle} closeShiftY={photo.closeShiftY} src={(photo.imageDataUrl||photo.imageUrl)!} altSrc={photo.altImageDataUrl||photo.altImageUrl||undefined} openLabel={photo.toggleOpenLabel} closeLabel={photo.toggleCloseLabel} alt={pick(photo.title,photo.titleTranslations,lang)} origin={zoomFrom} animate={photo.fadeOnClick!==false} onClose={()=>setPhoto(null)}/>)}
-    {!showIntro&&!firstPanoramaReady&&<div className="nv-tour-startup-mask" role="status" aria-live="polite">
-      <div className="nv-tour-startup-spinner" aria-hidden="true"/>
-      <span>{ui('preparingVisit',lang)}</span>
+    {!showIntro&&!firstPanoramaReady&&<div className="nv-tour-startup-mask" role={startupError||startupMissing?"alert":"status"} aria-live="polite">
+      {startupError||startupMissing?<><span>{startupMissing?"Ce panorama est indisponible. Retournez en mode Éditer pour vérifier son média.":"Impossible de charger le panorama. Vérifiez la connexion et le rendu 3D."}</span>{!startupMissing&&<button type="button" onClick={()=>{setStartupError(false);setStartupAttempt(n=>n+1);}}>Réessayer</button>}</>:<><div className="nv-tour-startup-spinner" aria-hidden="true"/>
+      <span>{startupSlow?"Le chargement du panorama prend plus de temps que prévu…":ui('preparingVisit',lang)}</span>{startupSlow&&<button type="button" onClick={()=>{setStartupAttempt(n=>n+1);}}>Réessayer</button>}</>}
     </div>}
     {showIntro&&project&&nativeIntroActive(project)&&project.introDesign&&<NativeIntro design={project.introDesign} cover={current.dataUrl}
       durationSec={introDurationSec(project)} onDone={endNativeIntro}/>}

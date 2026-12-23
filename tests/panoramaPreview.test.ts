@@ -39,6 +39,20 @@ describe('panorama preview (apparition rapide)', ()=>{
     // Deuxième demande : aucun nouveau décodage.
     await ensurePanoramaPreview(BIG);
     expect(vi.mocked(fetch).mock.calls.length).toBe(1);
+    expect(vi.mocked(createImageBitmap).mock.calls[0]).toHaveLength(1);
+  });
+
+  it('ne confond pas deux panoramas de même taille et protège une texture en cours de chargement',async()=>{
+    const {revoke}=stubBrowser();
+    const {ensurePanoramaPreview,getCachedPanoramaPreview,retainPanoramaPreview}=await import('../src/panoPreview');
+    const a=BIG+'X'+'B'.repeat(100),b=BIG+'Y'+'B'.repeat(100);
+    const first=(await ensurePanoramaPreview(a))!;
+    const release=retainPanoramaPreview(first);
+    expect(await ensurePanoramaPreview(b)).not.toBe(first);
+    for(let i=0;i<5;i++)await ensurePanoramaPreview(BIG+i);
+    expect(getCachedPanoramaPreview(a)).toBeUndefined();
+    expect(revoke).not.toHaveBeenCalledWith(first);
+    release();expect(revoke).toHaveBeenCalledWith(first);
   });
 
   it('ne génère rien pour un panorama déjà léger ou déjà pas trop grand', async ()=>{

@@ -1,6 +1,7 @@
 /* Only static registry metadata; never import the editor or load projects on the server. */
 import manifest from './_novaai-catalogue.generated.js';
 import {createHash} from 'node:crypto';
+import {selectUserMemoryRules} from './_novaai-user-rules.js';
 const {revision,...unsigned}=manifest;
 const checkRevision=()=>createHash('sha256').update(JSON.stringify(unsigned)).digest('hex')===revision;
 const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -19,22 +20,24 @@ const scoreFor=(q,d)=>d.synonyms.reduce((n,s)=>n+(q.includes(normalize(s))?1:0),
 const formatRule=r=>({id:r.id,scope:r.scope,status:r.status,hint:r.hint});
 const renderedRules=rules=>rules.map(r=>r.id+' '+r.scope+' '+r.status+' : '+r.hint).join('\n');
 /** Only checked-in static business rules. No project, journal, client/user configuration. */
-export function selectRelevantRules(message,chosen,budget){
+export function selectRelevantRules(message,chosen,budget,remembered=[]){
  const q=normalize(message),kinds=new Set(chosen.filter(d=>scoreFor(q,d)>0).map(d=>d.kind));
  const core=CORE.map(id=>manifest.memory.rules.find(r=>r.id===id)).filter(Boolean);
  if(core.length!==CORE.length)return null;
  const result=core.map(formatRule);if(renderedRules(result).length>budget)return null;
+ const userRules=selectUserMemoryRules(message,remembered);if(!userRules)return null;
+ for(const rule of userRules){if(result.length>=8)break;const next=[...result,rule];if(renderedRules(next).length<=budget)result.push(rule);}
  const ranked=manifest.memory.rules.filter(r=>!CORE.includes(r.id)).map(r=>({r,score:r.topics.reduce((n,s)=>n+(q.includes(normalize(s))?2:0),0)+r.actionKinds.reduce((n,k)=>n+(kinds.has(k)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
  for(const {r} of ranked){if(result.length>=8)break;const next=[...result,formatRule(r)];if(renderedRules(next).length<=budget)result.push(formatRule(r));}
  return result;
 }
-export function makeDynamicEnvelope(message,requestId){
+export function makeDynamicEnvelope(message,requestId,remembered=[]){
  if(!checkRevision()||typeof message!=='string'||!message.trim()||message.length>3000||PRIVATE.test(message)||!plain(message,3000))return null;
  const chosen=selectDynamicCatalogue(message);
  if(!chosen.length||chosen.length>10)return null;
  const catalogue=chosen.map(d=>({kind:d.kind,doc:d.doc,scopes:d.scopes,defaultScope:d.defaultScope}));
  const staticText=catalogue.map(d=>d.kind+' : '+d.doc+' Cibles:'+d.scopes.join('/')+'; défaut:'+d.defaultScope).join('\n');
- const rules=selectRelevantRules(message,chosen,3000-staticText.length-message.length);if(!rules)return null;
+ const rules=selectRelevantRules(message,chosen,3000-staticText.length-message.length,remembered);if(!rules)return null;
  const schema={type:'object',additionalProperties:false,properties:{version:{type:'integer',enum:[1]},actions:{type:'array',items:{anyOf:manifest.actions.filter(d=>chosen.some(x=>x.kind===d.kind)).map(d=>d.schema)}}},required:['version','actions']};
  const envelope={mode:'actions-v3',message,requestId,registryRevision:revision,catalogue,schema,memoryVersion:manifest.memory.version,rules};
  if(Buffer.byteLength(JSON.stringify(envelope))>24000)return null;

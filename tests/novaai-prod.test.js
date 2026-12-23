@@ -98,3 +98,10 @@ test('extra provider error or duplicate provider rejected',async()=>{
   assert.equal((await run(h)).code,502);
  }
 });
+test('consentement mémoire: règle scope pertinente, pas ID/texte ticket dans enveloppe, aucun modèle sans mémoire lisible',async()=>{
+ const calls=[],projectId='33333333-4444-4555-8666-777777777777';
+ const h=createNovaAIProdHandler({env:{...env,NOVAAI_MEMORY_READY:'1'},authFetcher:async()=>json({id:owner}),memoryFetcher:async(url,init)=>{calls.push(['memory',JSON.parse(init.body)]);return json({rules:[{key:'palette',value:JSON.parse(init.body).p_scope==='project'?'project':'bar'}]});},quotaFetcher:async()=>{calls.push(['quota']);return json('reserved');},fetcher:async(url,init)=>{const envelope=JSON.parse(init.body);calls.push(['model',envelope]);return json(upstreamResponse({version:1,actions:[]}));}});
+ const body={...request().body,message:'Harmonise les couleurs de la palette et des boutons',memory:{consent:true,projectId}};const out=await run(h,request({body}));assert.equal(out.code,200);assert.deepEqual(calls.map(x=>x[0]),['memory','memory','quota','model']);assert.equal(calls[0][1].p_op,'list-rules');assert.equal(calls[1][1].p_project_id,projectId);const envelope=calls[3][1];assert.equal(envelope.rules.find(r=>r.id==='USR-02').scope,'scope');assert.ok(envelope.rules.length<=8);assert.ok(!JSON.stringify(envelope).includes(projectId));
+ const failed=createNovaAIProdHandler({env:{...env,NOVAAI_MEMORY_READY:'1'},authFetcher:async()=>json({id:owner}),memoryFetcher:async()=>json({},403),quotaFetcher:async()=>{throw Error('quota must not be used');},fetcher:async()=>{throw Error('model must not be used');}});assert.equal((await run(failed,request({body}))).code,503);
+ const disabled=harness();assert.equal((await run(disabled.h,request({body}))).code,503);assert.deepEqual(disabled.calls.map(x=>x[0]),['auth']);assert.equal((await run(disabled.h,request({body:{...body,memory:{consent:false,projectId}}}))).code,400);
+});

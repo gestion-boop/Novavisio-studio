@@ -14,7 +14,7 @@ export const isPreviewView=(value:unknown):value is PreviewView=>{
     (v.via===undefined||!!v.via&&typeof v.via.fromSceneId==='string'&&typeof v.via.hotspotId==='string');
 };
 export const DEVICE_PREVIEW_EXIT='nvstudio:device-preview-exit';
-export type DevicePreviewData={project:StudioProject;sceneId:string;entryId?:string;view?:PreviewView;pickRequest?:string;
+export type DevicePreviewData={project:StudioProject;sceneId:string;entryId?:string;view?:PreviewView;initialPreview?:{sceneId:string;source:string;url:string};pickRequest?:string;
   /** Mode « éditer les points » de l'aperçu Studio : un clic sur un point existant le SÉLECTIONNE
    * (événement DEVICE_PREVIEW_SELECT) au lieu de l'ouvrir comme un visiteur. true = sélection ;
    * absent ou false = comportement visiteur (tester la visite). N'a d'effet qu'en aperçu Studio. */

@@ -17,20 +17,28 @@ const MIN_BYTES_FOR_PREVIEW = 1_500_000;
 /** Nombre d'aperçus gardés en mémoire (les plus récemment utilisés). */
 const MAX_PREVIEWS = 5;
 
-const keyOf = (url: string): string =>
-  url.length < 300 ? url : url.length + ':' + url.slice(0, 64) + ':' + url.slice(-64);
+const keyOf = (url: string): string => url;
 
 const cache = new Map<string, string>(); // clé -> object URL de l'aperçu
 const noPreview = new Set<string>(); // clés pour lesquelles un aperçu est inutile/impossible
 const inFlight = new Map<string, Promise<string | undefined>>();
 let generationQueue: Promise<unknown> = Promise.resolve();
+const pinned=new Map<string,number>(),retired=new Set<string>();
+function retirePreview(url:string){if(!url.startsWith('blob:'))return;if(pinned.has(url))retired.add(url);else URL.revokeObjectURL(url);}
+/** An iframe may still be starting when its entry leaves the LRU. */
+export function retainPanoramaPreview(url:string):()=>void{
+  pinned.set(url,(pinned.get(url)??0)+1);
+  return ()=>{const count=pinned.get(url)??0;if(count>1)pinned.set(url,count-1);else{pinned.delete(url);if(retired.delete(url))URL.revokeObjectURL(url);}};
+}
+
+const markNoPreview=(key:string)=>{noPreview.add(key);while(noPreview.size>MAX_PREVIEWS*2)noPreview.delete(noPreview.values().next().value!);};
 
 /** Enregistre un aperçu (utilisé par le générateur, et par les tests). Révoque l'ancien si remplacé. */
 export function cachePanoramaPreview(sourceUrl: string, previewUrl: string): void {
   const key = keyOf(sourceUrl);
   const old = cache.get(key);
   if (old === previewUrl) return;
-  if (old) URL.revokeObjectURL(old);
+  if (old) retirePreview(old);
   cache.delete(key);
   cache.set(key, previewUrl);
   while (cache.size > MAX_PREVIEWS) {
@@ -38,7 +46,7 @@ export function cachePanoramaPreview(sourceUrl: string, previewUrl: string): voi
     if (first.done) break;
     const evicted = cache.get(first.value)!;
     cache.delete(first.value);
-    if (evicted.startsWith('blob:')) URL.revokeObjectURL(evicted);
+    retirePreview(evicted);
   }
 }
 
@@ -55,31 +63,28 @@ async function generate(sourceUrl: string): Promise<string | undefined> {
   const key = keyOf(sourceUrl);
   try {
     const response = await fetch(sourceUrl);
-    if (!response.ok) { noPreview.add(key); return undefined; }
+    if (!response.ok) { markNoPreview(key); return undefined; }
     const blob = await response.blob();
-    if (blob.size < MIN_BYTES_FOR_PREVIEW) { noPreview.add(key); return undefined; }
-    let bitmap: ImageBitmap;
+    if (blob.size < MIN_BYTES_FOR_PREVIEW) { markNoPreview(key); return undefined; }
+    // Check native dimensions before reducing; checking the resized bitmap
+    // against 2048 treated every successful resize as already small.
+    const bitmap = await createImageBitmap(blob);
     try {
-      bitmap = await createImageBitmap(blob, { resizeWidth: PANORAMA_PREVIEW_WIDTH, resizeHeight: PANORAMA_PREVIEW_WIDTH / 2, resizeQuality: 'high' });
-    } catch {
-      bitmap = await createImageBitmap(blob);
-    }
-    try {
-      if (bitmap.width <= PANORAMA_PREVIEW_WIDTH) { noPreview.add(key); return undefined; }
+      if (bitmap.width <= PANORAMA_PREVIEW_WIDTH) { markNoPreview(key); return undefined; }
       const canvas = document.createElement('canvas');
       canvas.width = PANORAMA_PREVIEW_WIDTH;
       canvas.height = Math.max(1, Math.round(PANORAMA_PREVIEW_WIDTH * bitmap.height / bitmap.width));
       const ctx = canvas.getContext('2d');
-      if (!ctx) { noPreview.add(key); return undefined; }
+      if (!ctx) { markNoPreview(key); return undefined; }
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const out = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-      if (!out) { noPreview.add(key); return undefined; }
+      if (!out) { markNoPreview(key); return undefined; }
       const previewUrl = URL.createObjectURL(out);
       cachePanoramaPreview(sourceUrl, previewUrl);
       return previewUrl;
     } finally { bitmap.close(); }
   } catch {
-    noPreview.add(key);
+    markNoPreview(key);
     return undefined;
   }
 }
@@ -104,7 +109,7 @@ export function ensurePanoramaPreview(sourceUrl: string): Promise<string | undef
 
 /** Vide le cache (tests, fermeture de visite). */
 export function clearPanoramaPreviews(): void {
-  for (const url of cache.values()) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+  for (const url of cache.values()) retirePreview(url);
   cache.clear();
   noPreview.clear();
   inFlight.clear();
