@@ -92,6 +92,7 @@ import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
 import {glyphs} from './glyphSet';
 const BrandKitDialog=lazyNamed(()=>import('./BrandKitDialog'),'BrandKitDialog');
 const NovaStudioAIAssistant=lazyNamed(()=>import('./NovaStudioAIAssistant'),'NovaStudioAIAssistant');
+const NovaAIConversation=lazyNamed(()=>import('./NovaAIConversation'),'NovaAIConversation');
 import {NativeIntro} from './nativeIntro';
 import {InterestDialog} from './InterestDialog';
 import {ProjectSummaryDialog} from './ProjectSummaryDialog';
@@ -383,6 +384,7 @@ function App(){
   const resetProject=useCallback((p:StudioProject)=>{invalidateMediaImports();setRecoveryDocument(crypto.randomUUID());histRef.current={past:[],future:[],last:0,ops:0};setProjectRaw(indexLegacyPointPdfs(p));setHistTick(t=>t+1);},[invalidateMediaImports]);
   const [ready,setReady]=useState(false);
   const [aiAssistantOpen,setAiAssistantOpen]=useState(false);
+  const [novaAIConversationOpen,setNovaAIConversationOpen]=useState(false);
   // Bien/client raccroché depuis l'annuaire vers le parcours blanc 8 étapes.
   const [assistantInitial,setAssistantInitial]=useState<{profile:NonNullable<StudioProject['clientProfile']>;visitName?:string;immosphera?:boolean}|undefined>(undefined);
   const [skinsOpen,setSkinsOpen]=useState(false);
@@ -5160,7 +5162,7 @@ function App(){
           </div>
           <button type="button" className="nv-client-top-btn" onClick={()=>{setSkinsOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}}><span className="nv-drawer-item-label"><Layers size={17}/> Skins</span></button>
           <button type="button" className="nv-client-top-btn" onClick={()=>{setVrMenuOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}}><span className="nv-drawer-item-label"><Eye size={17}/> Vue casque</span></button>
-          <button type="button" className="nv-client-top-btn" onClick={()=>{setAiAssistantOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}} title="NovaStudio AI — Création intelligente"><span className="nv-drawer-item-label"><Sparkles size={17} color="#38bdf8"/> NovaStudio AI</span></button>
+          <button type="button" className="nv-client-top-btn" onClick={()=>{if(isolatedTestBuild)setNovaAIConversationOpen(true);else setAiAssistantOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}} title={isolatedTestBuild?"NovaStudio AI — Coordinateur TEST":"NovaStudio AI — Création intelligente"}><span className="nv-drawer-item-label"><Sparkles size={17} color="#38bdf8"/> NovaStudio AI</span></button>
           <button type="button" className="nv-client-top-btn" onClick={()=>{setClientOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}}>
             <Users size={17}/><span className="nv-drawer-item-label">Clients</span>
           </button>
@@ -7547,6 +7549,7 @@ function App(){
       iconCount={project.icons.length}
       onAddIcons={files=>{setProject(p=>({...p,icons:[...p.icons,...files.map(f=>({id:uid(),name:f.name.slice(0,150),dataUrl:f.dataUrl}))]}));setStatus(files.length+' icônes de charte ajoutées à « Mes icônes » · enregistre avec la disquette.');}}
       onApply={(patch,kit)=>{setProject(p=>({...p,barStyle:{...p.barStyle,...patch},brandKit:kit}));setStatus('Charte graphique appliquée à la barre du bas · enregistre avec la disquette.');}}/>}
+    {isolatedTestBuild&&novaAIConversationOpen&&<NovaAIConversation onClose={()=>setNovaAIConversationOpen(false)} onCreation={()=>{setNovaAIConversationOpen(false);setAssistantInitial(undefined);setAiAssistantOpen(true);}}/>}
     {aiAssistantOpen&&<NovaStudioAIAssistant initialClient={assistantInitial} onClose={()=>{setAiAssistantOpen(false);setAssistantInitial(undefined);}}
       onApply={async visit=>{
         const previous=projectRef.current;
