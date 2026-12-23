@@ -1,3 +1,4 @@
+import {NovaAIPilotMenu} from './NovaAIPilotMenu';
 import {resolvePreviewLinkIcon,type PreviewLinkIcon} from './previewLinkIcon';
 import {isMovFile,isVideoImport,prepareVideoFile,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
 import {PreviewWorkspace,type PreviewPointInput} from './PreviewQuickSettings';
@@ -5286,6 +5287,7 @@ function App(){
           <button type="button" className="nv-client-top-btn" onClick={()=>{setSkinsOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}}><span className="nv-drawer-item-label"><Layers size={17}/> Skins</span></button>
           <button type="button" className="nv-client-top-btn" onClick={()=>{setVrMenuOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}}><span className="nv-drawer-item-label"><Eye size={17}/> Vue casque</span></button>
           <button type="button" className="nv-client-top-btn" onClick={()=>{setAiAssistantOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}} title="NovaStudio AI — Création intelligente"><span className="nv-drawer-item-label"><Sparkles size={17} color="#38bdf8"/> NovaStudio AI</span></button>
+          <NovaAIPilotMenu userId={cloud.userId} project={project} ready={ready&&!lock&&!savingManually}/>
           <button type="button" className="nv-client-top-btn" onClick={()=>{setClientOpen(true);setNavigationDrawerOpen(false);setOpenTopMenu(null);}}>
             <Users size={17}/><span className="nv-drawer-item-label">Clients</span>
           </button>
