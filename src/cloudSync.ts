@@ -1,3 +1,4 @@
+import {requiresNovaAIReview} from './novaAIDraftPolicy';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {CloudConflictError,CloudSetupError,cloudConfigured,fetchWorkingMeta,openCloudProject,readLink,saveWorking,supabase,writeLink,type CloudLink} from './cloud';
 import type {StudioProject} from './storage';
@@ -147,7 +148,7 @@ export function useCloudSync(project:StudioProject,active:boolean,onRemote:(proj
       setState({kind:'saved',at:Date.now(),note});
     }catch(e){
       if(e instanceof CloudConflictError){
-        if(manualOnly&&!alwaysOverwrite()){
+        if(requiresNovaAIReview(target)||(manualOnly&&!alwaysOverwrite())){
           // In manual mode, never silently replace an existing cloud version.
           conflictVersionRef.current=e.cloudVersion;
           lastErrorRef.current='Conflit de version : une autre personne a enregistré une version plus récente. Ne recharge pas sans protéger tes modifications locales.';
@@ -294,6 +295,7 @@ export function useCloudSync(project:StudioProject,active:boolean,onRemote:(proj
       for(let round=0;round<4&&target!==syncedRef.current&&!blockedRef.current;round++){
         await runRef.current(target);
         await wait();
+        if(requiresNovaAIReview(target)&&conflictVersionRef.current!==null)break;
       }
       if(target!==syncedRef.current&&blockedRef.current&&!lastErrorRef.current)lastErrorRef.current='le Cloud est bloqué (configuration ou conflit) : ouvre le panneau Cloud.';
       return target===syncedRef.current&&!!readLink();
@@ -307,6 +309,7 @@ export function useCloudSync(project:StudioProject,active:boolean,onRemote:(proj
 
   /** Écrase VOLONTAIREMENT la version cloud plus récente (la version écrasée reste archivée côté Cloud). */
   const overwriteNow=async(snapshot?:StudioProject):Promise<boolean>=>{
+    if(requiresNovaAIReview(snapshot??projectRef.current))return false;
     const link=readLink();
     if(link&&conflictVersionRef.current!==null)writeLink({...link,version:conflictVersionRef.current});
     takeoverRef.current=true;

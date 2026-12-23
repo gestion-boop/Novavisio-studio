@@ -1,3 +1,4 @@
+import {assertNovaAICloudTarget,assertNovaAIPublicationAllowed} from './novaAIDraftPolicy';
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
 import {matchPanoramaReplacements,keepSceneSettings,assertReplacementPhoto} from './panoramaReplacement';
@@ -490,6 +491,7 @@ const SETUP_HELP='La sauvegarde automatique n’est pas encore installée dans S
 
 /** Inserts a NEW immutable revision. `link` null => brand-new cloud project with a fresh UUID. */
 export async function saveToCloud(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler):Promise<CloudLink>{
+  assertNovaAIPublicationAllowed(project);
   const db=supabase();
   const uid=await currentUserId();
   let projectId=link?.projectId;
@@ -552,6 +554,7 @@ export async function saveDetachedWorking(project:StudioProject,link:CloudLink|n
   return saveWorkingImpl(project,link,onProgress,false,onCreated);
 }
 async function saveWorkingImpl(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler,takeover=false,onDetachedCreated?:(link:CloudLink)=>void):Promise<SaveResult>{
+  assertNovaAICloudTarget(project,link?.projectId??null,takeover);
   const db=supabase();
   const uid=await currentUserId();
   let projectId=link?.projectId;

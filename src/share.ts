@@ -1,3 +1,4 @@
+import {assertNovaAIPublicationAllowed,requiresNovaAIReview} from './novaAIDraftPolicy';
 import {supabase,saveToCloud,cloudLatestRevision,writeLink,type CloudLink} from './cloud';
 import type {StudioProject} from './storage';
 import type {ProgressHandler} from './progress';
@@ -72,6 +73,7 @@ async function saveRebased(project:StudioProject,link:CloudLink|null,onProgress:
 }
 
 export async function createShareLink(project:StudioProject,link:CloudLink|null,days:ShareDays,onProgress:ProgressHandler,storeMasterLink=true):Promise<{link:CloudLink;token:string;expires_at:string}>{
+  assertNovaAIPublicationAllowed(project);
   // 1) La visite telle qu'elle est maintenant est enregistrée dans le cloud (nouvelle révision, rien n'est écrasé).
   const saved=await saveRebased(project,link,onProgress);
   // On mémorise tout de suite le lien local ↔ cloud : si la création du lien échoue (ex. fonctions SQL pas encore installées),
@@ -106,6 +108,7 @@ export async function getPublication(projectId:string):Promise<Publication|null>
 }
 /** Enregistre la visite telle qu'elle est maintenant (nouvelle révision) puis fait pointer l'adresse permanente dessus. */
 export async function publishPermanent(project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler,storeMasterLink=true):Promise<{link:CloudLink;publication:Publication}>{
+  assertNovaAIPublicationAllowed(project);
   const saved=await saveRebased(project,link,onProgress);
   if(storeMasterLink)writeLink(saved);
   onProgress('Publication…');
@@ -128,7 +131,7 @@ export async function publishPermanent(project:StudioProject,link:CloudLink|null
 export async function refreshActivePublication(
   project:StudioProject,link:CloudLink|null,onProgress:ProgressHandler
 ):Promise<{link:CloudLink;publication:Publication}|null>{
-  if(!link)return null;
+  if(requiresNovaAIReview(project)||!link)return null;
   const existing=await getPublication(link.projectId);
   if(!publicationActive(existing))return null;
   return publishPermanent(project,link,onProgress,false);

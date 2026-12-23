@@ -255,7 +255,8 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     const initialTexture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
     const initialArrival=arrival?.sceneId===scene.id?arrival:null;
     const viewer = new Viewer({
-      container:box.current, panorama:initialTexture,
+      container:box.current,
+      lang:{loadError:'Impossible de charger ce panorama.'},
       // Le bouton plein écran natif n'agrandit que le lecteur 360° et cache les éléments personnalisés.
       // La vue complète (lecteur + barre) est désormais gérée par App.
       navbar:[],mousemove:true,mousewheel:true,touchmoveTwoFingers:false,
@@ -270,6 +271,17 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     const markers = viewer.getPlugin(MarkersPlugin) as MarkersPlugin|null|undefined;
     if(!markers)return ()=>{try{viewer.destroy();}catch{/* Viewer was not initialized. */}};
     viewerRef.current = viewer;
+    let active=true,loadGeneration=0,currentFailed=false;
+    viewer.addEventListener('panorama-load',()=>{loadGeneration++;currentFailed=false;});
+    // PSV peut signaler une requête remplacée après le démarrage de la suivante.
+    // Un rejet de la texture encore active reste en revanche une vraie erreur.
+    viewer.addEventListener('panorama-error',event=>{
+      if(event.panorama===viewer.config.panorama)currentFailed=true;
+      else if(!currentFailed)viewer.hideError();
+    });
+    viewer.addEventListener('panorama-loaded',event=>{
+      if(event.data.panorama===viewer.config.panorama){currentFailed=false;viewer.hideError();}
+    });
     currentTextureRef.current=initialTexture;
     const sphereLayer=attachSphereLayer(viewer,id=>actions.current.sphereImage(id));
     const sceneTransition=createSceneTransition(viewer,box.current,{
@@ -344,7 +356,13 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     // Aperçu seulement : léger rebond des affiches (photos / vidéos) pour montrer qu'elles sont cliquables.
     const stopBounce=startPosterBounce(viewer,()=>actions.current.scene,()=>actions.current.preview&&loadedSceneRef.current===actions.current.scene.id);
     const stopRecovery=watchWebGL(box.current,()=>viewer.needsUpdate());
-    return ()=>{stopRecovery();sceneTransition.destroy();transition.current=null;sphereLayer.detach();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
+    const initialRequest=loadGeneration+1;
+    // Le constructeur démarrerait un setPanorama sans gestion de rejet.
+    void viewer.setPanorama(initialTexture).catch(()=>{
+      if(active&&loadGeneration===initialRequest&&actions.current.scene.id===scene.id)
+        actions.current.onSceneError?.(scene.id);
+    });
+    return ()=>{active=false;stopRecovery();sceneTransition.destroy();transition.current=null;sphereLayer.detach();window.removeEventListener('nv-frame-dim',onDim);stopBounce();if(zoomFrame)cancelAnimationFrame(zoomFrame);viewerRef.current=null;loadedSceneRef.current=null;viewer.destroy();};
   },[]);
   useEffect(()=>{
     const viewer=viewerRef.current;

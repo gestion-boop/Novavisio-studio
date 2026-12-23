@@ -1,8 +1,11 @@
 import {directionArrowFor} from './directionArrow';
 import type {StudioProject} from './storage';
 
-export type IssueKind='nav'|'dup-nav'|'photo'|'video'|'link'|'info'|'scene-name'|'scene-empty'|'bar-link'|'bar-nav'|'comments'|'other';
+export type IssueKind='nav'|'dup-nav'|'photo'|'video'|'link'|'info'|'scene-name'|'scene-empty'|'novaai-provisional'|'bar-link'|'bar-nav'|'comments'|'other';
 export type CheckIssue={id:string;level:'error'|'warn';text:string;kind:IssueKind;hint:string;sceneId?:string;hotspotId?:string;barId?:string};
+
+export function pendingNovaAICall(project:Pick<StudioProject,'bottomBar'>):boolean{return project.bottomBar.some(b=>b.id.startsWith('novaai-call-')&&(b.type!=='lien'||!/^tel:\+?\d{6,15}$/.test(b.url.trim())));}
+export function pendingNovaAINavigation(project:Pick<StudioProject,'scenes'>):number{return project.scenes.filter(s=>!s.excluded).reduce((n,s)=>n+s.hotspots.filter(h=>h.type==='navigation'&&h.novaAIProvisional===true).length,0);}
 
 /** Contrôle avant publication : repère ce qui sera visible vide ou cassé pour les visiteurs. */
 export function checkProject(project:StudioProject):CheckIssue[]{
@@ -28,6 +31,7 @@ export function checkProject(project:StudioProject):CheckIssue[]{
       const same=scene.hotspots.filter(o=>o.type===h.type&&(o.title||'')===(h.title||''));
       const where=label+' · '+(h.title||'point sans titre')+(same.length>1?' (n°'+(same.indexOf(h)+1)+')':'');
       const base={sceneId:scene.id,hotspotId:h.id};
+      if(h.type==='navigation'&&h.novaAIProvisional)out.push({level:'warn',kind:'novaai-provisional',hint:'Vérifie destination, position et vue d’arrivée.',text:where+' : liaison NovaAI provisoire · à vérifier.',...base});
       if(h.type==='navigation'&&h.target&&hidden.has(h.target))out.push({level:'warn',kind:'nav',hint:'Recoche le panorama de destination ou choisis-en un autre : cette flèche sera retirée de la visite.',text:where+' : la flèche mène à un panorama décoché (masqué de la visite).',...base});
       else if(h.type==='navigation'&&(!h.target||!ids.has(h.target)))out.push({level:'error',kind:'nav',hint:'Choisis le panorama de destination dans la galerie.',text:where+' : la flèche ne mène à aucun panorama.',...base});
       if(h.type==='image'&&!h.imageDataUrl&&!h.imageUrl&&!h.pdf)out.push({level:'error',kind:'photo',hint:'Choisis ou importe la photo dans la fenêtre ouverte.',text:where+' : point photo sans photo.',...base});

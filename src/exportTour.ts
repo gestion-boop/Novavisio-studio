@@ -1,3 +1,4 @@
+import {pendingNovaAICall} from './projectCheck';
 import {isSafePdfData} from './pdfMedia';
 import type JSZip from 'jszip';
 import type {StudioProject} from './storage';
@@ -45,7 +46,7 @@ function publicProject(zip:JSZip,source:StudioProject):StudioProject {
     imageDataUrl:addImage(zip,plan.imageDataUrl,
       index===0?'media/plan/plan':'media/plan/plan-'+String(index+1).padStart(3,'0'))
   }));
-  return {...source,
+  return {...source,novaAIDraftOnly:undefined,novaAIDraftCloudId:undefined,
     floorPlans:source.floorPlans?exported:undefined,
     floorPlan:exported[0],
     bottomBar:source.bottomBar?.map((b,bi)=>b.photos?.length?{...b,photos:b.photos.map((m,mi)=>m.data?{...m,data:m.kind==='pdf'?addPdf(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')):m.kind==='photo'?addImage(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')+'-'+m.id):addSoundOrVideo(zip,m.data,'media/galerie/bouton-'+(bi+1)+'-'+String(mi+1).padStart(3,'0')+'-'+m.id)}:m)}:b),
@@ -130,7 +131,8 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   const entry=manifest[key];
   if(!entry.file)throw Error('Script du lecteur absent du manifeste.');
 
-  const folderName=slug(source.name);
+  if(pendingNovaAICall(source))throw Error('Renseigne le numéro Appel NovaAI avant export HTML.');
+  const folderName=slug(source.name)+(source.novaAIDraftOnly?'-novaai-brouillon-'+crypto.randomUUID():'');
   const {default:Zip}=await import('jszip');
   const zip=new Zip();
   // Fichiers à la RACINE du ZIP (index.html, assets, media, data) : NovaTour et les hébergeurs attendent index.html à la racine.

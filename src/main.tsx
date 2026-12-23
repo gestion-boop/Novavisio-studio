@@ -1,3 +1,8 @@
+import {NovaAIDirectPanel} from './NovaAIDirectPanel';
+import {pilotOwnerCheck} from './NovaAIPilotMenu';
+import {preparePilotCopy} from './novaAIPilotCopy';
+import {holdNovaAIPublication,keepNovaAIHold,requiresNovaAIReview,assertNovaAICloudTarget} from './novaAIDraftPolicy';
+import {parseNovaAIActionRequest,prepareNovaAIProjectActions,type NovaAIActionPreview} from './novaAIActions';
 import {NovaAIPilotMenu} from './NovaAIPilotMenu';
 import {resolvePreviewLinkIcon,type PreviewLinkIcon} from './previewLinkIcon';
 import {isMovFile,isVideoImport,prepareVideoFile,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
@@ -373,7 +378,7 @@ function App(){
       const h=histRef.current,now=Date.now();
       if(now-h.last>700||!h.past.length){h.past.push(prev);if(h.past.length>60)h.past.shift();h.ops++;}
       h.last=now;h.future=[];
-      return next;
+      return keepNovaAIHold(prev,next);
     });
     setHistTick(t=>t+1);
   },[]);
@@ -580,29 +585,6 @@ function App(){
     const t=window.setInterval(save,8000);
     return ()=>{window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',vis);window.clearInterval(t);};
   },[]);
-  const resumeDone=useRef(false);
-  useEffect(()=>{
-    if(!ready||resumeDone.current)return;
-    resumeDone.current=true;
-    let explicitUpdate=false;
-    try{explicitUpdate=sessionStorage.getItem('nvstudio-update-resume')==='1';sessionStorage.removeItem('nvstudio-update-resume');}catch{/* stockage indisponible */}
-    if(!explicitUpdate)return;
-    let saved:{projectName?:string;sceneId?:string;spaceId?:string|null;yaw?:number;pitch?:number;zoom?:number;at?:number}|null=null;
-    try{saved=JSON.parse(localStorage.getItem('nvstudio-resume')||'null');}catch{saved=null;}
-    if(!saved||saved.projectName!==projectRef.current.name||!saved.sceneId||Date.now()-(saved.at??0)>10*60_000)return;
-    const sceneId=saved.sceneId;
-    if(!projectRef.current.scenes.some(sc=>sc.id===sceneId))return;
-    const spaceId=saved.spaceId&&(projectRef.current.spaces??[]).some(sp=>sp.id===saved!.spaceId&&sp.sceneIds.includes(sceneId))?saved.spaceId:null;
-    setActiveSpaceId(spaceId);setActiveId(sceneId);setSelectedId('');
-    if(Number.isFinite(saved.yaw)&&Number.isFinite(saved.pitch)&&Number.isFinite(saved.zoom)){
-      const v={yaw:saved.yaw!,pitch:saved.pitch!,zoom:saved.zoom!};
-      window.setTimeout(()=>{
-        // N'écrase pas une nouvelle vue si l'utilisateur a changé de panorama entre-temps.
-        if(cameraRef.current.sceneId===sceneId)setTurnRequest({n:Date.now(),yaw:v.yaw,pitch:v.pitch,zoom:v.zoom,fast:true});
-      },1400);
-    }
-    setStatus('Mise à jour appliquée · vue de travail restaurée sans modifier les vues enregistrées');
-  },[ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const [turnRequest,setTurnRequest]=useState<{n:number;yaw:number;pitch:number;zoom?:number;fast?:boolean}|null>(null);
   const [preview,setPreview]=useState(false);
   const [previewDevice,setPreviewDevice]=useState<PreviewDevice>('desktop');
@@ -779,7 +761,7 @@ function App(){
   function leaveTools(){returnTo.current='tools';setToolsMenuOpen(false);}
   function leaveShare(){returnTo.current='share';setShareMenuOpen(false);}
   // Écran unique « Partage » : point d'entrée par défaut du partage (menus, tuiles, Paramètres).
-  function openShare(focusTo:ShareScreenFocus|null=null){setShareFocus(focusTo);setShareOpen(true);}
+  function openShare(focusTo:ShareScreenFocus|null=null){if(requiresNovaAIReview(projectRef.current)){setStatus('Brouillon NovaAI non publié · le partage public reste inchangé.');return;}setShareFocus(focusTo);setShareOpen(true);}
   async function shareFromPreview(){
     // The existing share screen is outside the panorama's fullscreen element.
     if(document.fullscreenElement===viewAreaRef.current&&document.fullscreenElement){
@@ -1903,7 +1885,7 @@ function App(){
     return ()=>window.clearTimeout(t);
   },[project,ready,savingManually,preview]); // eslint-disable-line react-hooks/exhaustive-deps
   function applyHistory(target:StudioProject,label:string){
-    setProjectRaw(target);setHistTick(t=>t+1);histRef.current.last=0;
+    setProjectRaw(keepNovaAIHold(projectRef.current,target));setHistTick(t=>t+1);histRef.current.last=0;
     if(!target.scenes.some(sc=>sc.id===activeId))setActiveId(startSceneId(target.scenes));
     if(selectedId&&!target.scenes.some(sc=>sc.hotspots.some(h=>h.id===selectedId)))setSelectedId('');
     setStatus(label);
@@ -1924,12 +1906,30 @@ function App(){
     window.addEventListener('keydown',onKey);return ()=>window.removeEventListener('keydown',onKey);
   },[]);
   lockRef.current=lock;
-  function adopt(p:StudioProject,stamp:string|null){
-    
-    setActiveSpaceId(null);setSpaceManagerOpen(false);
+  type UpdateView={projectName?:string;sceneId?:string;spaceId?:string|null;yaw?:number;pitch?:number;zoom?:number;at?:number};
+  function consumeUpdateView():UpdateView|null{
+    try{
+      const explicit=sessionStorage.getItem('nvstudio-update-resume')==='1';
+      sessionStorage.removeItem('nvstudio-update-resume');
+      if(!explicit)return null;
+      const saved:UpdateView|null=JSON.parse(localStorage.getItem('nvstudio-resume')||'null');
+      const age=Date.now()-(saved?.at??0);
+      return saved&&age>=0&&age<=10*60_000?saved:null;
+    }catch{return null;}
+  }
+  function adopt(p:StudioProject,stamp:string|null,updateView?:UpdateView|null){
     const upgraded=indexLegacyPointPdfs(ensureFrameReferences(inayaVisitSpanish(validateProject(p)),viewAreaRef.current?.clientHeight||550));
+    const resume=updateView?.projectName===upgraded.name&&upgraded.scenes.some(sc=>sc.id===updateView.sceneId)?updateView:null;
+    const sceneId=resume?.sceneId??(visitHomeSceneId(upgraded,null)||startSceneId(upgraded.scenes));
+    const space=resume?.spaceId&&(upgraded.spaces??[]).find(sp=>sp.id===resume.spaceId&&sp.sceneIds.includes(sceneId));
+    nextArrivalRef.current=resume&&Number.isFinite(resume.yaw)&&Number.isFinite(resume.pitch)&&Number.isFinite(resume.zoom)
+      ?{sceneId,yaw:resume.yaw!,pitch:resume.pitch!,zoom:resume.zoom!}:null;
+    // Le premier montage 360° charge directement la scène restaurée et sa caméra.
+    // Ne jamais lancer la scène d'accueil puis l'interrompre lors d'une actualisation.
+    setActiveSpaceId(space?space.id:null);setSpaceManagerOpen(false);
     savedRef.current=upgraded;baseRef.current=stamp;
-    resetProject(upgraded);setActiveId(visitHomeSceneId(upgraded,null)||startSceneId(upgraded.scenes));setSelectedId('');setMode(null);
+    resetProject(upgraded);setActiveId(sceneId);setSelectedId('');setMode(null);
+    return !!resume;
   }
   useEffect(()=>{
     const startup=++cloudStartup.current;
@@ -1938,6 +1938,8 @@ function App(){
       // A linked cloud project always takes precedence over the older "current"
       // IndexedDB project; otherwise refreshing reopens an unrelated customer.
       const link=readLink();
+      const updateView=consumeUpdateView();
+      const restoredStatus='Mise à jour appliquée · vue de travail restaurée sans modifier les vues enregistrées';
       if(link){
         setMediaRestore({label:'Ouverture de la visite'});
         try{
@@ -1966,9 +1968,9 @@ function App(){
           }
           if(!loaded)throw lastError??new Error('Réouverture impossible');
           if(superseded())return;
-          adopt(loaded.project,null);
+          const resumed=adopt(loaded.project,null,updateView);
           writeLink(loaded.link);
-          setStatus('Projet Cloud restauré : '+loaded.project.name);
+          setStatus(resumed?restoredStatus:'Projet Cloud restauré : '+loaded.project.name);
           setReady(true);
           return;
         }catch(e){
@@ -1984,15 +1986,16 @@ function App(){
       try{
         const p=await loadProject();
         if(superseded())return;
+        let resumed=false;
         if(p){
           rawStoredRef.current=p;
-          try{adopt(p,p.updatedAt??null);rawStoredRef.current=null;}
+          try{resumed=adopt(p,p.updatedAt??null,updateView);rawStoredRef.current=null;}
           catch(e){
             setLock({kind:'unreadable',reason:e instanceof Error?e.message:String(e)});
             setReady(true);setStatus('Projet local illisible — enregistrement suspendu');return;
           }
         }
-        setReady(true);setStatus('Prêt');
+        setReady(true);setStatus(resumed?restoredStatus:'Prêt');
       }catch(e){
         if(superseded())return;
         setLock({kind:'unreadable',reason:'Stockage du navigateur indisponible ('+(e instanceof Error?e.message:String(e))+')'});
@@ -2127,6 +2130,10 @@ function App(){
       return false;
     }
     const snapshot=projectRef.current;
+    const novaHold=requiresNovaAIReview(snapshot),boundLink=readLink()?.projectId??null;
+    if(publishing&&novaHold){setStatus('Brouillon NovaAI : aucune publication. Les liens existants restent intacts.');return false;}
+    if(novaHold&&!boundLink){const ok=await persist(snapshot);if(ok){histRef.current.ops=0;setHistTick(t=>t+1);}return ok;}
+    if(novaHold){try{assertNovaAICloudTarget(snapshot,boundLink);}catch(error){setStatus((error as Error).message);return false;}}
     // Un projet sans panorama n'est jamais envoyé au Cloud (cloudSync) : on le dit clairement au lieu d'afficher « Sauvegarde impossible ».
     if(!snapshot.scenes.length){
       if(hasUnsavedWork)await recovery.checkpoint();
@@ -2160,6 +2167,7 @@ function App(){
             return false;
           }
         }
+        if(novaHold)assertNovaAICloudTarget(snapshot,readLink()?.projectId??null);
         setStatus('Sauvegarde dans Supabase…');
         const synced=await cloud.syncNow(snapshot);
         if(!synced){
@@ -2172,7 +2180,7 @@ function App(){
         recoveryOwner.current??=cloud.getUserId();
         recovery.confirmSaved(snapshot,recoveryDocument,projectRef.current===snapshot);
         // Enregistrer met aussi à jour les liens permanents DÉJÀ actifs (réglable dans l’écran « Partage ») ; jamais de nouveau lien, jamais les liens temporaires.
-        const autoRefresh=refreshPublished&&!publishing&&!preview&&!previewDraftOnlyRef.current&&!scopeRequiresExplicitPublication(snapshot,activeSpaceId)&&autoPublishOn()&&!(silent&&Date.now()-lastAutoPublish.current<45_000);
+        const autoRefresh=!requiresNovaAIReview(snapshot)&&refreshPublished&&!publishing&&!preview&&!previewDraftOnlyRef.current&&!scopeRequiresExplicitPublication(snapshot,activeSpaceId)&&autoPublishOn()&&!(silent&&Date.now()-lastAutoPublish.current<45_000);
         if(projectRef.current===snapshot)previewDraftOnlyRef.current=false;
         if(autoRefresh)lastAutoPublish.current=Date.now();
         if(publishing||autoRefresh){
@@ -2237,7 +2245,7 @@ function App(){
           setStatus((synced?'Enregistré dans Supabase':'Enregistré localement · Cloud non synchronisé')+
             (updated?' · '+updated+' lien'+(updated>1?'s':'')+' public'+(updated>1?'s':'')+' actualisé'+(updated>1?'s':''):''));
         }
-        }else setStatus('Enregistré dans le Cloud · Cliquez sur Publier pour actualiser la visite en ligne');
+        }else setStatus(novaHold?'Brouillon NovaAI enregistré dans le Cloud · lien public inchangé. Publication verrouillée dans ce pilote.':'Enregistré dans le Cloud · Cliquez sur Publier pour actualiser la visite en ligne');
       }else{
         if(!publishing&&!readLink()&&!silent){
           const localOk=await persist(snapshot);
@@ -2383,6 +2391,34 @@ function App(){
       if(!project.preparationComplete&&project.scenes.length===0&&!readLink())setAiAssistantOpen(true);
     }
   },[ready,lock,project.preparationComplete,project.scenes.length]);
+  const directContext=useRef({documentId:recoveryDocument,spaceId:activeSpaceId,sceneId:activeId,pointId:selectedId,owner:cloud.userId,link:readLink()?.projectId??null,ready:ready&&!lock&&!savingManually&&!savingRef.current});
+  directContext.current={documentId:recoveryDocument,spaceId:activeSpaceId,sceneId:activeId,pointId:selectedId,owner:cloud.userId,link:readLink()?.projectId??null,ready:ready&&!lock&&!savingManually&&!savingRef.current};
+  const directPending=useRef<{token:string;ctx:typeof directContext.current;snapshot:StudioProject;next:StudioProject;count:number}|null>(null);
+  function prepareDirectNovaAI(request:string):NovaAIActionPreview{
+    directPending.current=null;const ctx=directContext.current,snapshot=projectRef.current;
+    if(!ctx.ready||!ctx.owner)throw Error('Visite indisponible ou compte déconnecté.');
+    if(snapshot.novaAIDraftOnly&&ctx.link&&snapshot.novaAIDraftCloudId!==ctx.link)throw Error('Brouillon lié à une autre visite.');
+    const plan=parseNovaAIActionRequest(request),last=lastPreviewSphereRef.current;
+    const {next,lines}=prepareNovaAIProjectActions(snapshot,plan,{effectiveBar,spaceId:ctx.spaceId,sceneId:ctx.sceneId,pointId:ctx.pointId,lastSphereId:last?.visit===mediaVisit.current&&last.spaceId===ctx.spaceId?last.pointId:undefined});
+    const token=uid();if(next!==snapshot)directPending.current={token,ctx:{...ctx},snapshot,next,count:plan.actions.length};
+    return {token,projectName:snapshot.name,sceneName:snapshot.scenes.find(sc=>sc.id===ctx.sceneId)?.name,lines,noChange:next===snapshot};
+  }
+  async function exportDirectNovaAICopy(){
+    const ctx=directContext.current,snapshot=projectRef.current;
+    if(!ctx.ready||!ctx.owner||!await pilotOwnerCheck()||directContext.current.owner!==ctx.owner||directContext.current.documentId!==ctx.documentId||projectRef.current!==snapshot)throw Error('La visite ou le compte a changé : prépare à nouveau la copie.');
+    const {parts,filename}=preparePilotCopy(snapshot),url=URL.createObjectURL(new Blob(parts,{type:'application/json'}));
+    const link=document.createElement('a');link.href=url;link.download=filename.replace(/\.nvstudio\.json$/,'-'+crypto.randomUUID()+'.nvstudio.json');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }
+  async function applyDirectNovaAI(token:string){
+    const p=directPending.current;directPending.current=null;
+    if(!p||p.token!==token||!await pilotOwnerCheck())throw Error('Accès propriétaire non confirmé. Aucune action.');
+    const c=directContext.current;
+    if(!c.ready||savingRef.current||!c.owner||Object.keys(p.ctx).some(k=>p.ctx[k as keyof typeof c]!==c[k as keyof typeof c])||projectRef.current!==p.snapshot||readLink()?.projectId!==(c.link??undefined))throw Error('La visite, l’espace ou le compte a changé. Prépare de nouveau.');
+    const next=holdNovaAIPublication(p.next,c.link);histRef.current.last=0;previewDraftOnlyRef.current=true;setShareOpen(false);setPrivateOpen(false);
+    flushSync(()=>setProject(current=>current===p.snapshot?next:current));
+    if(projectRef.current!==next)throw Error('La visite a changé. Aucune action.');
+    setStatus('NovaAI : '+p.count+' action(s) au brouillon non publié · Ctrl+Z pour annuler. Enregistre avec la disquette.');
+  }
   const barSort=useGripSort('visit-bar',project.bottomBar.map(item=>item.id),(from,to)=>setProject(p=>({...p,bottomBar:reorderItems(p.bottomBar,from,to,item=>item.id)})));
   const liveBarSort=useHorizontalSort(project.bottomBar.map(item=>item.id),(from,to)=>setProject(p=>({...p,bottomBar:reorderItems(p.bottomBar,from,to,item=>item.id)})));
   const spaceSort=useHorizontalSort((project.spaces??[]).map(sp=>sp.id),(from,to)=>setProject(p=>({...p,spaces:reorderItems(p.spaces??[],from,to,sp=>sp.id)})));
@@ -7682,11 +7718,12 @@ function App(){
     <input ref={replaceIconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void replaceIconEverywhere(e.target.files?.[0])}/>
     <input ref={videoInput} hidden type="file" accept={VIDEO_FILE_ACCEPT} onChange={e=>void addVideo(e.target.files?.[0])}/>
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
-    {shareOpen&&<ShareScreen key={(readLink()?.projectId??'local')+':'+(currentSpace?.id??'master')} project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick} explicitHomePublication={scopeRequiresExplicitPublication(project,activeSpaceId)}
+    <NovaAIDirectPanel userId={cloud.userId} ready={ready&&!lock&&!savingManually} hold={requiresNovaAIReview(project)} documentId={recoveryDocument} getContext={()=>({...directContext.current,snapshot:projectRef.current})} getSensitive={()=>{const p=projectRef.current,c=p.clientProfile;return [p.name,c?.name,c?.address,c?.city,c?.phone,c?.agentPhone,c?.email,c?.website,c?.bookingUrl].filter((v):v is string=>typeof v==='string'&&v.length>=4);}} onPrepare={prepareDirectNovaAI} onApply={applyDirectNovaAI} onExportCopy={exportDirectNovaAICopy} onCancel={()=>{directPending.current=null;}}/>
+    {shareOpen&&!requiresNovaAIReview(project)&&<ShareScreen key={(readLink()?.projectId??'local')+':'+(currentSpace?.id??'master')} project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick} explicitHomePublication={scopeRequiresExplicitPublication(project,activeSpaceId)}
       onClose={closeShare} onStatus={setStatus}
       onPublishFlow={()=>{setShareOpen(false);setShareFocus(null);setPublishConfirm(true);}}
       onInvite={()=>setPrivateOpen(true)}/>}
-    {privateOpen&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);setShareAccessTick(t=>t+1);}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
+    {privateOpen&&!requiresNovaAIReview(project)&&<PrivatePanel project={stripExcluded({...project,clientProfile:undefined,comments:undefined})} space={currentSpace} onClose={()=>{setPrivateOpen(false);setShareAccessTick(t=>t+1);}} onStatus={setStatus} onShared={(email,spaces)=>{pushNotif('👥','Projet « '+project.name+' » partagé avec '+email+' · '+spaces.join(', '));setProjectSharesUnread(n=>Math.min(99,n+1));}} syncNow={cloud.syncNow} syncState={cloud.state}/>}
     {cloudOpen&&<CloudPanel project={project} onClose={()=>setCloudOpen(false)} onOpenClients={()=>{setCloudOpen(false);setClientOpen(true);}} hasUnsavedChanges={hasUnsavedWork} onStatus={setStatus}
       onRenameOpenProject={name=>{setProject(p=>({...p,name}));setStatus('Visite renommée « '+name+' » dans l’éditeur : enregistre avec la disquette pour mettre à jour le Cloud.');}}
       autoEnabled={cloud.enabled} onAutoChange={cloud.setEnabled} localDraftOn={localDraftOn} onLocalDraftChange={changeLocalDraft} manualMode autoLabel={cloud.state.kind==='saved'?'Dernier envoi à '+new Date(cloud.state.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):cloudLabel(cloud.state)}
@@ -7722,7 +7759,7 @@ function App(){
         <p><strong>Aucune version cloud n’a été remplacée par cette tentative.</strong> Sauvegarde une copie locale avant de fermer cette fenêtre.</p>
         <div className="nv-save-actions">
           <button type="button" className="primary" onClick={()=>setSaveWarning(null)}>J’ai compris</button>
-          {cloud.hasConflict()&&<button type="button" className="nv-overwrite" title="Remplace la version Cloud plus récente par ta version. L’ancienne reste dans l’historique du Cloud." onClick={async()=>{
+          {cloud.hasConflict()&&!requiresNovaAIReview(project)&&<button type="button" className="nv-overwrite" title="Remplace la version Cloud plus récente par ta version. L’ancienne reste dans l’historique du Cloud." onClick={async()=>{
             if(!await confirmAsk('Écraser la version Cloud plus récente par ta version ?\n\nLes modifications faites par l’autre personne seront remplacées. Cette version reste archivée dans l’historique du Cloud.'))return;
             setSavingManually(true);setStatus('Écrasement de la version Cloud…');
             try{
