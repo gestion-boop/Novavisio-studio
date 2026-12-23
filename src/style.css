@@ -708,8 +708,10 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid var(--nv-editor-lin
 
 
 
-/* NovaVisio Studio v0.2 — barre de visite et bibliothèque d'icônes */
-.visitor-bottom-bar{position:absolute;z-index:12;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:stretch;gap:3px;max-width:calc(100% - 30px);overflow-x:auto;padding:7px;background:rgba(11,24,38,.87);border:1px solid rgba(154,204,217,.36);border-radius:16px;box-shadow:0 12px 45px #0008}
+/* NovaVisio Studio v0.2 — barre de visite et bibliothèque d'icônes.
+   P3-A : la définition de base de .visitor-bottom-bar est unifiée plus bas
+   (blocs « P3-A base (géométrie) » et « P3-A base (présentation) ») ;
+   ne pas redéfinir la barre ici. */
 .visitor-bar-button{position:relative;min-width:72px;max-width:128px;padding:8px 9px;min-height:66px;border:1px solid transparent;border-radius:11px;background:transparent;color:#ebfbff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
 .visitor-bar-button:hover,.visitor-bar-button.is-selected{background:rgba(36,116,131,.4);border-color:rgba(86,225,217,.65)}
 .visitor-bar-button:disabled{cursor:not-allowed;opacity:.4}
@@ -804,18 +806,16 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid var(--nv-editor-lin
 .view-area:fullscreen .visitor-bottom-bar,
 .view-area:-webkit-full-screen .visitor-bottom-bar {bottom:clamp(16px,2.5vh,30px);}
 /* Capsule blanche bordée de bleu, pastilles bleues brillantes et pictogrammes blancs. */
+/* P3-A base (géométrie) : ces cinq propriétés restent ici, AVANT le bloc
+   @media(max-width:780px) plus bas, pour que ses valeurs mobiles continuent
+   de gagner exactement comme avant l'unification. Le reste de la définition
+   de base est dans le bloc « P3-A base (présentation) » de la section V0.4. */
 .visitor-bottom-bar {
-  display:flex;align-items:center;justify-content:flex-start;gap:17px;
-  width:max-content;max-width:calc(100% - 24px);
+  bottom:22px;
+  gap:17px;
+  max-width:calc(100% - 24px);
   min-height:82px;
   padding:8px 17px;
-  bottom:22px;
-  border:2px solid rgba(48,80,144,.94);
-  border-radius:999px;
-  background:linear-gradient(165deg,rgba(255,255,255,.96) 0%,rgba(214,226,240,.92) 100%);
-  box-shadow:inset 0 2px 3px #ffffffbd,inset 0 -2px 4px #7f858e48,0 8px 25px #0008;
-  overflow-x:auto;
-  scrollbar-width:none;
 }
 .visitor-bottom-bar::-webkit-scrollbar {display:none;}
 .visitor-bar-button {
@@ -880,13 +880,29 @@ footer{min-height:28px;padding:4px 18px;border-top:1px solid var(--nv-editor-lin
 .panorama .psv-navbar--open,
 .panorama .psv-navbar-container,
 .psv-navbar {display:none !important;height:0!important;min-height:0!important;}
+/* P3-A base (présentation) : définition unique de la barre visiteur pour
+   tout ce que le bloc « P3-A base (géométrie) » ne porte pas. Valeurs
+   résolues de l'ancienne cascade v0.2 → capsule → V0.4 (à spécificité
+   égale, la dernière valeur gagnait) : rendu strictement inchangé. */
 .visitor-bottom-bar {
-  border-color:var(--nv-bar-outline,#305090);
+  position:absolute;
+  z-index:12;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  width:max-content;
+  overflow-x:auto;
+  scrollbar-width:none;
+  border-style:solid;
   border-width:var(--nv-bar-border-width,2px);
+  border-color:var(--nv-bar-outline,#305090);
   border-radius:var(--nv-bar-roundness,60px);
   background:linear-gradient(165deg,
     color-mix(in srgb,var(--nv-bar-bg,#ffffff) 91%,white) 0%,
     var(--nv-bar-bg,#ffffff) 100%);
+  box-shadow:inset 0 2px 3px #ffffffbd,inset 0 -2px 4px #7f858e48,0 8px 25px #0008;
 }
 .visitor-bar-button{
   border-color:var(--nv-button-outline,#224a95);
