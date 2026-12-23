@@ -23,6 +23,8 @@ type Props={
   space?:StudioSpace|null;
   /** Bloc à mettre en avant à l'ouverture (raccourcis : tuile « Publier », tuile « Intégrer », Paramètres › Utilisateurs). */
   focus?:ShareScreenFocus|null;
+  /** Un accueil personnalisé ne peut actualiser le lien qu’après publication explicite. */
+  explicitHomePublication?:boolean;
   /** Compteur de rafraîchissement de la carte « Qui a accès » (incrémenté quand le formulaire d'invitation se ferme). */
   accessKey?:number;
   onClose:()=>void;
@@ -58,7 +60,7 @@ function QrCodeView({text}:{text:string}){
  * SEUL écran de partage/publication : l'ancienne fenêtre « Lien public »
  * (SharePanel) n'est plus atteignable depuis l'interface.
  */
-export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPublishFlow,onInvite}:Props){
+export function ShareScreen({project,space,focus,accessKey,explicitHomePublication,onClose,onStatus,onPublishFlow,onInvite}:Props){
   // Échap ferme l'écran (même garde que l'ancienne fenêtre Partager).
   useEffect(()=>{
     const onKey=(e:KeyboardEvent)=>{
@@ -316,7 +318,7 @@ export function ShareScreen({project,space,focus,accessKey,onClose,onStatus,onPu
                 ?<p className="warning-inline">Des enregistrements plus récents ne sont <b>pas encore publiés</b> : les visiteurs voient encore la révision {pub.published_revision}. Clique sur « Mettre à jour maintenant » ci-dessous.</p>
                 :link&&<p className="hint-inline">✓ La visite en ligne est à jour avec le dernier enregistrement Cloud de cet appareil.</p>}
             </div>
-            <label className="toggle-row"><input type="checkbox" defaultChecked={autoPublishOn()} onChange={e=>setAutoPublish(e.target.checked)}/> Mettre à jour ce lien à chaque enregistrement</label>
+            {explicitHomePublication?<p className="hint-inline">Accueil personnalisé : ce lien n’est actualisé que par une publication explicite. Les enregistrements restent dans le brouillon.</p>:<label className="toggle-row"><input type="checkbox" defaultChecked={autoPublishOn()} onChange={e=>setAutoPublish(e.target.checked)}/> Mettre à jour ce lien à chaque enregistrement</label>}
             <div className="nv-share-qr-row">
               <QrCodeView text={permanentUrl}/>
               <div>

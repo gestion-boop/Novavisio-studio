@@ -3,7 +3,7 @@ import type {CloudLink} from './cloud';
 import {resolveVrPhotosItem} from './vrMenu';
 import {settingsAtTopLeft} from './settingsButton';
 
-export type StudioSpace={id:string;name:string;sceneIds:string[];/** Panorama d'entrée choisi par l'utilisateur ; absent (ou devenu invalide) = premier panorama de l'espace. */entrySceneId?:string;coverDataUrl?:string;showRoomName?:boolean;showRoomNameVr?:boolean;barUrls?:Record<string,string>};
+export type StudioSpace={id:string;name:string;sceneIds:string[];/** Panorama d'entrée choisi par l'utilisateur ; absent (ou devenu invalide) = premier panorama de l'espace. */entrySceneId?:string;homeSceneId?:string;coverDataUrl?:string;showRoomName?:boolean;showRoomNameVr?:boolean;barUrls?:Record<string,string>};
 /** Plans visibles dans le contexte ouvert : les anciens plans non rattachés
  * restent dans le projet principal, sans se mélanger aux plans des espaces. */
 export function plansInSpace(project:StudioProject,space:StudioSpace|null):FloorPlan[]{
@@ -26,6 +26,39 @@ export function scenesInSpace(project:StudioProject,space:StudioSpace|null):Scen
   if(!space)return project.scenes;
   const allowed=new Set(space.sceneIds);
   return project.scenes.filter(scene=>allowed.has(scene.id));
+}
+
+/** Accueil de la visite autonome : une sélection explicite, sans changer l'ordre
+ * de la bibliothèque, ni le panorama d'entrée des flèches vers un espace.
+ * Sans sélection (ou si elle n'est plus disponible), conserve le départ historique. */
+export function visitHomeSceneId(project:StudioProject,space:StudioSpace|null):string{
+  const scenes=scenesInSpace(project,space);
+  const chosen=space?space.homeSceneId:project.homeSceneId;
+  return (scenes.find(sc=>sc.id===chosen&&!sc.excluded)??scenes.find(sc=>!sc.excluded))?.id??'';
+}
+export function setVisitHomeScene(project:StudioProject,spaceId:string|null,sceneId:string):StudioProject{
+  const space=spaceId?(project.spaces??[]).find(sp=>sp.id===spaceId):null;
+  if(spaceId&&!space)return project;
+  if(!scenesInSpace(project,space??null).some(sc=>sc.id===sceneId&&!sc.excluded))return project;
+  if(visitHomeSceneId(project,space??null)===sceneId)return project;
+  if(!space)return {...project,homeSceneId:sceneId};
+  return {...project,spaces:project.spaces?.map(sp=>sp.id===space.id?{...sp,homeSceneId:sceneId}:sp)};
+}
+/** Les choix d'accueil explicites nécessitent une publication explicite POUR
+ * CE périmètre, y compris après sauvegarde/rechargement du brouillon.
+ * Le réglage global de publication automatique et les autres espaces restent intacts. */
+export function scopeRequiresExplicitPublication(project:StudioProject,spaceId:string|null):boolean{
+  return Boolean(spaceId?(project.spaces??[]).find(sp=>sp.id===spaceId)?.homeSceneId:project.homeSceneId);
+}
+/** Réordonne uniquement une copie destinée à une nouvelle visite/à un export.
+ * Le lecteur historique, le préchargement Cloud et la VR utilisent tous la
+ * première scène comme accueil. Aucune scène du projet source n'est modifiée. */
+function scenesWithVisitHome(project:StudioProject,space:StudioSpace|null):Scene[]{
+  const scenes=scenesInSpace(project,space);
+  const chosen=space?space.homeSceneId:project.homeSceneId;
+  if(!chosen)return scenes;
+  const i=scenes.findIndex(sc=>sc.id===chosen&&!sc.excluded);
+  return i>0?[scenes[i],...scenes.slice(0,i),...scenes.slice(i+1)]:scenes;
 }
 
 /** Panorama d'entrée d'un espace : celui choisi par l'utilisateur (entrySceneId, s'il fait
@@ -168,18 +201,20 @@ export function projectForSpaceExport(project:StudioProject,space:StudioSpace|nu
   if(project.publicScope)project={...project,publicScope:undefined};
   if(settingsAtTopLeft(project)&&!project.settingsPosition)project={...project,settingsPosition:'top-left'};
   if(!space){
+    if(project.homeSceneId)project={...project,scenes:scenesWithVisitHome(project,null),homeSceneId:undefined};
     if(!slim)return project;
     return {...project,
       buttonSets:undefined,defaultPhotoIcon:undefined,defaultVideoIcon:undefined,defaultNavigationIcon:undefined,defaultMusicTrackId:undefined,
     clientProfile:undefined, // never publish private customer records
       comments:undefined, // commentaires d'équipe : jamais publiés
       mediaLibrary:undefined, // la bibliothèque est un outil d'édition : les médias utilisés sont déjà dans les points (sauf ceux du bouton Photos, recopiés ci-dessous)
+      spaces:project.spaces?.map(({homeSceneId:_home,...space})=>space), // Le lien complet ne publie pas les choix d'accueil indépendants des liens d'espaces.
       bottomBar:bottomBarWithPhotos(project),
       icons:relevantIcons(project,project.scenes),
       audioTracks:project.audioTracks.filter(track=>project.scenes.some(scene=>scene.musicTrackId===track.id))
     };
   }
-  const scenes=scenesInSpace(project,space);
+  const scenes=scenesWithVisitHome(project,space);
   const ids=new Set(scenes.map(scene=>scene.id));
   const trimBar=(item:BottomBarItem):BottomBarItem=>{
     const gallery=item.gallery?.filter(entry=>ids.has(entry.sceneId));
@@ -200,6 +235,7 @@ export function projectForSpaceExport(project:StudioProject,space:StudioSpace|nu
     comments:undefined,
     mediaLibrary:undefined,
     name:project.name+' - '+space.name,
+    homeSceneId:undefined, // Le périmètre exporté commence déjà sur son accueil ; aucun héritage du maître.
     floorPlan:(plansInSpace(project,space).length?plansInSpace(project,space):getFloorPlans(project))[0]?{...(plansInSpace(project,space).length?plansInSpace(project,space):getFloorPlans(project))[0],spaceId:undefined,
       points:(plansInSpace(project,space).length?plansInSpace(project,space):getFloorPlans(project))[0].points.filter(point=>ids.has(point.sceneId))}:undefined,
     floorPlans:(plansInSpace(project,space).length?plansInSpace(project,space):getFloorPlans(project)).map(plan=>({...plan,spaceId:undefined,

@@ -45,7 +45,8 @@ export function duplicateSpaceAsVisit(project:StudioProject,space:StudioSpace,na
     };
   });
   const sceneOrder=new Map([...space.sceneIds].map((id,i)=>[map.get(id),i]));
-  const entryId=entry?map.get(entry):undefined;
+  const explicitHome=space.homeSceneId&&project.scenes.some(s=>s.id===space.homeSceneId&&!s.excluded&&sourceIds.has(s.id))?space.homeSceneId:undefined;
+  const entryId=explicitHome?map.get(explicitHome):entry?map.get(entry):undefined;
   scenes.sort((a,b)=>a===b?0:a.id===entryId?-1:b.id===entryId?1:(sceneOrder.get(a.id)??0)-(sceneOrder.get(b.id)??0));
   const assignedPlans=plansInSpace(project,space);
   const sourcePlans=assignedPlans.length?assignedPlans:getFloorPlans(project).filter(plan=>!plan.spaceId&&plan.points.some(pt=>map.has(pt.sceneId)));

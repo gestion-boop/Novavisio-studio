@@ -100,7 +100,7 @@ import {exportStaticTour} from './exportTour';
 import {useLiveSession,LiveOverlay,useLiveInvites,sendLiveInvite,sendLiveShot} from './liveSession';
 import {LiveShareDialog} from './LiveShareDialog';
 import {WriteHand} from './WriteHand';
-import {sceneForSpaceDisplay,scenesInSpace,plansInSpace,updatePlansInSpace,projectForSpaceExport,stripExcluded,safeSpaceName,spaceEntryScene,spaceEntrySceneId,resolveNavigationTarget,withResolvedSpaceTargets,type StudioSpace} from './spaces';
+import {sceneForSpaceDisplay,scenesInSpace,plansInSpace,updatePlansInSpace,projectForSpaceExport,stripExcluded,safeSpaceName,spaceEntryScene,spaceEntrySceneId,visitHomeSceneId,setVisitHomeScene,scopeRequiresExplicitPublication,resolveNavigationTarget,withResolvedSpaceTargets,type StudioSpace} from './spaces';
 import {IconStateVisual,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
 import {ContinuousMusic,SoundChoiceAppearance} from './continuousMusic';
 import {settingsGlyphs} from './settingsGlyph';
@@ -1928,7 +1928,7 @@ function App(){
     setActiveSpaceId(null);setSpaceManagerOpen(false);
     const upgraded=indexLegacyPointPdfs(ensureFrameReferences(inayaVisitSpanish(validateProject(p)),viewAreaRef.current?.clientHeight||550));
     savedRef.current=upgraded;baseRef.current=stamp;
-    resetProject(upgraded);setActiveId(startSceneId(upgraded.scenes));setSelectedId('');setMode(null);
+    resetProject(upgraded);setActiveId(visitHomeSceneId(upgraded,null)||startSceneId(upgraded.scenes));setSelectedId('');setMode(null);
   }
   useEffect(()=>{
     const startup=++cloudStartup.current;
@@ -2054,7 +2054,7 @@ function App(){
     // indexation) est celui renvoyé comme synchronisé, pas l'objet brut.
     const stored=indexLegacyPointPdfs(up);
     resetProject(stored);
-    setActiveId(id=>stored.scenes.some(sc=>sc.id===id)?id:startSceneId(stored.scenes));
+    setActiveId(id=>stored.scenes.some(sc=>sc.id===id)?id:(visitHomeSceneId(stored,null)||startSceneId(stored.scenes)));
     setStatus('Projet cloud ouvert : '+(by??'version distante'));
     return stored;
   },true);
@@ -2100,7 +2100,7 @@ function App(){
       invalidateMediaImports();setRecoveryDocument(documentId);recovery.adopt(draft,documentId);
       histRef.current={past:[],future:[],last:0,ops:1};
       setProjectRaw(recovered);setHistTick(t=>t+1);
-      setActiveSpaceId(null);setSpaceManagerOpen(false);setActiveId(startSceneId(recovered.scenes));
+      setActiveSpaceId(null);setSpaceManagerOpen(false);setActiveId(visitHomeSceneId(recovered,null)||startSceneId(recovered.scenes));
       setSelectedId('');setMode(null);setPreview(false);setLock(null);
       setStatus('Brouillon récupéré : '+recovered.name+' · Utilise la disquette pour enregistrer.');
     }catch(error){setStatus('Brouillon impossible à lire : '+(error instanceof Error?error.message:String(error)));}
@@ -2171,7 +2171,7 @@ function App(){
         recoveryOwner.current??=cloud.getUserId();
         recovery.confirmSaved(snapshot,recoveryDocument,projectRef.current===snapshot);
         // Enregistrer met aussi à jour les liens permanents DÉJÀ actifs (réglable dans l’écran « Partage ») ; jamais de nouveau lien, jamais les liens temporaires.
-        const autoRefresh=refreshPublished&&!publishing&&!preview&&!previewDraftOnlyRef.current&&autoPublishOn()&&!(silent&&Date.now()-lastAutoPublish.current<45_000);
+        const autoRefresh=refreshPublished&&!publishing&&!preview&&!previewDraftOnlyRef.current&&!scopeRequiresExplicitPublication(snapshot,activeSpaceId)&&autoPublishOn()&&!(silent&&Date.now()-lastAutoPublish.current<45_000);
         if(projectRef.current===snapshot)previewDraftOnlyRef.current=false;
         if(autoRefresh)lastAutoPublish.current=Date.now();
         if(publishing||autoRefresh){
@@ -2278,6 +2278,7 @@ function App(){
   },[creationFullscreen]);
   const currentSpace:StudioSpace|null=(project.spaces??[]).find(sp=>sp.id===activeSpaceId)??null;
   const visibleScenes=useMemo(()=>scenesInSpace(project,currentSpace),[project.scenes,currentSpace]);
+  const visitHomeId=visitHomeSceneId(project,currentSpace);
   const tipiThumbs=tipiPanoramaThumbs(visibleScenes);
   const sceneThumbs=useSceneThumbs(visibleScenes,preview,tipiThumbs);
   const filteredScenes=visibleScenes.filter(scene=>{
@@ -2327,13 +2328,13 @@ function App(){
       setActiveSpaceId(null);setSpaceManagerOpen(false);return;
     }
     if(activeSpaceId && !visibleIds.has(activeId)){
-      setActiveId(startSceneId(visibleScenes));setSelectedId('');
+      setActiveId(visitHomeId||startSceneId(visibleScenes));setSelectedId('');
       setArrivedVia(null);nextArrivalRef.current=null;
     }else if(!activeSpaceId && visibleScenes.length && !visibleIds.has(activeId)){
       // Des panoramas existent mais aucun n'est actif (ex. visite créée par
       // l'assistant avec des panoramas importés) : ouvrir le premier au lieu
       // de rester sur l'écran d'accueil « Importer les panoramas ».
-      setActiveId(startSceneId(visibleScenes));setSelectedId('');
+      setActiveId(visitHomeId||startSceneId(visibleScenes));setSelectedId('');
       setArrivedVia(null);nextArrivalRef.current=null;
     }
   },[activeSpaceId,project.spaces,project.scenes,activeId]);
@@ -4387,11 +4388,31 @@ function App(){
   function video360Settings(scene:Scene){
     return <div className="nv-video360-settings" style={{display:'grid',gap:10,padding:8}}><strong>🎬 Vidéo immersive 360°</strong><label style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'flex-start',textAlign:'left',gap:10,fontSize:14,cursor:'pointer'}}><input style={{width:'auto',flex:'none'}} type="checkbox" checked={scene.video360Autoplay!==false} onChange={e=>patchScene(s=>({...s,video360Autoplay:e.target.checked}))}/> Lecture automatique</label><label style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'flex-start',textAlign:'left',gap:10,fontSize:14,cursor:'pointer'}}><input style={{width:'auto',flex:'none'}} type="checkbox" checked={scene.video360Loop!==false} onChange={e=>patchScene(s=>({...s,video360Loop:e.target.checked}))}/> Boucle</label><label style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'flex-start',textAlign:'left',gap:10,fontSize:14,cursor:'pointer'}}><input style={{width:'auto',flex:'none'}} type="checkbox" checked={scene.video360Muted===true} onChange={e=>patchScene(s=>({...s,video360Muted:e.target.checked}))}/> Couper le son de la vidéo (la musique reste)</label>{scene.video360Muted!==true&&<label>Volume de la vidéo : {scene.video360Volume??100} %<input type="range" min="0" max="100" step="5" value={scene.video360Volume??100} onChange={e=>patchScene(s=>({...s,video360Volume:Number(e.target.value)}))}/></label>}</div>;
   }
+  function chooseVisitHome(sceneId:string){
+    if(lock||preview)return;
+    const updated=setVisitHomeScene(projectRef.current,currentSpace?.id??null,sceneId);
+    if(updated===projectRef.current)return;
+    previewDraftOnlyRef.current=true;
+    setProject(p=>setVisitHomeScene(p,currentSpace?.id??null,sceneId));
+    setStatus('Accueil défini : « '+displaySceneName(project.scenes.find(sc=>sc.id===sceneId)?.name??'')+' » · Enregistre le brouillon. Le lien public reste inchangé jusqu’à une publication explicite.');
+  }
+  /** Test volontaire de l'accueil ; l'aperçu normal conserve toujours la vue
+   * courante. Utilise exactement l'orientation d'arrivée déjà sauvegardée. */
+  function testVisitHome(){
+    const scene=visibleScenes.find(sc=>sc.id===visitHomeId&&!sc.excluded);
+    if(!scene)return;
+    selectScene(scene.id);
+    previewViewRef.current={sceneId:scene.id,yaw:scene.arrivalYaw??0,pitch:scene.arrivalPitch??0,zoom:panoramaArrivalZoom(scene),night:false,spaceId:currentSpace?.id??null};
+    setNightSceneId(null);setToolsMenuOpen(false);setIntroVisible(false);
+    setPreviewDevice('desktop');setPreview(true);setRightHidden(true);
+    setStatus('Aperçu de l’accueil : '+displaySceneName(scene.name));
+  }
   function selectSpace(spaceId:string|null){
     const space=spaceId?(project.spaces??[]).find(item=>item.id===spaceId):null;
     if(spaceId&&!space)return;
     setMediaPicker(null);pendingMediaPlacement.current=null;
-    const first=space?(spaceEntryScene(project,space)??scenesInSpace(project,space)[0]):project.scenes[0];
+    const home=visitHomeSceneId(project,space??null);
+    const first=(space?.homeSceneId||(!space&&project.homeSceneId))?project.scenes.find(sc=>sc.id===home):space?(spaceEntryScene(project,space)??scenesInSpace(project,space)[0]):project.scenes[0];
     setActiveSpaceId(space?.id??null);
     setActiveId(first?.id??'');
     setSceneSearch('');setSceneFilter('all');setGalleryOpen(null);setPointGalleryId(null);
@@ -4536,7 +4557,7 @@ function App(){
       setActiveSpaceId(target.id);
       setActiveId(moved[0]??target.sceneIds[0]??'');
     }else{
-      setActiveSpaceId(null);setActiveId(startSceneId(project.scenes));
+      setActiveSpaceId(null);setActiveId(visitHomeSceneId(project,null)||startSceneId(project.scenes));
     }
     setSelectedId('');setPreview(false);setMode(null);setSpaceManagerOpen(false);setSpaceDelete(null);
     setStatus(target?'Espace supprimé · panoramas transférés vers « '+target.name+' ». Rien n\'est perdu.':'Espace supprimé. Tous les panoramas du projet principal sont conservés.');
@@ -4555,7 +4576,7 @@ function App(){
       const raw=await readProjectFile(file,pct=>setStatus('Lecture du fichier… '+pct+' %'));
       const imported=ensureFrameReferences(validateProject(raw),viewAreaRef.current?.clientHeight||550);
       if(!await confirmAsk('Remplacer le projet actuellement ouvert par ce fichier ?'))return;
-      setActiveSpaceId(null);setSpaceManagerOpen(false);resetProject(imported);setActiveId(startSceneId(imported.scenes));setSelectedId('');setMode(null);setPreview(false);
+      setActiveSpaceId(null);setSpaceManagerOpen(false);resetProject(imported);setActiveId(visitHomeSceneId(imported,null)||startSceneId(imported.scenes));setSelectedId('');setMode(null);setPreview(false);
       cloud.unlink(); // un autre projet : il aura sa propre visite dans le cloud (l'ancienne reste intacte)
       setStatus('Projet importé');
     }catch(e){window.alert('Impossible d’ouvrir ce projet : '+String(e));}
@@ -6696,6 +6717,10 @@ function App(){
           <button type="button" className="quiet" title="Remplacer l’image par un fichier portant le même nom, sans toucher aux points" onClick={()=>replacementPanoramasInput.current?.click()}>Remplacer les images</button>
           <span className="hint">Un fichier portant le même nom déclenche une confirmation de remplacement.</span>
         </div>}
+        {!preview&&visitHomeId&&<div className="nv-visit-home-summary">
+          <span><Star size={16} fill="currentColor" aria-hidden="true"/> Accueil : <strong>{displaySceneName(visibleScenes.find(s=>s.id===visitHomeId)?.name??'')}</strong></span>
+          <button type="button" className="quiet" onClick={()=>testVisitHome()}><Eye size={16}/> Tester l’accueil</button>
+        </div>}
         <div className="nv-scene-bulk" role="group" aria-label="Panoramas dans la visite">
           <span>✓ {visibleScenes.filter(sc=>!sc.excluded).length} / {visibleScenes.length} dans {currentSpace?'cet espace':'la visite'}</span>
           <button type="button" onClick={()=>setProject(p=>({...p,scenes:p.scenes.map(sc=>(!currentSpace||currentSpace.sceneIds.includes(sc.id))&&sc.excluded?{...sc,excluded:undefined}:sc)}))}>Tout inclure dans la visite</button>
@@ -6730,7 +6755,7 @@ function App(){
             <span className="nv-scene-description">
               <strong title={displaySceneName(s.name)}>{displaySceneName(s.name)}</strong>
               <small>Scène {visibleScenes.findIndex(scene=>scene.id===s.id)+1}
-                {s.id===visibleScenes[0]?.id?' · Accueil':''} · {s.hotspots.length} point{s.hotspots.length>1?'s':''}</small>
+                {s.id===visitHomeId?' · Accueil':''} · {s.hotspots.length} point{s.hotspots.length>1?'s':''}</small>
               {sceneHasMissingMedia(s)&&<span className="nv-missing-badge">⚠ Média manquant</span>}
               {duplicateSceneNamesSet.has(displaySceneName(s.name))&&<span className="nv-duplicate-badge" title="Un autre panorama porte exactement le même nom : les deux se confondent dans la visite. Renomme l’un des deux (bouton Renommer) pour les distinguer.">Nom en double</span>}
             </span>
@@ -6740,6 +6765,13 @@ function App(){
             onPointerDown={e=>e.stopPropagation()}
             onClick={e=>{e.stopPropagation();setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===s.id?{...sc,excluded:sc.excluded?undefined:true}:sc)}));}}>
             {s.excluded?'':'✓'}</button>
+          {!preview&&<button type="button" className={'nv-scene-home'+(s.id===visitHomeId?' is-home':'')}
+            aria-pressed={s.id===visitHomeId} disabled={s.excluded===true||!!lock}
+            title={s.id===visitHomeId?'Panorama d’accueil de cette visite':'Définir comme accueil de cette visite'}
+            aria-label={s.id===visitHomeId?'Accueil : '+displaySceneName(s.name):'Définir comme accueil : '+displaySceneName(s.name)}
+            onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();chooseVisitHome(s.id);}}>
+            <Star size={18} fill={s.id===visitHomeId?'currentColor':'none'} aria-hidden="true"/> <span>{s.id===visitHomeId?'Accueil':'Définir comme accueil'}</span>
+          </button>}
           {!preview&&<button type="button" className="nv-scene-360-preview-btn" title={'Prévisualiser '+s.name+' en 360°'}
             onClick={()=>openPanoModal(s.id)}>360°</button>}
           {!preview&&<button type="button" className="nv-scene-duplicate" title={'Dupliquer '+s.name+' : la copie est indépendante (aucun espace, aucun lien avec l’original)'} aria-label={'Dupliquer '+s.name} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();void duplicatePanorama(s.id);}}>⧉ Dupliquer</button>}
@@ -7043,7 +7075,7 @@ function App(){
               onChange={e=>setProject(p=>({...p,introDuration:Number(e.target.value)}))}/>
           </label>
           <small className="hint-inline">La transition s'effectue automatiquement à la durée réglée, indépendamment de la durée de la vidéo et sans attendre de clic.</small>
-          <button type="button" className="import" onClick={()=>{if(project.introUrl.startsWith('https://')){setActiveId(startSceneId(visibleScenes));setMode(null);setSelectedId('');setPreview(true);setIntroEnding(false);setIntroVisible(true);}else setStatus('Renseigne d’abord une URL HTTPS valide');}}>Tester l’introduction externe</button>
+          <button type="button" className="import" onClick={()=>{if(project.introUrl.startsWith('https://')){setActiveId(visitHomeId||startSceneId(visibleScenes));setMode(null);setSelectedId('');setPreview(true);setIntroEnding(false);setIntroVisible(true);}else setStatus('Renseigne d’abord une URL HTTPS valide');}}>Tester l’introduction externe</button>
           <p className="hint">Dans le dossier HTML exporté, cette introduction sera présentée avant l’entrée dans la visite.</p>
           </InspectorSection>
         </div>}
@@ -7482,7 +7514,7 @@ function App(){
           </div>}
         </div>}
         </div>
-        {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview nv-gallery-live"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{displaySceneName(sc.name)}</option>)}</select>{panoSection==='daynight'?<p className="hint">Les deux aperçus 360° sont côte à côte dans les réglages.</p>:<><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade showZones={editingFlightZones} liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}</>}<small>Glisse pour tourner · molette pour zoomer</small>{(()=>{const idx=visibleScenes.findIndex(sc=>sc.id===active.id);const sp=(project.spaces??[]).find(s2=>s2.sceneIds.includes(active.id));const nav=active.hotspots.filter(h=>h.type==='navigation').length;return <div className="nv-pano-selected-card"><strong>Panorama sélectionné</strong><span>Scène {idx+1}{idx===0?' · Accueil':''}</span><span>{sp?'Espace : '+sp.name:'Projet complet'}</span><span>{nav} point{nav>1?'s':''} de navigation</span></div>;})()}</>:<p>Aucun panorama sélectionné.</p>}</section>}
+        {wideNow&&panel==='panoramas'&&<section className="nv-pano-live-preview nv-gallery-live"><strong>APERÇU EN DIRECT · 360°</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>{selectScene(e.target.value);setPanoNightPreview(false);}}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{displaySceneName(sc.name)}</option>)}</select>{panoSection==='daynight'?<p className="hint">Les deux aperçus 360° sont côte à côte dans les réglages.</p>:<><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={panoNightPreview?{...active,sunFlare:undefined,dataUrl:active.nightDataUrl||project.scenes.find(sc=>sc.id===active.nightSourceSceneId)?.dataUrl||active.dataUrl}:active} thumb={sceneThumbs[active.id]} liveGrade showZones={editingFlightZones} liveNight={panoNightPreview} onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div>{(active.nightDataUrl||active.nightSourceSceneId)&&<button type="button" onClick={()=>setPanoNightPreview(v=>!v)}>{panoNightPreview?'Afficher le jour':'Afficher la nuit'}</button>}</>}<small>Glisse pour tourner · molette pour zoomer</small>{(()=>{const idx=visibleScenes.findIndex(sc=>sc.id===active.id);const sp=(project.spaces??[]).find(s2=>s2.sceneIds.includes(active.id));const nav=active.hotspots.filter(h=>h.type==='navigation').length;return <div className="nv-pano-selected-card"><strong>Panorama sélectionné</strong><span>Scène {idx+1}{active.id===visitHomeId?' · Accueil':''}</span><span>{sp?'Espace : '+sp.name:'Projet complet'}</span><span>{nav} point{nav>1?'s':''} de navigation</span></div>;})()}</>:<p>Aucun panorama sélectionné.</p>}</section>}
         {wideNow&&panel==='tool'&&active&&<section className="nv-unified-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active.name)}</strong><div className="nv-unified-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade onOrientation={v=>{panoViewRef.current={id:active.id,...v};}}/></div><small>Glisse pour tourner · molette pour zoomer</small><button type="button" className="primary" onClick={()=>{setMode(toolSettings);setRightHidden(false);}}>＋ Placer un point dans le panorama principal</button></section>}
         {wideNow&&panel==='settings'&&<section className="nv-settings-live nv-pano-live-preview"><strong>APERÇU 360° · {displaySceneName(active?.name??'Visite')}</strong>{active?<><select aria-label="Panorama à prévisualiser" value={active.id} onChange={e=>selectScene(e.target.value)}>{visibleScenes.map(sc=><option key={sc.id} value={sc.id}>{sc.name}</option>)}</select><div className="nv-pano-live-view"><FullscreenGalleryHoverPreview scene={active} thumb={sceneThumbs[active.id]} liveGrade/></div><small>Glisse pour tourner · molette pour zoomer</small></>:<p>Aucun panorama sélectionné.</p>}{hubOpen.settings==='windows'&&<button type="button" onClick={()=>{document.documentElement.dataset.windowAnim=project.windowAnimation??'fade';setWindowDemo(true);}}>Tester l’animation de fenêtre</button>}{hubOpen.settings==='names'&&active&&!project.hideRoomNames&&<div className="nv-settings-room-preview">{displaySceneName(active.name)}</div>}{hubOpen.settings==='close'&&<div className="nv-settings-context-preview"><div className="nv-close-demo"><div className="nv-close-demo-head"><span>Point info</span><span className="nv-close-demo-x" style={{background:project.closeButtonColor??effectiveBar.button,color:project.closeButtonInk??effectiveBar.icon}}>{closeIcon?<img src={closeIcon.dataUrl} alt=""/>:<X size={15}/>}</span></div><div className="nv-close-demo-lines"><i/><i/></div></div><small>La croix telle que le visiteur la voit, sur chaque fenêtre. Sa position, sa couleur et son icône se règlent dans la section « Croix de fermeture ».</small></div>}{hubOpen.settings==='button'&&<div className="nv-settings-context-preview"><StudioPreview project={project} scene={active??undefined} thumb={active?sceneThumbs[active.id]:undefined}/></div>}</section>}
         {wideNow&&panel!=='panoramas'&&panel!=='tool'&&panel!=='settings'&&panel!=='agencies'&&<StudioPreview iconDraft={iconDraft} section={panel==='icons'?iconSection:panel==='bar'?'bar':undefined} sphereThumb={selected?.target?(sceneThumbs[selected.target]||project.scenes.find(sc=>sc.id===selected.target)?.dataUrl):undefined} project={project} scene={active??undefined} thumb={active?(sceneThumbs[active.id]||active.dataUrl):undefined} selectedBarId={panel==='bar'||panel==='icons'?selectedBarId:undefined} selectedPointId={panel==='icons'?selectedId:undefined} onSelectBar={panel==='bar'?id=>{setSelectedBarId(id);}:panel==='icons'?id=>{setIconSection('bar');setLibraryFor(null);setSelectedId('');setSelectedBarId(id);}:undefined} onSelectPoint={panel==='icons'?id=>{setIconSection(active?.hotspots.find(h=>h.id===id)?.sphere?'spheres':'points');setLibraryFor(null);setSelectedBarId('');setSelectedId(id);}:undefined}/>}
@@ -7604,7 +7636,7 @@ function App(){
           :'Nouvelle visite « '+created.name+' » créée · ajoute tes panoramas 360°.');
       }}/>}
     {introPreview&&project.introDesign&&<div className="nv-native-intro-preview" role="presentation">
-      <NativeIntro design={project.introDesign} cover={visibleScenes.find(scene=>scene.id===startSceneId(visibleScenes))?.dataUrl} durationSec={project.introDuration??6} onDone={endIntroPreview}/>
+      <NativeIntro design={project.introDesign} cover={visibleScenes.find(scene=>scene.id===visitHomeId)?.dataUrl} durationSec={project.introDuration??6} onDone={endIntroPreview}/>
     </div>}
     {interestOpen&&<InterestDialog category={project.interestCategory} info={project.interestInfo??{}} points={project.interestPoints??[]}
       canPlace={!!activeId&&cameraRef.current.sceneId===activeId} onClose={()=>setInterestOpen(false)} onPlace={placeInterestPoint}
@@ -7648,7 +7680,7 @@ function App(){
     <input ref={replaceIconInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void replaceIconEverywhere(e.target.files?.[0])}/>
     <input ref={videoInput} hidden type="file" accept={VIDEO_FILE_ACCEPT} onChange={e=>void addVideo(e.target.files?.[0])}/>
     <input ref={audioInput} hidden type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/webm,audio/mp4" onChange={e=>void addAudio(e.target.files?.[0])}/>
-    {shareOpen&&<ShareScreen key={(readLink()?.projectId??'local')+':'+(currentSpace?.id??'master')} project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick}
+    {shareOpen&&<ShareScreen key={(readLink()?.projectId??'local')+':'+(currentSpace?.id??'master')} project={projectForSpaceExport(project,currentSpace,true)} space={currentSpace} focus={shareFocus} accessKey={shareAccessTick} explicitHomePublication={scopeRequiresExplicitPublication(project,activeSpaceId)}
       onClose={closeShare} onStatus={setStatus}
       onPublishFlow={()=>{setShareOpen(false);setShareFocus(null);setPublishConfirm(true);}}
       onInvite={()=>setPrivateOpen(true)}/>}
@@ -7671,7 +7703,7 @@ function App(){
           const stored=indexLegacyPointPdfs(opened);
           resetProject(stored);
           const openSpace=spaceId?(stored.spaces??[]).find(sp=>sp.id===spaceId):undefined;
-          setActiveSpaceId(openSpace?.id??null);setActiveId(openSpace?(scenesInSpace(stored,openSpace)[0]?.id??''):(startSceneId(stored.scenes)));
+          setActiveSpaceId(openSpace?.id??null);setActiveId(visitHomeSceneId(stored,openSpace??null)||(openSpace?(scenesInSpace(stored,openSpace)[0]?.id??''):startSceneId(stored.scenes)));
           setSelectedId('');setMode(null);setPreview(false);savedRef.current=stored;setLock(null);cloud.markSynced(stored,link);
         };
         const up0=ensureFrameReferences(p,viewAreaRef.current?.clientHeight||550);
