@@ -10,6 +10,30 @@ const sha=v=>createHash('sha256').update(v).digest();
 const validOwner=v=>typeof v==='string'&&/^[\x21-\x7e]{32,512}$/.test(v);
 const validToken=v=>typeof v==='string'&&/^[\x21-\x7e]{16,4096}$/.test(v);
 const id=v=>typeof v==='string'?v.replace(/-/g,'').toLowerCase():'';
+// Narrowly add the two hosts actually returned by the official authenticated pilot GET.
+// AWS S3 presigning syntax (not cryptographic signature verification; S3 performs that).
+const exactOriginal='giraffe360-originals.s3.amazonaws.com',exactPathHost='s3.eu-west-2.amazonaws.com';
+const mediaExtension=/[.](?:jpe?g|png|webp|svg|pdf|zip|glb|gltf)$/i;
+function validSignature(u){
+  const q=u.searchParams,once=k=>q.getAll(k).length===1?q.get(k):null;
+  const algorithm=once('X-Amz-Algorithm'),credential=once('X-Amz-Credential'),date=once('X-Amz-Date'),expires=once('X-Amz-Expires'),headers=once('X-Amz-SignedHeaders'),signature=once('X-Amz-Signature');
+  const scope=credential&&/^[A-Z0-9]{16,128}\/([0-9]{8})\/([a-z0-9-]{3,30})\/s3\/aws4_request$/.exec(credential);
+  if(algorithm==='AWS4-HMAC-SHA256'&&scope&&date&&/^[0-9]{8}T[0-9]{6}Z$/.test(date)&&date.slice(0,8)===scope[1]&&expires&&/^\d{1,6}$/.test(expires)&&Number(expires)>=1&&Number(expires)<=604800&&headers==='host'&&signature&&/^[a-f0-9]{64}$/i.test(signature))return u.hostname!==exactPathHost||scope[2]==='eu-west-2';
+  if([...q.keys()].some(k=>k.startsWith('X-Amz-')))return false;
+  // Legacy SigV2 S3 GET: access-key ID, epoch expiry, base64 SHA1 signature.
+  const key=once('AWSAccessKeyId'),expiry=once('Expires'),sig=once('Signature');
+  return !!(key&&/^[A-Z0-9]{16,128}$/.test(key)&&expiry&&/^\d{10,12}$/.test(expiry)&&Number(expiry)>0&&sig&&/^[A-Za-z0-9+/]{27}=$/.test(sig));
+}
+function safeObjectPath(raw,u){
+  const m=/^https:\/\/[^/?#]+(\/[^?#]*)?/i.exec(raw);
+  if(!m?.[1]||m[1].length>3072||/[\\\u0000-\u0020\u007f]/.test(m[1]))return false;
+  try{const p=decodeURIComponent(m[1]);return p.startsWith('/')&&p.length>1&&!/[\\%\u0000-\u001f\u007f]/.test(p)&&p.split('/').slice(1).every(part=>part!==''&&part!=='.'&&part!=='..')&&mediaExtension.test(p)&&mediaExtension.test(u.pathname);}catch{return false;}
+}
+function safeBucketObject(u){
+  const [bucket,...parts]=u.pathname.slice(1).split('/');
+  return !!bucket&&/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)&&!bucket.includes('..')&&!/(?:\.-|-\.)/.test(bucket)&&
+    !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(bucket)&&! /^(?:xn--|sthree-|amzn-s3-demo-)/.test(bucket)&&!/(?:-s3alias|--ol-s3|\.mrap|--x-s3|--table-s3)$/.test(bucket)&&parts.length>0&&parts.every(Boolean);
+}
 // Diagnostic contains only safe structural facts. Rejected URLs, credentials, query values, and paths never leave this server.
 function inspectMediaUrl(value,token,owner){
   const blank={host:null,extensionAllowed:null,hasQuery:null,knownBucketInPath:null,reasons:[]};
@@ -20,12 +44,17 @@ function inspectMediaUrl(value,token,owner){
     if([token,owner].some(secret=>decoded.includes(secret)))return {url:null,diagnostic:{...blank,reasons:['invalid-or-sensitive']}};
     const reasons=[];
     const host=/^[a-z0-9.-]{1,120}$/i.test(u.hostname)?u.hostname:null;
-    const extensionAllowed=/[.](?:jpe?g|png|webp|svg|pdf|zip|glb|gltf)$/i.test(u.pathname);
+    const extensionAllowed=mediaExtension.test(u.pathname);
     const knownBucketInPath=/^\/giraffe360-(?:originals|panoramas|photos|floorplans)\//i.test(u.pathname);
     if(u.protocol!=='https:')reasons.push('scheme');
-    if(!hostPattern.test(u.hostname))reasons.push('host');
+    const pathStyle=u.hostname===exactPathHost,original=u.hostname===exactOriginal,documented=hostPattern.test(u.hostname);
+    if(!documented&&!pathStyle)reasons.push('host');
     if(u.port||u.username||u.password||u.hash)reasons.push('url-credentials-or-fragment');
-    if(!u.pathname.startsWith('/giraffe360/'))reasons.push('path-prefix');
+    const prefix=u.pathname.startsWith('/giraffe360/');
+    if(!safeObjectPath(value,u))reasons.push('unsafe-object-path');
+    if(pathStyle){if(!safeBucketObject(u))reasons.push('invalid-bucket-object');if(!validSignature(u))reasons.push('signature-syntax');}
+    else if(original&&!prefix){if(!validSignature(u))reasons.push('signature-syntax');}
+    else if(!prefix)reasons.push('path-prefix');
     if(!extensionAllowed)reasons.push('extension');
     return {url:reasons.length?null:u.href,diagnostic:{host,extensionAllowed,hasQuery:!!u.search,knownBucketInPath,reasons}};
   }catch{return {url:null,diagnostic:{...blank,reasons:['invalid-url']}};}

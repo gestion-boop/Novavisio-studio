@@ -11,12 +11,45 @@ const safeHost=/^giraffe360-(?:originals|panoramas|photos|floorplans)\.s3(?:[.-]
 const MAX_FILE=40*1024*1024,MAX_TOTAL=360*1024*1024;
 const time=(ms:number)=>ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(2).replace('.',',')+' s';
 const size=(n:number)=>n<1024?n+' octets':n<1048576?(n/1024).toFixed(1)+' Ko':(n/1048576).toFixed(2)+' Mo';
-const validUrl=(raw:unknown):raw is string=>{if(typeof raw!=='string')return false;try{const u=new URL(raw);return u.protocol==='https:'&&safeHost.test(u.hostname)&&!u.port&&!u.username&&!u.password&&!u.hash&&u.pathname.startsWith('/giraffe360/')&&/[.](?:jpe?g|png|webp|svg|pdf|zip|glb|gltf)$/i.test(u.pathname);}catch{return false;}};
+// Narrowly add the two hosts actually returned by the official authenticated pilot GET.
+// AWS S3 presigning syntax (not cryptographic signature verification; S3 performs that).
+const exactOriginal='giraffe360-originals.s3.amazonaws.com',exactPathHost='s3.eu-west-2.amazonaws.com';
+const mediaExtension=/[.](?:jpe?g|png|webp|svg|pdf|zip|glb|gltf)$/i;
+function validSignature(u:URL){
+  const q=u.searchParams,once=(k:string)=>q.getAll(k).length===1?q.get(k):null;
+  const algorithm=once('X-Amz-Algorithm'),credential=once('X-Amz-Credential'),date=once('X-Amz-Date'),expires=once('X-Amz-Expires'),headers=once('X-Amz-SignedHeaders'),signature=once('X-Amz-Signature');
+  const scope=credential&&/^[A-Z0-9]{16,128}\/([0-9]{8})\/([a-z0-9-]{3,30})\/s3\/aws4_request$/.exec(credential);
+  if(algorithm==='AWS4-HMAC-SHA256'&&scope&&date&&/^[0-9]{8}T[0-9]{6}Z$/.test(date)&&date.slice(0,8)===scope[1]&&expires&&/^\d{1,6}$/.test(expires)&&Number(expires)>=1&&Number(expires)<=604800&&headers==='host'&&signature&&/^[a-f0-9]{64}$/i.test(signature))return u.hostname!==exactPathHost||scope[2]==='eu-west-2';
+  if([...q.keys()].some(k=>k.startsWith('X-Amz-')))return false;
+  // Legacy SigV2 S3 GET: access-key ID, epoch expiry, base64 SHA1 signature.
+  const key=once('AWSAccessKeyId'),expiry=once('Expires'),sig=once('Signature');
+  return !!(key&&/^[A-Z0-9]{16,128}$/.test(key)&&expiry&&/^\d{10,12}$/.test(expiry)&&Number(expiry)>0&&sig&&/^[A-Za-z0-9+/]{27}=$/.test(sig));
+}
+function safeObjectPath(raw:string,u:URL){
+  const m=/^https:\/\/[^/?#]+(\/[^?#]*)?/i.exec(raw);
+  if(!m?.[1]||m[1].length>3072||/[\\\u0000-\u0020\u007f]/.test(m[1]))return false;
+  try{const p=decodeURIComponent(m[1]);return p.startsWith('/')&&p.length>1&&!/[\\%\u0000-\u001f\u007f]/.test(p)&&p.split('/').slice(1).every(part=>part!==''&&part!=='.'&&part!=='..')&&mediaExtension.test(p)&&mediaExtension.test(u.pathname);}catch{return false;}
+}
+function safeBucketObject(u:URL){
+  const [bucket,...parts]=u.pathname.slice(1).split('/');
+  return !!bucket&&/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)&&!bucket.includes('..')&&!/(?:\.-|-\.)/.test(bucket)&&
+    !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(bucket)&&! /^(?:xn--|sthree-|amzn-s3-demo-)/.test(bucket)&&!/(?:-s3alias|--ol-s3|\.mrap|--x-s3|--table-s3)$/.test(bucket)&&parts.length>0&&parts.every(Boolean);
+}
+const validUrl=(raw:unknown):raw is string=>{
+  if(typeof raw!=='string'||raw.length>4096)return false;
+  try{
+    const u=new URL(raw);if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash||!safeObjectPath(raw,u))return false;
+    const prefix=u.pathname.startsWith('/giraffe360/');
+    if(u.hostname===exactPathHost)return safeBucketObject(u)&&validSignature(u);
+    if(u.hostname===exactOriginal&&!prefix)return validSignature(u);
+    return safeHost.test(u.hostname)&&prefix;
+  }catch{return false;}
+};
 const linkOf=(m:Media,original=true)=>original&&validUrl(m.originalUrl)?m.originalUrl:validUrl(m.url)?m.url:validUrl(m.originalUrl)?m.originalUrl:null;
 function validate(v:unknown):Inventory{
   if(!v||typeof v!=='object')throw Error('Inventaire Giraffe illisible.');
   const x=v as Inventory;
-  if(x.project?.id!==GIRAFFE_PILOT_ID||x.project.name!==GIRAFFE_PILOT_NAME||!Array.isArray(x.media)||x.media.length>600||!x.counts||!x.metrics||(x.diagnostics!==undefined&&(!Array.isArray(x.diagnostics)||x.diagnostics.length>1200||x.diagnostics.some(d=>!d||!['panorama','photo','photo-ai','plan','plan-ai','plan-3d'].includes(d.kind)||!['url','original_url'].includes(d.field)||(d.host!==null&&!/^[a-z0-9.-]{1,120}$/i.test(d.host))||!Array.isArray(d.reasons)||d.reasons.some(r=>!['missing','invalid-or-sensitive','scheme','host','url-credentials-or-fragment','path-prefix','extension','invalid-url'].includes(r))||!Number.isInteger(d.count)||d.count<1)))||
+  if(x.project?.id!==GIRAFFE_PILOT_ID||x.project.name!==GIRAFFE_PILOT_NAME||!Array.isArray(x.media)||x.media.length>600||!x.counts||!x.metrics||(x.diagnostics!==undefined&&(!Array.isArray(x.diagnostics)||x.diagnostics.length>1200||x.diagnostics.some(d=>!d||!['panorama','photo','photo-ai','plan','plan-ai','plan-3d'].includes(d.kind)||!['url','original_url'].includes(d.field)||(d.host!==null&&!/^[a-z0-9.-]{1,120}$/i.test(d.host))||!Array.isArray(d.reasons)||d.reasons.some(r=>!['missing','invalid-or-sensitive','scheme','host','url-credentials-or-fragment','path-prefix','extension','invalid-url','unsafe-object-path','invalid-bucket-object','signature-syntax'].includes(r))||!Number.isInteger(d.count)||d.count<1)))||
     x.media.some(m=>!m||typeof m.key!=='string'||typeof m.name!=='string'||m.name.length>120||!['panorama','photo','photo-ai','plan','plan-ai','plan-3d'].includes(m.kind)||(m.url!==null&&!validUrl(m.url))||(m.originalUrl!==null&&!validUrl(m.originalUrl)))||
     ![x.metrics.getMs,x.metrics.normalizeMs,x.metrics.metadataBytes].every(n=>Number.isFinite(n)&&n>=0))throw Error('Inventaire non conforme au mandat pilote.');
   return x;
@@ -51,7 +84,7 @@ async function fetchGiraffeRaw(m:Media,{signal,remaining,onBytes}:{signal:AbortS
 }
 type Aux={kind:'photos'|'plans';files:File[];received:number;bytes:number;ms:number;attempted:number;failed:number;skipped:number};
 export function GiraffeImportPanel({disabled,onImport}:{disabled:boolean;onImport:(files:File[])=>Promise<boolean>}){
-  const [code,setCode]=useState(''),[inventory,setInventory]=useState<Inventory|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<string[]>([]),[preferOriginal,setPreferOriginal]=useState(true);
+  const [code,setCode]=useState(''),[inventory,setInventory]=useState<Inventory|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<string[]>([]),[preferOriginal,setPreferOriginal]=useState(false);
   const [clientMs,setClientMs]=useState<number|null>(null),[progress,setProgress]=useState({done:0,total:0,bytes:0,current:0}),[downloaded,setDownloaded]=useState<File[]>([]),[receivedCount,setReceivedCount]=useState(0),[downloadMs,setDownloadMs]=useState<number|null>(null),[importMs,setImportMs]=useState<number|null>(null),[failures,setFailures]=useState<string[]>([]);
   const [aux,setAux]=useState<Aux[]>([]),[auxProgress,setAuxProgress]=useState<{kind:string;done:number;total:number;bytes:number;current:number}|null>(null);
   const controller=useRef<AbortController|null>(null),active=useRef(true);
@@ -100,7 +133,7 @@ export function GiraffeImportPanel({disabled,onImport}:{disabled:boolean;onImpor
     {inventory&&<><div className="nv-giraffe-counts"><b>{inventory.counts.panoramas} panoramas</b><b>{inventory.counts.photos} photos</b><b>{inventory.counts.plans} plans</b><span>{inventory.counts.available}/{inventory.counts.total} liens vérifiés (hôte et format d’URL uniquement)</span></div>
       {inventory.diagnostics?.length?<details open className="nv-giraffe-diagnostics"><summary>Diagnostic sécurisé des liens rejetés ({inventory.diagnostics.length} groupes)</summary><p>Hôte uniquement, aucune URL ni signature ni chemin transmis. La règle de sécurité reste inchangée.</p><ul>{inventory.diagnostics.map((d,i)=><li key={i}><span>{d.kind} / {d.field} · {d.count} · hôte : {d.host??'masqué ou absent'} · motifs : {d.reasons.join(', ')} · extension autorisée : {d.extensionAllowed===null?'inconnue':d.extensionAllowed?'oui':'non'} · query présente : {d.hasQuery===null?'inconnue':d.hasQuery?'oui':'non'} · bucket connu dans le chemin : {d.knownBucketInPath===null?'inconnu':d.knownBucketInPath?'oui':'non'}</span></li>)}</ul></details>:null}
       <p>GET métadonnées + lecture : {time(inventory.metrics.getMs)} · Normalisation : {time(inventory.metrics.normalizeMs)} · {size(inventory.metrics.metadataBytes)} de métadonnées. Poids des médias inconnu avant téléchargement.</p>
-      {groups.map(([label,kinds])=><details key={label} open={label==='Panoramas 360°'}><summary>{label} ({inventory.media.filter(m=>(kinds as readonly string[]).includes(m.kind)).length})</summary><ul>{inventory.media.filter(m=>(kinds as readonly string[]).includes(m.kind)).map(m=><li key={m.key}>{m.kind==='panorama'&&<input type="checkbox" aria-label={'Sélectionner '+m.name} checked={selected.includes(m.key)} disabled={disabled||busy||!linkOf(m)||(!selected.includes(m.key)&&selected.length>=60)} onChange={e=>setSelected(old=>e.target.checked?[...old,m.key]:old.filter(k=>k!==m.key))}/>}<span>{m.name}{m.floor!==undefined?' · étage '+m.floor:''}{m.format?' · '+m.format:''}</span>{linkOf(m)?<a href={linkOf(m)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={'Ouvrir le fichier '+m.name}><Download size={15}/> Fichier</a>:<small>URL indisponible ou hôte non autorisé</small>}</li>)}</ul></details>)}
+      {groups.map(([label,kinds])=><details key={label} open={label==='Panoramas 360°'}><summary>{label} ({inventory.media.filter(m=>(kinds as readonly string[]).includes(m.kind)).length})</summary><ul>{inventory.media.filter(m=>(kinds as readonly string[]).includes(m.kind)).map(m=><li key={m.key}>{m.kind==='panorama'&&<input type="checkbox" aria-label={'Sélectionner '+m.name} checked={selected.includes(m.key)} disabled={disabled||busy||!linkOf(m)||(!selected.includes(m.key)&&selected.length>=60)} onChange={e=>setSelected(old=>e.target.checked?[...old,m.key]:old.filter(k=>k!==m.key))}/>}<span>{m.name}{m.floor!==undefined?' · étage '+m.floor:''}{m.format?' · '+m.format:''}</span>{linkOf(m)?<a href={linkOf(m)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={'Ouvrir le fichier '+m.name}><Download size={15}/> Fichier</a>:<small>{m.kind==='plan-3d'?'Visite 3D interactive : pas de fichier direct':'URL indisponible ou lien non compatible'}</small>}</li>)}</ul></details>)}
       <label className="nv-giraffe-check"><input type="checkbox" checked={preferOriginal} onChange={e=>setPreferOriginal(e.target.checked)} disabled={busy||disabled}/> Préférer les panoramas originaux lorsqu’ils sont disponibles</label>
       <button type="button" disabled={busy||disabled||!selected.length} onClick={()=>void getSelected()}>Télécharger {selected.length} panorama{selected.length>1?'s':''} sélectionné{selected.length>1?'s':''}</button>
       {busy&&!auxProgress&&downloadMs===null&&progress.total>0&&<div role="status"><progress max={progress.total} value={progress.done}/><p>{progress.done}/{progress.total} · {size(progress.bytes+progress.current)} reçus</p><button type="button" onClick={()=>controller.current?.abort()}>Interrompre</button></div>}

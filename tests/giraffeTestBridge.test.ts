@@ -20,9 +20,24 @@ describe('Giraffe read-only pilot TEST',()=>{
   it('diagnoses rejected links by kind+field and safe host only, never raw path or query value',async()=>{
     const source={...project,panoramas:[{name:'PAN01',url:'https://s3.eu-west-2.amazonaws.com/giraffe360-panoramas/private-unit/secret-image.jpg?X-Amz-Signature=secret-signature',original_url:'https://giraffe360-originals.s3.amazonaws.com/unknown/private-location.bin?x=very-private'},{name:'PAN02',url:'https://s3.eu-west-2.amazonaws.com/giraffe360-panoramas/private-unit/another-image.jpg?X-Amz-Signature=secret-signature2',original_url:null}]};
     const r=await call(createGiraffeHandler({env,fetcher:vi.fn().mockResolvedValue(json(source))}));expect(r.status).toBe(200);
-    expect(r.value.diagnostics).toContainEqual({kind:'panorama',field:'url',host:'s3.eu-west-2.amazonaws.com',extensionAllowed:true,hasQuery:true,knownBucketInPath:true,reasons:['host','path-prefix'],count:2});
-    expect(r.value.diagnostics).toContainEqual({kind:'panorama',field:'original_url',host:'giraffe360-originals.s3.amazonaws.com',extensionAllowed:false,hasQuery:true,knownBucketInPath:false,reasons:['path-prefix','extension'],count:1});
+    expect(r.value.diagnostics).toContainEqual({kind:'panorama',field:'url',host:'s3.eu-west-2.amazonaws.com',extensionAllowed:true,hasQuery:true,knownBucketInPath:true,reasons:['signature-syntax'],count:2});
+    expect(r.value.diagnostics).toContainEqual({kind:'panorama',field:'original_url',host:'giraffe360-originals.s3.amazonaws.com',extensionAllowed:false,hasQuery:true,knownBucketInPath:false,reasons:['unsafe-object-path','signature-syntax','extension'],count:1});
     for(const text of ['private-unit','secret-image','secret-signature','private-location','very-private','another-image'])expect(JSON.stringify(r.value)).not.toContain(text);
+  });
+  it('accepts proven exact path-style and originals S3 hosts with structurally signed GET URLs',async()=>{
+    const v4='?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20261223%2Feu-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261223T150000Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature='+('a'.repeat(64));
+    const v2='?AWSAccessKeyId=AKIAIOSFODNN7EXAMPLE&Expires=1798039999&Signature='+encodeURIComponent('a'.repeat(27)+'=');
+    const url='https://s3.eu-west-2.amazonaws.com/actual-bucket-123/object/PAN01.jpg'+v4;
+    const original='https://giraffe360-originals.s3.amazonaws.com/project/PAN01.jpg'+v2;
+    const r=await call(createGiraffeHandler({env,fetcher:vi.fn().mockResolvedValue(json({...project,panoramas:[{name:'PAN01',url,original_url:original}]}))}));
+    expect(r.status).toBe(200);expect(r.value.media[0]).toMatchObject({url,originalUrl:original});expect(r.value.counts.available).toBe(3);
+  });
+  it('rejects unsigned path-style, malformed signing, traversal, fake bucket, deceptive host and interactive 3D',async()=>{
+    const sig='?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20261223%2Feu-west-2%2Fs3%2Faws4_request&X-Amz-Date=20261223T150000Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature='+('a'.repeat(64));
+    const base='https://s3.eu-west-2.amazonaws.com/';
+    const invalid=[base+'actual-bucket-123/x.jpg',base+'actual-bucket-123/x.jpg'+sig.replace('3600','999999'),base+'actual-bucket-123/../x.jpg'+sig,base+'actual-bucket-123/%2e%2e/x.jpg'+sig,base+'a/x.jpg'+sig,base+'123.45.67.89/x.jpg'+sig,'https://s3.eu-west-2.amazonaws.com.evil.example/bucket-123/x.jpg'+sig,'https://my.giraffe360.com/interactive'];
+    const r=await call(createGiraffeHandler({env,fetcher:vi.fn().mockResolvedValue(json({...project,panoramas:invalid.map((url,i)=>({name:'PAN'+i,url}))}))}));
+    expect(r.status).toBe(200);for(const m of r.value.media.filter((m:any)=>m.kind==='panorama'))expect(m.url).toBeNull();
   });
   it('rate limits 5 reads per warm instance; no auto retries',async()=>{const f=vi.fn().mockImplementation(()=>json(project)),h=createGiraffeHandler({env,fetcher:f,now:()=>1});for(let i=0;i<6;i++)expect((await call(h)).status).toBe(i===5?429:200);expect(f).toHaveBeenCalledTimes(5)});
   it('dispatches exact selector and preserves the existing agent and NovaAI routes',async()=>{const original=vi.fn((_q,r)=>r.status(200).json({legacy:true})),nova=vi.fn((_q,r)=>r.status(200).json({nova:true})),giraffe=vi.fn((_q,r)=>r.status(200).json({giraffe:true}));const h=createHealthRoute({original,novaAIHandler:nova,giraffeHandler:giraffe});expect((await call(h,req({query:{}}))).value).toEqual({legacy:true});expect((await call(h,req({query:{'novaai-test':'1'}}))).value).toEqual({nova:true});expect((await call(h)).value).toEqual({giraffe:true});expect(original).toHaveBeenCalledTimes(1);expect(nova).toHaveBeenCalledTimes(1);expect(giraffe).toHaveBeenCalledTimes(1)});
