@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-21',items:[
+    'Camping Figurotta · logement Ciel : nouvelle fiche info (mobil-home, 4 personnes, 28 m², 2 chambres, chiens admis) et nouvelle galerie de 5 photos, en français, anglais, espagnol et allemand.',
     'Onde pulsée des points : cercle parfait autour des icônes rondes (rectangle conservé pour les cadres photo et vidéo).',
     'Effet « Halo » des points : vraie onde pulsée (deux anneaux qui partent du point et s’élargissent en s’effaçant), dans la couleur choisie.',
     'Nouveaux points (information, lien, photo, vidéo) : halo lumineux actif d’office, dans la couleur des pictogrammes de la barre du bas ; les points existants ne changent pas.',

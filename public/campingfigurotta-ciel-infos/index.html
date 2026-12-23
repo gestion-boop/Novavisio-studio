@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Camping Figurotta – Ciel</title>
+<style>
+:root{--blue:#234c9b;--navy:#16305e;--green:#97bf6c;--gold:#e8d49a;--bg:#f8f9f2;--ink:#1c1b19;--ease:cubic-bezier(.2,.8,.2,1);--serif:"DM Serif Display","Playfair Display",Georgia,"Times New Roman",serif}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;overflow-x:clip}
+@font-face{font-family:"NV Playfair";src:url(assets/fonts/playfair-display-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"NV Script";src:url(assets/fonts/great-vibes-latin-400-normal.woff2) format("woff2");font-display:swap}
+.hero{position:relative;display:grid;min-height:clamp(340px,64vh,650px);min-height:clamp(340px,64svh,650px);background:var(--navy);color:#fff;isolation:isolate;border-bottom:3px solid var(--green)}
+.hero::before,.hero::after{content:"";position:absolute;inset:0;pointer-events:none}
+.hero::before{background:url(assets/img/photos/p1.webp) 50% 58%/cover;z-index:-2}
+.hero::after{background:linear-gradient(90deg,rgba(8,19,39,.32),transparent 74%),linear-gradient(0deg,#101c34ed 0%,rgba(10,22,45,.2) 76%,rgba(10,22,45,.38));z-index:-1}
+.hero .hin{max-width:1410px;width:100%;margin-inline:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:14px;padding:clamp(15px,3vw,34px) clamp(18px,5vw,70px) clamp(21px,3.8vw,48px)}
+.hlogo{display:block;width:clamp(104px,11vw,168px);height:auto;object-fit:contain}
+.hero .kick{color:var(--gold);font-size:clamp(.65rem,1.3vw,.84rem);font-weight:700;letter-spacing:.19em;text-transform:uppercase;margin-bottom:8px}
+.hero h1{font:400 clamp(2.6rem,6vw,5.2rem)/1 "NV Playfair",var(--serif);color:#fff}
+.hero .scr{margin:.14em 0 .11em;font:400 clamp(2.2rem,5.9vw,5.15rem)/1.13 "NV Script",cursive;color:var(--gold)}
+.hero .chips{display:flex;flex-wrap:wrap;gap:7px;list-style:none;padding:0}
+.hero .chips li{padding:5px 11px;border:1px solid #ffffff61;border-radius:999px;background:#ffffff25;color:#fff;font-size:clamp(.71rem,1vw,.92rem);font-weight:500;white-space:nowrap}
+@media(max-width:600px){
+ .hero{min-height:clamp(310px,63vh,510px);min-height:clamp(310px,63svh,510px)}
+ .hero::before{background-position:49% 53%}
+ .hero .hin{gap:10px;padding-block:16px 21px}
+ .hero h1{font-size:clamp(2.4rem,10vw,3.4rem)}
+ .hero .scr{font-size:clamp(2rem,9.3vw,3rem)}
+}
+@media(max-height:500px){
+ .hero{min-height:0}
+ .hero .hin{gap:10px;padding-block:12px 16px}
+ .hlogo{width:80px}
+ .hero h1{font-size:clamp(2.2rem,6vw,3.2rem)}
+ .hero .scr{font-size:clamp(1.7rem,5vw,2.7rem)}
+}
+.wrap{max-width:760px;margin:0 auto;padding:28px clamp(12px,3vw,32px) 10px}
+.card{background:#fff;border:1px solid #dfe9c8;border-radius:18px;padding:22px clamp(16px,3vw,28px);box-shadow:0 8px 22px rgba(30,40,70,.10);animation:in .6s var(--ease) both}
+.card h2{font:400 clamp(1.4rem,3vw,1.9rem)/1.2 "NV Playfair",var(--serif);color:var(--blue);margin-bottom:14px}
+.spec{display:grid;gap:0}
+.spec div{display:flex;justify-content:space-between;gap:16px;padding:12px 2px;border-bottom:1px solid #e6eed3}
+.spec div:last-child{border-bottom:0}
+.spec dt{color:#6b665d;font-weight:500}
+.spec dd{font-weight:700;color:var(--navy);text-align:right}
+@keyframes in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+footer{text-align:center;color:#6b665d;font-size:.8rem;padding:6px 16px 40px}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(10,20,40,.94);display:grid;place-items:center;padding:24px 16px;cursor:zoom-out}
+.lb[hidden]{display:none}
+.lb figure{max-width:min(1100px,100%);display:grid;gap:12px;justify-items:center;color:#eee;text-align:center}
+.lb img{max-height:70vh;max-width:100%;border-radius:12px;object-fit:contain}
+.lb-nav{display:flex;align-items:center;justify-content:center;gap:18px}
+.lb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:1.8rem;cursor:pointer;line-height:1}
+.lb button:hover{background:var(--blue)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* nv-lang-css */
+.nv-langbar{position:fixed;top:12px;right:12px;z-index:80;display:flex;gap:6px;padding:6px 8px;border-radius:99px;background:rgba(10,20,40,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.nv-langbar button{width:32px;height:22px;padding:0;border:2px solid transparent;border-radius:5px;overflow:hidden;cursor:pointer;background:none;opacity:.65;transition:opacity .15s,transform .15s}
+.nv-langbar button:hover{opacity:1;transform:scale(1.08)}
+.nv-langbar button[aria-pressed="true"]{border-color:#fff;opacity:1}
+.nv-langbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.nv-langbar svg{width:100%;height:100%;display:block}
+/* /nv-lang-css */
+</style>
+</head>
+<body>
+<section class="hero">
+  <div class="hin">
+    <img class="hlogo" src="assets/img/logo-clair.webp" width="360" height="247" alt="Camping Figurotta">
+    <div class="htx">
+      <p class="kick" data-i="loc">Mobil-home · Chiens admis</p>
+      <h1>Ciel</h1>
+      <p class="scr" data-i="tag">sous les pins</p>
+      <ul class="chips"><li data-i="c1">4 personnes</li><li data-i="c2">28 m²</li><li data-i="c3">2 chambres</li><li data-i="c4">Chiens admis</li></ul>
+    </div>
+  </div>
+</section>
+<main class="wrap">
+  <section class="card">
+    <h2 data-i="h">Le logement en bref</h2>
+    <dl class="spec">
+      <div><dt data-i="k1">Type</dt><dd data-i="v1">Mobil-home</dd></div>
+      <div><dt data-i="k2">Capacité</dt><dd data-i="v2">4 personnes</dd></div>
+      <div><dt data-i="k3">Surface</dt><dd>28 m²</dd></div>
+      <div><dt data-i="k4">Chambres</dt><dd data-i="v4">2 chambres</dd></div>
+      <div><dt data-i="k5">Animaux</dt><dd data-i="v5">Chiens admis</dd></div>
+    </dl>
+  </section>
+</main>
+<footer data-i="credit">Camping Figurotta · Bizanet · Pays Cathare</footer>
+<script id="nv-lang">
+(function(){
+ const FL={
+  fr:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>',
+  en:'<svg viewBox="0 0 60 30"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+  es:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
+  de:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#000"/><rect y=".667" width="3" height="1.333" fill="#dd0000"/><rect y="1.333" width="3" height=".667" fill="#ffce00"/></svg>',
+  nl:'<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#ae1c28"/><rect y=".667" width="3" height=".667" fill="#fff"/><rect y="1.333" width="3" height=".667" fill="#21468b"/></svg>',
+  it:'<svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>'};
+ const NAMES={fr:'Français',en:'English',es:'Español',de:'Deutsch',nl:'Nederlands',it:'Italiano'};
+ window.NVLang=function(D,onChange){
+  const q=new URLSearchParams(location.search),all=Object.keys(D);
+  /* ?langs=fr,en limite les langues proposées ; ?lang=xx impose la langue de départ (sinon langue du navigateur) */
+  const allowed=(q.get('langs')||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>D[x]);
+  const list=allowed.length?allowed:all,nav=(navigator.language||'fr').slice(0,2).toLowerCase();
+  let cur=list.includes(q.get('lang'))?q.get('lang'):list.includes(nav)?nav:list[0];
+  const bar=document.createElement('div');bar.className='nv-langbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Langue');
+  function apply(k){cur=k;document.documentElement.lang=k;const d=D[k];
+   document.querySelectorAll('[data-i]').forEach(e=>{const v=d[e.dataset.i];if(v!==undefined)e.textContent=v});
+   document.querySelectorAll('[data-ih]').forEach(e=>{const v=d[e.dataset.ih];if(v!==undefined)e.innerHTML=v});
+   document.querySelectorAll('[data-ia]').forEach(e=>e.dataset.ia.split(';').forEach(pair=>{const [a,key]=pair.split(':'),v=d[key];if(v!==undefined)e.setAttribute(a,v)}));
+   if(d._title)document.title=d._title;
+   [...bar.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));
+   if(onChange)onChange(k,d);}
+  if(list.length>1)list.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.k=k;b.title=NAMES[k];b.setAttribute('aria-label',NAMES[k]);b.innerHTML=FL[k];b.onclick=()=>apply(k);bar.appendChild(b)});
+  document.body.appendChild(bar);apply(cur);
+ };
+})();
+
+NVLang({"fr": {"loc": "Mobil-home · Chiens admis", "tag": "sous les pins", "c1": "4 personnes", "c2": "28 m²", "c3": "2 chambres", "c4": "Chiens admis", "h": "Le logement en bref", "k1": "Type", "v1": "Mobil-home", "k2": "Capacité", "v2": "4 personnes", "k3": "Surface", "k4": "Chambres", "v4": "2 chambres", "k5": "Animaux", "v5": "Chiens admis", "_title": "Camping Figurotta – Ciel", "credit": "Camping Figurotta · Bizanet · Pays Cathare"}, "en": {"loc": "Mobile home · Dogs welcome", "tag": "under the pines", "c1": "4 guests", "c2": "28 m²", "c3": "2 bedrooms", "c4": "Dogs welcome", "h": "The accommodation at a glance", "k1": "Type", "v1": "Mobile home", "k2": "Capacity", "v2": "4 guests", "k3": "Surface", "k4": "Bedrooms", "v4": "2 bedrooms", "k5": "Pets", "v5": "Dogs welcome", "_title": "Camping Figurotta – Ciel", "credit": "Camping Figurotta · Bizanet · Cathar Country"}, "es": {"loc": "Mobil-home · Perros admitidos", "tag": "bajo los pinos", "c1": "4 personas", "c2": "28 m²", "c3": "2 habitaciones", "c4": "Perros admitidos", "h": "El alojamiento en breve", "k1": "Tipo", "v1": "Mobil-home", "k2": "Capacidad", "v2": "4 personas", "k3": "Superficie", "k4": "Habitaciones", "v4": "2 habitaciones", "k5": "Animales", "v5": "Perros admitidos", "_title": "Camping Figurotta – Ciel", "credit": "Camping Figurotta · Bizanet · País Cátaro"}, "de": {"loc": "Mobilheim · Hunde willkommen", "tag": "unter den Pinien", "c1": "4 Personen", "c2": "28 m²", "c3": "2 Schlafzimmer", "c4": "Hunde willkommen", "h": "Die Unterkunft im Überblick", "k1": "Typ", "v1": "Mobilheim", "k2": "Kapazität", "v2": "4 Personen", "k3": "Fläche", "k4": "Schlafzimmer", "v4": "2 Schlafzimmer", "k5": "Haustiere", "v5": "Hunde willkommen", "_title": "Camping Figurotta – Ciel", "credit": "Camping Figurotta · Bizanet · Katharerland"}});
+</script>
+</body>
+</html>
