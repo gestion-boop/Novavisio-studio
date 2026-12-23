@@ -14,3 +14,11 @@
 @media(max-width:720px){.nv-novaai-fab{bottom:116px}.nv-novaai-overlay{bottom:162px;height:min(630px,calc(100dvh - 176px))}}
 .nv-novaai-action-import{border:1px solid #d5e5ec;background:#fff;color:#245a72;padding:7px 10px;border-radius:8px;font-size:12px;margin:9px 0 0}
 .nv-novaai-model-plan{display:block;width:100%;margin-top:7px;border:1px solid #cfe0e7;background:#f5fbfd;color:#176f92;border-radius:8px;font-size:12px;padding:8px;font-weight:600;cursor:pointer}.nv-novaai-model-plan:disabled{opacity:.55;cursor:not-allowed}
+
+/* Le catalogue et la mémoire restent consultables, sans transformer le panneau
+   flottant en panneau permanent pleine page. */
+.nv-novaai-memory{font-size:11px;line-height:1.35;max-height:230px;overflow:auto;overscroll-behavior:contain}
+.nv-novaai-memory summary{cursor:pointer;font-weight:650;padding:7px 0}
+.nv-novaai-memory ul{padding-left:17px;margin:6px 0}
+.nv-novaai-memory li{margin:0 0 7px}
+.nv-novaai-memory button{font:inherit;background:transparent;border:1px solid currentColor;border-radius:6px;padding:4px 8px;cursor:pointer}

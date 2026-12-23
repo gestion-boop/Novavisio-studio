@@ -1,0 +1,31 @@
+.nv-pixabay-music-source {
+  display:grid;
+  gap:8px;
+  min-width:0;
+  padding:12px;
+  border:1px solid var(--nv-editor-line,#d8e2e4);
+  border-radius:12px;
+  background:var(--nv-editor-card,#f4f7f7);
+  color:var(--nv-editor-ink,#14272c);
+  margin:8px 0;
+  text-align:left;
+}
+.nv-pixabay-music-source .nv-pixabay-music-search {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:#fff;
+  background:#155e75;
+  border-radius:8px;
+  padding:10px;
+  min-width:0;
+  text-decoration:none;
+  font:600 13px/1.35 system-ui,sans-serif;
+}
+.nv-pixabay-music-search span {flex:1;min-width:0;overflow-wrap:anywhere}
+.nv-pixabay-music-search svg {flex:none}
+.nv-pixabay-music-source .nv-pixabay-music-search:hover {background:#164e63;color:#fff}
+.nv-pixabay-music-source a:focus-visible {outline:2px solid #0891b2;outline-offset:3px}
+.nv-pixabay-music-source p {margin:0;font:400 12px/1.5 system-ui,sans-serif;color:inherit}
+.nv-pixabay-music-source .nv-pixabay-music-license {font-size:11px}
+.nv-pixabay-music-license a {color:inherit;text-decoration:underline;text-underline-offset:2px}

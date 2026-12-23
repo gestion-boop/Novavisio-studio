@@ -1,3 +1,4 @@
+import {PixabayMusicSource} from './PixabayMusicSource';
 import {resolvePreviewLinkIcon} from './previewLinkIcon';
 import {isMovFile,isVideoImport,prepareVideoFile,readImportedVideo,VIDEO_FILE_ACCEPT} from './videoImport';
 import {CloudOpeningPreview} from './CloudOpeningPreview';
@@ -95,7 +96,8 @@ const NovaStudioAIAssistant=lazyNamed(()=>import('./NovaStudioAIAssistant'),'Nov
 const NovaAIConversation=lazyNamed(()=>import('./NovaAIConversation'),'NovaAIConversation');
 const NovaAIVisitBuilder=lazyNamed(()=>import('./NovaAIVisitBuilder'),'NovaAIVisitBuilder');
 import {storeNewNovaAIVisit} from './novaAIVisitDraft';
-import {parseNovaAIActionRequest,prepareNovaAIProjectActions,type NovaAIActionPreview} from './novaAIActions';
+import {parseNovaAIActionRequest,prepareNovaAIProjectActions,type NovaAIActionPreview,type NovaAIActionPlan,NovaAIUnknownRequest} from './novaAIActions';
+import {writeNovaAIJournal,readNovaAIJournal,clearNovaAIJournal} from './novaAIJournal';
 import './novaAIConversation.css';
 import {NativeIntro} from './nativeIntro';
 import {InterestDialog} from './InterestDialog';
@@ -390,7 +392,8 @@ function App(){
   const [aiAssistantOpen,setAiAssistantOpen]=useState(false);
   const [novaAIConversationOpen,setNovaAIConversationOpen]=useState(false);
   const [novaAIBuilderOpen,setNovaAIBuilderOpen]=useState(false);
-  const novaAIActionRef=useRef<{token:string;documentId:string;sceneId:string;spaceId:string|null;snapshot:StudioProject;next:StudioProject;count:number}|null>(null);
+  const novaAISecretRef=useRef('');const novaAIFallbackConsentRef=useRef(false); // Volatile only, never persisted/exported.
+  const novaAIActionRef=useRef<{token:string;documentId:string;sceneId:string;pointId:string;spaceId:string|null;snapshot:StudioProject;next:StudioProject;count:number;plan:NovaAIActionPlan}|null>(null);
   // Bien/client raccroché depuis l'annuaire vers le parcours blanc 8 étapes.
   const [assistantInitial,setAssistantInitial]=useState<{profile:NonNullable<StudioProject['clientProfile']>;visitName?:string;immosphera?:boolean}|undefined>(undefined);
   const [skinsOpen,setSkinsOpen]=useState(false);
@@ -2368,17 +2371,20 @@ function App(){
   function prepareNovaAIAction(request:string):NovaAIActionPreview {
     novaAIActionRef.current=null;
     if(!isolatedTestBuild||!ready||lock||savingManually||savingRef.current||readLink())throw Error('NovaAI peut agir uniquement sur le brouillon local TEST prêt.');
-    const snapshot=projectRef.current,plan=parseNovaAIActionRequest(request);
-    const {next,lines}=prepareNovaAIProjectActions(snapshot,plan,{effectiveBar,spaceId:activeSpaceId});
-    const token=uid();novaAIActionRef.current={token,documentId:recoveryDocument,sceneId:activeId,spaceId:activeSpaceId,snapshot,next,count:lines.length};
+    const snapshot=projectRef.current;let plan:NovaAIActionPlan;
+    try{plan=parseNovaAIActionRequest(request);}catch(error){writeNovaAIJournal(recoveryDocument,error instanceof NovaAIUnknownRequest?'unknown':'refused');throw error;}
+    let next:StudioProject,lines:NovaAIActionPreview['lines'];
+    try{({next,lines}=prepareNovaAIProjectActions(snapshot,plan,{effectiveBar,spaceId:activeSpaceId,sceneId:activeId,pointId:selectedId}));}catch(error){writeNovaAIJournal(recoveryDocument,'refused',plan);throw error;}
+    const token=uid();novaAIActionRef.current={token,documentId:recoveryDocument,sceneId:activeId,pointId:selectedId,spaceId:activeSpaceId,snapshot,next,count:lines.length,plan};
     return {token,projectName:snapshot.name,sceneName:snapshot.scenes.find(sc=>sc.id===activeId)?.name,lines};
   }
   function applyNovaAIAction(token:string){
     const planned=novaAIActionRef.current;novaAIActionRef.current=null;
-    if(!isolatedTestBuild||!ready||lock||savingManually||savingRef.current||readLink()||!planned||planned.token!==token||planned.documentId!==recoveryDocument||planned.snapshot!==projectRef.current||planned.sceneId!==activeId||planned.spaceId!==activeSpaceId)throw Error('La visite, l’espace ou le panorama a changé depuis la proposition. Prépare à nouveau les actions. Aucun changement appliqué.');
+    if(!isolatedTestBuild||!ready||lock||savingManually||savingRef.current||readLink()||!planned||planned.token!==token||planned.documentId!==recoveryDocument||planned.snapshot!==projectRef.current||planned.sceneId!==activeId||planned.pointId!==selectedId||planned.spaceId!==activeSpaceId)throw Error('La visite, l’espace ou le panorama a changé depuis la proposition. Prépare à nouveau les actions. Aucun changement appliqué.');
     previewDraftOnlyRef.current=true;histRef.current.last=0;
     flushSync(()=>setProject(current=>current===planned.snapshot?planned.next:current));
     if(projectRef.current!==planned.next)throw Error('La visite a changé ; aucune action n’a été appliquée.');
+    writeNovaAIJournal(recoveryDocument,'applied',planned.plan);
     setStatus('NovaAI : '+planned.count+' action'+(planned.count>1?'s':'')+' appliquée'+(planned.count>1?'s':'')+' au brouillon local · Ctrl+Z (⌘Z) pour annuler. Enregistre avec la disquette.');
   }
   async function applyNovaAIVisitDraft(visit:StudioProject){
@@ -6825,6 +6831,7 @@ function App(){
                   {(project.audioTracks??[]).map(track=><option value={track.id} key={track.id}>{track.name}</option>)}
                 </select>
               </label>
+              <PixabayMusicSource/>
               <button type="button" className="import" onClick={()=>audioInput.current?.click()}>＋ Importer une musique</button>
               <button type="button" className="style-reset" onClick={()=>setPanel('music')}>Gérer la bibliothèque musicale</button>
                   </>}
@@ -7302,6 +7309,7 @@ function App(){
           <div className="nv-module-stats"><span><b>{project.audioTracks?.length??0}</b> Pistes</span><span><b>{project.scenes.filter(sc=>!!sc.musicTrackId).length}</b> Panoramas sonorisés</span></div>
           <div className="section-title"><Music size={17}/> BIBLIOTHÈQUE MUSICALE <span className="counter">{project.audioTracks?.length??0}</span></div>
           <p className="hint">Attribue une piste à plusieurs panoramas : elle joue en continu, en boucle, sans recommencer lors du passage d’une scène à l’autre. Choisis une autre piste là où tu souhaites changer d’ambiance.</p>
+          <PixabayMusicSource/>
           <button type="button" className="import nv-music-import" onClick={()=>audioInput.current?.click()}><Upload size={20}/> Importer une piste MP3, WAV, OGG</button>
           {(project.audioTracks??[]).map(track=><InspectorSection title={track.name+` · ${project.scenes.filter(sc=>sc.musicTrackId===track.id).length} panorama(s)`} key={track.id}>
             <div className="music-track-title"><strong>{track.name}</strong><button type="button" onClick={()=>removeTrack(track.id)} title="Supprimer cette piste"><XMark/></button></div>
@@ -7587,7 +7595,7 @@ function App(){
       onAddIcons={files=>{setProject(p=>({...p,icons:[...p.icons,...files.map(f=>({id:uid(),name:f.name.slice(0,150),dataUrl:f.dataUrl}))]}));setStatus(files.length+' icônes de charte ajoutées à « Mes icônes » · enregistre avec la disquette.');}}
       onApply={(patch,kit)=>{setProject(p=>({...p,barStyle:{...p.barStyle,...patch},brandKit:kit}));setStatus('Charte graphique appliquée à la barre du bas · enregistre avec la disquette.');}}/>}
     {isolatedTestBuild&&ready&&!novaAIBuilderOpen&&<button type="button" className="nv-novaai-fab" aria-label="Ouvrir NovaAI" aria-expanded={novaAIConversationOpen} title="NovaAI — agir dans NovaStudio TEST" onClick={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(v=>!v);}}><Sparkles size={18}/> NovaAI</button>}
-    {isolatedTestBuild&&novaAIConversationOpen&&<NovaAIConversation onPrepare={prepareNovaAIAction} onApply={applyNovaAIAction} onClose={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);}} onCreation={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);setNovaAIBuilderOpen(true);}}/>}
+    {isolatedTestBuild&&novaAIConversationOpen&&<NovaAIConversation key={recoveryDocument} onCancelProposal={()=>{novaAIActionRef.current=null;}} getFallbackConsent={()=>novaAIFallbackConsentRef.current} onFallbackConsent={allowed=>{novaAIFallbackConsentRef.current=allowed;}} getAccessSecret={()=>novaAISecretRef.current} onAccessSecret={value=>{novaAISecretRef.current=value;}} getContext={()=>({document:recoveryDocument,scene:activeId,space:activeSpaceId,point:selectedId,snapshot:projectRef.current})} onUnknownModel={()=>writeNovaAIJournal(recoveryDocument,'unknown')} getJournal={()=>readNovaAIJournal(recoveryDocument)} onClearJournal={()=>clearNovaAIJournal(recoveryDocument)} onPrepare={prepareNovaAIAction} onApply={applyNovaAIAction} onClose={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);}} onCreation={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);setNovaAIBuilderOpen(true);}}/>}
     {isolatedTestBuild&&novaAIBuilderOpen&&<NovaAIVisitBuilder onApply={applyNovaAIVisitDraft} onClose={()=>setNovaAIBuilderOpen(false)} onBack={()=>{setNovaAIBuilderOpen(false);setNovaAIConversationOpen(true);}} onClassic={()=>{setNovaAIBuilderOpen(false);setAssistantInitial(undefined);setAiAssistantOpen(true);}}/>}
     {aiAssistantOpen&&<NovaStudioAIAssistant initialClient={assistantInitial} onClose={()=>{setAiAssistantOpen(false);setAssistantInitial(undefined);}}
       onApply={async visit=>{

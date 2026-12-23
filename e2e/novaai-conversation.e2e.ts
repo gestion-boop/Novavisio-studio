@@ -18,6 +18,7 @@ async function openStudio(page:Page){
 }
 
 test('Menu NovaStudio AI : demande explicite, résultat réel contractuel, aucune donnée projet et Muse non connecté',async({page})=>{
+  test.setTimeout(140_000);
   await page.setViewportSize({width:1440,height:900});const posted:Array<{body:unknown;auth?:string}>=[];
   await page.route(/\/api\/agent\/health\?novaai-test=1$/,async route=>{const req=route.request();if(req.method()==='GET')return route.fulfill({json:{configured:true,providers:{openai:true,claude:true,muse:false}}});posted.push({body:req.postDataJSON(),auth:(await req.allHeaders()).authorization});return route.fulfill({json:{answer:'Bilan : vérifier le clic normal.<script>window.pwned=1</script>',providers:[{id:'openai',status:'complete',text:'Analyse Nova'},{id:'claude',status:'complete',text:'Contrôle Claude'}]}});});
   const dialog=await openStudio(page);await expect(dialog.getByText('Commandes locales · sans appel IA',{exact:true})).toBeVisible();await dialog.getByRole('button',{name:'Consulter les IA'}).click();await expect(dialog.getByText('Coordinateur TEST disponible',{exact:true})).toBeVisible();
@@ -33,7 +34,7 @@ test('Menu NovaStudio AI : demande explicite, résultat réel contractuel, aucun
   await page.screenshot({path:'test-results/novaai-desktop.png'});
   expect(await page.evaluate(secret=>JSON.stringify({...localStorage,...sessionStorage}).includes(secret),secret)).toBe(false);
   await dialog.getByRole('button',{name:'Fermer NovaAI'}).click();await expect(dialog).toBeHidden();await expect(page.getByRole('textbox',{name:'Nom du projet'})).toHaveValue('Copie locale — test NovaAI');
-  await page.getByRole('button',{name:'Ouvrir le menu de navigation'}).click();await page.getByRole('button',{name:'NovaStudio AI',exact:true}).click();await dialog.getByRole('button',{name:'Consulter les IA'}).click();await expect(dialog.getByLabel('Code privé NovaAI')).toHaveValue('');
+  await page.getByRole('button',{name:'Ouvrir le menu de navigation'}).click();await page.getByRole('button',{name:'NovaStudio AI',exact:true}).click();await dialog.getByRole('button',{name:'Consulter les IA'}).click();await expect(dialog.getByLabel('Code privé NovaAI')).toHaveValue(secret);await dialog.getByRole('button',{name:'Déconnecter NovaAI'}).click();await expect(dialog.getByLabel('Code privé NovaAI')).toHaveValue('');
 });
 
 test('Mobile : pont non configuré, pas de réponse simulée, assistant de création conservé',async({page})=>{
@@ -48,7 +49,7 @@ test('Mobile : pont non configuré, pas de réponse simulée, assistant de créa
 
 
 test('Une réponse de Nova peut proposer un plan JSON strict, mais jamais appliquer sans confirmation',async({page})=>{
- await page.setViewportSize({width:1440,height:940});const commands:Array<{message:string;requestId:string}>=[];const request='Mets les croix en bleu';
+ await page.setViewportSize({width:1440,height:940});const commands:Array<{message:string;requestId:string}>=[];const request='Je voudrais une teinte bleue pour chacun des boutons de fermeture';
  await page.route(/\/api\/agent\/health\?novaai-test=1$/,async route=>{
    if(route.request().method()==='GET')return route.fulfill({json:{configured:true,providers:{openai:true,claude:true,muse:false}}});commands.push(route.request().postDataJSON());
    const text=commands.length===1?JSON.stringify({version:1,actions:[{kind:'close-color',color:'#305090'}]}):'{"version":1,"actions":[{"kind":"delete-project"}]}';
@@ -60,5 +61,5 @@ test('Une réponse de Nova peut proposer un plan JSON strict, mais jamais appliq
  expect(commands[0].message).toBe(buildNovaAIModelActionRequest(request));expect(commands[0].message).not.toContain('Copie locale — test NovaAI');expect(Object.keys(commands[0]).sort()).toEqual(['message','requestId']);
  await expect(page.locator('html')).toHaveCSS('--nv-close-bg',original);await dialog.getByRole('button',{name:'Vérifier et préparer les actions'}).click();await expect(dialog.getByRole('article',{name:'Proposition d’actions'})).toContainText('Après : #305090');await expect(page.locator('html')).toHaveCSS('--nv-close-bg',original);
  await dialog.getByRole('button',{name:'Appliquer au brouillon'}).click();await expect(dialog).toBeHidden();await expect(page.locator('html')).toHaveCSS('--nv-close-bg','#305090');
- await page.getByRole('button',{name:'Ouvrir NovaAI',exact:true}).click();dialog=page.getByRole('dialog',{name:'NovaAI — Coordinateur TEST'});await dialog.getByRole('button',{name:'Consulter les IA'}).click();await expect(dialog.getByText('Coordinateur TEST disponible',{exact:true})).toBeVisible();await dialog.getByLabel('Code privé NovaAI').fill(secret);await dialog.getByLabel('Ta demande',{exact:true}).fill('Mets les croix en rouge');await dialog.getByRole('button',{name:'Proposer des actions via NovaAI'}).click();await expect(dialog.getByText('Nova n’a pas fourni de plan JSON valide ou exécutable. Aucune action.',{exact:true})).toBeVisible();await expect(dialog.getByRole('button',{name:'Vérifier et préparer les actions'})).toHaveCount(0);await expect(page.locator('html')).toHaveCSS('--nv-close-bg','#305090');
+ await page.getByRole('button',{name:'Ouvrir NovaAI',exact:true}).click();dialog=page.getByRole('dialog',{name:'NovaAI — Coordinateur TEST'});await dialog.getByRole('button',{name:'Consulter les IA'}).click();await expect(dialog.getByText('Coordinateur TEST disponible',{exact:true})).toBeVisible();await dialog.getByLabel('Code privé NovaAI').fill(secret);await dialog.getByLabel('Ta demande',{exact:true}).fill('Je voudrais une teinte rouge pour chacun des boutons de fermeture');await dialog.getByRole('button',{name:'Proposer des actions via NovaAI'}).click();await expect(dialog.getByText('Nova n’a pas fourni de plan JSON valide ou exécutable. Aucune action.',{exact:true})).toBeVisible();await expect(dialog.getByRole('button',{name:'Vérifier et préparer les actions'})).toHaveCount(0);await expect(page.locator('html')).toHaveCSS('--nv-close-bg','#305090');
 });

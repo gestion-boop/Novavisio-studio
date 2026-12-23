@@ -1,5 +1,6 @@
 import React, {useState, useMemo, useEffect} from 'react';
 import './novaStudioAI.css';
+import {PixabayMusicSource} from './PixabayMusicSource';
 import {
   Sparkles,
   Upload,
@@ -1511,7 +1512,7 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
               4: ['Panoramas 360°', 'Ajoutez les panoramas de la visite, renommez-les si besoin. Cette étape peut être passée et complétée plus tard dans l’éditeur.'],
               5: ['Photos de la visite', 'Choisissez les photos détectées sur le site, renommez-les éventuellement, ou importez les vôtres.'],
               6: ['Plans', 'Ajoutez le ou les plans du lieu. Cette étape peut être passée.'],
-              7: ['Musique', "Importez une musique sans droits d'auteur : le volume est toujours réglé à 50 %."],
+              7: ['Musique', "Importez une musique dont l’usage est autorisé pour cette visite : le volume est toujours réglé à 50 %."],
               8: ['Récapitulatif final', 'Tout est prêt : vérifiez la fiche, le skin, l’introduction et les médias, puis créez la visite.'],
             };
             const [title, text] = headings[flowStep];
@@ -2308,7 +2309,8 @@ export function NovaStudioAIAssistant({onApply, onClose, initialClient}: NovaStu
           {/* ÉTAPE 7 : MUSIQUE */}
           {flowStep === 7 && (
             <div className="nv-ai-flow-step">
-              <p className="nv-ai-express-hint">Importe uniquement des musiques <strong>sans droits d'auteur</strong>. Volume toujours réglé à <strong>{CREATION_MUSIC_VOLUME} %</strong>, non réglable. Étape passable.</p>
+              <p className="nv-ai-express-hint">Importe uniquement des musiques <strong>dont l’usage est autorisé pour cette visite</strong>. Volume toujours réglé à <strong>{CREATION_MUSIC_VOLUME} %</strong>, non réglable. Étape passable.</p>
+              <PixabayMusicSource/>
               <label className="nv-ai-btn-primary nv-ai-file-label">
                 <Upload size={16} /><span>Ajouter une musique</span>
                 <input type="file" multiple accept={CREATION_FILE_ACCEPT.music} className="nv-ai-file-input"
