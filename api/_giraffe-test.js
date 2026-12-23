@@ -10,13 +10,25 @@ const sha=v=>createHash('sha256').update(v).digest();
 const validOwner=v=>typeof v==='string'&&/^[\x21-\x7e]{32,512}$/.test(v);
 const validToken=v=>typeof v==='string'&&/^[\x21-\x7e]{16,4096}$/.test(v);
 const id=v=>typeof v==='string'?v.replace(/-/g,'').toLowerCase():'';
-function safeMediaUrl(value,token){
-  if(typeof value!=='string'||value.length>4096||value.includes(token))return null;
+// Diagnostic contains only safe structural facts. Rejected URLs, credentials, query values, and paths never leave this server.
+function inspectMediaUrl(value,token,owner){
+  const blank={host:null,extensionAllowed:null,hasQuery:null,knownBucketInPath:null,reasons:[]};
+  if(typeof value!=='string'||!value)return {url:null,diagnostic:{...blank,reasons:['missing']}};
+  if(value.length>4096||[token,owner].some(secret=>value.includes(secret)))return {url:null,diagnostic:{...blank,reasons:['invalid-or-sensitive']}};
   try{
-    const u=new URL(value);
-    if(u.protocol!=='https:'||!hostPattern.test(u.hostname)||u.port||u.username||u.password||u.hash||!u.pathname.startsWith('/giraffe360/')||!/[.](?:jpe?g|png|webp|svg|pdf|zip|glb|gltf)$/i.test(u.pathname)||decodeURIComponent(u.href).includes(token))return null;
-    return u.href;
-  }catch{return null;}
+    const u=new URL(value);const decoded=decodeURIComponent(u.href);
+    if([token,owner].some(secret=>decoded.includes(secret)))return {url:null,diagnostic:{...blank,reasons:['invalid-or-sensitive']}};
+    const reasons=[];
+    const host=/^[a-z0-9.-]{1,120}$/i.test(u.hostname)?u.hostname:null;
+    const extensionAllowed=/[.](?:jpe?g|png|webp|svg|pdf|zip|glb|gltf)$/i.test(u.pathname);
+    const knownBucketInPath=/^\/giraffe360-(?:originals|panoramas|photos|floorplans)\//i.test(u.pathname);
+    if(u.protocol!=='https:')reasons.push('scheme');
+    if(!hostPattern.test(u.hostname))reasons.push('host');
+    if(u.port||u.username||u.password||u.hash)reasons.push('url-credentials-or-fragment');
+    if(!u.pathname.startsWith('/giraffe360/'))reasons.push('path-prefix');
+    if(!extensionAllowed)reasons.push('extension');
+    return {url:reasons.length?null:u.href,diagnostic:{host,extensionAllowed,hasQuery:!!u.search,knownBucketInPath,reasons}};
+  }catch{return {url:null,diagnostic:{...blank,reasons:['invalid-url']}};}
 }
 function safeLabel(value,fallback){
   return typeof value==='string'&&/^[a-zA-Z0-9._-]{1,120}$/.test(value)?value:fallback;
@@ -27,15 +39,16 @@ function fileName(url,fallback){
 }
 function level(value){return typeof value==='string'&&/^[a-zA-Z0-9.-]{1,20}$/.test(value)?value:undefined;}
 function readArray(value){return Array.isArray(value)?value:[];}
-function normalizeProject(value,token){
+function normalizeProject(value,token,owner){
   if(!value||typeof value!=='object'||Array.isArray(value)||id(value.id)!==PILOT_ID)throw Error('wrong project');
-  const media=[];let total=0;
+  const media=[],diagnostics=new Map();let total=0;
+  const check=(kind,field,v)=>{const checked=inspectMediaUrl(v,token,owner);if(checked.diagnostic.reasons.length){const item={kind,field,...checked.diagnostic};const key=JSON.stringify(item);const previous=diagnostics.get(key);diagnostics.set(key,{...item,count:(previous?.count??0)+1});}return checked.url;};
   const groups=[['panoramas','panorama'],['still_photos','photo'],['ai_still_photos','photo-ai'],['floor_plans','plan'],['ai_floor_plans','plan-ai'],['floor_plans_3d','plan-3d']];
   for(const [field,kind] of groups){
     const rows=readArray(value[field]);total+=rows.length;if(total>MAX_ITEMS)throw Error('too many media');
     rows.forEach((v,i)=>{
       const row=v&&typeof v==='object'?v:{};
-      const url=safeMediaUrl(row.url,token),originalUrl=kind==='panorama'?safeMediaUrl(row.original_url,token):null;
+      const url=check(kind,'url',row.url),originalUrl=kind==='panorama'?check(kind,'original_url',row.original_url):null;
       const fallback=kind+'-'+(i+1);
       const filename=fileName(kind==='panorama'?originalUrl??url:url,fallback);
       const name=kind==='panorama'?safeLabel(row.name,filename):filename;
@@ -45,7 +58,7 @@ function normalizeProject(value,token){
         ...(!url&&!originalUrl?{unavailable:true}:{})});
     });
   }
-  return media;
+  return {media,diagnostics:[...diagnostics.values()]};
 }
 async function boundedJSON(response){
   if(!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('unexpected content');
@@ -76,11 +89,11 @@ export function createGiraffeHandler({env=process.env,fetcher=globalThis.fetch,n
       if(upstream.status===404)return send(res,404,{error:'Le mandat pilote est introuvable avec cette clé.'});
       if(!upstream.ok)return send(res,502,{error:'Giraffe360 ne répond pas correctement.'});
       const {value,bytes}=await boundedJSON(upstream),afterGet=clock();
-      const media=normalizeProject(value,token),end=clock();
+      const {media,diagnostics}=normalizeProject(value,token,owner),end=clock();
       const counts={panoramas:media.filter(m=>m.kind==='panorama').length,photos:media.filter(m=>m.kind==='photo'||m.kind==='photo-ai').length,plans:media.filter(m=>m.kind.startsWith('plan')).length,available:media.filter(m=>!m.unavailable).length,total:media.length};
-      const result={project:{id:PILOT_ID,name:PILOT_NAME},media,counts,metrics:{getMs:Math.max(0,Math.round(afterGet-started)),normalizeMs:Math.max(0,Math.round(end-afterGet)),metadataBytes:bytes,mediaBytes:null}};
+      const result={project:{id:PILOT_ID,name:PILOT_NAME},media,counts,diagnostics,metrics:{getMs:Math.max(0,Math.round(afterGet-started)),normalizeMs:Math.max(0,Math.round(end-afterGet)),metadataBytes:bytes,mediaBytes:null}};
       // Defence in depth even if a provider unexpectedly embeds our API token in a filename.
-      if(JSON.stringify(result).includes(token))return send(res,502,{error:'Réponse du fournisseur non conforme.'});
+      if([token,owner].some(secret=>JSON.stringify(result).includes(secret)))return send(res,502,{error:'Réponse du fournisseur non conforme.'});
       return send(res,200,result);
     }catch{return send(res,502,{error:'Lecture Giraffe360 interrompue, non conforme ou trop volumineuse. Aucun téléchargement ni écriture effectué.'});}
     finally{busy=false;}
