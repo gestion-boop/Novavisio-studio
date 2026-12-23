@@ -37,8 +37,8 @@ export function ProjectCheckPanel({issues,hidden,onGo,onClose,onGuided,noted,onI
             {noted.has(issue.id)&&<> <em className="nv-check-note">noté « à faire »</em></>}
           </span>
           {issue.sceneId&&<button type="button" onClick={()=>onGo(issue)}>Corriger</button>}
-          <button type="button" className="nv-check-dismiss" title="Ne plus proposer ce contrôle"
-            aria-label={'Ignorer ce contrôle : '+issue.text} onClick={()=>onIgnore(issue.id)}><X size={16}/></button>
+          {issue.kind!=='novaai-provisional'&&<button type="button" className="nv-check-dismiss" title="Ne plus proposer ce contrôle"
+            aria-label={'Ignorer ce contrôle : '+issue.text} onClick={()=>onIgnore(issue.id)}><X size={16}/></button>}
         </li>)}</ul>
       </>}
       {hidden.length>0&&<div className="nv-check-ignored">

@@ -1,6 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
-import {Database,Download,Lock} from 'lucide-react';
+import {Database,Download} from 'lucide-react';
 import './giraffeImportPanel.css';
+import {isRasterAux,planChoices,type GiraffeAuxFile} from './novaAIDraftMedia';
+import {NovaAIAccount} from './NovaAIAccount';
+import {novaAITestAccessToken,signOutNovaAITest,useNovaAITestAccount} from './novaAITestAuth';
 export const GIRAFFE_PILOT_ID='d9a7291d0cbb4c33aadac0ed29454523';
 export const GIRAFFE_PILOT_NAME='Mandat - 180 - Sainte Valiere - Christophe';
 type Media={key:string;kind:'panorama'|'photo'|'photo-ai'|'plan'|'plan-ai'|'plan-3d';name:string;filename:string;url:string|null;originalUrl:string|null;relayProofs?:{processed:string|null;original:string|null};floor?:string;building?:string;format?:string;packed?:boolean;unavailable?:boolean};
@@ -54,7 +57,7 @@ function validate(v:unknown):Inventory{
     ![x.metrics.getMs,x.metrics.normalizeMs,x.metrics.metadataBytes].every(n=>Number.isFinite(n)&&n>=0))throw Error('Inventaire non conforme au mandat pilote.');
   return x;
 }
-type RelayAuth={code:string};
+type RelayAuth={getToken:()=>Promise<string>;onUnauthorized:()=>void};
 function selectedVariant(m:Media,original:boolean):'processed'|'original'{
   return original&&validUrl(m.originalUrl)?'original':validUrl(m.url)?'processed':'original';
 }
@@ -62,10 +65,12 @@ async function requestMedia(m:Media,{original,signal,relay}:{original:boolean;si
   const url=linkOf(m,original);if(!url)throw Error('URL indisponible.');
   if(!relay)return {url,response:await fetch(url,{method:'GET',credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal}),relayed:false};
   const variant=selectedVariant(m,original),proof=m.relayProofs?.[variant];
-  if(!proof||!/^[a-f0-9]{64}$/.test(proof)||relay.code.length<32)throw Error('Inventaire non autorisé : actualise.');
+  if(!proof||!/^[a-f0-9]{64}$/.test(proof))throw Error('Inventaire non autorisé : actualise.');
+  const accessToken=await relay.getToken();
   const q=new URLSearchParams({'giraffe-test':'1',media:m.key,variant});
   // No signed URL is sent to the relay. The server re-reads only the authorized project.
-  const response=await fetch('/api/agent/health?'+q.toString(),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+relay.code,'X-NovaAI-Media-Proof':proof,Accept:'*/*'}});
+  const response=await fetch('/api/agent/health?'+q.toString(),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+accessToken,'X-NovaAI-Media-Proof':proof,Accept:'*/*'}});
+  if(response.status===401){relay.onUnauthorized();throw Error('Session NovaStudio expirée. Reconnecte-toi.');}
   if(!response.ok)throw Error('Relais TEST : '+response.status+'. Réactualise l’inventaire si nécessaire.');
   return {url,response,relayed:true};
 }
@@ -103,42 +108,47 @@ async function fetchGiraffeRaw(m:Media,{signal,remaining,onBytes,relay}:{signal:
   const filename=m.key+'-'+m.name.replace(/[^a-zA-Z0-9._-]/g,'_').replace(/\.[^.]+$/,'')+'.'+ext;
   return new File(parts,filename,{type:'application/octet-stream'});
 }
-type Aux={kind:'photos'|'plans';files:File[];received:number;bytes:number;ms:number;attempted:number;failed:number;skipped:number};
-export function GiraffeImportPanel({disabled,onImport}:{disabled:boolean;onImport:(files:File[])=>Promise<boolean>}){
-  const [code,setCode]=useState(''),[inventory,setInventory]=useState<Inventory|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<string[]>([]),[preferOriginal,setPreferOriginal]=useState(false);
+type Aux={kind:'photos'|'plans';files:File[];rows:GiraffeAuxFile[];received:number;bytes:number;ms:number;attempted:number;failed:number;skipped:number};
+export function GiraffeImportPanel({disabled,onImport,onImportAux}:{disabled:boolean;onImport:(files:File[])=>Promise<boolean>;onImportAux:(rows:GiraffeAuxFile[])=>Promise<boolean>}){
+  const account=useNovaAITestAccount();
+  const [inventory,setInventory]=useState<Inventory|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<string[]>([]),[preferOriginal,setPreferOriginal]=useState(false);
   const [clientMs,setClientMs]=useState<number|null>(null),[progress,setProgress]=useState({done:0,total:0,bytes:0,current:0}),[downloaded,setDownloaded]=useState<File[]>([]),[receivedCount,setReceivedCount]=useState(0),[downloadMs,setDownloadMs]=useState<number|null>(null),[importMs,setImportMs]=useState<number|null>(null),[failures,setFailures]=useState<string[]>([]);
   const [aux,setAux]=useState<Aux[]>([]),[auxProgress,setAuxProgress]=useState<{kind:string;done:number;total:number;bytes:number;current:number}|null>(null);
-  const [useRelay,setUseRelay]=useState(true);
-  const relayCode=useRef(''),controller=useRef<AbortController|null>(null),active=useRef(true);
-  useEffect(()=>{active.current=true;return()=>{active.current=false;relayCode.current='';controller.current?.abort();};},[]);
-  const load=async()=>{if(busy||disabled||code.length<32)return;setBusy(true);setError('');relayCode.current='';setInventory(null);setAux([]);setAuxProgress(null);setDownloaded([]);setReceivedCount(0);setDownloadMs(null);setImportMs(null);setFailures([]);setClientMs(null);const ctl=new AbortController();controller.current=ctl;
+  const [useRelay,setUseRelay]=useState(true);const [plansSelected,setPlansSelected]=useState<Record<string,string>>({}),[photosSelected,setPhotosSelected]=useState<string[]>([]);
+  const [schema,setSchema]=useState<{path:string;present:boolean;types:string[]}[]|null>(null);
+  const controller=useRef<AbortController|null>(null),active=useRef(true);
+  const disconnect=()=>{controller.current?.abort();void signOutNovaAITest();};
+  const relayAuth:RelayAuth={getToken:novaAITestAccessToken,onUnauthorized:()=>{controller.current?.abort();void signOutNovaAITest();}};
+  useEffect(()=>{active.current=true;return()=>{active.current=false;controller.current?.abort();};},[]);
+  useEffect(()=>{if(account.kind==='signed-out'){controller.current?.abort();setInventory(null);setSelected([]);setDownloaded([]);setAux([]);setPlansSelected({});setPhotosSelected([]);setSchema(null);}},[account.kind]);
+  const load=async()=>{if(busy||disabled||account.kind!=='signed-in')return;setBusy(true);setError('');setInventory(null);setAux([]);setPlansSelected({});setPhotosSelected([]);setSchema(null);setAuxProgress(null);setDownloaded([]);setReceivedCount(0);setDownloadMs(null);setImportMs(null);setFailures([]);setClientMs(null);const ctl=new AbortController();controller.current=ctl;
     const began=performance.now(),timer=window.setTimeout(()=>ctl.abort(),40000);
-    try{const response=await fetch(endpoint,{cache:'no-store',credentials:'same-origin',headers:{Authorization:'Bearer '+code,Accept:'application/json'},signal:ctl.signal});const value=await response.json().catch(()=>({error:'Réponse illisible.'}));if(!response.ok)throw Error(typeof value.error==='string'?value.error:'Lecture Giraffe360 impossible.');const result=validate(value);if(active.current){const hasRelay=result.media.some(m=>!!m.relayProofs?.processed||!!m.relayProofs?.original);relayCode.current=hasRelay?code:'';setUseRelay(hasRelay);setInventory(result);setSelected(result.media.filter(m=>m.kind==='panorama'&&linkOf(m)).slice(0,60).map(m=>m.key));}}
+    try{const token=await novaAITestAccessToken();if(ctl.signal.aborted)return;const response=await fetch(endpoint,{cache:'no-store',credentials:'same-origin',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:ctl.signal});const value=await response.json().catch(()=>({error:'Réponse illisible.'}));if(response.status===401)void signOutNovaAITest();if(!response.ok)throw Error(typeof value.error==='string'?value.error:'Lecture Giraffe360 impossible.');const result=validate(value);if(active.current){const hasRelay=result.media.some(m=>!!m.relayProofs?.processed||!!m.relayProofs?.original);setUseRelay(hasRelay);setInventory(result);setSelected(result.media.filter(m=>m.kind==='panorama'&&linkOf(m)).slice(0,60).map(m=>m.key));}}
     catch(e){if(active.current)setError(ctl.signal.aborted?'Lecture interrompue.':e instanceof Error?e.message:'Lecture impossible.');}
-    finally{window.clearTimeout(timer);if(active.current){setClientMs(performance.now()-began);setBusy(false);setCode('');}}};
-  const getSelected=async()=>{if(busy||disabled||!inventory)return;const rows=inventory.media.filter(m=>m.kind==='panorama'&&selected.includes(m.key)&&linkOf(m,preferOriginal));if(!rows.length||rows.length>60)return;setBusy(true);setError('');setDownloaded([]);setReceivedCount(0);setFailures([]);setImportMs(null);setDownloadMs(null);setProgress({done:0,total:rows.length,bytes:0,current:0});
+    finally{window.clearTimeout(timer);if(active.current){setClientMs(performance.now()-began);setBusy(false);}}};
+  const getSelected=async()=>{if(busy||disabled||!inventory||account.kind!=='signed-in')return;const rows=inventory.media.filter(m=>m.kind==='panorama'&&selected.includes(m.key)&&linkOf(m,preferOriginal));if(!rows.length||rows.length>60)return;setBusy(true);setError('');setDownloaded([]);setReceivedCount(0);setFailures([]);setImportMs(null);setDownloadMs(null);setProgress({done:0,total:rows.length,bytes:0,current:0});
     const ctl=new AbortController();controller.current=ctl;const began=performance.now(),files:File[]=[],failed:string[]=[];let bytes=0;
     for(const [i,row] of rows.entries()){
       if(ctl.signal.aborted)break;
       const timer=window.setTimeout(()=>ctl.abort(),useRelay?100000:60000);
-      try{const f=await fetchGiraffePanorama(row,{original:preferOriginal,signal:ctl.signal,relay:useRelay?{code:relayCode.current}:undefined,remaining:MAX_TOTAL-bytes-aux.reduce((n,a)=>n+a.files.reduce((sum,f)=>sum+f.size,0),0),onBytes:current=>{if(active.current)setProgress({done:i,total:rows.length,bytes,current});}});files.push(f);bytes+=f.size;}
+      try{const f=await fetchGiraffePanorama(row,{original:preferOriginal,signal:ctl.signal,relay:useRelay?relayAuth:undefined,remaining:MAX_TOTAL-bytes-aux.reduce((n,a)=>n+a.files.reduce((sum,f)=>sum+f.size,0),0),onBytes:current=>{if(active.current)setProgress({done:i,total:rows.length,bytes,current});}});files.push(f);bytes+=f.size;}
       catch(e){failed.push(row.name+' · '+(useRelay?(e instanceof Error?e.message:'Relais indisponible.'):'Téléchargement direct indisponible (CORS, accès, format ou poids).'));}
       finally{window.clearTimeout(timer);if(active.current)setProgress({done:i+1,total:rows.length,bytes,current:0});}
     }
     if(active.current){setDownloaded(files);setReceivedCount(files.length);setFailures(failed);setBusy(false);setDownloadMs(performance.now()-began);if(ctl.signal.aborted)setError('Téléchargement interrompu. Les fichiers déjà reçus restent en mémoire.');}
   };
   const downloadCategory=async(kind:'photos'|'plans')=>{
-    if(busy||disabled||!inventory)return;
+    if(busy||disabled||!inventory||account.kind!=='signed-in')return;
     const all=inventory.media.filter(m=>kind==='photos'?m.kind==='photo'||m.kind==='photo-ai':m.kind.startsWith('plan'));
     const available=all.filter(m=>!!linkOf(m)),rows=available.slice(0,60);if(!rows.length)return;
     setBusy(true);setError('');setAuxProgress({kind,done:0,total:rows.length,bytes:0,current:0});
-    const ctl=new AbortController();controller.current=ctl;const began=performance.now(),files:File[]=[];let bytes=0,failed=0;
+    const ctl=new AbortController();controller.current=ctl;const began=performance.now(),files:File[]=[],receivedRows:GiraffeAuxFile[]=[];let bytes=0,failed=0;
     for(const [i,row] of rows.entries()){
       if(ctl.signal.aborted)break;const timer=window.setTimeout(()=>ctl.abort(),useRelay?100000:60000);
-      try{const f=await fetchGiraffeRaw(row,{signal:ctl.signal,relay:useRelay?{code:relayCode.current}:undefined,remaining:MAX_TOTAL-bytes-downloaded.reduce((n,f)=>n+f.size,0)-aux.filter(a=>a.kind!==kind).reduce((n,a)=>n+a.files.reduce((sum,f)=>sum+f.size,0),0),onBytes:current=>{if(active.current)setAuxProgress({kind,done:i,total:rows.length,bytes,current});}});files.push(f);bytes+=f.size;}catch{failed++;}
+      try{const f=await fetchGiraffeRaw(row,{signal:ctl.signal,relay:useRelay?relayAuth:undefined,remaining:MAX_TOTAL-bytes-downloaded.reduce((n,f)=>n+f.size,0)-aux.filter(a=>a.kind!==kind).reduce((n,a)=>n+a.files.reduce((sum,f)=>sum+f.size,0),0),onBytes:current=>{if(active.current)setAuxProgress({kind,done:i,total:rows.length,bytes,current});}});files.push(f);if(row.kind!=='panorama')receivedRows.push({file:f,key:row.key,kind:row.kind,name:row.name,building:row.building,floor:row.floor,packed:row.packed});bytes+=f.size;}catch{failed++;}
       finally{window.clearTimeout(timer);if(active.current)setAuxProgress({kind,done:i+1,total:rows.length,bytes,current:0});}
     }
-    if(active.current){setAux(old=>[...old.filter(a=>a.kind!==kind),{kind,files,received:files.length,bytes,ms:performance.now()-began,attempted:files.length+failed,failed,skipped:all.length-files.length-failed}]);setAuxProgress(null);setBusy(false);if(ctl.signal.aborted)setError('Téléchargement interrompu. Les fichiers reçus sont conservés en mémoire.');}
+    if(active.current){setAux(old=>[...old.filter(a=>a.kind!==kind),{kind,files,rows:receivedRows,received:files.length,bytes,ms:performance.now()-began,attempted:files.length+failed,failed,skipped:all.length-files.length-failed}]);if(kind==='plans')setPlansSelected(Object.fromEntries(planChoices(receivedRows).filter(g=>g.preferred).map(g=>[g.group,g.preferred!])));else setPhotosSelected(receivedRows.filter(isRasterAux).map(r=>r.key));setAuxProgress(null);setBusy(false);if(ctl.signal.aborted)setError('Téléchargement interrompu. Les fichiers reçus sont conservés en mémoire.');}
   };
   const saveCategory=async(item:Aux)=>{
     if(!item.files.length||busy||disabled)return;setBusy(true);setError('');
@@ -146,17 +156,27 @@ export function GiraffeImportPanel({disabled,onImport}:{disabled:boolean;onImpor
     catch{if(active.current)setError('Impossible de préparer le ZIP local.');}finally{if(active.current)setBusy(false);}
   };
   const importReady=async()=>{if(busy||disabled||!downloaded.length)return;setBusy(true);setError('');const began=performance.now();try{const ok=await onImport(downloaded);if(active.current){setImportMs(performance.now()-began);if(ok)setDownloaded([]);else setError('Compression ou import local non terminé. Vérifie le message du constructeur.');}}finally{if(active.current)setBusy(false);}};
+  const importAuxReady=async(a:Aux)=>{
+    if(busy||disabled||account.kind!=='signed-in')return;const rows=a.rows.filter(r=>isRasterAux(r)&&(a.kind==='photos'?photosSelected.includes(r.key):Object.values(plansSelected).includes(r.key)));if(!rows.length)return;
+    setBusy(true);setError('');try{const ok=await onImportAux(rows);if(!ok&&active.current)setError('Import local non terminé. Vérifie le constructeur.');}finally{if(active.current)setBusy(false);}
+  };
+  const probeSchema=async()=>{
+    if(busy||disabled||account.kind!=='signed-in')return;setBusy(true);setError('');setSchema(null);
+    const ctl=new AbortController();controller.current=ctl;const timer=window.setTimeout(()=>ctl.abort(),40000);
+    try{const token=await novaAITestAccessToken();if(ctl.signal.aborted)return;const r=await fetch(endpoint+'&schema=1',{cache:'no-store',credentials:'same-origin',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:ctl.signal});if(r.status===401)void signOutNovaAITest();if(!r.ok)throw Error('Sonde indisponible ('+r.status+').');const v=await r.json();if(v?.version!==1||!Array.isArray(v.fields)||v.fields.length>200||v.fields.some((f:unknown)=>{const a=f as {path?:string;present?:boolean;types?:string[]};return !a||typeof a.path!=='string'||!/^([a-z_]+)(?:\[\]\.[a-z_]+)?$/.test(a.path)||typeof a.present!=='boolean'||!Array.isArray(a.types)||a.types.some(t=>!['array','object','string','number','boolean','null'].includes(t));}))throw Error('Structure non conforme.');if(active.current&&!ctl.signal.aborted)setSchema(v.fields);}
+    catch(e){if(active.current)setError(e instanceof Error?e.message:'Sonde impossible.');}finally{window.clearTimeout(timer);if(active.current)setBusy(false);}
+  };
   const groups=[['Panoramas 360°',['panorama']],['Photos',['photo','photo-ai']],['Plans (2D, 3D, IA)',['plan','plan-ai','plan-3d']]] as const;
   return <section className="nv-giraffe-import" aria-label="Importer Giraffe360"><h3><Database size={18}/> Importer Giraffe360 · mandat pilote</h3><p><strong>{GIRAFFE_PILOT_NAME}</strong></p><p>Lecture seule. Aucun envoi aux IA, aucune écriture Giraffe, aucun lien public modifié.</p>
-    <label>Code privé NovaAI<Lock size={14}/><input aria-label="Code privé Giraffe NovaAI" type="password" autoComplete="off" value={code} minLength={32} maxLength={512} onChange={e=>setCode(e.target.value)} disabled={disabled||busy} /></label>
-    <button type="button" disabled={disabled||busy||code.length<32} onClick={()=>void load()}>{busy&&!inventory?'Lecture en cours…':'Récupérer l’inventaire Giraffe360'}</button>
+    <NovaAIAccount account={account} unauthorized={error.startsWith('Ce compte')} disabled={disabled||busy} onDisconnect={disconnect}/>
+    <button type="button" disabled={disabled||busy||account.kind!=='signed-in'} onClick={()=>void load()}>{busy&&!inventory?'Lecture en cours…':'Récupérer l’inventaire Giraffe360'}</button>
     {clientMs!==null&&<p role="status">Temps depuis le clic : {time(clientMs)}.</p>}
     {error&&<p role="alert" className="nv-giraffe-error">{error}</p>}
     {inventory&&<><div className="nv-giraffe-counts"><b>{inventory.counts.panoramas} panoramas</b><b>{inventory.counts.photos} photos</b><b>{inventory.counts.plans} plans</b><span>{inventory.counts.available}/{inventory.counts.total} liens vérifiés (hôte et format d’URL uniquement)</span></div>
       {inventory.diagnostics?.length?<details open className="nv-giraffe-diagnostics"><summary>Diagnostic sécurisé des liens rejetés ({inventory.diagnostics.length} groupes)</summary><p>Hôte uniquement, aucune URL ni signature ni chemin transmis. La règle de sécurité reste inchangée.</p><ul>{inventory.diagnostics.map((d,i)=><li key={i}><span>{d.kind} / {d.field} · {d.count} · hôte : {d.host??'masqué ou absent'} · motifs : {d.reasons.join(', ')} · extension autorisée : {d.extensionAllowed===null?'inconnue':d.extensionAllowed?'oui':'non'} · query présente : {d.hasQuery===null?'inconnue':d.hasQuery?'oui':'non'} · bucket connu dans le chemin : {d.knownBucketInPath===null?'inconnu':d.knownBucketInPath?'oui':'non'}</span></li>)}</ul></details>:null}
       <p>GET métadonnées + lecture : {time(inventory.metrics.getMs)} · Normalisation : {time(inventory.metrics.normalizeMs)} · {size(inventory.metrics.metadataBytes)} de métadonnées. Poids des médias inconnu avant téléchargement.</p>
       {groups.map(([label,kinds])=><details key={label} open={label==='Panoramas 360°'}><summary>{label} ({inventory.media.filter(m=>(kinds as readonly string[]).includes(m.kind)).length})</summary><ul>{inventory.media.filter(m=>(kinds as readonly string[]).includes(m.kind)).map(m=><li key={m.key}>{m.kind==='panorama'&&<input type="checkbox" aria-label={'Sélectionner '+m.name} checked={selected.includes(m.key)} disabled={disabled||busy||!linkOf(m)||(!selected.includes(m.key)&&selected.length>=60)} onChange={e=>setSelected(old=>e.target.checked?[...old,m.key]:old.filter(k=>k!==m.key))}/>}<span>{m.name}{m.floor!==undefined?' · étage '+m.floor:''}{m.format?' · '+m.format:''}</span>{linkOf(m)?<a href={linkOf(m)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={'Ouvrir le fichier '+m.name}><Download size={15}/> Fichier</a>:<small>{m.kind==='plan-3d'?'Visite 3D interactive : pas de fichier direct':'URL indisponible ou lien non compatible'}</small>}</li>)}</ul></details>)}
-      <label className="nv-giraffe-check"><input type="checkbox" checked={useRelay} disabled={busy||disabled||!relayCode.current} onChange={e=>setUseRelay(e.target.checked)}/> Relais sécurisé TEST (évite le téléchargement cross-origin direct sans sauvegarder le média)</label><p>Le code reste en mémoire uniquement pendant cet écran. Les fichiers transitent sans stockage sur le serveur.</p>
+      <button type="button" disabled={busy||disabled||account.kind!=='signed-in'} onClick={()=>void probeSchema()}>Vérifier la structure de navigation (types uniquement)</button>{schema&&<details open><summary>Champs présents · aucune valeur transmise</summary><p>Le schéma officiel décrit des positions de nuage de points et l’association panoramas/étages, pas un graphe de navigation. Présence d’un champ ≠ liaison validée.</p><ul>{schema.filter(f=>f.present).map(f=><li key={f.path}>{f.path} · {f.types.join(', ')}</li>)}</ul><p>{schema.filter(f=>!f.present).length} champs recherchés non observés.</p></details>}      <label className="nv-giraffe-check"><input type="checkbox" checked={useRelay} disabled={busy||disabled||account.kind!=='signed-in'||!inventory.media.some(m=>!!m.relayProofs?.processed||!!m.relayProofs?.original)} onChange={e=>setUseRelay(e.target.checked)}/> Relais sécurisé TEST (évite le téléchargement cross-origin direct sans sauvegarder le média)</label><p>Le compte NovaStudio autorise les lectures. Les fichiers transitent sans stockage sur le serveur.</p>
       <label className="nv-giraffe-check"><input type="checkbox" checked={preferOriginal} onChange={e=>setPreferOriginal(e.target.checked)} disabled={busy||disabled}/> Préférer les panoramas originaux lorsqu’ils sont disponibles</label>
       <button type="button" disabled={busy||disabled||!selected.length} onClick={()=>void getSelected()}>Télécharger {selected.length} panorama{selected.length>1?'s':''} sélectionné{selected.length>1?'s':''}</button>
       {busy&&!auxProgress&&downloadMs===null&&progress.total>0&&<div role="status"><progress max={progress.total} value={progress.done}/><p>{progress.done}/{progress.total} · {size(progress.bytes+progress.current)} reçus</p><button type="button" onClick={()=>controller.current?.abort()}>Interrompre</button></div>}
@@ -166,8 +186,8 @@ export function GiraffeImportPanel({disabled,onImport}:{disabled:boolean;onImpor
       {importMs!==null&&<p role="status">Compression et import local : {time(importMs)}.</p>}
       <div className="nv-giraffe-category-buttons"><button type="button" disabled={busy||disabled||!inventory.media.some(m=>(m.kind==='photo'||m.kind==='photo-ai')&&linkOf(m))} onClick={()=>void downloadCategory('photos')}>Télécharger et mesurer les photos</button><button type="button" disabled={busy||disabled||!inventory.media.some(m=>m.kind.startsWith('plan')&&linkOf(m))} onClick={()=>void downloadCategory('plans')}>Télécharger et mesurer les plans</button></div>
       {auxProgress&&<div role="status"><progress max={auxProgress.total} value={auxProgress.done}/><p>{auxProgress.kind} : {auxProgress.done}/{auxProgress.total} · {size(auxProgress.bytes+auxProgress.current)} reçus</p><button type="button" onClick={()=>controller.current?.abort()}>Interrompre</button></div>}
-      {aux.map(a=><div key={a.kind} className="nv-giraffe-aux-result"><p role="status">{a.kind==='photos'?'Photos':'Plans'} : {a.received}/{a.attempted} fichiers reçus · {size(a.bytes)} · {time(a.ms)}{a.failed?' · '+a.failed+' échec(s)':''}{a.skipped?' · '+a.skipped+' non traités':''}.</p><button type="button" disabled={busy||disabled||!a.files.length} onClick={()=>void saveCategory(a)}>Télécharger ZIP {a.kind}</button>{a.files.length>0&&<button type="button" disabled={busy||disabled} onClick={()=>setAux(old=>old.map(x=>x.kind===a.kind?{...x,files:[]}:x))}>Libérer les fichiers de la mémoire</button>}</div>)}
-      <p>Photos et plans : téléchargement local uniquement (maximum 60 fichiers par lot et 360 Mo de fichiers en mémoire cumulés), pas encore intégrés automatiquement. Si le téléchargement reste bloqué, utilise les liens « Fichier ».</p>
+      {aux.map(a=><div key={a.kind} className="nv-giraffe-aux-result"><p role="status">{a.kind==='photos'?'Photos':'Plans'} : {a.received}/{a.attempted} fichiers reçus · {size(a.bytes)} · {time(a.ms)}{a.failed?' · '+a.failed+' échec(s)':''}{a.skipped?' · '+a.skipped+' non traités':''}.</p><button type="button" disabled={busy||disabled||!a.files.length} onClick={()=>void saveCategory(a)}>Télécharger ZIP {a.kind}</button>{a.rows.length>0&&<><details open><summary>{a.kind==='plans'?'Choisir un plan raster par étage':'Choisir les photos à intégrer'}</summary>{a.kind==='plans'?planChoices(a.rows).map(g=><fieldset key={g.group}><legend>{g.group}</legend>{g.items.map(r=><label key={r.key}><input type="radio" name={'plan-'+g.group} checked={plansSelected[g.group]===r.key} disabled={busy||disabled} onChange={()=>setPlansSelected(old=>({...old,[g.group]:r.key}))}/>{r.file.name} · {size(r.file.size)}</label>)}{g.items.length>1&&!plansSelected[g.group]&&<p>Choisis explicitement le format ou le plan voulu.</p>}</fieldset>):a.rows.filter(isRasterAux).map(r=><label key={r.key}><input type="checkbox" checked={photosSelected.includes(r.key)} disabled={busy||disabled} onChange={e=>setPhotosSelected(old=>e.target.checked?[...old,r.key]:old.filter(k=>k!==r.key))}/>{r.name} · {size(r.file.size)}</label>)}{a.rows.filter(r=>!isRasterAux(r)).length>0&&<p>PDF, SVG, ZIP, plans groupés ou 3D : seulement disponibles dans le ZIP, pas intégrés.</p>}</details><button type="button" disabled={busy||disabled||!(a.kind==='photos'?photosSelected.length:Object.keys(plansSelected).length)} onClick={()=>void importAuxReady(a)}>Intégrer {a.kind==='photos'?'les photos':'les plans'} sélectionné(e)s au brouillon</button></>}{a.files.length>0&&<button type="button" disabled={busy||disabled} onClick={()=>setAux(old=>old.map(x=>x.kind===a.kind?{...x,files:[],rows:[]}:x))}>Libérer les fichiers de la mémoire</button>}</div>)}
+      <p>Photos et plans raster : télécharge, sélectionne puis intègre au brouillon local. Aucun document non raster n’est exécuté. Si le téléchargement reste bloqué, utilise les liens « Fichier ».</p>
     </>}
   </section>;
 }

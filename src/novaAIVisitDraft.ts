@@ -1,6 +1,7 @@
 import {newProject,openLocalProjectDb,readPanorama,isSafeFrameImage,SaveConflictError,uid,validateProject,projectJsonParts,type StudioProject,type StudioLanguage,type Hotspot} from './storage';
 import {creationFileLabel,creationSkin,mediaSourceKey} from './creationFlow';
 import {GIRAFFE_SPHERE_STYLE} from './giraffe';
+import {materializeDraftAux,type DraftAuxMedia} from './novaAIDraftMedia';
 export const NOVAAI_MAX_PANORAMAS=60;
 const MAX_FILE=40*1024*1024,MAX_LOCAL_INPUT=360*1024*1024;
 export type DraftSkin='novatour'|'immosphera'|'camping';
@@ -46,18 +47,19 @@ export function validateVisitRoutePlan(value:unknown,keys:string[]):VisitRoutePl
   if(visited.size!==keys.length)return fail('Parcours incomplet : au moins un panorama serait inaccessible.');
   return {version:1,order:order as string[],links,skin:value.skin};
 }
-export function buildNovaAIVisitDraft({name,panoramas,plan,languages}:{name:string;panoramas:DraftPanorama[];plan:unknown;languages:StudioLanguage[]}):StudioProject{
+export function buildNovaAIVisitDraft({name,panoramas,plan,languages,aux=[]}:{name:string;panoramas:DraftPanorama[];plan:unknown;languages:StudioLanguage[];aux?:DraftAuxMedia[]}):StudioProject{
   const title=name.trim();if(!title||title.length>120)return fail('Indique le nom de la nouvelle visite (120 caractères maximum).');
+  if(panoramas.reduce((n,r)=>n+r.bytes,0)+aux.reduce((n,r)=>n+r.bytes,0)>MAX_LOCAL_INPUT)return fail('Import local trop lourd (360 Mo cumulés).');
   const valid=validateVisitRoutePlan(plan,panoramas.map(p=>p.key));
   if(!panoramas.every(p=>!!p.name.trim()&&p.name.trim().length<=100&&isSafeFrameImage(p.dataUrl)&&p.dataUrl.startsWith('data:image/')))return fail('Un panorama ou son nom est invalide.');
   if(!languages.length||languages.some(l=>!['fr','en','es','de','nl','it'].includes(l)))return fail('Choisis au moins une langue.');
   const ids=new Map(valid.order.map(k=>[k,uid()])),rows=new Map(panoramas.map(p=>[p.key,p])),adj=new Map(valid.order.map(k=>[k,[] as string[]]));
   for(const {from,to} of valid.links){adj.get(from)!.push(to);adj.get(to)!.push(from);}
   const base=newProject(),skin=valid.skin==='novatour'?null:creationSkin(valid.skin);
-  const scenes=valid.order.map(k=>{const row=rows.get(k)!;const destinations=adj.get(k)!.sort((a,b)=>valid.order.indexOf(a)-valid.order.indexOf(b));const hotspots:Hotspot[]=destinations.map((to,i)=>({...GIRAFFE_SPHERE_STYLE,id:uid(),type:'navigation',title:rows.get(to)!.name.trim(),text:'',target:ids.get(to)!,yaw:(i-(destinations.length-1)/2)*.65,pitch:-.18,...(skin&&valid.skin==='immosphera'?{}:{sphereRimColor:skin?.colors.button??'#208090'})}));return {id:ids.get(k)!,name:row.name.trim(),dataUrl:row.dataUrl,hotspots,arrivalYaw:0,arrivalPitch:0};});
-  const palette=skin?.colors;
+  const scenes=valid.order.map(k=>{const row=rows.get(k)!;const destinations=adj.get(k)!.sort((a,b)=>valid.order.indexOf(a)-valid.order.indexOf(b));const hotspots:Hotspot[]=destinations.map((to,i)=>({...GIRAFFE_SPHERE_STYLE,id:uid(),type:'navigation',title:rows.get(to)!.name.trim(),text:'',target:ids.get(to)!,novaAIProvisional:true,yaw:(i-(destinations.length-1)/2)*.65,pitch:-.18,...(skin&&valid.skin==='immosphera'?{}:{sphereRimColor:skin?.colors.button??'#208090'})}));return {id:ids.get(k)!,name:row.name.trim(),dataUrl:row.dataUrl,hotspots};});
+  const palette=skin?.colors;const {mediaLibrary,floorPlans,photoCategories}=materializeDraftAux(aux);
   // Deux commandes déjà opérationnelles. Ne pas inventer de coordonnées, tarif, lien de réservation ou logo.
-  const draft:StudioProject={...base,name:title,scenes,languages:[...new Set(languages)],preparationComplete:true,sphereLabels:true,introEnabled:false,bottomBar:[{id:uid(),title:'Panoramas',type:'gallery',target:'',text:'',url:'',builtinIcon:'grid',gallery:scenes.map(s=>({sceneId:s.id,label:s.name}))},{id:uid(),title:'Départ',type:'navigation',target:scenes[0].id,text:'',url:'',builtinIcon:'home'}],barStyle:{...base.barStyle,barrePilule:true,useBarGlyphs:true,...(palette?{background:palette.background,outline:palette.outline,button:palette.button,buttonOutline:palette.outline,icon:palette.icon}:{})},closeButtonColor:palette?.button??base.barStyle.button,closeButtonInk:palette?.icon??base.barStyle.icon,vrEnabled:false};
+  const draft:StudioProject={...base,name:title,scenes,languages:[...new Set(languages)],preparationComplete:true,sphereLabels:true,introEnabled:false,...(mediaLibrary.length?{mediaLibrary,photoCategories}:{}),...(floorPlans.length?{floorPlans}:{}),bottomBar:[{id:uid(),title:'Panoramas',type:'gallery',target:'',text:'',url:'',builtinIcon:'grid',gallery:scenes.map(s=>({sceneId:s.id,label:s.name}))},{id:uid(),title:'Départ',type:'navigation',target:scenes[0].id,text:'',url:'',builtinIcon:'home'},...(mediaLibrary.length?[{id:uid(),title:'Photos',type:'photos' as const,target:'',text:'',url:'',builtinIcon:'images'}]:[])],barStyle:{...base.barStyle,barrePilule:true,useBarGlyphs:true,...(palette?{background:palette.background,outline:palette.outline,button:palette.button,buttonOutline:palette.outline,icon:palette.icon}:{})},closeButtonColor:palette?.button??base.barStyle.button,closeButtonInk:palette?.icon??base.barStyle.icon,vrEnabled:false};
   return validateProject(draft);
 }
 export type NovaAIArchive={id:string;name:string;at:number;kind:'working'|'saved';sceneCount:number};

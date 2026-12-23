@@ -1,3 +1,4 @@
+import {pendingNovaAINavigation} from './projectCheck';
 import {isSafePdfData} from './pdfMedia';
 import type JSZip from 'jszip';
 import type {StudioProject} from './storage';
@@ -130,7 +131,7 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   const entry=manifest[key];
   if(!entry.file)throw Error('Script du lecteur absent du manifeste.');
 
-  const folderName=slug(source.name);
+  const pending=pendingNovaAINavigation(source);const folderName=slug(source.name)+(pending?'-brouillon':'');
   const {default:Zip}=await import('jszip');
   const zip=new Zip();
   // Fichiers à la RACINE du ZIP (index.html, assets, media, data) : NovaTour et les hébergeurs attendent index.html à la racine.
@@ -144,7 +145,7 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   directory.file('index.html',exportIndex(source.name,entry.file,css,visit));
   directory.file('data/visite.json',JSON.stringify(visit,null,2));
   directory.file('LISEZ-MOI.txt',
-    'NOVAVISIO STUDIO - DOSSIER DE VISITE HTML\n\n'+
+    'NOVAVISIO STUDIO - DOSSIER DE VISITE HTML\n\n'+(pending?'BROUILLON A VERIFIER : '+pending+' liaisons NovaAI provisoires. Ne pas publier avant validation des destinations, positions et vues d’arrivée.\n\n':'')+
     'Pour publier : décompresser cette archive puis transférer tout le contenu sur un hébergement web statique (Vercel, FTP ou autre).\n'+
     'La page d’entrée est index.html. Ne pas séparer les dossiers assets, media et data.\n'+
     'La visite contient des fichiers HTML, CSS, JavaScript, des photos et une copie JSON des paramètres.\n'+

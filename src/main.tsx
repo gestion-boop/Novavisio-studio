@@ -24,6 +24,7 @@ import {inayaVisitSpanish} from './inayaVisit';
 import './webDesktopTools.css';
 import './auditWorkspace.css';
 import {isolatedTestBuild} from './testEnvironment';
+import {confirmNovaAITestEmailLink,startNovaAITestAuth,subscribeNovaAITestDisconnect} from './novaAITestAuth';
 import {sphereDiameter} from './sphereMotion';
 import {InfoSettings,infoSettingsBarItem,infoSettingsTheme,infoSettingsPage,withInfoLanguage} from './InayaInfoSettings';
 import {VisitorLanguageSelect} from './VisitorLanguageSelect';
@@ -161,7 +162,7 @@ import {PanoramaGallery,hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignatu
 import {useSceneThumbs} from './thumbs';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
 import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,Copy,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Ruler,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
-import {checkProject,type CheckIssue} from './projectCheck';
+import {pendingNovaAINavigation,checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
 import {ProjectCheckPanel} from './ProjectCheckPanel';
@@ -299,7 +300,7 @@ function App(){
   const [rightHidden,setRightHidden]=useState(()=>readStudioLayout().rightHidden);
   const [autoReturn,setAutoReturnState]=useState(()=>{try{return window.localStorage.getItem('nvstudio-auto-return')!=='0';}catch{return true;}});
   const setAutoReturn=(v:boolean)=>{setAutoReturnState(v);try{window.localStorage.setItem('nvstudio-auto-return',v?'1':'0');}catch{/* stockage indisponible */}};
-  const [exportDialog,setExportDialog]=useState<{spaceId:string|null}|null>(null);
+  const [exportDialog,setExportDialog]=useState<{spaceId:string|null;confirmProvisional?:boolean}|null>(null);
   const [pendingSpaceIntent,setPendingSpaceIntent]=useState<{spaceId:string;intent:'share'|'export'}|null>(null);
   const [brandOpen,setBrandOpen]=useState(false);
   const [introPreview,setIntroPreview]=useState(false);
@@ -392,7 +393,8 @@ function App(){
   const [aiAssistantOpen,setAiAssistantOpen]=useState(false);
   const [novaAIConversationOpen,setNovaAIConversationOpen]=useState(false);
   const [novaAIBuilderOpen,setNovaAIBuilderOpen]=useState(false);
-  const novaAISecretRef=useRef('');const novaAIFallbackConsentRef=useRef(false); // Volatile only, never persisted/exported.
+  const novaAIFallbackConsentRef=useRef(false); // Consent is volatile; account Auth is independent of the draft.
+  useEffect(()=>subscribeNovaAITestDisconnect(()=>{novaAIFallbackConsentRef.current=false;}),[]);
   const novaAIActionRef=useRef<{token:string;documentId:string;sceneId:string;pointId:string;spaceId:string|null;snapshot:StudioProject;next:StudioProject;count:number;plan:NovaAIActionPlan}|null>(null);
   // Bien/client raccroché depuis l'annuaire vers le parcours blanc 8 étapes.
   const [assistantInitial,setAssistantInitial]=useState<{profile:NonNullable<StudioProject['clientProfile']>;visitName?:string;immosphera?:boolean}|undefined>(undefined);
@@ -663,8 +665,14 @@ function App(){
   const [emailLink,setEmailLink]=useState<{tokenHash:string;type:string;busy:boolean;error:string;done:boolean}|null>(()=>{
     const q=new URLSearchParams(window.location.search);
     const tokenHash=q.get('token_hash'),type=q.get('type');
-    return tokenHash&&type?{tokenHash,type,busy:false,error:'',done:false}:null;
+    return tokenHash&&type&&(!isolatedTestBuild||['magiclink','email'].includes(type))?{tokenHash,type,busy:false,error:'',done:false}:null;
   });
+  useEffect(()=>{
+    if(!isolatedTestBuild)return;
+    const hash=new URLSearchParams(window.location.hash.replace(/^#/,''));
+    const query=new URLSearchParams(window.location.search);
+    if(hash.has('access_token')||query.has('code'))void startNovaAITestAuth().then(()=>setNovaAIConversationOpen(true));
+  },[]);
   useEffect(()=>{
     // Retour d'un lien reçu par e-mail (connexion / confirmation) : Supabase ajoute l'erreur dans l'adresse.
     const params=new URLSearchParams(window.location.hash.replace(/^#/,''));
@@ -795,7 +803,16 @@ function App(){
   function leaveTools(){returnTo.current=null;setToolsMenuOpen(false);}
   function leaveShare(){returnTo.current='share';setShareMenuOpen(false);}
   // Écran unique « Partage » : point d'entrée par défaut du partage (menus, tuiles, Paramètres).
-  function openShare(focusTo:ShareScreenFocus|null=null){setShareFocus(focusTo);setShareLegacy(false);setShareOpen(true);}
+  function openShare(focusTo:ShareScreenFocus|null=null){
+    const snapshot=projectRef.current;
+    if(isolatedTestBuild&&pendingNovaAINavigation(snapshot)>0){
+      const scope=(snapshot.spaces??[]).find(s=>s.id===activeSpaceId)??null;
+      if(pendingNovaAINavigation(projectForSpaceExport(snapshot,scope,true))>0){
+        setCheckOpen(true);setStatus('Vérifie les liaisons provisoires NovaAI avant tout partage. Le ZIP brouillon reste disponible.');return;
+      }
+    }
+    setShareFocus(focusTo);setShareLegacy(false);setShareOpen(true);
+  }
   async function shareFromPreview(){
     // The existing share screen is outside the panorama's fullscreen element.
     if(document.fullscreenElement===viewAreaRef.current&&document.fullscreenElement){
@@ -1076,6 +1093,7 @@ function App(){
     return allProjectIssues.filter(issue=>!issue.sceneId||inSpace.has(issue.sceneId));
   },[allProjectIssues,project.spaces,activeSpaceId]);
   function ignoreCheck(id:string){
+    if(id.startsWith('novaai-provisional|')){setStatus('Une liaison provisoire doit être vérifiée individuellement.');return;}
     setProject(p=>({...p,ignoredChecks:[...new Set([...(p.ignoredChecks??[]),id])].slice(-500)}));
     setIssueFocus(null);setGuided(null);
     setStatus('Contrôle ignoré pour cette visite. Enregistre pour conserver ce choix.');
@@ -2427,9 +2445,10 @@ function App(){
     }else launchLink(link);
   }
   /** Exporte un dossier HTML. `spaceId` : un espace précis, `null` : projet complet, absent : l'espace actuellement ouvert. */
-  async function exportTour(spaceId?:string|null){
+  async function exportTour(spaceId?:string|null,confirmProvisional=false){
     const space=spaceId===undefined?currentSpace:(spaceId?(project.spaces??[]).find(sp=>sp.id===spaceId)??null:null);
     const scoped=projectForSpaceExport(project,space,true);
+    if(pendingNovaAINavigation(scoped)>0&&!confirmProvisional){setExportDialog({spaceId:space?.id??null});return;}
     if(!scoped.scenes.length){setStatus('Cet espace ne contient aucun panorama à exporter');return;}
     setExporting(true);
     setStatus('Préparation du dossier HTML…');
@@ -2443,9 +2462,10 @@ function App(){
   // Fenêtre « Que veux-tu exporter ? » : le contenu du dossier est choisi explicitement (jamais deviné).
   const exportChoices=useMemo(()=>{
     if(!exportDialog)return [];
-    const count=(space:StudioSpace|null)=>{const p=projectForSpaceExport(project,space,true);return {n:p.scenes.length,night:p.scenes.filter(sc=>sc.nightDataUrl).length};};
+    const count=(space:StudioSpace|null)=>{const p=projectForSpaceExport(project,space,true);return {n:p.scenes.length,night:p.scenes.filter(sc=>sc.nightDataUrl).length,provisional:pendingNovaAINavigation(p)};};
     return [{id:null as string|null,label:'Projet complet',...count(null)},...(project.spaces??[]).map(sp=>({id:sp.id as string|null,label:'Espace « '+sp.name+' »',...count(sp)}))];
   },[exportDialog,project]);
+  const exportPending=exportChoices.find(c=>c.id===exportDialog?.spaceId)?.provisional??0;
   // Depuis « Mes projets Cloud » : après l'ouverture d'un espace, lance tout de suite son lien public ou son export.
   useEffect(()=>{
     if(!pendingSpaceIntent||activeSpaceId!==pendingSpaceIntent.spaceId||!currentSpace)return;
@@ -5584,7 +5604,11 @@ function App(){
     </aside>}
     {liveDialogOpen&&<LiveShareDialog onStart={emails=>void startLiveWith(emails)} onClose={()=>{setLiveDialogOpen(false);backFrom();}}/>}
     {!liveProjectId&&liveInvite.invite&&<div className="nv-live-invite" role="alert"><span><b>{liveInvite.invite.fromLabel}</b> t’invite à partager son écran.</span><button type="button" className="is-join" onClick={()=>{liveInvite.dismiss();void startLiveWith([],false);}}>Rejoindre</button><button type="button" onClick={liveInvite.dismiss}>Plus tard</button></div>}
-    {issueFocus&&!classicDestinationOpen&&!mediaPicker&&<IssueCallout docked={!rightHidden} noted={!!(issueFocus.id&&notedIds.has(issueFocus.id))} noteText={noteText} onNoteText={setNoteText} onNote={noteIssueForLater} onChoose={issueFocus.kind==='nav'||issueFocus.kind==='scene-empty'?chooseDestination:undefined} onRemove={issueFocus.kind==='dup-nav'&&issueFocus.hotspotId?()=>{removeAutoNavigationArrow(issueFocus.hotspotId!);setStatus('Flèche en double supprimée');}:undefined} media={(()=>{const sc=project.scenes.find(x=>x.id===issueFocus.sceneId);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:undefined;})()} focus={issueFocus} stillPresent={projectIssues.some(i=>i.id===issueFocus.id)} saving={savingManually} error={fixError} onValidate={validateFix} onClose={()=>{setIssueFocus(null);setGuided(null);if(returnToCheck.current){returnToCheck.current=false;setCheckOpen(true);}}} step={guided?{i:guided.i+1,n:guided.queue.length}:undefined} onNext={guided?nextGuided:undefined} onOpen={()=>{setPanel('points');setRightHidden(false);}}/>}
+    {issueFocus&&!classicDestinationOpen&&!mediaPicker&&<IssueCallout docked={!rightHidden} noted={!!(issueFocus.id&&notedIds.has(issueFocus.id))} noteText={noteText} onNoteText={setNoteText} onNote={noteIssueForLater} onChoose={issueFocus.kind==='nav'||issueFocus.kind==='scene-empty'?chooseDestination:undefined} onReviewNavigation={issueFocus.kind==='novaai-provisional'&&issueFocus.hotspotId&&isolatedTestBuild&&!readLink()?()=>{
+      const focus=issueFocus;const current=projectRef.current;const scene=current.scenes.find(s=>s.id===focus.sceneId),point=scene?.hotspots.find(h=>h.id===focus.hotspotId);
+      if(!scene||scene.excluded||!point?.novaAIProvisional||point.type!=='navigation'||!current.scenes.some(s=>s.id===point.target&&!s.excluded)){setStatus('La liaison n’est pas valide : choisis d’abord une destination visible.');return;}
+      histRef.current.last=0;setProject(p=>({...p,scenes:p.scenes.map(s=>s.id===scene.id?{...s,hotspots:s.hotspots.map(h=>h.id===point.id?{...h,novaAIProvisional:undefined}:h)}:s)}));setStatus('Liaison NovaAI vérifiée · enregistre le brouillon.');
+    }:undefined} onRemove={issueFocus.kind==='dup-nav'&&issueFocus.hotspotId?()=>{removeAutoNavigationArrow(issueFocus.hotspotId!);setStatus('Flèche en double supprimée');}:undefined} media={(()=>{const sc=project.scenes.find(x=>x.id===issueFocus.sceneId);return sc?<FullscreenGalleryHoverPreview scene={sc} thumb={sceneThumbs[sc.id]}/>:undefined;})()} focus={issueFocus} stillPresent={projectIssues.some(i=>i.id===issueFocus.id)} saving={savingManually} error={fixError} onValidate={validateFix} onClose={()=>{setIssueFocus(null);setGuided(null);if(returnToCheck.current){returnToCheck.current=false;setCheckOpen(true);}}} step={guided?{i:guided.i+1,n:guided.queue.length}:undefined} onNext={guided?nextGuided:undefined} onOpen={()=>{setPanel('points');setRightHidden(false);}}/>}
     {checkOpen&&<ProjectCheckPanel noted={notedIds} issues={projectIssues} hidden={hiddenIssues}
       onIgnore={ignoreCheck} onRestore={restoreCheck}
       onGo={i=>{setGuided(null);returnToCheck.current=true;goToIssue(i);}}
@@ -5646,28 +5670,28 @@ function App(){
     {emailLink&&<div className="overlay"><div className="modal cloud-panel">
       <h2>{emailLink.done?'Adresse confirmée ✓':'Confirmer mon accès'}</h2>
       {emailLink.done?<>
-        <p>Tu es connecté. Tu peux maintenant ouvrir la visite partagée : clique sur <b>Cloud</b> en haut, puis <b>Ouvrir</b> à côté de la visite.</p>
+        {isolatedTestBuild?<p>Session de compte NovaStudio TEST ouverte. Le brouillon reste local.</p>:<p>Tu es connecté. Tu peux maintenant ouvrir la visite partagée : clique sur <b>Cloud</b> en haut, puis <b>Ouvrir</b> à côté de la visite.</p>}
         {emailLink.type==='recovery'&&<PasswordBox intro="Choisis maintenant ton nouveau mot de passe :"/>}
-        <button className="primary" onClick={()=>{setEmailLink(null);setCloudOpen(true);}}>Ouvrir le panneau Cloud</button>
+        <button className="primary" onClick={()=>{setEmailLink(null);if(isolatedTestBuild)setNovaAIConversationOpen(true);else setCloudOpen(true);}}>{isolatedTestBuild?'Ouvrir NovaAI':'Ouvrir le panneau Cloud'}</button>
       </>:<>
         <p>Clique sur le bouton pour confirmer ton adresse e-mail et accéder à NovaVisio Studio.</p>
-        <button className="primary" disabled={emailLink.busy} onClick={async()=>{
+        <button className="primary" disabled={emailLink.busy||(isolatedTestBuild&&!emailLink.tokenHash)} onClick={async()=>{
           setEmailLink(l=>l&&{...l,busy:true,error:''});
           try{
-            await confirmEmailLink(emailLink.tokenHash,emailLink.type);
+            if(isolatedTestBuild){window.history.replaceState(null,'',window.location.pathname);await confirmNovaAITestEmailLink(emailLink.tokenHash,emailLink.type);}else await confirmEmailLink(emailLink.tokenHash,emailLink.type);
             window.history.replaceState(null,'',window.location.pathname);
-            setEmailLink(l=>l&&{...l,busy:false,done:true});
-          }catch(e){setEmailLink(l=>l&&{...l,busy:false,error:e instanceof Error?e.message:String(e)});}
+            setEmailLink(l=>l&&{...l,busy:false,done:true,...(isolatedTestBuild?{tokenHash:''}:{})});
+          }catch(e){setEmailLink(l=>l&&{...l,busy:false,error:e instanceof Error?e.message:String(e),...(isolatedTestBuild?{tokenHash:''}:{})});}
         }}>{emailLink.busy?'Confirmation…':'Confirmer mon adresse'}</button>
         {emailLink.error&&<><p className="warning">{emailLink.error}</p>
-          <p className="hint-inline">Demande à la personne qui t’a invité de recréer ton accès, ou utilise « Cloud » → « Lien magique » pour recevoir un nouveau lien.</p>
-          <button className="quiet" onClick={()=>{window.history.replaceState(null,'',window.location.pathname);setEmailLink(null);setCloudOpen(true);}}>Aller à la connexion</button></>}
+          <p className="hint-inline">{isolatedTestBuild?'Ouvre NovaAI pour demander un nouveau lien avec ton compte existant.':'Demande à la personne qui t’a invité de recréer ton accès, ou utilise « Cloud » → « Lien magique » pour recevoir un nouveau lien.'}</p>
+          <button className="quiet" onClick={()=>{window.history.replaceState(null,'',window.location.pathname);setEmailLink(null);if(isolatedTestBuild)setNovaAIConversationOpen(true);else setCloudOpen(true);}}>Aller à la connexion</button></>}
       </>}
     </div></div>}
     {authNotice&&<div className="nv-banner" role="alert">
       <p><b>{authNotice}</b> Un lien de connexion ne fonctionne qu’<b>une seule fois</b> et pendant environ 1 heure. Certaines messageries (Outlook, antivirus, filtres) l’ouvrent à l’avance et le rendent inutilisable. Demande-en un nouveau et clique dessus tout de suite, dans ce navigateur.</p>
       <div className="nv-banner-actions">
-        <button className="primary" onClick={()=>{setAuthNotice(null);setCloudOpen(true);}}>Recevoir un nouveau lien / me connecter avec mon mot de passe</button>
+        <button className="primary" onClick={()=>{setAuthNotice(null);if(isolatedTestBuild)setNovaAIConversationOpen(true);else setCloudOpen(true);}}>Recevoir un nouveau lien / me connecter avec mon mot de passe</button>
         <button className="quiet" onClick={()=>setAuthNotice(null)}>Fermer</button>
       </div>
     </div>}
@@ -7580,13 +7604,14 @@ function App(){
         <div className="nv-export-choices" role="radiogroup">
           {exportChoices.map(c=><label key={c.id??'all'} className={'nv-export-choice'+(exportDialog.spaceId===c.id?' is-on':'')}>
             <input type="radio" name="export-scope" checked={exportDialog.spaceId===c.id} onChange={()=>setExportDialog({spaceId:c.id})}/>
-            <span><b>{c.label}</b><small>{c.n} panorama{c.n>1?'s':''} · {c.night?c.night+' avec mode nuit':'sans mode nuit'}</small></span>
+            <span><b>{c.label}</b><small>{c.n} panorama{c.n>1?'s':''} · {c.night?c.night+' avec mode nuit':'sans mode nuit'}{c.provisional?' · '+c.provisional+' liaison(s) à vérifier':''}</small></span>
           </label>)}
         </div>
+        {exportPending>0&&<div role="alert" className="nv-novaai-build-error"><strong>{exportPending} liaison(s) NovaAI encore provisoire(s).</strong><p>Le ZIP sera nommé brouillon et contiendra un avertissement. Vérifie les positions, destinations et vues avant toute publication.</p><label><input type="checkbox" checked={exportDialog.confirmProvisional===true} onChange={e=>setExportDialog(d=>d?{...d,confirmProvisional:e.target.checked}:d)}/> J’accepte d’exporter uniquement un brouillon à vérifier.</label><button type="button" onClick={()=>{setExportDialog(null);setCheckOpen(true);}}>Ouvrir le contrôle du projet</button></div>}
         <div className="nv-banner-actions">
           <button type="button" className="quiet" onClick={()=>setExportDialog(null)}>Annuler</button>
-          <button type="button" className="quiet" title="Le fichier index.html pour NovaTour se télécharge à un seul endroit : l’écran Partage, bloc « Intégrer la visite »" onClick={()=>{setExportDialog(null);openShare('integrate');}}>Intégrer la visite (Partage)</button>
-          <button type="button" className="primary" disabled={exporting} onClick={()=>{const id=exportDialog.spaceId;setExportDialog(null);void exportTour(id);}}>Exporter le dossier ZIP</button>
+          <button type="button" className="quiet" title="Le fichier index.html pour NovaTour se télécharge à un seul endroit : l’écran Partage, bloc « Intégrer la visite »" disabled={exportPending>0} onClick={()=>{setExportDialog(null);openShare('integrate');}}>Intégrer la visite (Partage)</button>
+          <button type="button" className="primary" disabled={exporting||exportPending>0&&!exportDialog.confirmProvisional} onClick={()=>{const id=exportDialog.spaceId,confirmed=exportDialog.confirmProvisional;setExportDialog(null);void exportTour(id,confirmed);}}>Exporter le dossier ZIP</button>
         </div>
       </section>
     </div>}
@@ -7595,7 +7620,7 @@ function App(){
       onAddIcons={files=>{setProject(p=>({...p,icons:[...p.icons,...files.map(f=>({id:uid(),name:f.name.slice(0,150),dataUrl:f.dataUrl}))]}));setStatus(files.length+' icônes de charte ajoutées à « Mes icônes » · enregistre avec la disquette.');}}
       onApply={(patch,kit)=>{setProject(p=>({...p,barStyle:{...p.barStyle,...patch},brandKit:kit}));setStatus('Charte graphique appliquée à la barre du bas · enregistre avec la disquette.');}}/>}
     {isolatedTestBuild&&ready&&!novaAIBuilderOpen&&<button type="button" className="nv-novaai-fab" aria-label="Ouvrir NovaAI" aria-expanded={novaAIConversationOpen} title="NovaAI — agir dans NovaStudio TEST" onClick={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(v=>!v);}}><Sparkles size={18}/> NovaAI</button>}
-    {isolatedTestBuild&&novaAIConversationOpen&&<NovaAIConversation key={recoveryDocument} onCancelProposal={()=>{novaAIActionRef.current=null;}} getFallbackConsent={()=>novaAIFallbackConsentRef.current} onFallbackConsent={allowed=>{novaAIFallbackConsentRef.current=allowed;}} getAccessSecret={()=>novaAISecretRef.current} onAccessSecret={value=>{novaAISecretRef.current=value;}} getContext={()=>({document:recoveryDocument,scene:activeId,space:activeSpaceId,point:selectedId,snapshot:projectRef.current})} onUnknownModel={()=>writeNovaAIJournal(recoveryDocument,'unknown')} getJournal={()=>readNovaAIJournal(recoveryDocument)} onClearJournal={()=>clearNovaAIJournal(recoveryDocument)} onPrepare={prepareNovaAIAction} onApply={applyNovaAIAction} onClose={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);}} onCreation={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);setNovaAIBuilderOpen(true);}}/>}
+    {isolatedTestBuild&&novaAIConversationOpen&&<NovaAIConversation key={recoveryDocument} onCancelProposal={()=>{novaAIActionRef.current=null;}} getFallbackConsent={()=>novaAIFallbackConsentRef.current} onFallbackConsent={allowed=>{novaAIFallbackConsentRef.current=allowed;}} getContext={()=>({document:recoveryDocument,scene:activeId,space:activeSpaceId,point:selectedId,snapshot:projectRef.current})} onUnknownModel={()=>writeNovaAIJournal(recoveryDocument,'unknown')} getJournal={()=>readNovaAIJournal(recoveryDocument)} onClearJournal={()=>clearNovaAIJournal(recoveryDocument)} onPrepare={prepareNovaAIAction} onApply={applyNovaAIAction} onClose={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);}} onCreation={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);setNovaAIBuilderOpen(true);}}/>}
     {isolatedTestBuild&&novaAIBuilderOpen&&<NovaAIVisitBuilder onApply={applyNovaAIVisitDraft} onClose={()=>setNovaAIBuilderOpen(false)} onBack={()=>{setNovaAIBuilderOpen(false);setNovaAIConversationOpen(true);}} onClassic={()=>{setNovaAIBuilderOpen(false);setAssistantInitial(undefined);setAiAssistantOpen(true);}}/>}
     {aiAssistantOpen&&<NovaStudioAIAssistant initialClient={assistantInitial} onClose={()=>{setAiAssistantOpen(false);setAssistantInitial(undefined);}}
       onApply={async visit=>{

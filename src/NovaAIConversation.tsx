@@ -3,6 +3,8 @@ import {Bot,BrainCircuit,CheckCircle2,ChevronRight,Clipboard,Lock,Palette,Send,S
 import './novaAIConversation.css';
 import {assertNovaAIRequestPrivacy,buildNovaAIModelActionRequest,selectNovaAIModelCatalogue,modelActionPlan,novaAIActionCatalogue,parseNovaAIActionRequest,NovaAIUnknownRequest,type NovaAIActionPreview,type NovaAIActionPlan} from './novaAIActions';
 import {NOVAAI_DOMAIN_RULES,type JournalEntry} from './novaAIJournal';
+import {NovaAIAccount} from './NovaAIAccount';
+import {novaAITestAccessToken,signOutNovaAITest,subscribeNovaAITestDisconnect,useNovaAITestAccount} from './novaAITestAuth';
 
 type ProviderId='openai'|'claude'|'muse';
 type ProviderResult={id:ProviderId;status:'complete'|'skipped'|'error';text?:string};
@@ -24,19 +26,23 @@ const ideas=[
   'Masque les noms des panoramas en haut',
 ];
 
-export function NovaAIConversation({onClose,onCreation,onPrepare,onApply,getJournal,onClearJournal,getContext,onUnknownModel,getAccessSecret,onAccessSecret,getFallbackConsent,onFallbackConsent,onCancelProposal}:{onCancelProposal?:()=>void;getFallbackConsent?:()=>boolean;onFallbackConsent?:(allowed:boolean)=>void;getAccessSecret?:()=>string;onAccessSecret?:(secret:string)=>void;getContext?:()=>ContextStamp;onUnknownModel?:()=>void;getJournal?:()=>JournalEntry[];onClearJournal?:()=>void;onClose:()=>void;onCreation:()=>void;onPrepare:(request:string)=>NovaAIActionPreview;onApply:(token:string)=>void}){
-  const [status,setStatus]=useState<BridgeStatus|null>(null),[statusError,setStatusError]=useState(false);
-  const [secret,setSecretState]=useState(()=>getAccessSecret?.()??''),[prompt,setPrompt]=useState(''),[turns,setTurns]=useState<Turn[]>([]);
+export function NovaAIConversation({onClose,onCreation,onPrepare,onApply,getJournal,onClearJournal,getContext,onUnknownModel,getFallbackConsent,onFallbackConsent,onCancelProposal}:{onCancelProposal?:()=>void;getFallbackConsent?:()=>boolean;onFallbackConsent?:(allowed:boolean)=>void;getContext?:()=>ContextStamp;onUnknownModel?:()=>void;getJournal?:()=>JournalEntry[];onClearJournal?:()=>void;onClose:()=>void;onCreation:()=>void;onPrepare:(request:string)=>NovaAIActionPreview;onApply:(token:string)=>void}){
+  const [status,setStatus]=useState<BridgeStatus|null>(null),[statusError,setStatusError]=useState('');
+  const [prompt,setPrompt]=useState(''),[turns,setTurns]=useState<Turn[]>([]);
   const [proposal,setProposal]=useState<NovaAIActionPreview|null>(null),[actionError,setActionError]=useState(''),[unknownLocal,setUnknownLocal]=useState(false),[mode,setMode]=useState<'action'|'advice'>('action');
-  const setSecret=(value:string)=>{setSecretState(value);onAccessSecret?.(value);};
   const [fallbackRequested,setFallbackRequested]=useState(false);
   const [fallbackConsent,setFallbackConsentState]=useState(()=>getFallbackConsent?.()??false);
   const setFallbackConsent=(allowed:boolean)=>{setFallbackConsentState(allowed);onFallbackConsent?.(allowed);};
-  const disconnect=()=>{
+  const needsAccount=mode==='advice'||fallbackRequested||fallbackConsent;
+  const account=useNovaAITestAccount(needsAccount);
+  const resetConnection=()=>{
     controller.current?.abort();controller.current=null;busyRef.current=false;setBusy(false);
-    setSecret('');setFallbackConsent(false);setFallbackRequested(false);setProposal(null);onCancelProposal?.();
+    setStatus(null);setStatusError('');setFallbackConsent(false);setFallbackRequested(false);setProposal(null);onCancelProposal?.();
     setActionError('');setUnknownLocal(false);setTurns(prev=>prev.map(turn=>({...turn,candidate:undefined,context:undefined})));setNotice('NovaAI déconnectée. Aucune action appliquée.');
   };
+  const disconnect=()=>{resetConnection();void signOutNovaAITest();};
+  const resetConnectionRef=useRef(resetConnection);resetConnectionRef.current=resetConnection;
+  useEffect(()=>subscribeNovaAITestDisconnect(()=>resetConnectionRef.current()),[]);
   const [busy,setBusy]=useState(false),[copied,setCopied]=useState(''),[notice,setNotice]=useState('');
   const controller=useRef<AbortController|null>(null),dialog=useRef<HTMLElement|null>(null);
   const closeRef=useRef(onClose);closeRef.current=onClose;
@@ -57,13 +63,22 @@ export function NovaAIConversation({onClose,onCreation,onPrepare,onApply,getJour
   },[]);
   useEffect(()=>{
     const ctl=new AbortController(),generation=++reload.current;
-    setStatus(null);setStatusError(false);
-    fetch(endpoint,{cache:'no-store',credentials:'same-origin',signal:ctl.signal}).then(async r=>{
-      if(!r.ok)throw Error();const v=await r.json();if(typeof v.configured!=='boolean'||!v.providers||specialists.some(p=>typeof v.providers[p.id]!=='boolean'))throw Error();
-      if(!ctl.signal.aborted&&reload.current===generation)setStatus(v as BridgeStatus);
-    }).catch(()=>{if(!ctl.signal.aborted&&reload.current===generation)setStatusError(true);});
+    setStatus(null);setStatusError('');
+    if(account.kind!=='signed-in'||!needsAccount)return()=>ctl.abort();
+    void (async()=>{
+      try{
+        const token=await novaAITestAccessToken();if(ctl.signal.aborted)return;
+        const r=await fetch(endpoint,{cache:'no-store',credentials:'same-origin',redirect:'error',headers:{Authorization:'Bearer '+token},signal:ctl.signal});
+        if(!r.ok){
+          if(r.status===401){void signOutNovaAITest();setFallbackConsent(false);}
+          throw Error(r.status===403?'Ce compte ne dispose pas de l’accès NovaAI TEST.':r.status===401?'Session NovaStudio expirée.':'Connexion au coordinateur impossible.');
+        }
+        const v=await r.json();if(typeof v.configured!=='boolean'||!v.providers||specialists.some(p=>typeof v.providers[p.id]!=='boolean'))throw Error('Réponse du coordinateur invalide.');
+        if(!ctl.signal.aborted&&reload.current===generation)setStatus(v as BridgeStatus);
+      }catch(error){if(!ctl.signal.aborted&&reload.current===generation)setStatusError(error instanceof Error?error.message:'Connexion au coordinateur impossible.');}
+    })();
     return()=>ctl.abort();
-  },[checkCount]);
+  },[checkCount,account.kind,account.email,needsAccount]);
   useEffect(()=>{if(turns.length&&!proposal)chatEnd.current?.scrollIntoView({block:'end',behavior:'auto'});},[turns,busy,proposal]);
   useEffect(()=>{if(proposal||actionError)chatArea.current?.scrollTo({top:0,behavior:'auto'});},[proposal,actionError]);
   const prepare=(request:string)=>{setActionError('');setUnknownLocal(false);setProposal(null);try{const next=prepareRef.current(request);setProposal(next);}catch(error){setUnknownLocal(error instanceof NovaAIUnknownRequest);setActionError(error instanceof Error?error.message:'Action non disponible.');}};
@@ -76,10 +91,10 @@ export function NovaAIConversation({onClose,onCreation,onPrepare,onApply,getJour
       catch(error){
         if(!(error instanceof NovaAIUnknownRequest)){prepare(message);return;}
         if(automaticAction&&!fallbackConsent){prepare(message);return;}
-        if(automaticAction){requestPlan=true;if(!status?.configured||secret.length<32){setFallbackRequested(true);setNotice('Renseigne ton code privé de cette session pour demander une proposition à Nova.');return;}}
+        if(automaticAction){requestPlan=true;if(account.kind!=='signed-in'||status?.configured===false||statusError){setFallbackRequested(true);setNotice(account.kind==='signed-in'?'Vérifie la connexion au coordinateur.':'Connecte ton compte NovaStudio pour demander une proposition à Nova.');return;}}
       }
     }
-    if(busyRef.current||!status?.configured||!message||message.length>3000||secret.length<32)return;
+    if(busyRef.current||(!automaticAction&&!status?.configured)||status?.configured===false||statusError||!message||message.length>3000||account.kind!=='signed-in')return;
     let sentMessage=message;
     try{if(requestPlan){const snapshot=getContext?.().snapshot as {name?:string;clientProfile?:{name?:string;address?:string;phone?:string;email?:string}}|undefined;const c=snapshot?.clientProfile;
       assertNovaAIRequestPrivacy(message,[snapshot?.name,c?.name,c?.address,c?.phone,c?.email].filter((v):v is string=>typeof v==='string'));sentMessage=buildNovaAIModelActionRequest(message);
@@ -88,9 +103,10 @@ export function NovaAIConversation({onClose,onCreation,onPrepare,onApply,getJour
     const id=crypto.randomUUID(),ctl=new AbortController();controller.current=ctl;busyRef.current=true;setBusy(true);setNotice('');setPrompt('');
     setTurns(prev=>[...prev,{id,prompt:message,context}].slice(-10));
     try{
-      const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Authorization':`Bearer ${secret}`},body:JSON.stringify({message:sentMessage,requestId:id}),signal:ctl.signal});
+      const token=await novaAITestAccessToken();if(ctl.signal.aborted)return;
+      const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},body:JSON.stringify({message:sentMessage,requestId:id}),signal:ctl.signal});
       const value=await response.json().catch(()=>({error:'Le coordinateur a renvoyé une réponse illisible.'}));
-      if(!response.ok){if(response.status===401){setSecret('');setFallbackConsent(false);setFallbackRequested(false);}throw Error(typeof value.error==='string'?value.error:'Le coordinateur n’a pas répondu.');}
+      if(!response.ok){if(response.status===401){void signOutNovaAITest();setFallbackConsent(false);setFallbackRequested(true);setStatus(null);}throw Error(typeof value.error==='string'?value.error:'Le coordinateur n’a pas répondu.');}
       if(typeof value.answer!=='string'||!value.answer.trim()||!Array.isArray(value.providers))throw Error('Réponse incomplète. Aucun résultat n’est simulé.');
       let candidate:NovaAIActionPlan|undefined,planFailure:string|undefined;
       if(requestPlan){const nova=(value.providers as ProviderResult[]).find(p=>p.id==='openai'&&p.status==='complete');try{candidate=modelActionPlan(nova?.text,selectNovaAIModelCatalogue(message).map(d=>d.kind));}catch(error){planFailure=error instanceof Error?error.message:'Aucune action.';if(mountActive.current)onUnknownModel?.();}}
@@ -110,7 +126,7 @@ export function NovaAIConversation({onClose,onCreation,onPrepare,onApply,getJour
         <div className="nv-novaai-providers">{specialists.map(({id,name,role,icon:Icon})=>{const configured=!!status?.providers[id],actual=lastResult?.providers.find(p=>p.id===id);return <article key={id}><div className="nv-novaai-provider-icon"><Icon size={20}/></div><div><strong>{name}</strong><small>{role}</small><span className={'nv-novaai-provider-status '+(configured?'ready':'')}><i/>{actual?.status==='complete'?'A répondu':actual?.status==='error'?'Erreur de réponse':!status?'À vérifier':configured?'Disponible':'Non connecté'}</span></div></article>;})}</div>
         <div className="nv-novaai-safety"><ShieldCheck size={20}/><div><strong>Actions locales contrôlées</strong><p>Local d’abord. Seulement la demande autorisée à Nova si nécessaire. Aucune publication.</p></div></div>
       <details className="nv-novaai-memory"><summary>Règles & journal local</summary><p>Mémoire métier {NOVAAI_DOMAIN_RULES.version}. Les réglages présents et la demande explicite priment. Ces règles ne sont ni appliquées automatiquement ni toutes des capacités exécutables.</p><ul>{NOVAAI_DOMAIN_RULES.rules.map(rule=><li key={rule.id}><strong>{rule.title}</strong> · {rule.scope==='global'?'Général':'Selon la visite'} — {rule.text}</li>)}</ul><p>Ce brouillon seulement · événements sans texte ni identifiants client, dans cette session.</p>{(getJournal?.()??[]).slice(-8).reverse().map((entry,i)=><p key={i}>{entry.result==='applied'?'Appliqué':entry.result==='unknown'?'Demande non reconnue':'Refusé'}{entry.kinds.length?' · '+entry.kinds.join(', '):''}{entry.scopes.length?' · '+entry.scopes.join(', '):''}</p>)}{onClearJournal&&<button type="button" onClick={()=>{onClearJournal();refreshJournal(n=>n+1);}}>Effacer le journal</button>}</details><details className="nv-novaai-memory"><summary>Actions disponibles ({novaAIActionCatalogue.length})</summary><ul>{novaAIActionCatalogue.map(d=><li key={d.kind}><strong>{d.doc}</strong><br/><small>{d.scopes.join(' / ')}{!d.model?' · coordonnées explicites seulement':''}</small></li>)}</ul></details></aside>
-      <main className="nv-novaai-work"><div className="nv-novaai-connection" role="status">{mode==='action'&&!fallbackRequested?<><ShieldCheck size={17}/><span>{fallbackConsent?'Local d’abord · Nova autorisée si nécessaire':'Commandes locales · sans appel IA'}</span>{fallbackConsent&&<button type="button" onClick={disconnect}>Déconnecter NovaAI</button>}</>:<>{status?.configured?<><CheckCircle2 size={17}/><span>Coordinateur TEST disponible</span></>:<><Lock size={17}/><span>{statusError?'Connexion au coordinateur impossible':status?'Connexion à terminer':'Vérification de la connexion…'}</span></>}{(!status?.configured||statusError)&&<button type="button" onClick={()=>setCheckCount(n=>n+1)}>Actualiser</button>}</>}</div>
+      <main className="nv-novaai-work"><div className="nv-novaai-connection" role="status">{mode==='action'&&!fallbackRequested?<><ShieldCheck size={17}/><span>{fallbackConsent?'Local d’abord · Nova autorisée si nécessaire':'Commandes locales · sans appel IA'}</span>{fallbackConsent&&<button type="button" onClick={disconnect}>Déconnecter NovaAI</button>}</>:<>{status?.configured?<><CheckCircle2 size={17}/><span>Coordinateur TEST disponible</span></>:<><Lock size={17}/><span>{statusError|| (account.kind==='signed-out'?'Connecte ton compte NovaStudio':account.kind==='disabled'?'Connexion à terminer':status?'Connexion à terminer':'Vérification de la connexion…')}</span></>}{account.kind==='signed-in'&&(!status?.configured||statusError)&&<button type="button" onClick={()=>setCheckCount(n=>n+1)}>Actualiser</button>}</>}</div>
         <div className="nv-novaai-chat" ref={chatArea} aria-live="polite" aria-label="Échanges NovaAI">
           {proposal?<article className="nv-novaai-action-preview" aria-label="Proposition d’actions"><h3>Voilà ce que je vais modifier</h3><p><strong>{proposal.projectName}</strong>{proposal.sceneName?' · '+proposal.sceneName:''}</p>{proposal.lines.map((line,i)=><div className="nv-novaai-action-line" key={i}><strong>{line.label}</strong><div><span>Avant : {line.before}</span><b>Après : {line.after}</b></div>{line.warning&&<small>{line.warning}</small>}</div>)}<p>Sur le brouillon local uniquement. Annulable avec Ctrl+Z (⌘Z sur Mac). Les règles de sauvegarde locale habituelles restent actives. Aucun envoi ni publication.</p></article>:null}
           {actionError&&<div className="nv-novaai-error" role="alert">{actionError}{mode==='action'&&unknownLocal&&<button type="button" className="nv-novaai-action-import" onClick={()=>{setFallbackConsent(true);setFallbackRequested(true);setActionError('');}}>Autoriser Nova seule pour les demandes non reconnues</button>}</div>}
@@ -119,9 +135,9 @@ export function NovaAIConversation({onClose,onCreation,onPrepare,onApply,getJour
         </div>
         {proposal?<div className="nv-novaai-action-buttons nv-novaai-confirm-footer"><button type="button" onClick={()=>{setProposal(null);onCancelProposal?.();}}>Annuler</button><button type="button" onClick={apply}>Appliquer au brouillon</button></div>:<form className="nv-novaai-form" onSubmit={send}>
           <div className="nv-novaai-mode" role="group" aria-label="Mode NovaAI"><button type="button" aria-pressed={mode==='action'} disabled={busy} onClick={()=>{setMode('action');setFallbackRequested(false);setProposal(null);setActionError('');}}>Agir dans l’éditeur</button><button type="button" aria-pressed={mode==='advice'} disabled={busy} onClick={()=>{setMode('advice');setFallbackRequested(false);setProposal(null);setActionError('');}}>Consulter les IA</button></div>
-          {(mode==='advice'||fallbackRequested)&&<><label htmlFor="novaai-access"><Lock size={14}/> Code privé NovaAI</label><div className="nv-novaai-unlock"><input id="novaai-access" type="password" autoComplete="off" spellCheck={false} minLength={32} maxLength={512} value={secret} onChange={e=>setSecret(e.target.value)} disabled={busy||!status?.configured} placeholder="Ton code d’accès TEST"/><small>Conservé en mémoire de cet onglet, jusqu’au rechargement ou à la déconnexion. {secret&&<button type="button" onClick={disconnect} disabled={busy}>Déconnecter NovaAI</button>}</small></div></>}
+          {(mode==='advice'||fallbackRequested)&&<NovaAIAccount account={account} unauthorized={statusError.startsWith('Ce compte')} disabled={busy} onDisconnect={disconnect}/>}
           <label htmlFor="novaai-message">Ta demande</label><textarea id="novaai-message" placeholder={mode==='action'?'Ex. : Mets les croix en bleu ; Affiche les noms sous les sphères':'Ex. : Propose une amélioration de l’interface.'} maxLength={3000} rows={3} value={prompt} onChange={e=>{setPrompt(e.target.value);setProposal(null);setActionError('');}} disabled={busy}/>
-          <div className="nv-novaai-form-foot"><small>{prompt.length}/3000 · {mode==='action'?(fallbackConsent?'Local d’abord · Nova si nécessaire, sans données client.':'Proposition locale · aucun envoi.'):'Ni données client, ni identifiants, ni liens privés.'}</small><button type="submit" disabled={busy||!prompt.trim()||(mode==='advice'&&(!status?.configured||secret.length<32))}><Send size={17}/> {mode==='action'?(busy?'Nova prépare…':'Préparer les actions'):busy?'Analyse en cours…':'Envoyer la demande'}</button></div>{mode==='advice'&&<button type="submit" data-novaai-plan="1" className="nv-novaai-model-plan" disabled={busy||!status?.configured||secret.length<32||!prompt.trim()}>Proposer des actions via NovaAI</button>}{notice&&<p role="status" className="nv-novaai-notice">{notice}</p>}
+          <div className="nv-novaai-form-foot"><small>{prompt.length}/3000 · {mode==='action'?(fallbackConsent?'Local d’abord · Nova si nécessaire, sans données client.':'Proposition locale · aucun envoi.'):'Ni données client, ni identifiants, ni liens privés.'}</small><button type="submit" disabled={busy||!prompt.trim()||(mode==='advice'&&(!status?.configured||account.kind!=='signed-in'))}><Send size={17}/> {mode==='action'?(busy?'Nova prépare…':'Préparer les actions'):busy?'Analyse en cours…':'Envoyer la demande'}</button></div>{mode==='advice'&&<button type="submit" data-novaai-plan="1" className="nv-novaai-model-plan" disabled={busy||!status?.configured||account.kind!=='signed-in'||!prompt.trim()}>Proposer des actions via NovaAI</button>}{notice&&<p role="status" className="nv-novaai-notice">{notice}</p>}
         </form>}
       </main>
     </div>

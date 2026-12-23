@@ -1,13 +1,13 @@
 /** Giraffe360 API 1.3.0: exact pilot project only, metadata and scoped media GET, no write or storage. */
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
+import {novaAITestOrigin,verifyNovaAITestOwner} from './_novaai-auth.js';
 export const PILOT_ID='d9a7291d0cbb4c33aadac0ed29454523';
 export const PILOT_NAME='Mandat - 180 - Sainte Valiere - Christophe';
 const endpoint='https://api.giraffe360.com/api/v2/projects/'+PILOT_ID+'/';
 const MAX_BYTES=2*1024*1024,MAX_ITEMS=600,MAX_MEDIA=40*1024*1024,MAX_RELAY_TOTAL=360*1024*1024;
 const hostPattern=/^giraffe360-(?:originals|panoramas|photos|floorplans)\.s3(?:[.-][a-z]{2}-[a-z]+-\d)?\.amazonaws\.com$/i;
 const sha=v=>createHash('sha256').update(v).digest();
-const validOwner=v=>typeof v==='string'&&/^[\x21-\x7e]{32,512}$/.test(v);
 const validToken=v=>typeof v==='string'&&/^[\x21-\x7e]{16,4096}$/.test(v);
 const id=v=>typeof v==='string'?v.replace(/-/g,'').toLowerCase():'';
 // Narrowly add the two hosts actually returned by the official authenticated pilot GET.
@@ -95,6 +95,30 @@ function normalizeProject(value,token,owner){
   }
   return {media,diagnostics:[...diagnostics.values()]};
 }
+/** Static whitelist only; no dynamic names, identifiers, lengths, URIs or values.
+ * Official schema lists coordinates on PointCloud but no graph/adjacency in Panorama.
+ * Candidate navigation names check presence only; unknown fields are never enumerated. */
+export function schemaOnly(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||id(value.id)!==PILOT_ID)throw Error('wrong project');
+ const structure=v=>v===null?'null':Array.isArray(v)?'array':typeof v==='object'?'object':typeof v;
+ const observation=(path,values)=>({path,present:values.length>0,types:[...new Set(values.map(structure))].sort()});
+ const own=(v,k)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.prototype.hasOwnProperty.call(v,k);
+ const navig=['navigation','links','connections','neighbors','adjacency','hotspots','transitions','poses','position','coordinates','yaw','pitch','rotation','position_x','position_y','position_rotation'];
+ const groups={
+  panoramas:['name',...navig],floor_plans:['building','floor','panorama_names',...navig],
+  point_clouds:['panorama_name','position_x','position_y','position_rotation','position_outside',...navig],
+  merged_point_clouds:['panorama_names','floor','building',...navig],virtual_tours:['scenes',...navig]
+ };
+ const fields=[];
+ for(const k of [...Object.keys(groups),...navig]){
+   const values=own(value,k)?[value[k]]:[];
+   fields.push(observation(k,values));
+   if(!groups[k])continue;
+   const rows=Array.isArray(value[k])?value[k].slice(0,MAX_ITEMS):[];
+   for(const f of new Set(groups[k]))fields.push(observation(k+'[].'+f,rows.filter(r=>own(r,f)).map(r=>r[f])));
+ }
+ return {version:1,fields};
+}
 async function boundedJSON(response){
   if(!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('unexpected content');
   if(Number(response.headers.get('content-length')||0)>MAX_BYTES||!response.body)throw Error('too large');
@@ -145,20 +169,22 @@ async function streamSelectedMedia({upstream,res,signal,m,url,charge}){
     res.end();
   }finally{if(!res.writableEnded)try{await reader.cancel();}catch{}reader.releaseLock();}
 }
-export function createGiraffeHandler({env=process.env,fetcher=globalThis.fetch,now=Date.now,clock=()=>performance.now()}={}){
+export function createGiraffeHandler({env=process.env,fetcher=globalThis.fetch,authFetcher=globalThis.fetch,now=Date.now,clock=()=>performance.now()}={}){
   let busy=false,last=[],relayBusy=false,relayReads=[],relayCharges=[];const send=(res,status,value)=>res.status(status).json(value);
   return async(req,res)=>{
     res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
     if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!=='test-chatgpt')return send(res,404,{error:'Fonction indisponible.'});
     if(req.method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{error:'Lecture uniquement.'});}
-    const query=req.query??{},relay=query.media!==undefined||query.variant!==undefined;
-    if(Object.keys(query).some(k=>!['giraffe-test',...(relay?['media','variant']:[])].includes(k))||query['giraffe-test']!=='1')return send(res,400,{error:'Seul le mandat pilote est autorisé.'});
-    const owner=env.NOVAAI_ACCESS_SECRET,token=env.GIRAFFE360_API_TOKEN;
-    if(!validOwner(owner)||!validToken(token)||owner===token)return send(res,503,{error:'Connecteur Giraffe360 TEST non configuré.'});
-    const host=String(req.headers?.host||''),origin=req.headers?.origin,site=req.headers?.['sec-fetch-site'];
-    if(!/^[a-z0-9.-]+(?::\d+)?$/i.test(host)||site!=='same-origin'||(origin!==undefined&&origin!==`https://${host}`))return send(res,403,{error:'Origine refusée.'});
-    const bearer=/^Bearer ([\x21-\x7e]{1,512})$/.exec(String(req.headers?.authorization||''))?.[1];
-    if(!bearer||!timingSafeEqual(sha(bearer),sha(owner)))return send(res,401,{error:'Code d’accès NovaAI invalide.'});
+    const query=req.query??{},relay=query.media!==undefined||query.variant!==undefined,probe=query.schema!==undefined;
+    if(relay&&probe||probe&&query.schema!=='1'||Object.keys(query).some(k=>!['giraffe-test',...(relay?['media','variant']:[]),...(probe?['schema']:[])].includes(k))||query['giraffe-test']!=='1')return send(res,400,{error:'Seul le mandat pilote est autorisé.'});
+    const token=env.GIRAFFE360_API_TOKEN;
+    if(!validToken(token))return send(res,503,{error:'Connecteur Giraffe360 TEST non configuré.'});
+    if(!novaAITestOrigin(req))return send(res,403,{error:'Origine refusée.'});
+    const auth=await verifyNovaAITestOwner(req,{env,authFetcher});
+    if(!auth.ok)return send(res,auth.status,{error:auth.error});
+    // Only scrub this caller's verified JWT from an unexpected upstream metadata response.
+    // It is never forwarded to Giraffe or S3.
+    const owner=auth.bearer;
     if(relay){
       const key=query.media,variant=query.variant,proof=req.headers?.['x-novaai-media-proof'];
       if(typeof key!=='string'||!/^(?:panorama|photo|photo-ai|plan|plan-ai|plan-3d)-[1-9][0-9]{0,2}$/.test(key)||!['processed','original'].includes(variant)||typeof proof!=='string'||!/^[a-f0-9]{64}$/.test(proof)||req.headers?.range!==undefined)return send(res,400,{error:'Sélection média invalide.'});
@@ -174,7 +200,7 @@ export function createGiraffeHandler({env=process.env,fetcher=globalThis.fetch,n
         const {value}=await boundedJSON(meta),{media}=normalizeProject(value,token,owner),m=media.find(row=>row.key===key);
         const url=variant==='original'?m?.originalUrl:m?.url,expected=m?.relayProofs?.[variant];
         if(!url||!expected||!validSignature(new URL(url))||!timingSafeEqual(sha(expected),sha(proof)))return send(res,404,{error:'Média modifié, absent ou non autorisé. Actualise l’inventaire.'});
-        // No API token, owner code, arbitrary client headers, cookies, or redirect are forwarded to S3.
+        // No API token, session JWT, arbitrary client headers, cookies, or redirect are forwarded to S3.
         const remote=await fetcher(url,{method:'GET',headers:{Accept:'*/*','Accept-Encoding':'identity'},redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
         try{await streamSelectedMedia({upstream:remote,res,signal:controller.signal,m,url,charge:bytes=>{if(relayCharges.reduce((n,x)=>n+x.bytes,0)+bytes>MAX_RELAY_TOTAL)return false;relayCharges.push({at:time,bytes});return true;}});}
         finally{if(!remote.body?.locked&&!res.writableEnded)try{await remote.body?.cancel();}catch{}}
@@ -192,6 +218,7 @@ export function createGiraffeHandler({env=process.env,fetcher=globalThis.fetch,n
       if(upstream.status===404)return send(res,404,{error:'Le mandat pilote est introuvable avec cette clé.'});
       if(!upstream.ok)return send(res,502,{error:'Giraffe360 ne répond pas correctement.'});
       const {value,bytes}=await boundedJSON(upstream),afterGet=clock();
+      if(probe)return send(res,200,schemaOnly(value));
       const {media,diagnostics}=normalizeProject(value,token,owner),end=clock();
       const counts={panoramas:media.filter(m=>m.kind==='panorama').length,photos:media.filter(m=>m.kind==='photo'||m.kind==='photo-ai').length,plans:media.filter(m=>m.kind.startsWith('plan')).length,available:media.filter(m=>!m.unavailable).length,total:media.length};
       const result={project:{id:PILOT_ID,name:PILOT_NAME},media,counts,diagnostics,metrics:{getMs:Math.max(0,Math.round(afterGet-started)),normalizeMs:Math.max(0,Math.round(end-afterGet)),metadataBytes:bytes,mediaBytes:null}};

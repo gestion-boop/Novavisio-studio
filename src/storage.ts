@@ -45,6 +45,8 @@ export function validImmersiveZoom(v:unknown):v is ImmersiveZoomSettings{
  return typeof s.enabled==='boolean'&&Number.isFinite(s.duration)&&s.duration>=200&&s.duration<=1500&&Number.isFinite(s.size)&&s.size>=30&&s.size<=100&&typeof s.shadow==='boolean'&&typeof s.darken==='boolean'&&typeof s.reverse==='boolean';
 }
 export type Hotspot = LinkPlaybackOptions & {
+  /** Liaison proposée par NovaAI : direction, destination et vue à vérifier par un humain. */
+  novaAIProvisional?:true;
   interactiveEffect?:InteractiveEffect;
   directionArrow?:DirectionArrow;
   id:string;
@@ -651,6 +653,7 @@ export function validateProject(value:unknown):StudioProject {
        ) throw new Error('Piste audio non valide');
     for (const h of scene.hotspots) {
       if (!h || typeof h.id !== 'string' || !['navigation','information','lien','image','video'].includes(h.type) || typeof h.title !== 'string' || typeof h.text !== 'string' || typeof h.target !== 'string' || !Number.isFinite(h.yaw) || !Number.isFinite(h.pitch) ||
+        (h.novaAIProvisional!==undefined&&(h.novaAIProvisional!==true||h.type!=='navigation')) ||
         (h.targetSpaceId !== undefined && (typeof h.targetSpaceId !== 'string' || h.targetSpaceId.length>100)) ||
         (h.iconId !== undefined && (typeof h.iconId !== 'string' || !icons.some(icon=>icon.id===h.iconId))) ||
         (h.hoverIconId !== undefined && (typeof h.hoverIconId !== 'string' || !icons.some(icon=>icon.id===h.hoverIconId))) ||
