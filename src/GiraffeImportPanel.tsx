@@ -3,7 +3,7 @@ import {Database,Download,Lock} from 'lucide-react';
 import './giraffeImportPanel.css';
 export const GIRAFFE_PILOT_ID='d9a7291d0cbb4c33aadac0ed29454523';
 export const GIRAFFE_PILOT_NAME='Mandat - 180 - Sainte Valiere - Christophe';
-type Media={key:string;kind:'panorama'|'photo'|'photo-ai'|'plan'|'plan-ai'|'plan-3d';name:string;filename:string;url:string|null;originalUrl:string|null;floor?:string;building?:string;format?:string;packed?:boolean;unavailable?:boolean};
+type Media={key:string;kind:'panorama'|'photo'|'photo-ai'|'plan'|'plan-ai'|'plan-3d';name:string;filename:string;url:string|null;originalUrl:string|null;relayProofs?:{processed:string|null;original:string|null};floor?:string;building?:string;format?:string;packed?:boolean;unavailable?:boolean};
 type BlockDiagnostic={kind:string;field:string;host:string|null;extensionAllowed:boolean|null;hasQuery:boolean|null;knownBucketInPath:boolean|null;reasons:string[];count:number};
 type Inventory={diagnostics?:BlockDiagnostic[];project:{id:string;name:string};media:Media[];counts:{panoramas:number;photos:number;plans:number;available:number;total:number};metrics:{getMs:number;normalizeMs:number;metadataBytes:number;mediaBytes:null}};
 const endpoint='/api/agent/health?giraffe-test=1';
@@ -50,34 +50,55 @@ function validate(v:unknown):Inventory{
   if(!v||typeof v!=='object')throw Error('Inventaire Giraffe illisible.');
   const x=v as Inventory;
   if(x.project?.id!==GIRAFFE_PILOT_ID||x.project.name!==GIRAFFE_PILOT_NAME||!Array.isArray(x.media)||x.media.length>600||!x.counts||!x.metrics||(x.diagnostics!==undefined&&(!Array.isArray(x.diagnostics)||x.diagnostics.length>1200||x.diagnostics.some(d=>!d||!['panorama','photo','photo-ai','plan','plan-ai','plan-3d'].includes(d.kind)||!['url','original_url'].includes(d.field)||(d.host!==null&&!/^[a-z0-9.-]{1,120}$/i.test(d.host))||!Array.isArray(d.reasons)||d.reasons.some(r=>!['missing','invalid-or-sensitive','scheme','host','url-credentials-or-fragment','path-prefix','extension','invalid-url','unsafe-object-path','invalid-bucket-object','signature-syntax'].includes(r))||!Number.isInteger(d.count)||d.count<1)))||
-    x.media.some(m=>!m||typeof m.key!=='string'||typeof m.name!=='string'||m.name.length>120||!['panorama','photo','photo-ai','plan','plan-ai','plan-3d'].includes(m.kind)||(m.url!==null&&!validUrl(m.url))||(m.originalUrl!==null&&!validUrl(m.originalUrl)))||
+    x.media.some(m=>!m||typeof m.key!=='string'||typeof m.name!=='string'||m.name.length>120||!['panorama','photo','photo-ai','plan','plan-ai','plan-3d'].includes(m.kind)||(m.url!==null&&!validUrl(m.url))||(m.originalUrl!==null&&!validUrl(m.originalUrl))||(m.relayProofs&&(Object.keys(m.relayProofs).length!==2||![m.relayProofs.processed,m.relayProofs.original].every(proof=>proof===null||typeof proof==='string'&&/^[a-f0-9]{64}$/.test(proof)))))||
     ![x.metrics.getMs,x.metrics.normalizeMs,x.metrics.metadataBytes].every(n=>Number.isFinite(n)&&n>=0))throw Error('Inventaire non conforme au mandat pilote.');
   return x;
 }
-export async function fetchGiraffePanorama(m:Media,{original=true,signal,onBytes,remaining=MAX_TOTAL}:{original?:boolean;signal:AbortSignal;onBytes?:(n:number)=>void;remaining?:number}):Promise<File>{
-  const url=linkOf(m,original);if(!url)throw Error('URL originale indisponible.');
-  const response=await fetch(url,{method:'GET',credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal});
+type RelayAuth={code:string};
+function selectedVariant(m:Media,original:boolean):'processed'|'original'{
+  return original&&validUrl(m.originalUrl)?'original':validUrl(m.url)?'processed':'original';
+}
+async function requestMedia(m:Media,{original,signal,relay}:{original:boolean;signal:AbortSignal;relay?:RelayAuth}){
+  const url=linkOf(m,original);if(!url)throw Error('URL indisponible.');
+  if(!relay)return {url,response:await fetch(url,{method:'GET',credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal}),relayed:false};
+  const variant=selectedVariant(m,original),proof=m.relayProofs?.[variant];
+  if(!proof||!/^[a-f0-9]{64}$/.test(proof)||relay.code.length<32)throw Error('Inventaire non autorisé : actualise.');
+  const q=new URLSearchParams({'giraffe-test':'1',media:m.key,variant});
+  // No signed URL is sent to the relay. The server re-reads only the authorized project.
+  const response=await fetch('/api/agent/health?'+q.toString(),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer',signal,headers:{Authorization:'Bearer '+relay.code,'X-NovaAI-Media-Proof':proof,Accept:'*/*'}});
+  if(!response.ok)throw Error('Relais TEST : '+response.status+'. Réactualise l’inventaire si nécessaire.');
+  return {url,response,relayed:true};
+}
+function verifiedExpected(r:Response,relayed:boolean,cap:number){
+  const n=Number(r.headers.get('content-length')||0);
+  if(!relayed)return n>0?n:null;
+  const raw=r.headers.get('x-novaai-media-bytes'),expected=raw&&/^\d{1,9}$/.test(raw)?Number(raw):0;
+  if(expected<1||expected>cap||(n>0&&n!==expected))throw Error('Relais : taille non confirmée ou trop lourde.');
+  return expected;
+}
+export async function fetchGiraffePanorama(m:Media,{original=true,signal,onBytes,remaining=MAX_TOTAL,relay}:{original?:boolean;signal:AbortSignal;onBytes?:(n:number)=>void;remaining?:number;relay?:RelayAuth}):Promise<File>{
+  const {response,relayed}=await requestMedia(m,{original,signal,relay});
   if(!response.ok||!response.body)throw Error('Média non accessible.');
   const type=(response.headers.get('content-type')||'').split(';')[0].toLowerCase();
   if(!['image/jpeg','image/png','image/webp'].includes(type))throw Error('Format d’image non pris en charge.');
-  const cap=Math.min(MAX_FILE,remaining);if(cap<1||Number(response.headers.get('content-length')||0)>cap)throw Error('Média trop lourd ou limite cumulée atteinte.');
+  const cap=Math.min(MAX_FILE,remaining),expected=verifiedExpected(response,relayed,cap);if(cap<1||expected!==null&&expected>cap)throw Error('Média trop lourd ou limite cumulée atteinte.');
   const reader=response.body.getReader(),chunks:BlobPart[]=[];let total=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>cap){await reader.cancel();throw Error('Média trop lourd ou limite cumulée atteinte.');}chunks.push(value.slice().buffer);onBytes?.(total);}}finally{reader.releaseLock();}
-  if(!total)throw Error('Média vide.');
+  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>cap||relayed&&expected!==null&&total>expected){await reader.cancel();throw Error('Média trop lourd ou limite cumulée atteinte.');}chunks.push(value.slice().buffer);onBytes?.(total);}}finally{reader.releaseLock();}
+  if(!total||relayed&&total!==expected)throw Error('Média vide ou incomplet.');
   const name=m.name.replace(/[^a-zA-Z0-9._-]/g,'_').replace(/\.(jpe?g|png|webp)$/i,'')||m.key;
   return new File(chunks,name+(type==='image/jpeg'?'.jpg':type==='image/png'?'.png':'.webp'),{type});
 }
-async function fetchGiraffeRaw(m:Media,{signal,remaining,onBytes}:{signal:AbortSignal;remaining:number;onBytes?:(n:number)=>void}):Promise<File>{
-  const url=linkOf(m);if(!url)throw Error('URL indisponible.');
+async function fetchGiraffeRaw(m:Media,{signal,remaining,onBytes,relay}:{signal:AbortSignal;remaining:number;onBytes?:(n:number)=>void;relay?:RelayAuth}):Promise<File>{
+  const {url,response:r,relayed}=await requestMedia(m,{original:false,signal,relay});
   const ext=/[.](jpe?g|png|webp|svg|pdf|zip|glb|gltf)$/i.exec(new URL(url).pathname)?.[1]?.toLowerCase();if(!ext)throw Error('Format non autorisé.');
-  const r=await fetch(url,{method:'GET',credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal});if(!r.ok||!r.body)throw Error('Média non accessible.');
+  if(!r.ok||!r.body)throw Error('Média non accessible.');
   const mime=(r.headers.get('content-type')||'').split(';')[0].toLowerCase();
   const allowed=['image/jpeg','image/png','image/webp','image/svg+xml','application/pdf','application/zip','application/x-zip-compressed','model/gltf-binary','model/gltf+json','application/octet-stream'];
   if(!allowed.includes(mime))throw Error('Format non autorisé.');
-  const cap=Math.min(MAX_FILE,remaining);if(cap<1||Number(r.headers.get('content-length')||0)>cap)throw Error('Limite de poids.');
+  const cap=Math.min(MAX_FILE,remaining),expected=verifiedExpected(r,relayed,cap);if(cap<1||expected!==null&&expected>cap)throw Error('Limite de poids.');
   const reader=r.body.getReader(),parts:BlobPart[]=[];let bytes=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>cap){await reader.cancel();throw Error('Limite de poids.');}parts.push(value.slice().buffer);onBytes?.(bytes);}}finally{reader.releaseLock();}
-  if(!bytes)throw Error('Média vide.');
+  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>cap||relayed&&expected!==null&&bytes>expected){await reader.cancel();throw Error('Limite de poids.');}parts.push(value.slice().buffer);onBytes?.(bytes);}}finally{reader.releaseLock();}
+  if(!bytes||relayed&&bytes!==expected)throw Error('Média vide ou incomplet.');
   // Keep the extension from the verified URL and use an opaque local File; never render/execute SVG/PDF/GLB.
   const filename=m.key+'-'+m.name.replace(/[^a-zA-Z0-9._-]/g,'_').replace(/\.[^.]+$/,'')+'.'+ext;
   return new File(parts,filename,{type:'application/octet-stream'});
@@ -87,20 +108,21 @@ export function GiraffeImportPanel({disabled,onImport}:{disabled:boolean;onImpor
   const [code,setCode]=useState(''),[inventory,setInventory]=useState<Inventory|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<string[]>([]),[preferOriginal,setPreferOriginal]=useState(false);
   const [clientMs,setClientMs]=useState<number|null>(null),[progress,setProgress]=useState({done:0,total:0,bytes:0,current:0}),[downloaded,setDownloaded]=useState<File[]>([]),[receivedCount,setReceivedCount]=useState(0),[downloadMs,setDownloadMs]=useState<number|null>(null),[importMs,setImportMs]=useState<number|null>(null),[failures,setFailures]=useState<string[]>([]);
   const [aux,setAux]=useState<Aux[]>([]),[auxProgress,setAuxProgress]=useState<{kind:string;done:number;total:number;bytes:number;current:number}|null>(null);
-  const controller=useRef<AbortController|null>(null),active=useRef(true);
-  useEffect(()=>{active.current=true;return()=>{active.current=false;controller.current?.abort();};},[]);
-  const load=async()=>{if(busy||disabled||code.length<32)return;setBusy(true);setError('');setInventory(null);setAux([]);setAuxProgress(null);setDownloaded([]);setReceivedCount(0);setDownloadMs(null);setImportMs(null);setFailures([]);setClientMs(null);const ctl=new AbortController();controller.current=ctl;
+  const [useRelay,setUseRelay]=useState(true);
+  const relayCode=useRef(''),controller=useRef<AbortController|null>(null),active=useRef(true);
+  useEffect(()=>{active.current=true;return()=>{active.current=false;relayCode.current='';controller.current?.abort();};},[]);
+  const load=async()=>{if(busy||disabled||code.length<32)return;setBusy(true);setError('');relayCode.current='';setInventory(null);setAux([]);setAuxProgress(null);setDownloaded([]);setReceivedCount(0);setDownloadMs(null);setImportMs(null);setFailures([]);setClientMs(null);const ctl=new AbortController();controller.current=ctl;
     const began=performance.now(),timer=window.setTimeout(()=>ctl.abort(),40000);
-    try{const response=await fetch(endpoint,{cache:'no-store',credentials:'same-origin',headers:{Authorization:'Bearer '+code,Accept:'application/json'},signal:ctl.signal});const value=await response.json().catch(()=>({error:'Réponse illisible.'}));if(!response.ok)throw Error(typeof value.error==='string'?value.error:'Lecture Giraffe360 impossible.');const result=validate(value);if(active.current){setInventory(result);setSelected(result.media.filter(m=>m.kind==='panorama'&&linkOf(m)).slice(0,60).map(m=>m.key));}}
+    try{const response=await fetch(endpoint,{cache:'no-store',credentials:'same-origin',headers:{Authorization:'Bearer '+code,Accept:'application/json'},signal:ctl.signal});const value=await response.json().catch(()=>({error:'Réponse illisible.'}));if(!response.ok)throw Error(typeof value.error==='string'?value.error:'Lecture Giraffe360 impossible.');const result=validate(value);if(active.current){const hasRelay=result.media.some(m=>!!m.relayProofs?.processed||!!m.relayProofs?.original);relayCode.current=hasRelay?code:'';setUseRelay(hasRelay);setInventory(result);setSelected(result.media.filter(m=>m.kind==='panorama'&&linkOf(m)).slice(0,60).map(m=>m.key));}}
     catch(e){if(active.current)setError(ctl.signal.aborted?'Lecture interrompue.':e instanceof Error?e.message:'Lecture impossible.');}
     finally{window.clearTimeout(timer);if(active.current){setClientMs(performance.now()-began);setBusy(false);setCode('');}}};
   const getSelected=async()=>{if(busy||disabled||!inventory)return;const rows=inventory.media.filter(m=>m.kind==='panorama'&&selected.includes(m.key)&&linkOf(m,preferOriginal));if(!rows.length||rows.length>60)return;setBusy(true);setError('');setDownloaded([]);setReceivedCount(0);setFailures([]);setImportMs(null);setDownloadMs(null);setProgress({done:0,total:rows.length,bytes:0,current:0});
     const ctl=new AbortController();controller.current=ctl;const began=performance.now(),files:File[]=[],failed:string[]=[];let bytes=0;
     for(const [i,row] of rows.entries()){
       if(ctl.signal.aborted)break;
-      const timer=window.setTimeout(()=>ctl.abort(),60000);
-      try{const f=await fetchGiraffePanorama(row,{original:preferOriginal,signal:ctl.signal,remaining:MAX_TOTAL-bytes-aux.reduce((n,a)=>n+a.files.reduce((sum,f)=>sum+f.size,0),0),onBytes:current=>{if(active.current)setProgress({done:i,total:rows.length,bytes,current});}});files.push(f);bytes+=f.size;}
-      catch{failed.push(row.name+' · téléchargement direct indisponible (CORS, accès, format ou poids).');}
+      const timer=window.setTimeout(()=>ctl.abort(),useRelay?100000:60000);
+      try{const f=await fetchGiraffePanorama(row,{original:preferOriginal,signal:ctl.signal,relay:useRelay?{code:relayCode.current}:undefined,remaining:MAX_TOTAL-bytes-aux.reduce((n,a)=>n+a.files.reduce((sum,f)=>sum+f.size,0),0),onBytes:current=>{if(active.current)setProgress({done:i,total:rows.length,bytes,current});}});files.push(f);bytes+=f.size;}
+      catch(e){failed.push(row.name+' · '+(useRelay?(e instanceof Error?e.message:'Relais indisponible.'):'Téléchargement direct indisponible (CORS, accès, format ou poids).'));}
       finally{window.clearTimeout(timer);if(active.current)setProgress({done:i+1,total:rows.length,bytes,current:0});}
     }
     if(active.current){setDownloaded(files);setReceivedCount(files.length);setFailures(failed);setBusy(false);setDownloadMs(performance.now()-began);if(ctl.signal.aborted)setError('Téléchargement interrompu. Les fichiers déjà reçus restent en mémoire.');}
@@ -112,8 +134,8 @@ export function GiraffeImportPanel({disabled,onImport}:{disabled:boolean;onImpor
     setBusy(true);setError('');setAuxProgress({kind,done:0,total:rows.length,bytes:0,current:0});
     const ctl=new AbortController();controller.current=ctl;const began=performance.now(),files:File[]=[];let bytes=0,failed=0;
     for(const [i,row] of rows.entries()){
-      if(ctl.signal.aborted)break;const timer=window.setTimeout(()=>ctl.abort(),60000);
-      try{const f=await fetchGiraffeRaw(row,{signal:ctl.signal,remaining:MAX_TOTAL-bytes-downloaded.reduce((n,f)=>n+f.size,0)-aux.filter(a=>a.kind!==kind).reduce((n,a)=>n+a.files.reduce((sum,f)=>sum+f.size,0),0),onBytes:current=>{if(active.current)setAuxProgress({kind,done:i,total:rows.length,bytes,current});}});files.push(f);bytes+=f.size;}catch{failed++;}
+      if(ctl.signal.aborted)break;const timer=window.setTimeout(()=>ctl.abort(),useRelay?100000:60000);
+      try{const f=await fetchGiraffeRaw(row,{signal:ctl.signal,relay:useRelay?{code:relayCode.current}:undefined,remaining:MAX_TOTAL-bytes-downloaded.reduce((n,f)=>n+f.size,0)-aux.filter(a=>a.kind!==kind).reduce((n,a)=>n+a.files.reduce((sum,f)=>sum+f.size,0),0),onBytes:current=>{if(active.current)setAuxProgress({kind,done:i,total:rows.length,bytes,current});}});files.push(f);bytes+=f.size;}catch{failed++;}
       finally{window.clearTimeout(timer);if(active.current)setAuxProgress({kind,done:i+1,total:rows.length,bytes,current:0});}
     }
     if(active.current){setAux(old=>[...old.filter(a=>a.kind!==kind),{kind,files,received:files.length,bytes,ms:performance.now()-began,attempted:files.length+failed,failed,skipped:all.length-files.length-failed}]);setAuxProgress(null);setBusy(false);if(ctl.signal.aborted)setError('Téléchargement interrompu. Les fichiers reçus sont conservés en mémoire.');}
@@ -134,17 +156,18 @@ export function GiraffeImportPanel({disabled,onImport}:{disabled:boolean;onImpor
       {inventory.diagnostics?.length?<details open className="nv-giraffe-diagnostics"><summary>Diagnostic sécurisé des liens rejetés ({inventory.diagnostics.length} groupes)</summary><p>Hôte uniquement, aucune URL ni signature ni chemin transmis. La règle de sécurité reste inchangée.</p><ul>{inventory.diagnostics.map((d,i)=><li key={i}><span>{d.kind} / {d.field} · {d.count} · hôte : {d.host??'masqué ou absent'} · motifs : {d.reasons.join(', ')} · extension autorisée : {d.extensionAllowed===null?'inconnue':d.extensionAllowed?'oui':'non'} · query présente : {d.hasQuery===null?'inconnue':d.hasQuery?'oui':'non'} · bucket connu dans le chemin : {d.knownBucketInPath===null?'inconnu':d.knownBucketInPath?'oui':'non'}</span></li>)}</ul></details>:null}
       <p>GET métadonnées + lecture : {time(inventory.metrics.getMs)} · Normalisation : {time(inventory.metrics.normalizeMs)} · {size(inventory.metrics.metadataBytes)} de métadonnées. Poids des médias inconnu avant téléchargement.</p>
       {groups.map(([label,kinds])=><details key={label} open={label==='Panoramas 360°'}><summary>{label} ({inventory.media.filter(m=>(kinds as readonly string[]).includes(m.kind)).length})</summary><ul>{inventory.media.filter(m=>(kinds as readonly string[]).includes(m.kind)).map(m=><li key={m.key}>{m.kind==='panorama'&&<input type="checkbox" aria-label={'Sélectionner '+m.name} checked={selected.includes(m.key)} disabled={disabled||busy||!linkOf(m)||(!selected.includes(m.key)&&selected.length>=60)} onChange={e=>setSelected(old=>e.target.checked?[...old,m.key]:old.filter(k=>k!==m.key))}/>}<span>{m.name}{m.floor!==undefined?' · étage '+m.floor:''}{m.format?' · '+m.format:''}</span>{linkOf(m)?<a href={linkOf(m)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={'Ouvrir le fichier '+m.name}><Download size={15}/> Fichier</a>:<small>{m.kind==='plan-3d'?'Visite 3D interactive : pas de fichier direct':'URL indisponible ou lien non compatible'}</small>}</li>)}</ul></details>)}
+      <label className="nv-giraffe-check"><input type="checkbox" checked={useRelay} disabled={busy||disabled||!relayCode.current} onChange={e=>setUseRelay(e.target.checked)}/> Relais sécurisé TEST (évite le téléchargement cross-origin direct sans sauvegarder le média)</label><p>Le code reste en mémoire uniquement pendant cet écran. Les fichiers transitent sans stockage sur le serveur.</p>
       <label className="nv-giraffe-check"><input type="checkbox" checked={preferOriginal} onChange={e=>setPreferOriginal(e.target.checked)} disabled={busy||disabled}/> Préférer les panoramas originaux lorsqu’ils sont disponibles</label>
       <button type="button" disabled={busy||disabled||!selected.length} onClick={()=>void getSelected()}>Télécharger {selected.length} panorama{selected.length>1?'s':''} sélectionné{selected.length>1?'s':''}</button>
       {busy&&!auxProgress&&downloadMs===null&&progress.total>0&&<div role="status"><progress max={progress.total} value={progress.done}/><p>{progress.done}/{progress.total} · {size(progress.bytes+progress.current)} reçus</p><button type="button" onClick={()=>controller.current?.abort()}>Interrompre</button></div>}
       {downloadMs!==null&&<p role="status">Téléchargement : {time(downloadMs)} · {size(progress.bytes)} · {receivedCount} fichier(s) reçu(s).</p>}
-      {failures.length>0&&<details open><summary>{failures.length} échec(s) direct(s)</summary><p>Utilise les liens « Fichier » pour télécharger manuellement, puis dépose les JPG dans le constructeur. Aucun accès n’est simulé.</p><ul>{failures.map((f,i)=><li key={i}>{f}</li>)}</ul></details>}
+      {failures.length>0&&<details open><summary>{failures.length} échec(s)</summary><p>Utilise les liens « Fichier » pour télécharger manuellement, puis dépose les JPG dans le constructeur. Aucun accès n’est simulé.</p><ul>{failures.map((f,i)=><li key={i}>{f}</li>)}</ul></details>}
       {downloaded.length>0&&<button type="button" disabled={busy||disabled} onClick={()=>void importReady()}>Importer {downloaded.length} panorama(s) récupérés dans la nouvelle visite</button>}
       {importMs!==null&&<p role="status">Compression et import local : {time(importMs)}.</p>}
       <div className="nv-giraffe-category-buttons"><button type="button" disabled={busy||disabled||!inventory.media.some(m=>(m.kind==='photo'||m.kind==='photo-ai')&&linkOf(m))} onClick={()=>void downloadCategory('photos')}>Télécharger et mesurer les photos</button><button type="button" disabled={busy||disabled||!inventory.media.some(m=>m.kind.startsWith('plan')&&linkOf(m))} onClick={()=>void downloadCategory('plans')}>Télécharger et mesurer les plans</button></div>
       {auxProgress&&<div role="status"><progress max={auxProgress.total} value={auxProgress.done}/><p>{auxProgress.kind} : {auxProgress.done}/{auxProgress.total} · {size(auxProgress.bytes+auxProgress.current)} reçus</p><button type="button" onClick={()=>controller.current?.abort()}>Interrompre</button></div>}
       {aux.map(a=><div key={a.kind} className="nv-giraffe-aux-result"><p role="status">{a.kind==='photos'?'Photos':'Plans'} : {a.received}/{a.attempted} fichiers reçus · {size(a.bytes)} · {time(a.ms)}{a.failed?' · '+a.failed+' échec(s)':''}{a.skipped?' · '+a.skipped+' non traités':''}.</p><button type="button" disabled={busy||disabled||!a.files.length} onClick={()=>void saveCategory(a)}>Télécharger ZIP {a.kind}</button>{a.files.length>0&&<button type="button" disabled={busy||disabled} onClick={()=>setAux(old=>old.map(x=>x.kind===a.kind?{...x,files:[]}:x))}>Libérer les fichiers de la mémoire</button>}</div>)}
-      <p>Photos et plans : téléchargement local uniquement (maximum 60 fichiers par lot et 360 Mo de fichiers en mémoire cumulés), pas encore intégrés automatiquement. Si l’accès direct est bloqué, utilise les liens « Fichier ».</p>
+      <p>Photos et plans : téléchargement local uniquement (maximum 60 fichiers par lot et 360 Mo de fichiers en mémoire cumulés), pas encore intégrés automatiquement. Si le téléchargement reste bloqué, utilise les liens « Fichier ».</p>
     </>}
   </section>;
 }

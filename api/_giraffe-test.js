@@ -1,10 +1,10 @@
-/** Giraffe360 API 1.3.0: exact pilot project only, metadata GET, no write, no proxy of image bytes. */
-import {createHash,timingSafeEqual} from 'node:crypto';
+/** Giraffe360 API 1.3.0: exact pilot project only, metadata and scoped media GET, no write or storage. */
+import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 export const PILOT_ID='d9a7291d0cbb4c33aadac0ed29454523';
 export const PILOT_NAME='Mandat - 180 - Sainte Valiere - Christophe';
 const endpoint='https://api.giraffe360.com/api/v2/projects/'+PILOT_ID+'/';
-const MAX_BYTES=2*1024*1024,MAX_ITEMS=600;
+const MAX_BYTES=2*1024*1024,MAX_ITEMS=600,MAX_MEDIA=40*1024*1024,MAX_RELAY_TOTAL=360*1024*1024;
 const hostPattern=/^giraffe360-(?:originals|panoramas|photos|floorplans)\.s3(?:[.-][a-z]{2}-[a-z]+-\d)?\.amazonaws\.com$/i;
 const sha=v=>createHash('sha256').update(v).digest();
 const validOwner=v=>typeof v==='string'&&/^[\x21-\x7e]{32,512}$/.test(v);
@@ -68,6 +68,12 @@ function fileName(url,fallback){
 }
 function level(value){return typeof value==='string'&&/^[a-zA-Z0-9.-]{1,20}$/.test(value)?value:undefined;}
 function readArray(value){return Array.isArray(value)?value:[];}
+// A proof binds an exact media selection to the path returned by this one project.
+// URLs and query signatures may refresh, so sign only the origin/path, never expose the key.
+function relayProof(token,key,variant,url){
+  if(!url)return null;
+  const u=new URL(url);if(!validSignature(u))return null;return createHmac('sha256',token).update(JSON.stringify(['giraffe-relay-v1',PILOT_ID,key,variant,u.origin,u.pathname])).digest('hex');
+}
 function normalizeProject(value,token,owner){
   if(!value||typeof value!=='object'||Array.isArray(value)||id(value.id)!==PILOT_ID)throw Error('wrong project');
   const media=[],diagnostics=new Map();let total=0;
@@ -82,7 +88,7 @@ function normalizeProject(value,token,owner){
       const filename=fileName(kind==='panorama'?originalUrl??url:url,fallback);
       const name=kind==='panorama'?safeLabel(row.name,filename):filename;
       // Do not return users, raw arbitrary fields, names, private tour links or point-cloud geometry.
-      media.push({key:kind+'-'+(i+1),kind,name,filename,url,originalUrl,
+      media.push({key:fallback,kind,name,filename,url,originalUrl,relayProofs:{processed:relayProof(token,fallback,'processed',url),original:relayProof(token,fallback,'original',originalUrl)},
         ...(kind==='plan'?{building:level(row.building),floor:level(row.floor),format:level(row.file_format),packed:row.is_packed===true}:{}),
         ...(!url&&!originalUrl?{unavailable:true}:{})});
     });
@@ -95,19 +101,87 @@ async function boundedJSON(response){
   const reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,raw='';
   try{while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>MAX_BYTES){await reader.cancel();throw Error('too large');}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();return {value:JSON.parse(raw),bytes};}finally{reader.releaseLock();}
 }
+const rawMime=new Set(['image/jpeg','image/png','image/webp','image/svg+xml','application/pdf','application/zip','application/x-zip-compressed','model/gltf-binary','model/gltf+json','application/octet-stream']);
+const imageMime=(url)=>/\.jpe?g$/i.test(new URL(url).pathname)?'image/jpeg':/\.png$/i.test(new URL(url).pathname)?'image/png':/\.webp$/i.test(new URL(url).pathname)?'image/webp':null;
+function imageHeaderMatches(prefix,mime){
+  if(mime==='image/jpeg')return prefix[0]===255&&prefix[1]===216&&prefix[2]===255;
+  if(mime==='image/png')return prefix.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  return mime==='image/webp'&&prefix.subarray(0,4).toString('ascii')==='RIFF'&&prefix.subarray(8,12).toString('ascii')==='WEBP';
+}
+function waitDrain(res,signal){
+  if(signal.aborted||res.destroyed)return Promise.reject(Error('cancelled'));
+  return new Promise((ok,no)=>{
+    const cleanup=()=>{res.off('drain',drain);res.off('close',abort);signal.removeEventListener('abort',abort);};
+    const drain=()=>{cleanup();ok();};const abort=()=>{cleanup();no(Error('cancelled'));};
+    res.once('drain',drain);res.once('close',abort);signal.addEventListener('abort',abort,{once:true});
+  });
+}
+async function streamSelectedMedia({upstream,res,signal,m,url,charge}){
+  if(!upstream.ok||upstream.status!==200||!upstream.body)throw Error('CDN unavailable');
+  const rawLength=upstream.headers.get('content-length'),mime=(upstream.headers.get('content-type')||'').split(';')[0].toLowerCase(),encoding=upstream.headers.get('content-encoding');
+  const expected=rawLength&&/^\d{1,9}$/.test(rawLength)?Number(rawLength):0;
+  if(expected<1||expected>MAX_MEDIA||encoding&&encoding!=='identity'||!rawMime.has(mime))throw Error('media not eligible');
+  const type=m.kind==='panorama'?imageMime(url):'application/octet-stream';
+  if(!type||m.kind==='panorama'&&mime!==type&&mime!=='application/octet-stream')throw Error('media format mismatch');
+  // Reserve the entire advertised size even if the transfer is interrupted.
+  if(!charge(expected))throw Error('quota bytes');
+  const reader=upstream.body.getReader(),head=[];let prefix=Buffer.alloc(0),sent=0,started=false;
+  const write=async chunk=>{if(signal.aborted||res.destroyed)throw Error('cancelled');if(!res.write(chunk))await waitDrain(res,signal);};
+  try{
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      if(signal.aborted)throw Error('cancelled');sent+=value.byteLength;if(sent>expected||sent>MAX_MEDIA)throw Error('length mismatch');
+      const chunk=Buffer.from(value.buffer,value.byteOffset,value.byteLength);
+      if(!started){
+        head.push(chunk);prefix=Buffer.concat([prefix,chunk.subarray(0,Math.max(0,12-prefix.length))]);
+        if(prefix.length<Math.min(12,expected))continue;
+        if(m.kind==='panorama'&&(prefix.length<12||!imageHeaderMatches(prefix,type)))throw Error('invalid image header');
+        res.statusCode=200;res.setHeader('Content-Type',type);res.setHeader('Content-Disposition','attachment; filename="giraffe-media"');
+        res.setHeader('X-NovaAI-Media-Bytes',String(expected));res.setHeader('Content-Length',String(expected));res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");
+        started=true;for(const buffered of head)await write(buffered);head.length=0;
+      }else await write(chunk);
+    }
+    if(!started||sent!==expected)throw Error('length mismatch');
+    res.end();
+  }finally{if(!res.writableEnded)try{await reader.cancel();}catch{}reader.releaseLock();}
+}
 export function createGiraffeHandler({env=process.env,fetcher=globalThis.fetch,now=Date.now,clock=()=>performance.now()}={}){
-  let busy=false,last=[];const send=(res,status,value)=>res.status(status).json(value);
+  let busy=false,last=[],relayBusy=false,relayReads=[],relayCharges=[];const send=(res,status,value)=>res.status(status).json(value);
   return async(req,res)=>{
     res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
     if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!=='test-chatgpt')return send(res,404,{error:'Fonction indisponible.'});
     if(req.method!=='GET'){res.setHeader('Allow','GET');return send(res,405,{error:'Lecture uniquement.'});}
-    if(Object.keys(req.query??{}).some(k=>k!=='giraffe-test')||req.query?.['giraffe-test']!=='1')return send(res,400,{error:'Seul le mandat pilote est autorisé.'});
+    const query=req.query??{},relay=query.media!==undefined||query.variant!==undefined;
+    if(Object.keys(query).some(k=>!['giraffe-test',...(relay?['media','variant']:[])].includes(k))||query['giraffe-test']!=='1')return send(res,400,{error:'Seul le mandat pilote est autorisé.'});
     const owner=env.NOVAAI_ACCESS_SECRET,token=env.GIRAFFE360_API_TOKEN;
     if(!validOwner(owner)||!validToken(token)||owner===token)return send(res,503,{error:'Connecteur Giraffe360 TEST non configuré.'});
     const host=String(req.headers?.host||''),origin=req.headers?.origin,site=req.headers?.['sec-fetch-site'];
     if(!/^[a-z0-9.-]+(?::\d+)?$/i.test(host)||site!=='same-origin'||(origin!==undefined&&origin!==`https://${host}`))return send(res,403,{error:'Origine refusée.'});
     const bearer=/^Bearer ([\x21-\x7e]{1,512})$/.exec(String(req.headers?.authorization||''))?.[1];
     if(!bearer||!timingSafeEqual(sha(bearer),sha(owner)))return send(res,401,{error:'Code d’accès NovaAI invalide.'});
+    if(relay){
+      const key=query.media,variant=query.variant,proof=req.headers?.['x-novaai-media-proof'];
+      if(typeof key!=='string'||!/^(?:panorama|photo|photo-ai|plan|plan-ai|plan-3d)-[1-9][0-9]{0,2}$/.test(key)||!['processed','original'].includes(variant)||typeof proof!=='string'||!/^[a-f0-9]{64}$/.test(proof)||req.headers?.range!==undefined)return send(res,400,{error:'Sélection média invalide.'});
+      const time=now();relayReads=relayReads.filter(at=>time-at<3600000);relayCharges=relayCharges.filter(x=>time-x.at<3600000);
+      if(relayBusy||relayReads.length>=15||relayCharges.reduce((n,x)=>n+x.bytes,0)>=MAX_RELAY_TOTAL)return send(res,429,{error:'Limite de téléchargement TEST atteinte. Réessaie plus tard.'});
+      relayBusy=true;relayReads.push(time);
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
+      const disconnect=()=>{if(!res.writableEnded)controller.abort();};res.once?.('close',disconnect);
+      try{
+        // Re-read the exact project, do not accept caller-supplied URLs or rely on process-local storage.
+        const meta=await fetcher(endpoint,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',signal:controller.signal});
+        if(!meta.ok)return send(res,meta.status===401||meta.status===403?403:502,{error:'Relecture Giraffe360 impossible.'});
+        const {value}=await boundedJSON(meta),{media}=normalizeProject(value,token,owner),m=media.find(row=>row.key===key);
+        const url=variant==='original'?m?.originalUrl:m?.url,expected=m?.relayProofs?.[variant];
+        if(!url||!expected||!validSignature(new URL(url))||!timingSafeEqual(sha(expected),sha(proof)))return send(res,404,{error:'Média modifié, absent ou non autorisé. Actualise l’inventaire.'});
+        // No API token, owner code, arbitrary client headers, cookies, or redirect are forwarded to S3.
+        const remote=await fetcher(url,{method:'GET',headers:{Accept:'*/*','Accept-Encoding':'identity'},redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+        try{await streamSelectedMedia({upstream:remote,res,signal:controller.signal,m,url,charge:bytes=>{if(relayCharges.reduce((n,x)=>n+x.bytes,0)+bytes>MAX_RELAY_TOTAL)return false;relayCharges.push({at:time,bytes});return true;}});}
+        finally{if(!remote.body?.locked&&!res.writableEnded)try{await remote.body?.cancel();}catch{}}
+      }catch{if(res.headersSent||res.destroyed){if(!res.writableEnded)res.destroy();return;}for(const h of ['Content-Length','Content-Type','Content-Disposition','X-NovaAI-Media-Bytes','Content-Security-Policy'])res.removeHeader?.(h);return send(res,502,{error:'Le relais TEST n’a pas reçu un fichier complet et compatible. Aucun fichier partiel n’est accepté.'});}
+      finally{clearTimeout(timer);res.off?.('close',disconnect);relayBusy=false;}
+      return;
+    }
     const time=now();last=last.filter(t=>time-t<3600000);
     if(busy||last.length>=5)return send(res,429,{error:'Limite de lecture TEST atteinte. Réessaie plus tard.'});
     busy=true;last.push(time);

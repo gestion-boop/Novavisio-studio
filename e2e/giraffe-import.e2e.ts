@@ -31,3 +31,27 @@ test('Giraffe360 mock access refused: no inventory and no fabricated result',asy
   await page.route(/\/api\/agent\/health\?giraffe-test=1$/,r=>r.fulfill({status:403,json:{error:'Giraffe360 refuse cette clé ou son accès au mandat pilote.'}}));await seed(page);await page.goto('/');await expect(page.getByRole('button',{name:'Ouvrir NovaAI',exact:true})).toBeVisible({timeout:20000});const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).press('Enter');
   await page.getByRole('button',{name:'Ouvrir NovaAI',exact:true}).click();await page.getByRole('button',{name:'Créer une visite',exact:true}).click();const panel=page.getByRole('region',{name:'Importer Giraffe360'});await panel.getByLabel('Code privé Giraffe NovaAI').fill(code);await panel.getByRole('button',{name:'Récupérer l’inventaire Giraffe360'}).click();await expect(panel.getByRole('alert')).toContainText('refuse cette clé');await expect(panel.getByText('2 panoramas',{exact:true})).toHaveCount(0);await expect(panel.getByLabel('Code privé Giraffe NovaAI')).toHaveValue('');
 });
+test('Giraffe360 scoped relay: one secret stays in memory, no direct CDN fetch, complete bytes imported',async({page,context})=>{
+  test.setTimeout(150000);await page.setViewportSize({width:1440,height:940});
+  let relayCount=0,directCount=0,modelCount=0;const proof='a'.repeat(64);
+  await seed(page);
+  const bytes=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=768;c.height=384;const ctx=c.getContext('2d')!;ctx.fillStyle='#267656';ctx.fillRect(0,0,768,384);return c.toDataURL('image/jpeg')});
+  const jpeg=Buffer.from(bytes.split(',')[1],'base64');
+  const withRelay={...inventory,media:inventory.media.map(m=>({...m,relayProofs:{processed:m.url?proof:null,original:m.originalUrl?proof:null}}))};
+  await page.route(/\/api\/agent\/health\?novaai-test=1$/,r=>{if(r.request().method()==='POST')modelCount++;return r.fulfill({json:{configured:false,providers:{openai:false,claude:false,muse:false}}})});
+  await page.route(/\/api\/agent\/health\?giraffe-test=1$/,r=>r.fulfill({json:withRelay}));
+  await page.route(/\/api\/agent\/health\?giraffe-test=1&media=/,r=>{
+    relayCount++;expect(r.request().method()).toBe('GET');expect(r.request().headers().authorization).toBe('Bearer '+code);expect(r.request().headers()['x-novaai-media-proof']).toBe(proof);
+    const u=new URL(r.request().url());expect([...u.searchParams.keys()].sort()).toEqual(['giraffe-test','media','variant']);expect(u.search).not.toContain('amazonaws');expect(u.search).not.toContain(code);expect(u.search).not.toContain(proof);
+    return r.fulfill({status:200,body:jpeg,headers:{'Content-Type':'image/jpeg','X-NovaAI-Media-Bytes':String(jpeg.length),'Content-Length':String(jpeg.length)}});
+  });
+  await context.route('https://*.amazonaws.com/**',r=>{directCount++;return r.abort()});
+  await page.goto('/');await expect(page.getByRole('button',{name:'Ouvrir NovaAI',exact:true})).toBeVisible({timeout:20000});const welcome=page.getByRole('status',{name:'Depuis ta dernière visite'});if(await welcome.isVisible())await welcome.getByRole('button',{name:'OK',exact:true}).press('Enter');
+  await page.getByRole('button',{name:'Ouvrir NovaAI',exact:true}).click();await page.getByRole('button',{name:'Créer une visite',exact:true}).click();const builder=page.getByRole('dialog',{name:'NovaAI — Créer une visite locale'}),panel=builder.getByRole('region',{name:'Importer Giraffe360'});
+  await panel.getByLabel('Code privé Giraffe NovaAI').fill(code);await panel.getByRole('button',{name:'Récupérer l’inventaire Giraffe360'}).click();await expect(panel.getByLabel(/Relais sécurisé TEST/)).toBeChecked();await expect(panel.getByLabel('Code privé Giraffe NovaAI')).toHaveValue('');
+  await panel.getByRole('button',{name:'Télécharger 2 panoramas sélectionnés'}).click();await expect(panel.getByRole('button',{name:'Importer 2 panorama(s) récupérés dans la nouvelle visite'})).toBeVisible({timeout:20000});
+  expect(relayCount).toBe(2);expect(directCount).toBe(0);
+  await panel.getByRole('button',{name:'Importer 2 panorama(s) récupérés dans la nouvelle visite'}).click();await expect(builder.getByLabel('Nom du panorama P1')).toHaveValue('PAN01');await expect(builder.getByLabel('Nom du panorama P2')).toHaveValue('PAN02');
+  await panel.getByRole('button',{name:'Télécharger et mesurer les photos'}).click();await expect(panel.getByText(/Photos : 1\/1 fichiers reçus/)).toBeVisible();await panel.getByRole('button',{name:'Télécharger et mesurer les plans'}).click();await expect(panel.getByText(/Plans : 1\/1 fichiers reçus/)).toBeVisible();expect(relayCount).toBe(4);
+  expect(modelCount).toBe(0);expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain(code);
+});
