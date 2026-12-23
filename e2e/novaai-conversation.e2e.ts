@@ -18,7 +18,7 @@ async function openStudio(page:Page){
 
 test('Menu NovaStudio AI : demande explicite, résultat réel contractuel, aucune donnée projet et Muse non connecté',async({page})=>{
   await page.setViewportSize({width:1440,height:900});const posted:Array<{body:unknown;auth?:string}>=[];
-  await page.route('**/api/novaai-test',async route=>{const req=route.request();if(req.method()==='GET')return route.fulfill({json:{configured:true,providers:{openai:true,claude:true,muse:false}}});posted.push({body:req.postDataJSON(),auth:(await req.allHeaders()).authorization});return route.fulfill({json:{answer:'Bilan : vérifier le clic normal.<script>window.pwned=1</script>',providers:[{id:'openai',status:'complete',text:'Analyse Nova'},{id:'claude',status:'complete',text:'Contrôle Claude'}]}});});
+  await page.route(/\/api\/agent\/health\?novaai-test=1$/,async route=>{const req=route.request();if(req.method()==='GET')return route.fulfill({json:{configured:true,providers:{openai:true,claude:true,muse:false}}});posted.push({body:req.postDataJSON(),auth:(await req.allHeaders()).authorization});return route.fulfill({json:{answer:'Bilan : vérifier le clic normal.<script>window.pwned=1</script>',providers:[{id:'openai',status:'complete',text:'Analyse Nova'},{id:'claude',status:'complete',text:'Contrôle Claude'}]}});});
   const dialog=await openStudio(page);await expect(dialog.getByText('Coordinateur TEST disponible',{exact:true})).toBeVisible();
   await expect(dialog.locator('article').filter({hasText:'Muse'})).toContainText('Non connecté');
   await expect(dialog.getByRole('button',{name:'Envoyer la demande'})).toBeDisabled();
@@ -37,7 +37,7 @@ test('Menu NovaStudio AI : demande explicite, résultat réel contractuel, aucun
 
 test('Mobile : pont non configuré, pas de réponse simulée, assistant de création conservé',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.route('**/api/novaai-test',route=>route.fulfill({json:{configured:false,providers:{openai:false,claude:false,muse:false}}}));
+  await page.route(/\/api\/agent\/health\?novaai-test=1$/,route=>route.fulfill({json:{configured:false,providers:{openai:false,claude:false,muse:false}}}));
   const dialog=await openStudio(page);await expect(dialog.getByText('Connexion à terminer',{exact:true})).toBeVisible();
   await expect(dialog.getByRole('button',{name:'Envoyer la demande'})).toBeDisabled();await expect(dialog.getByLabel('Code privé NovaAI')).toBeDisabled();
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);

@@ -1,6 +1,11 @@
 import {describe,expect,it,vi} from 'vitest';
 // @ts-expect-error Vercel function is JavaScript and exercised as its runtime contract.
-import {createNovaAIHandler} from '../api/novaai-test.js';
+import {createNovaAIHandler} from '../api/_novaai-test.js';
+// @ts-expect-error Vercel route JavaScript.
+import {createHealthRoute,config as healthConfig} from '../api/agent/health.js';
+import {agentRoute} from '../api/_agent.js';
+import {readdirSync,existsSync} from 'node:fs';
+import {resolve,basename} from 'node:path';
 
 const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'test-chatgpt',NOVAAI_N8N_WEBHOOK:'https://novastudio-ai-test.app.n8n.cloud/webhook/novaai-test',NOVAAI_N8N_SECRET:'workflow-secret-test-fixture-1234567890',NOVAAI_ACCESS_SECRET:'owner-secret-test-fixture-1234567890'};
 const message='Propose une correction de la sphère';
@@ -58,5 +63,34 @@ describe('NovaAI TEST : pont sans accès au projet',()=>{
   });
   it('ne renvoie ni erreur fournisseur brute ni clé, et ne relance jamais',async()=>{
     const fetcher=vi.fn().mockRejectedValue(new Error(env.NOVAAI_N8N_SECRET)),h=createNovaAIHandler({env,fetcher});const r=await invoke(h);expect(r.status).toBe(502);expect(JSON.stringify(r)).not.toContain(env.NOVAAI_N8N_SECRET);expect((await invoke(h)).status).toBe(409);expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('Partage non conflictuel de la fonction Health (Hobby 12 fonctions max)',()=>{
+  it('conserve les 12 routes existantes, aucun point d’entrée serveur supplémentaire',()=>{
+    const routes=readdirSync(resolve('api'),{recursive:true}).map(String).filter(p=>p.endsWith('.js')&&!basename(p).startsWith('_'));
+    expect(routes).toHaveLength(12);expect(routes).toContain('agent/health.js');expect(existsSync('api/novaai-test.js')).toBe(false);expect(healthConfig.maxDuration).toBe(120);
+  });
+  it('route les appels anciens au handler d’origine, y compris les sélecteurs ambigus',async()=>{
+    const original=vi.fn().mockImplementation((_req,res)=>res.status(200).json({legacy:true})),novaAIHandler=vi.fn();const handler=createHealthRoute({original,novaAIHandler});
+    for(const query of [undefined,{}, {'novaai-test':'0'}, {'novaai-test':['1','1']}])expect((await invoke(handler,makeReq({method:'GET',query}))).value).toEqual({legacy:true});
+    expect(original).toHaveBeenCalledTimes(4);expect(novaAIHandler).not.toHaveBeenCalled();
+  });
+  it.each([{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'main'},{VERCEL_GIT_COMMIT_REF:'other-preview'}])('envoie le sélecteur exact au pont et préserve le refus hors Preview même à travers Health (%o)',async patch=>{
+    const original=vi.fn(),fetcher=vi.fn();const novaAIHandler=createNovaAIHandler({env:{...env,...patch},fetcher});const h=createHealthRoute({original,novaAIHandler});
+    expect((await invoke(h,makeReq({method:'GET',query:{'novaai-test':'1'}}))).status).toBe(404);
+    expect((await invoke(h,makeReq({query:{'novaai-test':'1'}}))).status).toBe(404);expect(original).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+  });
+  it('GET Health sans query est strictement identique au vrai handler historique avec ou sans la clé agent',async()=>{
+    const cfg={apiKey:'legacy-agent-key-test',ownerId:'fixture',supabaseUrl:'https://fixture.example',serviceKey:'fixture'};
+    const original=agentRoute('GET','health',{config:cfg});const n=vi.fn();const combined=createHealthRoute({original,novaAIHandler:n});
+    for(const authorization of ['',`Bearer ${cfg.apiKey}`]){const request=makeReq({method:'GET',headers:{authorization},query:{}});expect(await invoke(combined,request)).toEqual(await invoke(original,request));}
+    expect(n).not.toHaveBeenCalled();
+  });
+  it('le sélecteur exact et le code propriétaire authentifient le vrai contrat sans passer par l’API agent',async()=>{
+    const original=vi.fn(),fetcher=vi.fn().mockResolvedValue(json(valid));const h=createHealthRoute({original,novaAIHandler:createNovaAIHandler({env,fetcher})});
+    expect((await invoke(h,makeReq({method:'GET',query:{'novaai-test':'1'}}))).value).toEqual({configured:true,providers:{openai:true,claude:true,muse:false}});
+    expect((await invoke(h,makeReq({query:{'novaai-test':'1'}}))).value).toEqual(valid);expect(original).not.toHaveBeenCalled();expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

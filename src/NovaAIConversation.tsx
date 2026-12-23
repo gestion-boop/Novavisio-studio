@@ -7,7 +7,7 @@ type ProviderResult={id:ProviderId;status:'complete'|'skipped'|'error';text?:str
 type BridgeStatus={configured:boolean;providers:Record<ProviderId,boolean>};
 type Result={answer:string;providers:ProviderResult[]};
 type Turn={id:string;prompt:string;result?:Result;error?:string};
-const endpoint='/api/novaai-test';
+const endpoint='/api/agent/health?novaai-test=1';
 const specialists=[
   {id:'openai' as const,name:'Nova',role:'Pilotage · OpenAI',icon:Bot},
   {id:'claude' as const,name:'Claude',role:'Audit technique',icon:BrainCircuit},

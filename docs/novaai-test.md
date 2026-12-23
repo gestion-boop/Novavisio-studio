@@ -4,7 +4,7 @@ Menu → NovaStudio AI ouvre le coordinateur dans le build `test-chatgpt`. L’a
 
 ## Pont serveur Vercel
 
-Route `GET/POST /api/novaai-test` : code désactivé sauf `VERCEL_ENV=preview` et `VERCEL_GIT_COMMIT_REF=test-chatgpt`. Sur la branche test uniquement, configurer les variables suivantes côté serveur (pas de préfixe public, pas d’inclusion dans un build ni de copie en production) :
+Route `GET/POST /api/agent/health?novaai-test=1` (dispatch explicite depuis la fonction Health existante ; code dans `api/_novaai-test.js`, aucun nouvel endpoint serverless pour respecter le plafond Hobby de 12 fonctions). L’ancienne route `/api/agent/health` sans ce sélecteur reste inchangée. Le pont est désactivé sauf `VERCEL_ENV=preview` et `VERCEL_GIT_COMMIT_REF=test-chatgpt`. Sur la branche test uniquement, configurer les variables suivantes côté serveur (pas de préfixe public, pas d’inclusion dans un build ni de copie en production) :
 
 - `NOVAAI_N8N_WEBHOOK` : URL `https://novastudio-ai-test.app.n8n.cloud/webhook/<chemin>` sans identifiant dans l’URL, sans redirection.
 - `NOVAAI_N8N_SECRET` : clé aléatoire haute entropie pour le Webhook, distincte du code privé. L’en-tête envoyé à n8n est `X-NovaAI-Key`.

@@ -1,7 +1,6 @@
 /* TEST ChatGPT uniquement. Ce pont n'a accès à aucun projet / Cloud / outil d'écriture. */
 import {createHash,timingSafeEqual} from 'node:crypto';
 
-export const config={maxDuration:120};
 const MAX_MESSAGE=3000,MAX_REQUEST_BYTES=16000,MAX_RESPONSE_BYTES=65536;
 const PROVIDERS=['openai','claude','muse'];
 const SECRET_PATTERN=/(?:sk-[a-zA-Z0-9_-]{20,}|gh[pousr]_[a-zA-Z0-9]{20,}|(?:api[_ -]?key|secret|mot de passe|token)\s*[:=]\s*\S+|https?:\/\/[^\s]+(?:invite=|X-Amz-Signature=|share\.html\?t=))/i;
