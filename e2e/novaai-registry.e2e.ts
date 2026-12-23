@@ -19,8 +19,8 @@ test('Registre : formulation libre via NovaAI, cible résolue locale, nouvelle a
  const original:StudioProject={...newProject(),name:'CLIENT_PRIVÉ_TEST',preparationComplete:true,bottomBar:[],scenes:[{id:'p1',name:'Cuisine',dataUrl:media[0],hotspots:[]},{id:'p2',name:'Salon secret',dataUrl:media[1],hotspots:[]}]};
  await load(page,original);
  let dlg=await openAI(page);const request='Je souhaite que la pièce Cuisine soit renommée Pièce principale';
- await dlg.getByLabel('Ta demande',{exact:true}).fill(request);await dlg.getByRole('button',{name:'Préparer les actions'}).click();await expect(dlg.getByRole('alert')).toContainText('n’est pas une action exécutable reconnue');expect(posts).toHaveLength(0);
- await dlg.getByRole('button',{name:'Autoriser Nova seule pour les demandes non reconnues'}).click();
+ await dlg.getByLabel('Ta demande',{exact:true}).fill(request);await dlg.getByRole('button',{name:'Préparer les actions'}).click();await expect(dlg.getByText('NovaAI ne maîtrise pas encore ce réglage.',{exact:false})).toBeVisible();expect(posts).toHaveLength(0);
+ await dlg.getByRole('button',{name:'Demander à Nova'}).click();
  await loginNovaAIAccount(dlg);await expect(dlg.getByText('Coordinateur TEST disponible',{exact:true})).toBeVisible();
  await dlg.getByRole('button',{name:'Préparer les actions'}).click();await expect(dlg.getByRole('article',{name:'Proposition d’actions'})).toContainText('Pièce principale');
  expect(posts).toHaveLength(1);expect(posts[0].message).toContain(request);expect(posts[0].message).not.toContain('CLIENT_PRIVÉ_TEST');expect(posts[0].message).not.toContain('Salon secret');expect(posts[0].message).not.toContain(media[0]);expect(Object.keys(posts[0]).sort()).toEqual(['message','requestId']);

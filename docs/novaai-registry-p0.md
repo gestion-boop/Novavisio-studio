@@ -4,11 +4,12 @@ Base exacte : test-chatgpt 0918f272f89bbf6961c9c106c691d14d96b841f0, incluant lo
 ## Registre d’actions
 Une déclaration crée la validation des paramètres, le type d’action, le catalogue, les cibles possibles et le schéma OpenAI. Elle décrit les lectures, les écritures, le risque et le calcul pur de l’aperçu. Les raccourcis locaux sont facultatifs, et ne sont pas le mécanisme de compréhension général. La fonction de préparation vérifie les chemins réellement modifiés. Les dépendances palette/croix sont déclarées par le descripteur. Un lot de 1 à 4 modifications est atomique ; échec d’une précondition = aucune écriture. Plusieurs contrôles de retouche d'une même photo sont permis, pas deux écritures concurrentes d'un même contrôle.
 
-### 16 capacités effectivement exécutables dans le brouillon TEST
+### 17 capacités effectivement exécutables dans le brouillon TEST
 | Famille | Actions |
 |---|---|
 | 6 historiques conservées | Couleur croix, Plan centré, noms sous sphères, nom au-dessus du panorama, palette points dérivée de la barre, palette boutons/pictos de barre. |
 | 10 supplémentaires | Transition, cadre doré global, réglage photo (6 contrôles), nom de scène, exclusion/réintégration (sans suppression; garde dernier panorama et entrée d'espace), activation intro externe existante, durée intro, raccourcis dans le plan, effet d'un point (préserve intensité/durée/couleur configurées), vue d’arrivée exacte de scène ou flèche. |
+| 1 locale uniquement | Visibilité du bouton Paramètres du visiteur. Projet complet exclusivement ; confirmation et annulation. Aucun changement de style ou d’autres boutons. Exclue du catalogue modèle v2 (n8n inchangé). |
 
 Cibles symboliques : projet entier, espace, panorama, point. Le client résout la cible dans le contexte ouvert. « ici » désigne la scène active, « ce point » le point sélectionné. Les correspondances multiples sont refusées et des candidats locaux sont indiqués ; aucun nom de projet, de scène ni identifiant n’est transmis à l'IA sauf texte fourni volontairement par l’utilisateur (les données privées évidentes et valeurs du client/projet détectées sont bloquées). Les modifications d'un panorama partagé depuis un espace sont refusées : ouvrir Projet complet et vérifier l'impact. Les anciens réglages globaux restent globaux, jamais prétendus spécifiques à un espace. La vue cible nécessite des coordonnées fournies explicitement (degrés yaw/pitch, zoom projet), pas d'estimation modèle.
 

@@ -31,3 +31,5 @@
 .nv-novaai-account-buttons,.nv-novaai-account-connected{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .nv-novaai-account button{border:1px solid #c9dde7;background:#eff7fa;color:#23566e;border-radius:7px;padding:6px 10px;cursor:pointer;font-size:12px}
 .nv-novaai-account button:disabled{opacity:.55;cursor:not-allowed}
+
+.nv-novaai-unknown{background:#edf5f8;color:#28566d;border:1px solid #d5e5ec;border-radius:10px;padding:12px;margin-top:10px;font-size:13px}.nv-novaai-unknown p{margin:8px 0 0;line-height:1.45}

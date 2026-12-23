@@ -4,6 +4,7 @@ import {resolveSceneTransition} from './transitionPrefs';
 import {GRADE_KEYS,GRADE_LABELS,ZERO_GRADE,type PhotoGrade} from './photoGrade';
 import {panoramaArrivalZoom} from './panoramaLens';
 import {directionArrowFor} from './directionArrow';
+import {infoSettingsBarItem} from './InayaInfoSettings';
 
 /** Single closed registry: schema, scope, docs, shortcut and writer share one descriptor.
  * No arbitrary patch, code, publication, storage or network primitive. */
@@ -23,7 +24,7 @@ const color=(value:unknown):value is string=>typeof value==='string'&&HEX.test(v
 const obj=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const exact=(value:Record<string,unknown>,keys:string[])=>Object.keys(value).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(value,k));
 const fail=(msg='Plan d’action invalide ou non pris en charge dans NovaStudio TEST.'):never=>{throw new Error(msg);};
-export class NovaAIUnknownRequest extends Error{constructor(){super('Cette demande n’est pas une action exécutable reconnue. Essaie une commande du catalogue ou consulte les IA pour un avis ; aucune modification n’a été faite.');this.name='NovaAIUnknownRequest';}}
+export class NovaAIUnknownRequest extends Error{constructor(){super('NovaAI ne maîtrise pas encore ce réglage. Aucune modification n’a été faite.');this.name='NovaAIUnknownRequest';}}
 const bool:Field<boolean>={doc:'true|false',json:{type:'boolean'},is:(v):v is boolean=>typeof v==='boolean'};
 const hex:Field<string>={doc:'#rrggbb',json:{type:'string',description:'Couleur hexadécimale #rrggbb'},is:color};
 const option=<const T extends string>(...opts:T[]):Field<T>=>({doc:opts.join('|'),json:{type:'string',enum:[...opts]},is:(v):v is T=>typeof v==='string'&&opts.includes(v as T)});
@@ -69,6 +70,14 @@ if(action.enabled&&!getFloorPlans(next).some(p=>!!p.imageDataUrl&&(!spaceId||!p.
  },q=>{
 if(/^(?:mets?|mettre|centre|affiche|active) (?:le )?(?:bouton )?plan(?: (?:au centre|centre|en haut|tout en haut|au milieu|centre en haut|au centre en haut|en haut au centre|en haut au milieu|au milieu tout en haut|tout en haut au milieu|tout en haut au centre))+$/i.test(q))return {kind:'center-plan',enabled:true};
   if(/^(?:desactive|retire|enleve|masque) (?:le )?bouton plan(?: (?:centre|en haut|centre en haut))?$/.test(q))return {kind:'center-plan',enabled:false};
+ }),
+ describe('settings-button',{enabled:bool},{doc:'Bouton Paramètres du visiteur (bas à droite par défaut), pas les réglages de l’éditeur.',synonyms:['bouton paramètres','bas à droite'],scopes:['projet'],defaultScope:'projet',reads:['settingsButtonVisible','bottomBar'],writes:['settingsButtonVisible'],risk:'R1',model:false},(p,a,_t,ctx)=>{
+   if(ctx.spaceId)return fail('Le bouton Paramètres est commun à toute la visite. Ouvre Projet complet pour confirmer la modification de tous les espaces.');
+   const before=p.settingsButtonVisible??!p.bottomBar.some(infoSettingsBarItem);
+   return {next:{...p,settingsButtonVisible:a.enabled},lines:[{label:'Bouton Paramètres du visiteur · projet complet',before:before?'Affiché':'Masqué',after:a.enabled?'Affiché':'Masqué',warning:'Tous les espaces de ce projet sont concernés. Les autres boutons, couleurs, icônes et réglages de l’éditeur restent intacts.'}]};
+ },q=>{
+   const m=/^(supprimes?|masques?|enleves?|caches?|retires?|desactives?|affiches?|remets?|reactives?) (?:le |les |un )?boutons? (?:des? )?parametres?(?: (?:tout )?en bas(?: a droite)?| (?:tout )?en bas de l['’]ecran(?: a droite)?| a droite en bas| du bas(?: a droite)?)?$/.exec(q);
+   if(m)return {kind:'settings-button',enabled:/^(?:affiches?|remets?|reactives?)$/.test(m[1])};
  }),
  describe('sphere-labels',{enabled:bool},{doc:"Noms SOUS les sphères, pas bandeau du haut.",synonyms:["spher", "libelle", "nom", "sous"],scopes:["projet"],defaultScope:"projet",reads:["scenes", "sphereLabels"],writes:["sphereLabels"],risk:'R1'},(project,action,_target,_ctx)=>{let next=project;const lines:NovaAIPreviewLine[]=[];
 if(action.enabled&&!next.scenes.some(s=>s.hotspots.some(p=>p.type==='navigation'&&p.sphere&&next.scenes.some(t=>t.id===p.target))))return fail('Aucune sphère de navigation reliée dans cette visite. Ajoute les liaisons avant d’afficher leurs noms.');

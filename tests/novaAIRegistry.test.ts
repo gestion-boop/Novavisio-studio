@@ -13,7 +13,7 @@ const p=():StudioProject=>({...newProject(),name:'CLIENT-SECRET-FIXTURE',introUr
 const ctx={sceneId:'p1',pointId:'pt'};
 const actions:NovaAIAction[]=[
  {kind:'close-color',color:'#305090'}, {kind:'center-plan',enabled:true}, {kind:'sphere-labels',enabled:true}, {kind:'room-names',enabled:false},
- {kind:'bar-palette',background:'#305090',ink:'#ffffff'},
+ {kind:'settings-button',enabled:false}, {kind:'bar-palette',background:'#305090',ink:'#ffffff'},
  {kind:'transition',ms:700,style:'crossfade'}, {kind:'frame-halo',enabled:false},
  {kind:'scene-grade',control:'exposure',value:25,cible:{portee:'panorama',ref:'Cuisine'}},
  {kind:'scene-name',name:'Salle à manger',cible:{portee:'panorama',ref:'Cuisine'}},
@@ -23,8 +23,8 @@ const actions:NovaAIAction[]=[
 ];
 function prepare(project:StudioProject,action:NovaAIAction,context=ctx){return prepareNovaAIProjectActions(project,{version:1,actions:[action]},context);}
 describe('Registre unique et mutations bornées',()=>{
- it('expose 16 kinds uniques avec schéma, docs, risques, scope et chemins',()=>{
-  expect(novaAIActionCatalogue).toHaveLength(16);expect(new Set(novaAIActionCatalogue.map(d=>d.kind)).size).toBe(16);
+ it('expose 17 kinds uniques avec schéma, docs, risques, scope et chemins',()=>{
+  expect(novaAIActionCatalogue).toHaveLength(17);expect(new Set(novaAIActionCatalogue.map(d=>d.kind)).size).toBe(17);
   for(const d of novaAIActionCatalogue){expect(d.doc).not.toBe('');expect(Object.keys(d.schema).length).toBeGreaterThan(0);expect(d.writes.length).toBeGreaterThan(0);expect(d.reads.length).toBeGreaterThan(0);}
  });
  it.each(actions)('valide, prévisualise, préserve le snapshot, revalide le projet: $kind',a=>{
@@ -38,6 +38,26 @@ describe('Registre unique et mutations bornées',()=>{
   for(const path of novaAIChangedPaths(original,next.next))expect(d.writes.some(w=>w.split('.').every((part,i)=>part==='*'||part===path[i]))).toBe(true);
   if(a.kind!=='scene-name')expect(prepare(next.next,a).next).toEqual(next.next);
  });
+ it.each(['Je veux que tu supprimes le bouton paramètre en bas à droite','Supprime les boutons paramètres','Masques le bouton paramètres','Masque le bouton des paramètres en bas','Enlève le bouton paramètre en bas à droite','Cache le bouton paramètre','Retire le bouton paramètres','Désactive le bouton paramètres'])('masque le bouton spécifique: %s',q=>{
+   const project=p();const result=prepareNovaAIProjectActions(project,parseNovaAIActionRequest(q),ctx);
+   expect(result.lines[0]).toMatchObject({before:'Affiché',after:'Masqué'});expect(novaAIChangedPaths(project,result.next)).toEqual([['settingsButtonVisible']]);
+ });
+ it.each(['Affiche le bouton paramètres','Remets le bouton paramètres en bas à droite','Réactive les boutons paramètres'])('réaffiche : %s',q=>{
+   const project={...p(),settingsButtonVisible:false};const r=prepareNovaAIProjectActions(project,parseNovaAIActionRequest(q),ctx);
+   expect(r.lines[0]).toMatchObject({before:'Masqué',after:'Affiché'});expect(r.next.settingsButtonVisible).toBe(true);
+ });
+ it('hérite de la disponibilité Info réelle, conserve style et icônes, et refuse depuis un espace',()=>{
+   const project={...p(),bottomBar:[{id:'info',type:'information' as const,title:'Info',target:'',text:'Info',url:''}],settingsIconId:'photo-icon',settingsColor:'#305090'};
+   const q=parseNovaAIActionRequest('Remets le bouton paramètres');
+   expect(prepareNovaAIProjectActions(project,q,ctx).lines[0].before).toBe('Masqué');
+   expect(novaAIChangedPaths(project,prepareNovaAIProjectActions(project,q,ctx).next)).toEqual([['settingsButtonVisible']]);
+   expect(()=>prepareNovaAIProjectActions(project,q,{...ctx,spaceId:'sp'})).toThrow('Projet complet');
+   expect(()=>prepareNovaAIProjectActions(project,{version:1,actions:[{kind:'settings-button',enabled:true,cible:{portee:'projet'}}]},{...ctx,spaceId:'sp'})).toThrow('Projet complet');
+   expect(()=>validateNovaAIActionPlan({version:1,actions:[{kind:'settings-button',enabled:true,cible:{portee:'espace'}}]})).toThrow();
+   expect(()=>modelActionPlan(JSON.stringify(q))).toThrow('Aucune action');
+   expect(selectNovaAIModelCatalogue('bouton paramètres').some(d=>d.kind==='settings-button')).toBe(false);
+ });
+ it.each(['Supprime les paramètres techniques','Supprime le menu des paramètres','Cache le bouton Plan','Supprime le bouton paramètre de l’éditeur','Supprime le bouton paramètres et le menu','Ne supprime pas le bouton paramètres'])('ne confond pas : %s',q=>expect(()=>parseNovaAIActionRequest(q)).toThrow(NovaAIUnknownRequest));
  it('point-palette garde icons et points via primitive réelle (canvas mock)',()=>{
    const project=p();project.scenes[0].hotspots[0].iconId='nv-point-mono-v1-info-normal';project.icons=[{id:'nv-point-mono-v1-info-normal',name:'Point Info',dataUrl:img}];
    const draw={setTransform:()=>{},clearRect:()=>{},beginPath:()=>{},arc:()=>{},fill:()=>{},stroke:()=>{}};
