@@ -93,6 +93,10 @@ import {glyphs} from './glyphSet';
 const BrandKitDialog=lazyNamed(()=>import('./BrandKitDialog'),'BrandKitDialog');
 const NovaStudioAIAssistant=lazyNamed(()=>import('./NovaStudioAIAssistant'),'NovaStudioAIAssistant');
 const NovaAIConversation=lazyNamed(()=>import('./NovaAIConversation'),'NovaAIConversation');
+const NovaAIVisitBuilder=lazyNamed(()=>import('./NovaAIVisitBuilder'),'NovaAIVisitBuilder');
+import {storeNewNovaAIVisit} from './novaAIVisitDraft';
+import {parseNovaAIActionRequest,prepareNovaAIProjectActions,type NovaAIActionPreview} from './novaAIActions';
+import './novaAIConversation.css';
 import {NativeIntro} from './nativeIntro';
 import {InterestDialog} from './InterestDialog';
 import {ProjectSummaryDialog} from './ProjectSummaryDialog';
@@ -385,6 +389,8 @@ function App(){
   const [ready,setReady]=useState(false);
   const [aiAssistantOpen,setAiAssistantOpen]=useState(false);
   const [novaAIConversationOpen,setNovaAIConversationOpen]=useState(false);
+  const [novaAIBuilderOpen,setNovaAIBuilderOpen]=useState(false);
+  const novaAIActionRef=useRef<{token:string;documentId:string;sceneId:string;spaceId:string|null;snapshot:StudioProject;next:StudioProject;count:number}|null>(null);
   // Bien/client raccroché depuis l'annuaire vers le parcours blanc 8 étapes.
   const [assistantInitial,setAssistantInitial]=useState<{profile:NonNullable<StudioProject['clientProfile']>;visitName?:string;immosphera?:boolean}|undefined>(undefined);
   const [skinsOpen,setSkinsOpen]=useState(false);
@@ -2358,6 +2364,37 @@ function App(){
     const root=document.documentElement;
     for(const [name,value] of Object.entries(JSON.parse(barCssKey) as Record<string,string>))root.style.setProperty(name,String(value));
   },[barCssKey]);
+  // NovaAI : un catalogue fermé produit un instantané proposé, puis une seule action d'historique.
+  function prepareNovaAIAction(request:string):NovaAIActionPreview {
+    novaAIActionRef.current=null;
+    if(!isolatedTestBuild||!ready||lock||savingManually||savingRef.current||readLink())throw Error('NovaAI peut agir uniquement sur le brouillon local TEST prêt.');
+    const snapshot=projectRef.current,plan=parseNovaAIActionRequest(request);
+    const {next,lines}=prepareNovaAIProjectActions(snapshot,plan,{effectiveBar,spaceId:activeSpaceId});
+    const token=uid();novaAIActionRef.current={token,documentId:recoveryDocument,sceneId:activeId,spaceId:activeSpaceId,snapshot,next,count:lines.length};
+    return {token,projectName:snapshot.name,sceneName:snapshot.scenes.find(sc=>sc.id===activeId)?.name,lines};
+  }
+  function applyNovaAIAction(token:string){
+    const planned=novaAIActionRef.current;novaAIActionRef.current=null;
+    if(!isolatedTestBuild||!ready||lock||savingManually||savingRef.current||readLink()||!planned||planned.token!==token||planned.documentId!==recoveryDocument||planned.snapshot!==projectRef.current||planned.sceneId!==activeId||planned.spaceId!==activeSpaceId)throw Error('La visite, l’espace ou le panorama a changé depuis la proposition. Prépare à nouveau les actions. Aucun changement appliqué.');
+    previewDraftOnlyRef.current=true;histRef.current.last=0;
+    flushSync(()=>setProject(current=>current===planned.snapshot?planned.next:current));
+    if(projectRef.current!==planned.next)throw Error('La visite a changé ; aucune action n’a été appliquée.');
+    setStatus('NovaAI : '+planned.count+' action'+(planned.count>1?'s':'')+' appliquée'+(planned.count>1?'s':'')+' au brouillon local · Ctrl+Z (⌘Z) pour annuler. Enregistre avec la disquette.');
+  }
+  async function applyNovaAIVisitDraft(visit:StudioProject){
+    if(!isolatedTestBuild||!ready||lock||savingManually||savingRef.current||readLink())throw Error('La création NovaAI est réservée au brouillon TEST local prêt.');
+    const previous=projectRef.current,expected=baseRef.current;
+    const draft=validateProject(visit);savingRef.current=true;setSavingManually(true);
+    try{
+      const {stamp,archives}=await storeNewNovaAIVisit({draft,previous,expected,previousDirty:hasUnsavedWork,stillCurrent:()=>projectRef.current===previous&&baseRef.current===expected&&!readLink()&&!lockRef.current});
+      // Tous les octets sont déjà écrits : aucun projet antérieur n'a été remplacé sans archive.
+      cloud.unlink();setPreview(false);setPickedSceneId(null);setNightSceneId(null);setSelectedBarId('');setStaging(undefined);
+      adopt({...draft,updatedAt:stamp},stamp);setLock(null);previewDraftOnlyRef.current=true;
+      try{channelRef.current?.postMessage({type:'saved',stamp});}catch{/* stockage local confirmé */}
+      setStatus('NovaAI : '+draft.scenes.length+' panoramas et '+draft.scenes.reduce((n,sc)=>n+sc.hotspots.length,0)+' sphères créés dans le brouillon local. '+(archives.length?'Projet précédent archivé. ':'')+'Aucune publication.');
+    }catch(error){if(error instanceof SaveConflictError)throw Error('Le stockage local a changé dans une autre fenêtre. Création annulée, aucun projet remplacé.');throw error;}
+    finally{savingRef.current=false;setSavingManually(false);}
+  }
   function changeBarStyle(update:Partial<BarStyle>) {
     setProject(p=>({...p,barStyle:updateBarStyle(p.barStyle,update)}));
   }
@@ -7521,7 +7558,7 @@ function App(){
       }}
     />}
     {!active&&<footer className="nv-app-footer"><span>NovaVisio Studio · Éditeur professionnel</span><span>{project.scenes.length} panoramas{project.scenes.some(sc=>sc.excluded)?' ('+project.scenes.filter(sc=>sc.excluded).length+' décoché'+(project.scenes.filter(sc=>sc.excluded).length>1?'s':'')+')':''} · {totalPoints} points</span><span className="nv-footer-build"><button type="button" className="nv-footer-build-link" onClick={()=>setChangelogOpen(true)} title="Voir les nouveautés de cette version">Build {buildLabel}</button> · Projets Cloud Supabase <button type="button" className="nv-footer-refresh" onClick={reloadToLatestVersion} disabled={savingManually} title="Recharger NovaStudio pour obtenir la dernière version">↻ Actualiser</button></span></footer>}
-    {/^(Enregistré dans le Cloud|Échec|Sauvegardé|Publication|Cloud déconnecté)/.test(status)&&<div className="nv-workflow-status" role="status"><span>{status}</span><button type="button" aria-label="Masquer le message" onClick={()=>setStatus('Prêt')}><XMark/></button></div>}
+    {/^(Enregistré dans le Cloud|Échec|Sauvegardé|Publication|Cloud déconnecté|NovaAI :)/.test(status)&&<div className="nv-workflow-status" role="status"><span>{status}</span><button type="button" aria-label="Masquer le message" onClick={()=>setStatus('Prêt')}><XMark/></button></div>}
     {informationEdit&&(()=>{const point=project.scenes.find(scene=>scene.id===informationEdit.sceneId)?.hotspots.find(h=>h.id===informationEdit.pointId);return point?<InformationEditor point={point} onClose={()=>setInformationEdit(null)} onSave={patch=>setProject(p=>({...p,scenes:p.scenes.map(scene=>scene.id===informationEdit.sceneId?{...scene,hotspots:scene.hotspots.map(h=>h.id===informationEdit.pointId?{...h,...patch}:h)}:scene)}))}/>:null;})()}
     {publishReport&&<div className="nv-publish-overlay"><section role="alertdialog" aria-modal="true" aria-label="Résultat de la publication" className="nv-publish-warning">
       <h2>Résultat de la publication</h2>
@@ -7549,7 +7586,9 @@ function App(){
       iconCount={project.icons.length}
       onAddIcons={files=>{setProject(p=>({...p,icons:[...p.icons,...files.map(f=>({id:uid(),name:f.name.slice(0,150),dataUrl:f.dataUrl}))]}));setStatus(files.length+' icônes de charte ajoutées à « Mes icônes » · enregistre avec la disquette.');}}
       onApply={(patch,kit)=>{setProject(p=>({...p,barStyle:{...p.barStyle,...patch},brandKit:kit}));setStatus('Charte graphique appliquée à la barre du bas · enregistre avec la disquette.');}}/>}
-    {isolatedTestBuild&&novaAIConversationOpen&&<NovaAIConversation onClose={()=>setNovaAIConversationOpen(false)} onCreation={()=>{setNovaAIConversationOpen(false);setAssistantInitial(undefined);setAiAssistantOpen(true);}}/>}
+    {isolatedTestBuild&&ready&&!novaAIBuilderOpen&&<button type="button" className="nv-novaai-fab" aria-label="Ouvrir NovaAI" aria-expanded={novaAIConversationOpen} title="NovaAI — agir dans NovaStudio TEST" onClick={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(v=>!v);}}><Sparkles size={18}/> NovaAI</button>}
+    {isolatedTestBuild&&novaAIConversationOpen&&<NovaAIConversation onPrepare={prepareNovaAIAction} onApply={applyNovaAIAction} onClose={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);}} onCreation={()=>{novaAIActionRef.current=null;setNovaAIConversationOpen(false);setNovaAIBuilderOpen(true);}}/>}
+    {isolatedTestBuild&&novaAIBuilderOpen&&<NovaAIVisitBuilder onApply={applyNovaAIVisitDraft} onClose={()=>setNovaAIBuilderOpen(false)} onBack={()=>{setNovaAIBuilderOpen(false);setNovaAIConversationOpen(true);}} onClassic={()=>{setNovaAIBuilderOpen(false);setAssistantInitial(undefined);setAiAssistantOpen(true);}}/>}
     {aiAssistantOpen&&<NovaStudioAIAssistant initialClient={assistantInitial} onClose={()=>{setAiAssistantOpen(false);setAssistantInitial(undefined);}}
       onApply={async visit=>{
         const previous=projectRef.current;
