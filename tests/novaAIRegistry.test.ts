@@ -23,9 +23,9 @@ const actions:NovaAIAction[]=[
 ];
 function prepare(project:StudioProject,action:NovaAIAction,context=ctx){return prepareNovaAIProjectActions(project,{version:1,actions:[action]},context);}
 describe('Registre unique et mutations bornées',()=>{
- it('expose 17 kinds uniques avec schéma, docs, risques, scope et chemins',()=>{
-  expect(novaAIActionCatalogue).toHaveLength(17);expect(new Set(novaAIActionCatalogue.map(d=>d.kind)).size).toBe(17);
-  for(const d of novaAIActionCatalogue){expect(d.doc).not.toBe('');expect(Object.keys(d.schema).length).toBeGreaterThan(0);expect(d.writes.length).toBeGreaterThan(0);expect(d.reads.length).toBeGreaterThan(0);}
+ it('expose 30 kinds uniques avec schéma, docs, risques, scope et chemins',()=>{
+  expect(novaAIActionCatalogue).toHaveLength(30);expect(new Set(novaAIActionCatalogue.map(d=>d.kind)).size).toBe(30);
+  for(const d of novaAIActionCatalogue){expect(d.doc).not.toBe('');if(d.kind!=='navigation-draft')expect(Object.keys(d.schema).length).toBeGreaterThan(0);expect(d.writes.length).toBeGreaterThan(0);expect(d.reads.length).toBeGreaterThan(0);}
  });
  it.each(actions)('valide, prévisualise, préserve le snapshot, revalide le projet: $kind',a=>{
   const original=p(),serialized=JSON.stringify(original);const next=prepare(original,a);
@@ -92,7 +92,7 @@ describe('Registre unique et mutations bornées',()=>{
  });
  it('catalogue limité, contrat v1, aucune donnée projet/historique, modèle hors catalogue refusé',()=>{
   const q='Règle le contraste et la luminosité de la photo';const c=selectNovaAIModelCatalogue(q);expect(c[0].kind).toBe('scene-grade');expect(c.length).toBeLessThanOrEqual(10);
-  const prompt=buildNovaAIModelActionRequest(q);expect(prompt.length).toBeLessThanOrEqual(3000);expect(prompt).toContain('PROPOSITION D’ACTIONS NOVASTUDIO TEST.');expect(prompt).not.toContain('CLIENT-SECRET-FIXTURE');expect(prompt).not.toContain('TEXT-PRIVATE-FIXTURE');expect(prompt).not.toContain('Camping Figurotta');expect(prompt).not.toContain('2026-12-23.1');
+  const prompt=buildNovaAIModelActionRequest(q);expect(prompt.length).toBeLessThanOrEqual(3000);expect(prompt).toContain('PROPOSITION D’ACTIONS NOVASTUDIO TEST.');expect(prompt).not.toContain('CLIENT-SECRET-FIXTURE');expect(prompt).not.toContain('TEXT-PRIVATE-FIXTURE');expect(prompt).not.toContain('Camping Figurotta');expect(prompt).not.toContain('2026-12-23.2');
   expect(()=>modelActionPlan(JSON.stringify({version:1,actions:[{kind:'arrival-view',yaw:0,pitch:0,zoom:20}]}))).toThrow('Aucune action');
   expect(()=>modelActionPlan(JSON.stringify({version:1,actions:[{kind:'close-color',color:'#ffffff'}]}),['scene-grade'])).toThrow('Aucune action');
  });
@@ -109,7 +109,7 @@ describe('Registre unique et mutations bornées',()=>{
 });
 describe('Mémoire métier statique et journal privé local',()=>{
  it('versionné, n’injecte aucun exemple client et garde règles globales/visit distinctes',()=>{
-   expect(NOVAAI_DOMAIN_RULES.version).toBe('2026-12-23.1');
+   expect(NOVAAI_DOMAIN_RULES.version).toBe('2026-12-23.2');
    expect(NOVAAI_DOMAIN_RULES.rules.some(r=>r.scope==='global')).toBe(true);expect(NOVAAI_DOMAIN_RULES.rules.some(r=>r.scope==='scope')).toBe(true);
    const s=JSON.stringify(NOVAAI_DOMAIN_RULES);for(const word of ['Figurotta','Narbonnais','Mandat - 180','84,5','historique brut des conversations'])expect(s).not.toContain(word);
  });

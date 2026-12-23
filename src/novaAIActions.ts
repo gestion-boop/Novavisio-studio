@@ -1,20 +1,23 @@
-import {getFloorPlans,roomNameVisible,updateBarStyle,DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,frameSignalFor,type BarStyle,type StudioProject,type Scene,type Hotspot} from './storage';
+import {getFloorPlans,roomNameVisible,updateBarStyle,isSafeVideoData,DEFAULT_INTERACTIVE_EFFECT,validInteractiveEffect,frameSignalFor,type BarStyle,type StudioProject,type Scene,type Hotspot} from './storage';
 import {pointContrast,pointPalette,setPointPalette,styledPointGlyph} from './pointIconPalette';
 import {resolveSceneTransition} from './transitionPrefs';
 import {GRADE_KEYS,GRADE_LABELS,ZERO_GRADE,type PhotoGrade} from './photoGrade';
 import {panoramaArrivalZoom} from './panoramaLens';
 import {directionArrowFor} from './directionArrow';
 import {infoSettingsBarItem} from './InayaInfoSettings';
+import {planButtonPalette} from './planButtonTheme';
+import {NOVAAI_MODEL_MEMORY} from './novaAIMemory';
+import {proposeMissingNavigation} from './novaAINavigationDraft';
 
 /** Single closed registry: schema, scope, docs, shortcut and writer share one descriptor.
  * No arbitrary patch, code, publication, storage or network primitive. */
 type Scope='projet'|'espace'|'panorama'|'point';
 export type NovaAITarget={portee:Scope;ref?:string};
-type Context={effectiveBar?:BarStyle;spaceId?:string|null;sceneId?:string;pointId?:string};
+type Context={effectiveBar?:BarStyle;spaceId?:string|null;sceneId?:string;pointId?:string;lastSphereId?:string};
 type ResolvedTarget={scope:Scope;spaceId?:string|null;scene?:Scene;point?:Hotspot};
 export type NovaAIPreviewLine={label:string;before:string;after:string;warning?:string};
-export type NovaAIActionPreview={token:string;projectName:string;sceneName?:string;lines:NovaAIPreviewLine[]};
-type Field<T>={doc:string;json:Record<string,unknown>;is:(v:unknown)=>v is T};
+export type NovaAIActionPreview={token:string;projectName:string;sceneName?:string;lines:NovaAIPreviewLine[];noChange?:boolean};
+type Field<T>={doc:string;json:Record<string,unknown>;limits?:{min?:number;max?:number;maxLength?:number;format?:'hex'|'colorOrBar'};is:(v:unknown)=>v is T};
 type Fields=Record<string,Field<unknown>>;
 type Values<F extends Fields>={[P in keyof F]:F[P] extends Field<infer V>?V:never};
 type Payload<K extends string,F extends Fields>={kind:K;cible?:NovaAITarget}&Values<F>;
@@ -26,12 +29,12 @@ const exact=(value:Record<string,unknown>,keys:string[])=>Object.keys(value).len
 const fail=(msg='Plan d’action invalide ou non pris en charge dans NovaStudio TEST.'):never=>{throw new Error(msg);};
 export class NovaAIUnknownRequest extends Error{constructor(){super('NovaAI ne maîtrise pas encore ce réglage. Aucune modification n’a été faite.');this.name='NovaAIUnknownRequest';}}
 const bool:Field<boolean>={doc:'true|false',json:{type:'boolean'},is:(v):v is boolean=>typeof v==='boolean'};
-const hex:Field<string>={doc:'#rrggbb',json:{type:'string',description:'Couleur hexadécimale #rrggbb'},is:color};
+const hex:Field<string>={limits:{format:'hex'},doc:'#rrggbb',json:{type:'string',description:'Couleur hexadécimale #rrggbb'},is:color};
 const option=<const T extends string>(...opts:T[]):Field<T>=>({doc:opts.join('|'),json:{type:'string',enum:[...opts]},is:(v):v is T=>typeof v==='string'&&opts.includes(v as T)});
-const range=(min:number,max:number,integer=true):Field<number>=>({doc:min+'..'+max,json:{type:integer?'integer':'number',description:'Valeur '+min+' à '+max+' inclusive'},is:(v):v is number=>typeof v==='number'&&Number.isFinite(v)&&(!integer||Number.isInteger(v))&&v>=min&&v<=max});
-const plain=(max:number):Field<string>=>({doc:'texte 1..'+max,json:{type:'string',description:'Texte de 1 à '+max+' caractères, fourni explicitement'},is:(v):v is string=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=max&&!/[\u0000-\u001f<>]/.test(v)});
-const colorOrBar:Field<string>={doc:'bar|#rrggbb',json:{type:'string',description:'bar ou couleur hex #rrggbb'},is:(v):v is string=>v==='bar'||color(v)};
-type Meta={doc:string;synonyms:string[];scopes:Scope[];defaultScope:Scope|'context';reads:string[];writes:string[];risk:'R1'|'R2';conflict?:(action:Record<string,unknown>,other:Record<string,unknown>)=>string|undefined;slot?:(action:Record<string,unknown>)=>string;model?:boolean};
+const range=(min:number,max:number,integer=true):Field<number>=>({limits:{min,max},doc:min+'..'+max,json:{type:integer?'integer':'number',description:'Valeur '+min+' à '+max+' inclusive'},is:(v):v is number=>typeof v==='number'&&Number.isFinite(v)&&(!integer||Number.isInteger(v))&&v>=min&&v<=max});
+const plain=(max:number):Field<string>=>({limits:{maxLength:max},doc:'texte 1..'+max,json:{type:'string',description:'Texte de 1 à '+max+' caractères, fourni explicitement'},is:(v):v is string=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=max&&!/[\u0000-\u001f<>]/.test(v)});
+const colorOrBar:Field<string>={limits:{format:'colorOrBar'},doc:'bar|#rrggbb',json:{type:'string',description:'bar ou couleur hex #rrggbb'},is:(v):v is string=>v==='bar'||color(v)};
+type Meta={doc:string;synonyms:string[];scopes:Scope[];defaultScope:Scope|'context';reads:string[];writes:string[];risk:'R1'|'R2';conflict?:(action:Record<string,unknown>,other:Record<string,unknown>)=>string|undefined;slot?:(action:Record<string,unknown>)=>string;model?:boolean;dynamicModel?:boolean};
 function describe<const K extends string,const F extends Fields>(kind:K,schema:F,meta:Meta,prepare:(project:StudioProject,action:Payload<K,F>,target:ResolvedTarget,ctx:Required<Pick<Context,'effectiveBar'>>&Context)=>Prepared,shortcut?:(q:string)=>Payload<K,F>|undefined,check?:(action:Payload<K,F>)=>void){
  return {kind,schema,...meta,prepare,shortcut,validate(raw:Record<string,unknown>):Payload<K,F>{
    if(!exact(raw,['kind',...Object.keys(schema),...(raw.cible===undefined?[]:['cible'])])||raw.kind!==kind)return fail();
@@ -50,6 +53,13 @@ const on=(state:boolean|undefined)=>state===true?'Activé':'Désactivé';
 const scenePatch=(project:StudioProject,scene:Scene,patch:Partial<Scene>,line:NovaAIPreviewLine):Prepared=>({next:{...project,scenes:project.scenes.map(s=>s.id===scene.id?{...s,...patch}:s)},lines:[line]});
 const pointPatch=(project:StudioProject,target:ResolvedTarget,patch:Partial<Hotspot>,line:NovaAIPreviewLine):Prepared=>{const scene=target.scene!,point=target.point!;return scenePatch(project,scene,{hotspots:scene.hotspots.map(h=>h.id===point.id?{...h,...patch}:h)},line);};
 const labelFor=(label:string,target:ResolvedTarget)=>label+(target.scene?' · '+target.scene.name:'')+(target.point?' · '+target.point.title:'');
+const requireWholeProject=(ctx:Context)=>{if(ctx.spaceId)return fail('Ce réglage est commun à toute la visite. Ouvre Projet complet avant de le modifier.');};
+const activeEffect=(t:ResolvedTarget)=>{
+ const h=t.point!;
+ if(h.sphere||directionArrowFor(h)||!validInteractiveEffect(h.interactiveEffect)||h.interactiveEffect.kind==='none')return fail('Sélectionne un point avec un effet interactif explicitement activé. Aucun effet n’a été inventé.');
+ return h.interactiveEffect;
+};
+const requireVideo360=(scene:Scene)=>{if(scene.kind!=='video360'||!isSafeVideoData(scene.video360DataUrl)||!scene.video360DataUrl.startsWith('data:video/'))return fail('Ce panorama ne contient pas de vidéo immersive importée. Aucun média n’a été ajouté.');};
 const DESCRIPTORS=[
  describe('close-color',{color:colorOrBar},{doc:"Croix fermeture (pas position).",synonyms:["croix", "fermeture"],scopes:["projet"],defaultScope:"projet",reads:["barStyle", "closeButtonColor", "closeIconId"],writes:["closeButtonColor", "closeButtonInk", "closeIconId", "closeIconHoverId", "closeIconPressedId"],risk:'R1'},(project,action,_target,ctx)=>{let next=project;const lines:NovaAIPreviewLine[]=[];const effectiveBar=ctx.effectiveBar;
 const bg=action.color==='bar'?effectiveBar.button:action.color,ink=action.color==='bar'?effectiveBar.icon:undefined;
@@ -71,7 +81,7 @@ if(action.enabled&&!getFloorPlans(next).some(p=>!!p.imageDataUrl&&(!spaceId||!p.
 if(/^(?:mets?|mettre|centre|affiche|active) (?:le )?(?:bouton )?plan(?: (?:au centre|centre|en haut|tout en haut|au milieu|centre en haut|au centre en haut|en haut au centre|en haut au milieu|au milieu tout en haut|tout en haut au milieu|tout en haut au centre))+$/i.test(q))return {kind:'center-plan',enabled:true};
   if(/^(?:desactive|retire|enleve|masque) (?:le )?bouton plan(?: (?:centre|en haut|centre en haut))?$/.test(q))return {kind:'center-plan',enabled:false};
  }),
- describe('settings-button',{enabled:bool},{doc:'Bouton Paramètres du visiteur (bas à droite par défaut), pas les réglages de l’éditeur.',synonyms:['bouton paramètres','bas à droite'],scopes:['projet'],defaultScope:'projet',reads:['settingsButtonVisible','bottomBar'],writes:['settingsButtonVisible'],risk:'R1',model:false},(p,a,_t,ctx)=>{
+ describe('settings-button',{enabled:bool},{doc:'Bouton Paramètres du visiteur (bas à droite par défaut), pas les réglages de l’éditeur.',synonyms:['bouton paramètres','bas à droite'],scopes:['projet'],defaultScope:'projet',reads:['settingsButtonVisible','bottomBar'],writes:['settingsButtonVisible'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
    if(ctx.spaceId)return fail('Le bouton Paramètres est commun à toute la visite. Ouvre Projet complet pour confirmer la modification de tous les espaces.');
    const before=p.settingsButtonVisible??!p.bottomBar.some(infoSettingsBarItem);
    return {next:{...p,settingsButtonVisible:a.enabled},lines:[{label:'Bouton Paramètres du visiteur · projet complet',before:before?'Affiché':'Masqué',after:a.enabled?'Affiché':'Masqué',warning:'Tous les espaces de ce projet sont concernés. Les autres boutons, couleurs, icônes et réglages de l’éditeur restent intacts.'}]};
@@ -188,25 +198,96 @@ const bar=new RegExp(`^(?:mets?|mettre|applique) (?:la )?barre(?: du bas)?(?: av
    if(t.point){if(t.point.type!=='navigation'||!p.scenes.some(s=>s.id===t.point!.target&&!s.excluded))return fail('Sélectionne une flèche reliée à un panorama visible.');return pointPatch(p,t,{...patch,arrivalCustom:true},line);}
    return scenePatch(p,t.scene!,patch,{...line,warning:'Les flèches avec vue d’arrivée personnalisée restent prioritaires.'});
  },q=>{const m=/^vue (?:cible|d['’]arrivee) (panorama|point) yaw (-?\d+(?:\.\d+)?) pitch (-?\d+(?:\.\d+)?) zoom (\d+(?:\.\d+)?)$/.exec(q);if(m)return {kind:'arrival-view',cible:{portee:m[1]==='point'?'point':'panorama'},yaw:Number(m[2]),pitch:Number(m[3]),zoom:Number(m[4])};}),
+ describe('bar-width',{px:range(240,1400)},{doc:'Largeur fixe de la barre visiteur en pixels (pas taille bouton).',synonyms:['largeur de la barre','barre large','barre etroite','largeur barre'],scopes:['projet'],defaultScope:'projet',reads:['barStyle.width','bottomBar'],writes:['barStyle.width'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
+  requireWholeProject(ctx);if(!p.bottomBar.length)return fail('Aucun bouton dans la barre du visiteur.');
+  return {next:{...p,barStyle:{...p.barStyle,width:a.px}},lines:[{label:'Largeur de la barre du visiteur',before:p.barStyle.width?p.barStyle.width+' px':'Automatique',after:a.px+' px',warning:'La largeur reste adaptée à la taille de l’écran.'}]};
+ }),
+ describe('bar-roundness',{px:range(0,60)},{doc:'Arrondi extérieur de la barre visiteur en px, pas rayon des boutons.',synonyms:['arrondi','coins arrondis','rayon barre','angle barre'],scopes:['projet'],defaultScope:'projet',reads:['barStyle.roundness','bottomBar'],writes:['barStyle.roundness'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
+  requireWholeProject(ctx);if(!p.bottomBar.length)return fail('Aucun bouton dans la barre du visiteur.');
+  return {next:{...p,barStyle:{...p.barStyle,roundness:a.px}},lines:[{label:'Arrondi extérieur de la barre visiteur',before:p.barStyle.roundness+' px',after:a.px+' px'}]};
+ }),
+ describe('bar-presentation',{feature:option('pill','relief','trim'),enabled:bool},{doc:'Barre visiteur : pilule blanche, relief 3D ou marges des images rognées.',synonyms:['pilule','relief','rogner','marges transparentes','boutons 3d'],scopes:['projet'],defaultScope:'projet',reads:['barStyle','barIconTrim','bottomBar'],writes:['barStyle.barrePilule','barStyle.boutonsRelief3D','barIconTrim'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
+  requireWholeProject(ctx);if(!p.bottomBar.length)return fail('Aucun bouton dans la barre du visiteur.');
+  const field=a.feature==='pill'?'barrePilule':'boutonsRelief3D',before=a.feature==='trim'?p.barIconTrim:p.barStyle[field];
+  const label=a.feature==='pill'?'Pilule blanche':a.feature==='relief'?'Relief des boutons':'Rognage des marges transparentes';
+  return {next:a.feature==='trim'?{...p,barIconTrim:a.enabled}:{...p,barStyle:{...p.barStyle,[field]:a.enabled}},lines:[{label,before:on(before),after:on(a.enabled),warning:'Les images originales, couleurs et actions restent intactes.'}]};
+ }),
+ describe('plan-color',{state:option('normal','hover','pressed'),field:option('background','ink','outline'),color:hex},{doc:'Couleur du bouton Plan centré, état explicitement choisi.',synonyms:['plan','survol','bouton plan','couleur plan','contour plan'],scopes:['projet'],defaultScope:'projet',reads:['barStyle','floorPlans','bottomBar'],writes:['barStyle.planButtonColors'],risk:'R1',model:false,dynamicModel:true,conflict:(_a,b)=>b.kind==='bar-palette'?'Applique d’abord la palette de la barre, puis la couleur du Plan pour vérifier son contraste réel.':undefined},(p,a,_t,ctx)=>{
+  requireWholeProject(ctx);if(!p.barStyle.planHautDroite||!getFloorPlans(p).some(x=>x.imageDataUrl))return fail('Le bouton Plan centré n’est pas actif ou aucun plan n’est disponible.');
+  const base=ctx.effectiveBar,bar=p.bottomBar.find(x=>x.type==='plan')?.buttonColors;
+  const before=planButtonPalette(base,bar)[a.state][a.field],style={...p.barStyle,planButtonColors:{...p.barStyle.planButtonColors,[a.state]:{...p.barStyle.planButtonColors?.[a.state],[a.field]:a.color}}};
+  const shown=planButtonPalette({...base,planButtonColors:style.planButtonColors},bar)[a.state][a.field];
+  return {next:{...p,barStyle:style},lines:[{label:'Plan · '+a.state+' · '+a.field,before,after:shown,warning:shown.toLowerCase()!==a.color.toLowerCase()?'Encre corrigée automatiquement pour conserver le contraste.':'Les autres états du bouton gardent leurs réglages (héritage normal si absent).'}]};
+ }),
+ describe('point-effect-intensity',{percent:range(0,100)},{doc:'Intensité de l’effet interactif existant du point (0–100 %).',synonyms:['intensite','effet','halo','force du halo'],scopes:['point'],defaultScope:'point',reads:['scenes.*.hotspots.*.interactiveEffect'],writes:['scenes.*.hotspots.*.interactiveEffect'],risk:'R1',model:false,dynamicModel:true},(p,a,t)=>{
+  const e=activeEffect(t);return pointPatch(p,t,{interactiveEffect:{...e,intensity:a.percent}},{label:labelFor('Intensité de l’effet',t),before:e.intensity+' %',after:a.percent+' %',warning:a.percent===0?'L’effet devient invisible, mais son réglage est conservé.':undefined});
+ }),
+ describe('point-effect-duration',{seconds:range(1,10,false)},{doc:'Durée d’un cycle de l’effet interactif existant en secondes.',synonyms:['duree du halo','duree effet','vitesse effet','cycle du halo','animation du point'],scopes:['point'],defaultScope:'point',reads:['scenes.*.hotspots.*.interactiveEffect'],writes:['scenes.*.hotspots.*.interactiveEffect'],risk:'R1',model:false,dynamicModel:true},(p,a,t)=>{
+  const e=activeEffect(t);return pointPatch(p,t,{interactiveEffect:{...e,duration:a.seconds}},{label:labelFor('Durée de l’effet',t),before:e.duration+' s',after:a.seconds+' s'});
+ }),
+ describe('point-effect-color',{color:hex},{doc:'Couleur de l’effet interactif existant, pas icône ni sphère.',synonyms:['couleur halo','couleur du halo','couleur effet','couleur de l effet','halo'],scopes:['point'],defaultScope:'point',reads:['scenes.*.hotspots.*.interactiveEffect'],writes:['scenes.*.hotspots.*.interactiveEffect'],risk:'R1',model:false,dynamicModel:true},(p,a,t)=>{
+  const e=activeEffect(t);return pointPatch(p,t,{interactiveEffect:{...e,color:a.color}},{label:labelFor('Couleur de l’effet',t),before:e.color,after:a.color});
+ }),
+ describe('media-display',{mode:option('popup','inline')},{doc:'Photo ou vidéo existante : popup ou incrustation déjà cadrée, sans créer de géométrie.',synonyms:['popup','pop-up','incrustation','affichage media','plein ecran'],scopes:['point'],defaultScope:'point',reads:['scenes.*.hotspots'],writes:['scenes.*.hotspots.*.mediaDisplay','scenes.*.hotspots.*.videoOpenFullscreen'],risk:'R1',model:false,dynamicModel:true},(p,a,t)=>{
+  const h=t.point!,photo=h.type==='image'&&!!h.imageDataUrl?.startsWith('data:image/'),video=h.type==='video'&&isSafeVideoData(h.videoDataUrl)&&h.videoDataUrl.startsWith('data:video/');
+  if(!photo&&!video)return fail('Sélectionne un point photo ou vidéo local existant, hors PDF seul et URL externe.');
+  if(a.mode==='inline'&&!h.frameSphericalCorners&&!h.frameCorners)return fail('Le cadrage de l’incrustation n’est pas enregistré. Règle les quatre coins dans l’éditeur avant cette commande.');
+  const label=(m:'popup'|'inline')=>m==='popup'?'Popup':'Incrustation';
+  return pointPatch(p,t,{mediaDisplay:a.mode,...(video&&a.mode==='popup'?{videoOpenFullscreen:true}:{})},{label:labelFor('Affichage du média',t),before:label(h.mediaDisplay??'inline'),after:label(a.mode),warning:'Le média original et ses coordonnées sont conservés. Une vidéo en popup ouvre en plein écran.'});
+ }),
+ describe('video360-playback',{feature:option('autoplay','loop','muted'),enabled:bool},{doc:'Vidéo immersive 360° attachée : lecture automatique, boucle ou muet.',synonyms:['video 360','lecture automatique','boucle video','couper son video','muet'],scopes:['panorama'],defaultScope:'panorama',reads:['scenes.*.kind','scenes.*.video360DataUrl','scenes.*.video360Autoplay','scenes.*.video360Loop','scenes.*.video360Muted'],writes:['scenes.*.video360Autoplay','scenes.*.video360Loop','scenes.*.video360Muted'],risk:'R1',model:false,dynamicModel:true},(p,a,t)=>{
+  const sc=t.scene!;requireVideo360(sc);
+  const field=a.feature==='autoplay'?'video360Autoplay':a.feature==='loop'?'video360Loop':'video360Muted';
+  const before=a.feature==='muted'?sc[field]===true:sc[field]!==false;
+  return scenePatch(p,sc,{[field]:a.enabled},{label:labelFor('Vidéo immersive · '+a.feature,t),before:on(before),after:on(a.enabled),warning:a.feature==='autoplay'?'Le navigateur peut bloquer la lecture automatique sonore.':undefined});
+ }),
+ describe('video360-volume',{percent:range(0,100)},{doc:'Volume de la vidéo immersive 360° attachée (pas musique).',synonyms:['volume video','son video 360','volume de la video immersive'],scopes:['panorama'],defaultScope:'panorama',reads:['scenes.*.kind','scenes.*.video360DataUrl','scenes.*.video360Volume','scenes.*.video360Muted'],writes:['scenes.*.video360Volume'],risk:'R1',model:false,dynamicModel:true},(p,a,t)=>{
+  const sc=t.scene!;requireVideo360(sc);if(sc.video360Muted===true)return fail('La vidéo est muette. Réactive explicitement son son avant de modifier le volume.');
+  return scenePatch(p,sc,{video360Volume:a.percent},{label:labelFor('Volume vidéo immersive',t),before:(sc.video360Volume??100)+' %',after:a.percent+' %'});
+ }),
+ describe('window-animation',{style:option('fade','soft','slide','rise'),ms:range(200,2000)},{doc:'Ouverture des fenêtres globales : style doux et durée explicites; pas transition entre panoramas.',synonyms:['animation fenetre','ouverture fenetre','fondu fenetre','duree ouverture','popup animation'],scopes:['projet'],defaultScope:'projet',reads:['windowAnimation','windowAnimationMs','scenes','bottomBar'],writes:['windowAnimation','windowAnimationMs'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
+  requireWholeProject(ctx);
+  return {next:{...p,windowAnimation:a.style,windowAnimationMs:a.ms},lines:[{label:'Animation générale des fenêtres',before:(p.windowAnimation??'fade')+' · '+(p.windowAnimationMs??700)+' ms',after:a.style+' · '+a.ms+' ms',warning:'Les points et boutons ayant un style individuel le conservent. Pas de flash ni rebond.'}]};
+ }),
+ describe('vr-enabled',{enabled:bool},{doc:'Autorise ou masque le mode casque VR du projet; pas bandeau de noms.',synonyms:['vr','casque','realite virtuelle','webxr'],scopes:['projet'],defaultScope:'projet',reads:['vrEnabled'],writes:['vrEnabled'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
+  requireWholeProject(ctx);
+  return {next:{...p,vrEnabled:a.enabled},lines:[{label:'Mode casque VR du projet',before:on(p.vrEnabled!==false),after:on(a.enabled),warning:'La disponibilité réelle dépend du casque et du navigateur.'}]};
+ }),
+ describe('navigation-draft',{},{
+  doc:'Prépare des sphères de navigation manquantes, provisoires, dans le périmètre explicite.',
+  synonyms:['sphere','navigation','liaison','parcours','tout le projet','toute la visite'],
+  scopes:['projet','espace'],defaultScope:'context',reads:['scenes','spaces','floorPlan','floorPlans','barStyle'],
+  writes:['scenes.*.hotspots'],risk:'R2',model:false,dynamicModel:true,
+  conflict:()=> 'Prépare les liaisons provisoires séparément des autres modifications pour vérifier chaque destination.'
+ },(p,_a,t,ctx)=>{
+  if(t.scope==='projet'&&ctx.spaceId)return fail('Ouvre Projet complet pour analyser tous les espaces.');
+  const result=proposeMissingNavigation(p,{spaceId:t.scope==='espace'?t.spaceId:null,lastSphereId:ctx.lastSphereId});
+  return {next:result.next,lines:result.lines};
+ },q=>{
+  if(/^(?:cree(?:r|s)?|ajoute(?:r|s)?|genere(?:r|s)?|propose(?:r|s)?) (?:des |les )?spheres?(?: de navigation)?(?: manquantes?)?(?: (?:dans |sur )?(?:toute la visite|tout le projet|l['’]espace actuel))?$/.test(q))return {kind:'navigation-draft',...(q.includes('tout le projet')?{cible:{portee:'projet' as const}}:{})};
+ }),
 ] as const;
 type Descriptor=(typeof DESCRIPTORS)[number];
 export type NovaAIAction=ReturnType<Descriptor['validate']>;
 export type NovaAIActionPlan={version:1;actions:NovaAIAction[]};
 export const NOVAAI_REGISTRY_VERSION=1;
-export const novaAIActionCatalogue=DESCRIPTORS.map(({kind,doc,synonyms,scopes,defaultScope,reads,writes,risk,schema,model})=>({kind,doc,synonyms,scopes,defaultScope,reads,writes,risk,schema:Object.fromEntries(Object.entries(schema).map(([k,v])=>[k,v.doc])),model:model!==false}));
+export const novaAIActionCatalogue=DESCRIPTORS.map(({kind,doc,synonyms,scopes,defaultScope,reads,writes,risk,schema,model,dynamicModel})=>({kind,doc,synonyms,scopes,defaultScope,reads,writes,risk,schema:Object.fromEntries(Object.entries(schema).map(([k,v])=>[k,v.doc])),model:model!==false,dynamicModel:dynamicModel===true}));
 const byKind=new Map<string,Descriptor>(DESCRIPTORS.map(d=>[d.kind,d]));
 /** Wire schema v2 (legacy v1 plans without cible remain valid).
  * OpenAI requires every field on strict objects, so optional cible/ref are nullable.
  * Numeric bounds and hex contrast are also validated in the editor independently. */
 export const NOVAAI_MODEL_WIRE_VERSION=2;
-export const novaAIModelRegistry=DESCRIPTORS.filter(d=>d.model!==false).map(d=>({
+function modelRegistry(protocol:2|3){return DESCRIPTORS.filter(d=>d.model!==false||(protocol===3&&d.dynamicModel===true)).map(d=>({
  kind:d.kind,doc:d.doc,synonyms:d.synonyms,scopes:d.scopes,defaultScope:d.defaultScope,
  schema:{type:'object',additionalProperties:false,properties:{kind:{type:'string',enum:[d.kind]},...Object.fromEntries(Object.entries(d.schema).map(([k,v])=>[k,v.json])),
  cible:{anyOf:[{type:'null'},{type:'object',additionalProperties:false,properties:{portee:{type:'string',enum:d.scopes},ref:{type:['string','null'],description:'Libellé exact fourni ou ici ; null pour projet ou sélection actuelle'}},required:['portee','ref']}]}},required:['kind',...Object.keys(d.schema),'cible']}
-}));
-export function novaAIModelSchema(request:string){
- const kinds=selectNovaAIModelCatalogue(request).map(d=>d.kind);
- return {type:'object',additionalProperties:false,properties:{version:{type:'integer',enum:[1]},actions:{type:'array',items:{anyOf:novaAIModelRegistry.filter(d=>kinds.includes(d.kind)).map(d=>d.schema)}}},required:['version','actions']};
+}));}
+export const novaAIModelRegistry=modelRegistry(2);
+/** Static, serializable server manifest. Never contains project state or executable writers. */
+export const novaAIDynamicManifest={protocol:3,planVersion:1,memory:NOVAAI_MODEL_MEMORY,actions:modelRegistry(3).map(d=>({...d,parameters:Object.fromEntries(Object.entries(DESCRIPTORS.find(x=>x.kind===d.kind)!.schema).map(([k,v])=>[k,{...v.json,...v.limits}]))}))};
+export function novaAIModelSchema(request:string,protocol:2|3=2){
+ const kinds=selectNovaAIModelCatalogue(request,protocol).map(d=>d.kind);
+ return {type:'object',additionalProperties:false,properties:{version:{type:'integer',enum:[1]},actions:{type:'array',items:{anyOf:modelRegistry(protocol).filter(d=>kinds.includes(d.kind)).map(d=>d.schema)}}},required:['version','actions']};
 }
 
 export function validateNovaAIActionPlan(value:unknown):NovaAIActionPlan{
@@ -281,9 +362,9 @@ export function prepareNovaAIProjectActions(project:StudioProject,plan:unknown,c
  }
  return {next,lines};
 }
-export function selectNovaAIModelCatalogue(request:string){
+export function selectNovaAIModelCatalogue(request:string,protocol:2|3=2){
  const q=normalize(request);
- const eligible=novaAIActionCatalogue.filter(d=>d.model);
+ const eligible=novaAIActionCatalogue.filter(d=>d.model||(protocol===3&&d.dynamicModel));
  return eligible.map(d=>({d,score:d.synonyms.reduce((n,s)=>n+(q.includes(normalize(s))?1:0),0)}))
   .sort((a,b)=>b.score-a.score).slice(0,10).map(x=>x.d);
 }
@@ -298,7 +379,7 @@ export function buildNovaAIModelActionRequest(request:string):string{
  const prefix='PROPOSITION D’ACTIONS NOVASTUDIO TEST. Nova : retourne UNIQUEMENT un objet JSON strict, sans Markdown, selon {"version":1,"actions":[...]} ; maximum 4 actions distinctes. Registre actions v2. Chaque action contient kind + paramètres exacts du catalogue; cible facultative : "cible":{"portee":"panorama|point|espace|projet","ref":"ici ou libellé exact fourni"} (projet sans ref). Ne devine ni cible ni valeur. Aucun code, aucune publication, aucune donnée inventée. Ne mélange pas palette barre et copie aux points/croix. Si non reconnu ou ambigu, retourne {"version":1,"actions":[]}. Catalogue :\n';
  const result=prefix+catalogue+'\nDemande explicite : '+JSON.stringify(user);if(result.length>3000)return fail('Raccourcis la demande pour laisser la place au catalogue d’actions.');return result;
 }
-export function modelActionPlan(text:unknown,allowedKinds?:readonly string[]):NovaAIActionPlan{
+export function modelActionPlan(text:unknown,allowedKinds?:readonly string[],protocol:2|3=2):NovaAIActionPlan{
  if(typeof text!=='string'||text.length>3000)return fail('Nova n’a pas fourni de plan JSON valide. Aucune action.');
  try{const raw:unknown=JSON.parse(text.trim());if(!obj(raw)||!Array.isArray(raw.actions))return fail();
  const actions=raw.actions.map(a=>{
@@ -307,5 +388,5 @@ export function modelActionPlan(text:unknown,allowedKinds?:readonly string[]):No
    if(obj(a.cible)&&a.cible.ref===null&&exact(a.cible,['portee','ref']))return {...a,cible:{portee:a.cible.portee}};
    return a;
  });
- const p=validateNovaAIActionPlan({...raw,actions});if(p.actions.some(a=>byKind.get(a.kind)?.model===false||(allowedKinds&&!allowedKinds.includes(a.kind))))return fail();return p;}catch{return fail('Nova n’a pas fourni de plan JSON valide ou exécutable. Aucune action.');}
+ const p=validateNovaAIActionPlan({...raw,actions});if(p.actions.some(a=>(byKind.get(a.kind)?.model===false&&!(protocol===3&&byKind.get(a.kind)?.dynamicModel))||(allowedKinds&&!allowedKinds.includes(a.kind))))return fail();return p;}catch{return fail('Nova n’a pas fourni de plan JSON valide ou exécutable. Aucune action.');}
 }

@@ -2392,13 +2392,15 @@ function App(){
     const snapshot=projectRef.current;let plan:NovaAIActionPlan;
     try{plan=parseNovaAIActionRequest(request);}catch(error){writeNovaAIJournal(recoveryDocument,error instanceof NovaAIUnknownRequest?'unknown':'refused');throw error;}
     let next:StudioProject,lines:NovaAIActionPreview['lines'];
-    try{({next,lines}=prepareNovaAIProjectActions(snapshot,plan,{effectiveBar,spaceId:activeSpaceId,sceneId:activeId,pointId:selectedId}));}catch(error){writeNovaAIJournal(recoveryDocument,'refused',plan);throw error;}
-    const token=uid();novaAIActionRef.current={token,documentId:recoveryDocument,sceneId:activeId,pointId:selectedId,spaceId:activeSpaceId,snapshot,next,count:lines.length,plan};
-    return {token,projectName:snapshot.name,sceneName:snapshot.scenes.find(sc=>sc.id===activeId)?.name,lines};
+    const last=lastPreviewSphereRef.current;
+    try{({next,lines}=prepareNovaAIProjectActions(snapshot,plan,{effectiveBar,spaceId:activeSpaceId,sceneId:activeId,pointId:selectedId,lastSphereId:last?.visit===mediaVisit.current&&last.spaceId===activeSpaceId?last.pointId:undefined}));}catch(error){writeNovaAIJournal(recoveryDocument,'refused',plan);throw error;}
+    const token=uid(),noChange=next===snapshot;
+    if(!noChange)novaAIActionRef.current={token,documentId:recoveryDocument,sceneId:activeId,pointId:selectedId,spaceId:activeSpaceId,snapshot,next,count:plan.actions.length,plan};
+    return {token,projectName:snapshot.name,sceneName:snapshot.scenes.find(sc=>sc.id===activeId)?.name,lines,noChange};
   }
   function applyNovaAIAction(token:string){
     const planned=novaAIActionRef.current;novaAIActionRef.current=null;
-    if(!isolatedTestBuild||!ready||lock||savingManually||savingRef.current||readLink()||!planned||planned.token!==token||planned.documentId!==recoveryDocument||planned.snapshot!==projectRef.current||planned.sceneId!==activeId||planned.pointId!==selectedId||planned.spaceId!==activeSpaceId)throw Error('La visite, l’espace ou le panorama a changé depuis la proposition. Prépare à nouveau les actions. Aucun changement appliqué.');
+    if(!isolatedTestBuild||!ready||lock||savingManually||savingRef.current||readLink()||!planned||planned.next===planned.snapshot||planned.token!==token||planned.documentId!==recoveryDocument||planned.snapshot!==projectRef.current||planned.sceneId!==activeId||planned.pointId!==selectedId||planned.spaceId!==activeSpaceId)throw Error('La visite, l’espace ou le panorama a changé depuis la proposition. Prépare à nouveau les actions. Aucun changement appliqué.');
     previewDraftOnlyRef.current=true;histRef.current.last=0;
     flushSync(()=>setProject(current=>current===planned.snapshot?planned.next:current));
     if(projectRef.current!==planned.next)throw Error('La visite a changé ; aucune action n’a été appliquée.');
