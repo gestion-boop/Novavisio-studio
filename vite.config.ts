@@ -28,6 +28,7 @@ export default defineConfig({
     rollupOptions:{
       input:{
         studio:resolve(process.cwd(),'index.html'),
+        atelier:resolve(process.cwd(),'atelier.html'),
         visitor:resolve(process.cwd(),'visitor.html'),
         share:resolve(process.cwd(),'share.html')
       }

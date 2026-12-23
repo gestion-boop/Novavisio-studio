@@ -1,6 +1,7 @@
 /* TEST ChatGPT uniquement. Ce pont n'a accès à aucun projet / Cloud / outil d'écriture. */
 import {novaAITestAuthConfig,novaAITestOrigin,verifyNovaAITestOwner} from './_novaai-auth.js';
 
+import {createHash} from 'node:crypto';
 import {makeDynamicEnvelope,validDynamicPlan,dynamicCatalogueVersion} from './_novaai-dynamic-catalogue.js';
 
 const MAX_MESSAGE=3000,MAX_REQUEST_BYTES=16000,MAX_RESPONSE_BYTES=65536;
@@ -63,10 +64,20 @@ export function createNovaAIHandler({env=process.env,fetcher=globalThis.fetch,au
     if(!novaAITestOrigin(req))return send(res,403,{error:'Origine refusée.'});
     const auth=await verifyNovaAITestOwner(req,{env,authFetcher});
     if(!auth.ok)return send(res,auth.status,{error:auth.error});
+    const atelier=req.query?.atelier==='1';
+    const atelierModel=env.NOVAAI_ATELIER_READY==='1'&&env.NOVAAI_ATELIER_MODEL_READY==='1'&&c.ready&&c.dynamic;
+    if(req.method==='GET'&&atelier&&req.query?.bridge!=='1'){
+      if(env.NOVAAI_ATELIER_READY!=='1')return send(res,503,{error:'Atelier non configuré.'});
+      const owner=novaAITestAuthConfig(env)?.owner;if(!owner)return send(res,503,{error:'Atelier non configuré.'});
+      const ns='owner-'+createHash('sha256').update('novaai-atelier-v1:'+owner).digest('hex').slice(0,32);
+      return send(res,200,{atelierNamespace:ns,modelAllowed:atelierModel});
+    }
+    if(atelier&&(!atelierModel||req.query?.bridge!=='1'))return send(res,503,{error:'Modèle atelier TEST non activé.'});
     if(req.method==='GET')return send(res,200,{configured:c.ready,providers:{openai:c.ready,claude:c.ready,muse:c.ready&&c.muse},...(c.ready&&c.dynamic?{actionProtocol:3,registryRevision:dynamicCatalogueVersion}:{})});
     if(!c.ready)return send(res,503,{error:'Le pont NovaAI TEST n’est pas encore configuré.'});
     const input=parseInput(req);
     if(!input||input.message.includes(auth.bearer))return send(res,400,{error:'Demande invalide. Maximum 3 000 caractères, aucun secret ni lien privé.'});
+    if(atelier&&input.mode!=='actions-v3')return send(res,400,{error:'Atelier : proposition Nova V3 uniquement.'});
     let dynamic=null;
     if(input.mode==='actions-v3'){
       if(!c.dynamic)return send(res,409,{error:'Catalogue dynamique indisponible. Recharge la page ; aucune demande envoyée.'});

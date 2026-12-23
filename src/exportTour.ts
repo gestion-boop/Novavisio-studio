@@ -119,7 +119,7 @@ ${styles.map(css=>'<link rel="stylesheet" href="./'+htmlEscape(css)+'">').join('
  * visite-nom/data/visite.json
  * visite-nom/LISEZ-MOI.txt
  */
-export async function exportStaticTour(source:StudioProject):Promise<void> {
+export async function exportStaticTour(source:StudioProject,atelierDraft=false):Promise<void> {
   if(!source.scenes.length)throw Error('Aucun panorama à exporter.');
   // La construction Vite publie un manifeste qui indique les fichiers exacts du lecteur public.
   const result=await fetch(new URL('./export-manifest.json',window.location.href),{cache:'no-store'});
@@ -132,7 +132,7 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   if(!entry.file)throw Error('Script du lecteur absent du manifeste.');
 
   if(pendingNovaAICall(source))throw Error('Renseigne le numéro du bouton Appel NovaAI avant l’export HTML.');
-  const pending=pendingNovaAINavigation(source);const folderName=slug(source.name)+(pending?'-brouillon':'');
+  const pending=pendingNovaAINavigation(source);const folderName=slug(source.name)+(atelierDraft?'-atelier-brouillon-'+crypto.randomUUID():pending?'-brouillon':'');
   const {default:Zip}=await import('jszip');
   const zip=new Zip();
   // Fichiers à la RACINE du ZIP (index.html, assets, media, data) : NovaTour et les hébergeurs attendent index.html à la racine.
@@ -146,7 +146,7 @@ export async function exportStaticTour(source:StudioProject):Promise<void> {
   directory.file('index.html',exportIndex(source.name,entry.file,css,visit));
   directory.file('data/visite.json',JSON.stringify(visit,null,2));
   directory.file('LISEZ-MOI.txt',
-    'NOVAVISIO STUDIO - DOSSIER DE VISITE HTML\n\n'+(pending?'BROUILLON A VERIFIER : '+pending+' liaisons NovaAI provisoires. Ne pas publier avant validation des destinations, positions et vues d’arrivée.\n\n':'')+
+    'NOVAVISIO STUDIO - DOSSIER DE VISITE HTML\n\n'+(atelierDraft?'ATELIER NOVAAI TEST : copie locale, jamais une mise à jour de la visite publiée.\n\n':'')+(pending?'BROUILLON A VERIFIER : '+pending+' liaisons NovaAI provisoires. Ne pas publier avant validation des destinations, positions et vues d’arrivée.\n\n':'')+
     'Pour publier : décompresser cette archive puis transférer tout le contenu sur un hébergement web statique (Vercel, FTP ou autre).\n'+
     'La page d’entrée est index.html. Ne pas séparer les dossiers assets, media et data.\n'+
     'La visite contient des fichiers HTML, CSS, JavaScript, des photos et une copie JSON des paramètres.\n'+

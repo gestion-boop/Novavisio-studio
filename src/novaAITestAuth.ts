@@ -29,8 +29,10 @@ const readState=()=>state;
 function update(next:NovaAIAccountState){if(next.kind!==state.kind||next.email!==state.email){state=next;for(const fn of subscribers)fn();}}
 const bearer=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const validSession=(session:Session|null):session is Session=>!!session&&typeof session.access_token==='string'&&session.access_token.length<=8192&&bearer.test(session.access_token);
+let previousOwner:string|undefined;
 function fromSession(session:Session|null){
-  if(!validSession(session)&&state.kind==='signed-in')announceDisconnect();
+  if(state.kind==='signed-in'&&(!validSession(session)||previousOwner!==session.user?.id))announceDisconnect();
+  previousOwner=validSession(session)?session.user?.id:undefined;
   update(validSession(session)?{kind:'signed-in',email:session.user?.email}:{kind:'signed-out'});
 }
 function auth(){
@@ -77,7 +79,7 @@ export async function signInNovaAITest(email:string,password:string){
   fromSession(data.session);
 }
 export function novaAITestMagicLinkAvailable(){
-  return !!url&&typeof location!=='undefined'&&location.origin===new URL(STABLE_TEST).origin;
+  return !!url&&typeof location!=='undefined'&&location.origin===new URL(STABLE_TEST).origin&&!location.pathname.endsWith('/atelier.html');
 }
 export async function sendNovaAITestMagicLink(email:string){
   const value=email.trim();

@@ -1,3 +1,4 @@
+import {atelierStorageName} from './atelierScope';
 import {NOVAAI_REGISTRY_VERSION as registryVersion,novaAIActionCatalogue,type NovaAIActionPlan} from './novaAIActions';
 /** Deliberately stores event categories & kinds only, never raw request, values, names,
  * media, tokens, URLs or project IDs. Namespace is an ephemeral document UUID supplied
@@ -5,7 +6,7 @@ import {NOVAAI_REGISTRY_VERSION as registryVersion,novaAIActionCatalogue,type No
 export type JournalEntry={version:1;registryVersion:number;at:number;result:'applied'|'unknown'|'refused';kinds:string[];scopes:string[]};
 type JournalStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const known=new Set(novaAIActionCatalogue.map(a=>a.kind as string));
-const key=(document:string)=>/^[a-f0-9-]{36}$/i.test(document)?'nvstudio-novaai-journal-v1:'+document:null;
+const key=(document:string)=>/^[a-f0-9-]{36}$/i.test(document)?atelierStorageName('nvstudio-novaai-journal-v1:')+document:null;
 const storage=():JournalStorage|undefined=>{try{return typeof sessionStorage==='undefined'?undefined:sessionStorage;}catch{return undefined;}};
 function valid(e:unknown):e is JournalEntry{
  if(!e||typeof e!=='object')return false;

@@ -1,3 +1,4 @@
+import {atelierRequested} from './atelierScope';
 import {isolatedTestBuild} from './testEnvironment';
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {validateProject,isValidClientLogoUrl,type StudioProject,type ClientProfile} from './storage';
@@ -53,9 +54,10 @@ function restoreLink():CloudLink|null{
 }
 // Other tabs remember the last opened project for their next launch. They must
 // not switch the target of a save in a tab that is already editing a project.
-let activeLink=restoreLink();
+let activeLink=atelierRequested?null:restoreLink();
 export function readLink():CloudLink|null{return activeLink;}
 export function writeLink(link:CloudLink|null){
+  if(atelierRequested){if(link)throw Error('Atelier isolé : lien Cloud interdit.');return;}
   activeLink=link;
   try{if(link)localStorage.setItem(LINK_KEY,JSON.stringify(link));else localStorage.removeItem(LINK_KEY);}catch{/* storage unavailable */}
 }

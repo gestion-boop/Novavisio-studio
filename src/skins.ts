@@ -1,3 +1,4 @@
+import {atelierStorageName} from './atelierScope';
 import {withClientAutomation} from './clientAutomation';
 import {newProject,validateProject,type StudioProject,type BarStyle,type BottomBarItem} from './storage';
 import {DEFAULT_VR_MENU} from './vrMenu';
@@ -112,10 +113,10 @@ export function applySkin(project:StudioProject,skin:Skin):StudioProject {
 const DEFAULT_SKIN_KEY='novavisio-default-skin-id';
 /** Préférence locale : ce modèle est appliqué uniquement à la création d'un nouveau projet. */
 export function defaultSkinId():string|null{
-  try{return localStorage.getItem(DEFAULT_SKIN_KEY);}catch{return null;}
+  try{return localStorage.getItem(atelierStorageName(DEFAULT_SKIN_KEY));}catch{return null;}
 }
 export function chooseDefaultSkin(id:string|null):void{
-  try{if(id)localStorage.setItem(DEFAULT_SKIN_KEY,id);else localStorage.removeItem(DEFAULT_SKIN_KEY);}
+  try{if(id)localStorage.setItem(atelierStorageName(DEFAULT_SKIN_KEY),id);else localStorage.removeItem(atelierStorageName(DEFAULT_SKIN_KEY));}
   catch{throw Error('Impossible de mémoriser le modèle par défaut dans ce navigateur.');}
 }
 export async function newProjectFromDefaultSkin():Promise<StudioProject>{
@@ -129,7 +130,7 @@ export async function newProjectFromDefaultSkin():Promise<StudioProject>{
 }
 
 async function skinDb():Promise<IDBDatabase>{
-  return new Promise((resolve,reject)=>{const req=indexedDB.open('novavisio-skins-v1',1);
+  return new Promise((resolve,reject)=>{const req=indexedDB.open(atelierStorageName('novavisio-skins-v1'),1);
     req.onupgradeneeded=()=>req.result.createObjectStore('skins',{keyPath:'id'});
     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
   });

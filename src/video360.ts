@@ -1,3 +1,4 @@
+import {atelierStorageName} from './atelierScope';
 import {useEffect,useRef,useSyncExternalStore} from 'react';
 import {VideoTexture, type Texture, type MeshBasicMaterial} from 'three';
 import type {Viewer} from '@photo-sphere-viewer/core';
@@ -15,7 +16,7 @@ const subscribeLocal=(cb:()=>void)=>{localListeners.add(cb);return ()=>{localLis
 const getLocalVersion=()=>localVersion;
 /* Les fichiers vidéo lourds sont aussi gardés dans le stockage du navigateur (IndexedDB) : ils survivent au rechargement de la page,
  * sur cet ordinateur et ce navigateur uniquement. Ils ne sont jamais envoyés au Cloud ni dans la visite exportée. */
-const LOCAL_DB='nvstudio-local-video360';
+const LOCAL_DB=atelierStorageName('nvstudio-local-video360');
 function localDb():Promise<IDBDatabase>{
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open(LOCAL_DB,1);
