@@ -81,12 +81,20 @@ if(action.enabled&&!getFloorPlans(next).some(p=>!!p.imageDataUrl&&(!spaceId||!p.
 if(/^(?:mets?|mettre|centre|affiche|active) (?:le )?(?:bouton )?plan(?: (?:au centre|centre|en haut|tout en haut|au milieu|centre en haut|au centre en haut|en haut au centre|en haut au milieu|au milieu tout en haut|tout en haut au milieu|tout en haut au centre))+$/i.test(q))return {kind:'center-plan',enabled:true};
   if(/^(?:desactive|retire|enleve|masque) (?:le )?bouton plan(?: (?:centre|en haut|centre en haut))?$/.test(q))return {kind:'center-plan',enabled:false};
  }),
- describe('settings-button',{enabled:bool},{doc:'Bouton Paramètres du visiteur (bas à droite par défaut), pas les réglages de l’éditeur.',synonyms:['bouton paramètres','bas à droite'],scopes:['projet'],defaultScope:'projet',reads:['settingsButtonVisible','bottomBar'],writes:['settingsButtonVisible'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
+ describe('settings-button',{enabled:bool},{doc:'Bouton Paramètres/réglages/engrenage du visiteur en bas à droite, pas le panneau d’édition.',synonyms:['bouton paramètres','panneau paramètre','engrenage','bouton réglages','bas à droite'],scopes:['projet'],defaultScope:'projet',reads:['settingsButtonVisible','bottomBar'],writes:['settingsButtonVisible'],risk:'R1',model:false,dynamicModel:true},(p,a,_t,ctx)=>{
    if(ctx.spaceId)return fail('Le bouton Paramètres est commun à toute la visite. Ouvre Projet complet pour confirmer la modification de tous les espaces.');
    const before=p.settingsButtonVisible??!p.bottomBar.some(infoSettingsBarItem);
    return {next:{...p,settingsButtonVisible:a.enabled},lines:[{label:'Bouton Paramètres du visiteur · projet complet',before:before?'Affiché':'Masqué',after:a.enabled?'Affiché':'Masqué',warning:'Tous les espaces de ce projet sont concernés. Les autres boutons, couleurs, icônes et réglages de l’éditeur restent intacts.'}]};
  },q=>{
-   const m=/^(supprimes?|masques?|enleves?|caches?|retires?|desactives?|affiches?|remets?|reactives?) (?:le |les |un )?boutons? (?:des? )?parametres?(?: (?:tout )?en bas(?: a droite)?| (?:tout )?en bas de l['’]ecran(?: a droite)?| a droite en bas| du bas(?: a droite)?)?$/.exec(q);
+   // Generic "panneau" or "réglages" can mean the editor. Only the visitor
+   // control at bottom right (or explicitly named visitor settings) is safe.
+   const verb='(supprimes?|masques?|enleves?|caches?|retires?|desactives?|affiches?|remets?|reactives?)';
+   const article="(?:le |la |les |un |une |l['’])?";
+   const precise="(?:boutons? (?:des? )?parametres?)(?: (?:tout )?en bas(?: a droite)?| (?:tout )?en bas de l['’]ecran(?: a droite)?| a droite en bas| du bas(?: a droite)?)?";
+   const ambiguous="(?:panneaux? (?:des? )?(?:parametres?|reglages?)|boutons? (?:des? )?reglages?|(?:icones? |boutons? )?(?:(?:de |d['’])?(?:l['’])?)?engrenages?|parametres?|reglages?)";
+   const visitor="(?: du visiteur| de la visite(?: immersive)?)";
+   const bottomRight="(?: (?:tout )?en bas a droite(?: de l['’]ecran)?| (?:tout )?en bas de l['’]ecran a droite| a droite en bas| du bas a droite)";
+   const m=new RegExp('^'+verb+' '+article+'(?:'+precise+'|'+ambiguous+'(?:'+visitor+'(?:'+bottomRight+')?|'+bottomRight+'(?:'+visitor+')?))$').exec(q);
    if(m)return {kind:'settings-button',enabled:/^(?:affiches?|remets?|reactives?)$/.test(m[1])};
  }),
  describe('sphere-labels',{enabled:bool},{doc:"Noms SOUS les sphères, pas bandeau du haut.",synonyms:["spher", "libelle", "nom", "sous"],scopes:["projet"],defaultScope:"projet",reads:["scenes", "sphereLabels"],writes:["sphereLabels"],risk:'R1'},(project,action,_target,_ctx)=>{let next=project;const lines:NovaAIPreviewLine[]=[];

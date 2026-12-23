@@ -53,7 +53,7 @@ test('Masquer Paramètres par la phrase exacte, confirmer, voir le résultat et 
   const posted=await loadFixture(page);
   const locator=page.locator('.nv-visitor-settings-btn');
   await expect(locator).toBeVisible();
-  let dialog=await action(page,'Je veux que tu supprimes le bouton paramètre en bas à droite');
+  let dialog=await action(page,'enlève le panneau paramètre en bas a droite');
   const proposal=dialog.getByRole('article',{name:'Proposition d’actions'});
   await expect(proposal).toContainText('Bouton Paramètres du visiteur · projet complet');
   await expect(proposal).toContainText('Avant : Affiché');
@@ -61,7 +61,7 @@ test('Masquer Paramètres par la phrase exacte, confirmer, voir le résultat et 
   await dialog.getByRole('button',{name:'Annuler',exact:true}).click();
   await dialog.getByRole('button',{name:'Fermer NovaAI'}).click();
   await expect(locator).toBeVisible();
-  dialog=await action(page,'Je veux que tu supprimes le bouton paramètre en bas à droite');
+  dialog=await action(page,'enlève le panneau paramètre en bas a droite');
   await dialog.getByRole('button',{name:'Appliquer au brouillon'}).click();
   await expect(dialog).toBeHidden();
   await expect(locator).toHaveCount(0);

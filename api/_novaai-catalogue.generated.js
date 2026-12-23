@@ -804,9 +804,12 @@ export default {
     },
     {
       "kind": "settings-button",
-      "doc": "Bouton Paramètres du visiteur (bas à droite par défaut), pas les réglages de l’éditeur.",
+      "doc": "Bouton Paramètres/réglages/engrenage du visiteur en bas à droite, pas le panneau d’édition.",
       "synonyms": [
         "bouton paramètres",
+        "panneau paramètre",
+        "engrenage",
+        "bouton réglages",
         "bas à droite"
       ],
       "scopes": [
@@ -2891,5 +2894,5 @@ export default {
       "parameters": {}
     }
   ],
-  "revision": "f97be91ae43b33aabf249eab353a33296763e020d7668ffc562ae0308eeb9cd6"
+  "revision": "3e18458eb551c3d6b0c468c0086274b523cef0a5072523ef9b8941ae9b2d0bd2"
 };

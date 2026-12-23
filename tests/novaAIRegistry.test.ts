@@ -38,11 +38,11 @@ describe('Registre unique et mutations bornées',()=>{
   for(const path of novaAIChangedPaths(original,next.next))expect(d.writes.some(w=>w.split('.').every((part,i)=>part==='*'||part===path[i]))).toBe(true);
   if(a.kind!=='scene-name')expect(prepare(next.next,a).next).toEqual(next.next);
  });
- it.each(['Je veux que tu supprimes le bouton paramètre en bas à droite','Supprime les boutons paramètres','Masques le bouton paramètres','Masque le bouton des paramètres en bas','Enlève le bouton paramètre en bas à droite','Cache le bouton paramètre','Retire le bouton paramètres','Désactive le bouton paramètres'])('masque le bouton spécifique: %s',q=>{
+ it.each(['Je veux que tu supprimes le bouton paramètre en bas à droite','Supprime les boutons paramètres','Masques le bouton paramètres','Masque le bouton des paramètres en bas','Enlève le bouton paramètre en bas à droite','Cache le bouton paramètre','Retire le bouton paramètres','Désactive le bouton paramètres','enlève le panneau paramètre en bas a droite','masque les panneaux de paramètres en bas à droite','Retire l’engrenage en bas à droite','Enlève le bouton réglages en bas à droite','Cache les réglages du visiteur','Masque le panneau de réglages de la visite immersive'])('masque le bouton spécifique: %s',q=>{
    const project=p();const result=prepareNovaAIProjectActions(project,parseNovaAIActionRequest(q),ctx);
    expect(result.lines[0]).toMatchObject({before:'Affiché',after:'Masqué'});expect(novaAIChangedPaths(project,result.next)).toEqual([['settingsButtonVisible']]);
  });
- it.each(['Affiche le bouton paramètres','Remets le bouton paramètres en bas à droite','Réactive les boutons paramètres'])('réaffiche : %s',q=>{
+ it.each(['Affiche le bouton paramètres','Remets le bouton paramètres en bas à droite','Réactive les boutons paramètres','Remets l’engrenage en bas à droite','Affiche le panneau paramètres en bas à droite'])('réaffiche : %s',q=>{
    const project={...p(),settingsButtonVisible:false};const r=prepareNovaAIProjectActions(project,parseNovaAIActionRequest(q),ctx);
    expect(r.lines[0]).toMatchObject({before:'Masqué',after:'Affiché'});expect(r.next.settingsButtonVisible).toBe(true);
  });
@@ -57,7 +57,7 @@ describe('Registre unique et mutations bornées',()=>{
    expect(()=>modelActionPlan(JSON.stringify(q))).toThrow('Aucune action');
    expect(selectNovaAIModelCatalogue('bouton paramètres').some(d=>d.kind==='settings-button')).toBe(false);
  });
- it.each(['Supprime les paramètres techniques','Supprime le menu des paramètres','Cache le bouton Plan','Supprime le bouton paramètre de l’éditeur','Supprime le bouton paramètres et le menu','Ne supprime pas le bouton paramètres'])('ne confond pas : %s',q=>expect(()=>parseNovaAIActionRequest(q)).toThrow(NovaAIUnknownRequest));
+ it.each(['Supprime les paramètres techniques','Supprime le menu des paramètres','Cache le bouton Plan','Supprime le bouton paramètre de l’éditeur','Supprime le bouton paramètres et le menu','Ne supprime pas le bouton paramètres','Supprime le panneau paramètres','Retire le panneau de réglages de l’éditeur en bas à droite','Enlève le panneau de l’éditeur en bas à droite','Masque les réglages','Enlève le panneau paramètre à droite','Enlève l’engrenage','Retire le panneau paramètres en bas à droite et le Plan'])('ne confond pas : %s',q=>expect(()=>parseNovaAIActionRequest(q)).toThrow(NovaAIUnknownRequest));
  it('point-palette garde icons et points via primitive réelle (canvas mock)',()=>{
    const project=p();project.scenes[0].hotspots[0].iconId='nv-point-mono-v1-info-normal';project.icons=[{id:'nv-point-mono-v1-info-normal',name:'Point Info',dataUrl:img}];
    const draw={setTransform:()=>{},clearRect:()=>{},beginPath:()=>{},arc:()=>{},fill:()=>{},stroke:()=>{}};
