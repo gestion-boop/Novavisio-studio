@@ -8,6 +8,7 @@ import {infoSettingsBarItem} from './InayaInfoSettings';
 import {planButtonPalette} from './planButtonTheme';
 import {NOVAAI_MODEL_MEMORY} from './novaAIMemory';
 import {barKind} from './barKind';
+import {prepareExistingMusic} from './novaAIMusicReuse';
 import {proposeMissingNavigation} from './novaAINavigationDraft';
 
 /** Single closed registry: schema, scope, docs, shortcut and writer share one descriptor.
@@ -275,6 +276,28 @@ const bar=new RegExp(`^(?:mets?|mettre|applique) (?:la )?barre(?: du bas)?(?: av
   requireWholeProject(ctx);
   return {next:{...p,vrEnabled:a.enabled},lines:[{label:'Mode casque VR du projet',before:on(p.vrEnabled!==false),after:on(a.enabled),warning:'La disponibilité réelle dépend du casque et du navigateur.'}]};
  }),
+ describe('music-reuse',{source:plain(120)},{
+  doc:'Reprendre une musique de fond importée de la visite (même piste, volume, boucle). source : nom exact fourni, espace source ou « camping »/« projet » si unique. Cible ici = espace ouvert, sinon panorama. Ne jamais inventer un titre ni une URL.',
+  synonyms:['musique','musical','sonorise','sonoriser','sonorisation','fond sonore','ambiance sonore','piste audio','meme piste','musique du camping','reprends la piste','bande son'],
+  scopes:['espace','panorama','projet'],defaultScope:'context',reads:['audioTracks','scenes.*.musicTrackId','spaces','defaultMusicTrackId'],
+  writes:['scenes.*.musicTrackId','scenes.*.audioEnabled'],risk:'R2',model:false,dynamicModel:true,
+  conflict:(a,b)=>a.kind===b.kind?'Prépare séparément les reprises de musique pour vérifier chaque cible.':undefined
+ },(p,a,t)=>prepareExistingMusic(p,a.source,t as Parameters<typeof prepareExistingMusic>[2]),q=>{
+   // Local fast path for reuse intent, not arbitrary soundtrack commands.
+   // The typed semantic model action handles other phrasings.
+   if(/\b(?:ne pas|pas|sans|supprime|retire|enleve|arrete|coupe|telecharge|importe|cree|genere|compose|joue|ecoute|volume|plus fort|moins fort|nouvelle|autre)\b/.test(q))return;
+   if(!/\b(?:musique|piste audio|fond sonore|ambiance sonore|bande son)\b/.test(q)||! /\b(?:applique|appliquer|reprends?|reprendre|reutilise|reutiliser|mets?|mettre|ajoute|ajouter|utilise|utiliser|garde|copie|copier|sonorise|sonoriser|veux|voudrais|souhaite)\b/.test(q))return;
+   if(!/\b(?:meme|existante|aussi|deja|du camping|du projet|de la visite|celle|reprends?|reprendre|reutilise|reutiliser|copie|copier)\b/.test(q))return;
+   const source=/\b(?:du camping|celle du camping)\b/.test(q)?'camping':/\b(?:du projet|de la visite|meme|existante|deja)\b/.test(q)?'projet':undefined;
+   if(!source)return;
+   // Do not discard an explicit named source or target in the shortcut.
+   const relative=q.replace(/\b(?:du camping|du projet|de la visite|dans cet espace|dans ce panorama|sur ce panorama|dans l['’]espace actuel|sur l['’]espace actuel|dans toute la visite|dans tout le projet|sur tous les espaces|sur tous les panoramas|pour cet espace|pour ce panorama|ici|aussi)\b/g,'');
+   if(/\b(?:dans|sur|pour|depuis|vers|que|comme|de|du|des)\b|\bd['’]/.test(relative))return;
+   // Named source references require the semantic resolver rather than silently ignoring them.
+   if(/\b(?:de l['’]espace|du panorama|de la chambre|de la cuisine|du salon|de l['’]entree|de la terrasse)\b/.test(q))return;
+   const cible=/\b(?:tout le projet|toute la visite|tous les espaces)\b/.test(q)?{portee:'projet' as const}: /\b(?:ce panorama|cette image|cette photo)\b/.test(q)?{portee:'panorama' as const}:undefined;
+   return {kind:'music-reuse',source,...(cible?{cible}:{})};
+ }),
  describe('navigation-draft',{},{
   doc:'Prépare des sphères de navigation manquantes, provisoires, dans le périmètre explicite.',
   synonyms:['sphere','navigation','liaison','parcours','tout le projet','toute la visite'],
@@ -338,7 +361,7 @@ export function parseNovaAIActionRequest(request:string):NovaAIActionPlan{
 }
 function unique<T>(xs:T[],msg:string):T{if(xs.length!==1){const candidates=xs.slice(0,3).map(x=>{const v=x as {name?:string;title?:string};return v.name??v.title??'';}).filter(Boolean);return fail(msg+(candidates.length?' Candidats locaux : '+candidates.join(' / ')+'.':''));}return xs[0];}
 function resolveTarget(p:StudioProject,action:NovaAIAction,d:Descriptor,ctx:Context):ResolvedTarget{
- const scope=action.cible?.portee??(d.defaultScope==='context'?(ctx.spaceId?'espace':'projet'):d.defaultScope),ref=action.cible?.ref;
+ const scope=action.cible?.portee??(d.kind==='music-reuse'?(ctx.spaceId?'espace':'panorama'):d.defaultScope==='context'?(ctx.spaceId?'espace':'projet'):d.defaultScope),ref=action.cible?.ref;
  if(scope==='projet')return {scope};
  if(scope==='espace'){
    if(!ref&&ctx.spaceId&&!(p.spaces??[]).some(s=>s.id===ctx.spaceId))return fail('L’espace sélectionné n’existe plus. Aucun changement.');

@@ -2912,6 +2912,90 @@ export default {
       }
     },
     {
+      "kind": "music-reuse",
+      "doc": "Reprendre une musique de fond importée de la visite (même piste, volume, boucle). source : nom exact fourni, espace source ou « camping »/« projet » si unique. Cible ici = espace ouvert, sinon panorama. Ne jamais inventer un titre ni une URL.",
+      "synonyms": [
+        "musique",
+        "musical",
+        "sonorise",
+        "sonoriser",
+        "sonorisation",
+        "fond sonore",
+        "ambiance sonore",
+        "piste audio",
+        "meme piste",
+        "musique du camping",
+        "reprends la piste",
+        "bande son"
+      ],
+      "scopes": [
+        "espace",
+        "panorama",
+        "projet"
+      ],
+      "defaultScope": "context",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "music-reuse"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "Texte de 1 à 120 caractères, fourni explicitement"
+          },
+          "cible": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "portee": {
+                    "type": "string",
+                    "enum": [
+                      "espace",
+                      "panorama",
+                      "projet"
+                    ]
+                  },
+                  "ref": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Libellé exact fourni ou ici ; null pour projet ou sélection actuelle"
+                  }
+                },
+                "required": [
+                  "portee",
+                  "ref"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "cible"
+        ]
+      },
+      "parameters": {
+        "source": {
+          "type": "string",
+          "description": "Texte de 1 à 120 caractères, fourni explicitement",
+          "maxLength": 120
+        }
+      }
+    },
+    {
       "kind": "navigation-draft",
       "doc": "Prépare des sphères de navigation manquantes, provisoires, dans le périmètre explicite.",
       "synonyms": [
@@ -2977,5 +3061,5 @@ export default {
       "parameters": {}
     }
   ],
-  "revision": "bb1938643c21f36d9ebe21233a0b4e67dd41d4ee020188d6b078c36f43ef9d1b"
+  "revision": "49a8c91b9a77ac580ea25927d711d64c0345a4d4400c1db0b1564586bd46bddc"
 };

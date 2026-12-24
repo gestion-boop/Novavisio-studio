@@ -24,8 +24,8 @@ const actions:NovaAIAction[]=[
 ];
 function prepare(project:StudioProject,action:NovaAIAction,context=ctx){return prepareNovaAIProjectActions(project,{version:1,actions:[action]},context);}
 describe('Registre unique et mutations bornées',()=>{
- it('expose 31 kinds uniques avec schéma, docs, risques, scope et chemins',()=>{
-  expect(novaAIActionCatalogue).toHaveLength(31);expect(new Set(novaAIActionCatalogue.map(d=>d.kind)).size).toBe(31);
+ it('expose 32 kinds uniques avec schéma, docs, risques, scope et chemins',()=>{
+  expect(novaAIActionCatalogue).toHaveLength(32);expect(new Set(novaAIActionCatalogue.map(d=>d.kind)).size).toBe(32);
   for(const d of novaAIActionCatalogue){expect(d.doc).not.toBe('');if(d.kind!=='navigation-draft')expect(Object.keys(d.schema).length).toBeGreaterThan(0);expect(d.writes.length).toBeGreaterThan(0);expect(d.reads.length).toBeGreaterThan(0);}
  });
  it.each(actions)('valide, prévisualise, préserve le snapshot, revalide le projet: $kind',a=>{
