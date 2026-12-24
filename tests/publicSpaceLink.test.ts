@@ -3,12 +3,12 @@ import {newProject} from '../src/storage';
 import {scopeCacheKey,scopeSnapshot,localPublicSpaceLink,rememberPublicSpaceLink,resolvePublicSpaceLink} from '../src/publicSpaceLink';
 import {projectForSpaceExport} from '../src/spaces';
 
-const mocks=vi.hoisted(()=>({rpc:vi.fn(),from:vi.fn(),latest:vi.fn(),read:vi.fn()}));
-vi.mock('../src/cloud',()=>({supabase:()=>({from:mocks.from,rpc:mocks.rpc}),cloudLatestRevision:mocks.latest,readLink:mocks.read}));
+const mocks=vi.hoisted(()=>({rpc:vi.fn(),bound:vi.fn(),from:vi.fn(),latest:vi.fn(),read:vi.fn()}));
+vi.mock('../src/cloud',()=>({supabase:()=>({from:mocks.from,rpc:(name:string,args:unknown)=>name==='nvstudio_find_bound_public_scope'?mocks.bound(name,args):mocks.rpc(name,args)}),cloudLatestRevision:mocks.latest,readLink:mocks.read}));
 vi.mock('../src/share',()=>({getPublication:vi.fn(),publicationActive:vi.fn()}));
 const memory=new Map<string,string>();
 beforeEach(()=>{
-  memory.clear();vi.resetAllMocks();
+  memory.clear();vi.resetAllMocks();mocks.bound.mockResolvedValue({data:[],error:null});
   vi.stubGlobal('localStorage',{getItem:(k:string)=>memory.get(k)??null,setItem:(k:string,v:string)=>memory.set(k,v),key:(i:number)=>[...memory.keys()][i]??null,get length(){return memory.size;}});
 });
 describe('permanent links are scoped to both master and space',()=>{

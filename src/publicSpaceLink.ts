@@ -62,8 +62,33 @@ async function scopedChildren(masterId:string,spaceId:string):Promise<CloudLink[
 function readExplicitChoice(masterId:string,spaceId:string):{projectId:string;token:string}|null{
   try{const c=JSON.parse(localStorage.getItem(choiceKey(masterId,spaceId))||'null');return c&&typeof c.projectId==='string'&&typeof c.token==='string'&&/^[a-f0-9]{64}$/i.test(c.token)?c:null;}catch{return null;}
 }
+// A server-verified durable binding identifies the public HTML already delivered.
+// It takes precedence over stale browser associations; reading it never republishes.
+async function boundPublication(masterId:string,spaceId:string):Promise<ScopedPublicationChoice|null>{
+  const {data,error}=await supabase().rpc('nvstudio_find_bound_public_scope',{p_master:masterId,p_space:spaceId});
+  if(error){
+    // Compatibility with deployments that have not installed the optional binding migration.
+    if(error.code==='PGRST202'||error.code==='42883')return null;
+    throw Error('Impossible de vérifier l’association permanente. Aucune publication automatique.');
+  }
+  if(!Array.isArray(data)||data.length>1)throw Error('Association permanente ambiguë.');
+  if(!data.length)return null;
+  const r=data[0];
+  if(typeof r.child_project_id!=='string'||r.child_project_id===masterId||r.latest_master_id!==masterId||r.latest_space_id!==spaceId||!Number.isInteger(r.latest_revision)||r.latest_revision<1||typeof r.verified_token!=='string'||!/^[a-f0-9]{64}$/i.test(r.verified_token))throw Error('Association permanente invalide.');
+  const publication=await getPublication(r.child_project_id);
+  if(!publication||!publicationActive(publication)||publication.token!==r.verified_token||!Number.isInteger(publication.published_revision)||publication.published_revision<1||publication.published_revision>r.latest_revision)throw Error('L’adresse permanente vérifiée a changé.');
+  return {link:{projectId:r.child_project_id,revision:r.latest_revision},publication};
+}
 export async function resolvePublicSpaceLink(masterId:string,spaceId:string):Promise<CloudLink|null>{
   if(!masterId)return null;
+  const bound=await boundPublication(masterId,spaceId);
+  if(bound){
+    if(readLink()?.projectId!==masterId)throw Error('Le projet actif a changé.');
+    // Owner-approved authoritative binding, not a match inferred from a title.
+    rememberPublicSpaceLink(masterId,spaceId,bound.link);
+    localStorage.setItem(choiceKey(masterId,spaceId),JSON.stringify({projectId:bound.link.projectId,token:bound.publication.token}));
+    return bound.link;
+  }
   const children=await scopedChildren(masterId,spaceId),cached=localPublicSpaceLink(masterId,spaceId);
   let link:CloudLink|undefined;
   const chosen=readExplicitChoice(masterId,spaceId);
@@ -85,6 +110,8 @@ export async function resolvePublicSpaceLink(masterId:string,spaceId:string):Pro
 }
 /** Read active permanent addresses only after the server verified the space identity. */
 export async function listScopedPublicationChoices(masterId:string,spaceId:string):Promise<ScopedPublicationChoice[]>{
+  const bound=await boundPublication(masterId,spaceId);
+  if(bound)return [bound];
   const links=await scopedChildren(masterId,spaceId);
   const items=await Promise.all(links.map(async link=>({link,publication:await getPublication(link.projectId)})));
   return items.filter((x):x is ScopedPublicationChoice=>!!x.publication&&publicationActive(x.publication)&&/^[a-f0-9]{64}$/i.test(x.publication.token)&&Number.isInteger(x.publication.published_revision)&&x.publication.published_revision>0&&x.publication.published_revision<=x.link.revision);
