@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-21',items:[
+    'Galerie Figurotta · Méditerranée : nouvelle page galerie photo (5 photos, quatre langues, visionneuse) avec l’en-tête des autres logements.',
     'Galerie Figurotta · Ciel : en-tête refait comme sur le site (sous-titre, grand nom « Ciel », phrase manuscrite, pastilles) au lieu du titre « Logement Ciel » trop grand.',
     'Camping Figurotta · logement Ciel : nouvelle fiche info (mobil-home, 4 personnes, 28 m², 2 chambres, chiens admis) et nouvelle galerie de 5 photos, en français, anglais, espagnol et allemand.',
     'Onde pulsée des points : cercle parfait autour des icônes rondes (rectangle conservé pour les cadres photo et vidéo).',
