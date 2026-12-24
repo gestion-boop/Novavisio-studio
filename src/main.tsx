@@ -156,7 +156,7 @@ import {PrivatePanel} from './PrivatePanel';
 import {PanoramaGallery,hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignaturePanoramaLayout,hasAuBureauGallerySkin,hasNarboInfoGallerySkin,preserveNarboGallerySkin,localizedGalleryEntries,localizedGalleryTitle,galleryBackgroundSrc,hasPointGallery,pointGalleryItem} from './gallery';
 import {useSceneThumbs} from './thumbs';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
-import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,Copy,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video} from 'lucide-react';
+import {ZoomIn,SlidersHorizontal,Settings as SettingsIcon,Undo2,Redo2,MessageSquarePlus,Bell,Users,Images,LayoutGrid,Info,Home,Globe,Menu,Star,Eye,Flag,Edit3,Trash2,Plus,Copy,ChevronLeft,ChevronRight,Sparkles,Sparkle,Wand2,Download,Cloud,Link2,Layers,Maximize2,Minimize2,ChevronDown,Search,PanelLeftClose,PanelRightClose,Save,RefreshCw,X,Music,StickyNote,Play,PanelBottom,Smile,MapPin as PinIcon,Upload,Pencil,Moon,Sun,Palette,Camera,Share2,Map as MapIcon,GripVertical,Timer,UserRound,Volume2,Monitor,Tablet,Smartphone,Video,Check} from 'lucide-react';
 import {checkProject,type CheckIssue} from './projectCheck';
 import {autoFixProject} from './autoFix';
 import {IssueCallout,IssueBanner,type IssueFocus} from './IssueCallout';
@@ -5583,7 +5583,7 @@ function App(){
               <button type="button" role="tab" aria-selected={!currentSpace} className="nv-space-tab-select"
                 onClick={()=>selectSpace(null)} onDoubleClick={()=>startSpaceRename('__project__',project.name)}
                 title={project.name+' · tous les panoramas originaux · double-clic pour renommer'}>
-                <Home size={13}/><span>{project.name||'Projet complet'}</span><small>{project.scenes.length}</small>
+                {!currentSpace?<Check size={15} strokeWidth={3} aria-hidden="true"/>:<Home size={13} aria-hidden="true"/>}<span>{project.name||'Projet complet'}</span><small>{project.scenes.length}</small>
               </button>
               <button type="button" className="nv-space-tab-rename-button" aria-label="Renommer le projet" title="Renommer le projet"
                 onClick={()=>startSpaceRename('__project__',project.name)}><Edit3 size={13}/></button>
@@ -5607,7 +5607,7 @@ function App(){
                 className="nv-space-tab-select" title={space.name+' · double-clic pour renommer'}
                 onClick={()=>selectSpace(space.id)}
                 onDoubleClick={()=>startSpaceRename(space.id,space.name)}>
-                <LayoutGrid size={13}/><span>{space.name}</span><small>{space.sceneIds.length}</small>
+                {activeSpaceId===space.id?<Check size={15} strokeWidth={3} aria-hidden="true"/>:<LayoutGrid size={13} aria-hidden="true"/>}<span>{space.name}</span><small>{space.sceneIds.length}</small>
               </button>
               <button type="button" className="nv-space-tab-rename-button"
                 aria-label={'Renommer '+space.name} title={'Renommer '+space.name}
