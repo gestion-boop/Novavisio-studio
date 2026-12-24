@@ -92,11 +92,15 @@ export async function listScopedPublicationChoices(masterId:string,spaceId:strin
 /** Only call after a human selects an exact address and accepts that future
  * auto-updates can target it. Persists an editor-device choice, never changes
  * a Cloud row, revokes a token or creates/publishes anything. */
-export async function chooseScopedPublication(masterId:string,spaceId:string,expected:ScopedPublicationChoice,stillCurrent:()=>boolean=()=>true):Promise<CloudLink>{
+export async function verifyScopedPublicationChoice(masterId:string,spaceId:string,expected:ScopedPublicationChoice,stillCurrent:()=>boolean=()=>true):Promise<ScopedPublicationChoice>{
   if(readLink()?.projectId!==masterId)throw Error('Le projet actif a changé.');
   const choices=await listScopedPublicationChoices(masterId,spaceId);
   const chosen=choices.find(x=>x.link.projectId===expected.link.projectId&&x.publication.token===expected.publication.token&&x.publication.published_revision===expected.publication.published_revision&&x.link.revision===expected.link.revision);
-  if(!chosen||!stillCurrent()||readLink()?.projectId!==masterId)throw Error('Ce lien a changé : aucun choix enregistré. Réessaie.');
+  if(!chosen||!stillCurrent()||readLink()?.projectId!==masterId)throw Error('Ce lien a changé : aucune opération effectuée. Réessaie.');
+  return chosen;
+}
+export async function chooseScopedPublication(masterId:string,spaceId:string,expected:ScopedPublicationChoice,stillCurrent:()=>boolean=()=>true):Promise<CloudLink>{
+  const chosen=await verifyScopedPublicationChoice(masterId,spaceId,expected,stillCurrent);
   rememberPublicSpaceLink(masterId,spaceId,chosen.link);
   localStorage.setItem(choiceKey(masterId,spaceId),JSON.stringify({projectId:chosen.link.projectId,token:chosen.publication.token}));
   return chosen.link;

@@ -1,5 +1,5 @@
 import {beforeEach,describe,it,expect,vi} from 'vitest';
-import {resolvePublicSpaceLink,listScopedPublicationChoices,chooseScopedPublication,AmbiguousPublicScopeError,localPublicSpaceLink} from '../src/publicSpaceLink';
+import {resolvePublicSpaceLink,listScopedPublicationChoices,chooseScopedPublication,verifyScopedPublicationChoice,AmbiguousPublicScopeError,localPublicSpaceLink} from '../src/publicSpaceLink';
 const m=vi.hoisted(()=>({rpc:vi.fn(),read:vi.fn(),getPub:vi.fn()}));
 vi.mock('../src/cloud',()=>({supabase:()=>({rpc:m.rpc}),readLink:m.read,cloudLatestRevision:vi.fn()}));
 vi.mock('../src/share',()=>({getPublication:m.getPub,publicationActive:(p:any)=>!!p&&!p.revoked_at}));
@@ -31,6 +31,14 @@ describe('Choix d’un lien permanent ambigu',()=>{
  it('si le projet ou compte a changé pendant le choix, ne conserve rien',async()=>{
    const options=await listScopedPublicationChoices(parent,space);
    await expect(chooseScopedPublication(parent,space,options[0],()=>false)).rejects.toThrow('changé');expect(storage.size).toBe(0);
+ });
+ it('peut produire un dossier sur un lien vérifié sans changer une association',async()=>{
+   const options=await listScopedPublicationChoices(parent,space);
+   await expect(verifyScopedPublicationChoice(parent,space,options[1])).resolves.toEqual(options[1]);
+   expect(storage.size).toBe(0);
+   m.getPub.mockImplementation(async(id:string)=>id===a?pub('a'):{...pub('b'),revoked_at:'2026-01-01'});
+   await expect(verifyScopedPublicationChoice(parent,space,options[1])).rejects.toThrow('changé');
+   expect(storage.size).toBe(0);
  });
  it('refuse toute ligne du maître ou d’un autre espace',async()=>{
    m.rpc.mockResolvedValue({data:[row(a),{...row(b),latest_space_id:'autre'}],error:null});

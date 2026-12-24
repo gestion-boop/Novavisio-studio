@@ -8,7 +8,7 @@ import {SHARE_DAYS,autoPublishOn,setAutoPublish,createShareLink,getPublication,l
 import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import type {StudioSpace} from './spaces';
-import {resolvePublicSpaceLink,rememberPublicSpaceLink,hasLegacyPublicSpaceLink,scopeSnapshot,verifyExistingSpaceLink,UnverifiedCachedScopeError,localPublicSpaceLink,AmbiguousPublicScopeError,listScopedPublicationChoices,chooseScopedPublication,type ScopedPublicationChoice} from './publicSpaceLink';
+import {resolvePublicSpaceLink,rememberPublicSpaceLink,hasLegacyPublicSpaceLink,scopeSnapshot,verifyExistingSpaceLink,UnverifiedCachedScopeError,localPublicSpaceLink,listScopedPublicationChoices,chooseScopedPublication,verifyScopedPublicationChoice,type ScopedPublicationChoice} from './publicSpaceLink';
 import {XMark} from './XMark';
 import {ProgressBar} from './ProgressBar';
 import type {ProgressCounts} from './progress';
@@ -84,6 +84,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   const readSeq=useRef(0);
   const retryRead=useRef<()=>void>(()=>{});
   const [existingUrl,setExistingUrl]=useState('');
+  const [integrationUrl,setIntegrationUrl]=useState('');
   const [recoverCached,setRecoverCached]=useState(false);const legacyProof=useRef<{url:string;projectId:string}|null>(null);
   const [link,setLink]=useState<CloudLink|null>(null);
   const [shares,setShares]=useState<ShareRow[]>([]);
@@ -136,7 +137,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
         setLink(resolved);await refresh(resolved?.projectId,seq);
       }catch(e){if(!closed&&seq===readSeq.current){
         setRecoverCached(e instanceof UnverifiedCachedScopeError);setPubCheck('error');setPubNote(e instanceof Error?e.message:String(e));
-        if(e instanceof AmbiguousPublicScopeError&&space&&masterId){
+        if(space&&masterId){
           try{const choices=await listScopedPublicationChoices(masterId,space.id);if(!closed&&seq===readSeq.current)setScopeChoices(choices);}
           catch(err){if(!closed&&seq===readSeq.current)setError(err instanceof Error?err.message:String(err));}
         }
@@ -148,7 +149,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
       setUserEmail(session?.user.email??null);
       if(lastUser===id)return;
       lastUser=id;++readSeq.current;setScopeChoices([]);setRecoverCached(false);legacyProof.current=null;
-      setScopeReady(false);setPubCheck('loading');setPub(null);setShares([]);setLink(null);setCreated(null);setExistingUrl('');setPubNote('');
+      setScopeReady(false);setPubCheck('loading');setPub(null);setShares([]);setLink(null);setCreated(null);setExistingUrl('');setIntegrationUrl('');setPubNote('');
       // Supabase's auth callback holds an internal lock; make no awaited client calls inside it.
       if(id)window.setTimeout(()=>{if(!closed&&lastUser===id)void load();},0);
     };
@@ -213,7 +214,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     if(!space||!masterId||busy||readLink()?.projectId!==masterId)return;
     const seq=readSeq.current;setBusy('Recherche des autres liens…');setError('');
     try{const choices=await listScopedPublicationChoices(masterId,space.id);
-      if(seq===readSeq.current){setScopeChoices(choices);if(choices.length<2)onStatus('Aucun autre lien actif.');}}
+      if(seq===readSeq.current){setScopeChoices(choices);if(!choices.length)onStatus('Aucun lien actif retrouvé.');}}
     catch(e){if(seq===readSeq.current)setError(e instanceof Error?e.message:String(e));}
     finally{setBusy('');}
   };
@@ -255,6 +256,55 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     if(format==='url'){setPubCopied(true);setTimeout(()=>setPubCopied(false),1800);}
     else{setIframeCopied(true);setTimeout(()=>setIframeCopied(false),1800);}
     onStatus(format==='url'?'Lien permanent copié':'Code iFrame permanent copié');
+  };
+  const downloadZipForPublication=async(publication:Publication,stillCurrent:()=>boolean)=>{
+    const {createNovaTourOutputZip}=await import('./novaTourOutput');
+    const blob=await createNovaTourOutputZip(shareUrl(publication.token),project.name||'Visite 360°');
+    if(!stillCurrent())throw Error('Le compte ou projet actif a changé.');
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='NovaTour-output.zip';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    onStatus('Archive téléchargée : décompresse-la puis sélectionne le dossier output dans NovaTour.');
+  };
+  const downloadOutputZip=async(choice?:ScopedPublicationChoice)=>{
+    if(busy||!userEmail)return;
+    const seq=readSeq.current;const current=()=>seq===readSeq.current&&readLink()?.projectId===masterId;
+    setBusy('Vérification du lien et préparation du dossier output…');setError('');
+    try{
+      let publication:Publication|null;
+      if(choice){
+        if(!space||!masterId)throw Error('Sélectionne un espace enregistré.');
+        publication=(await verifyScopedPublicationChoice(masterId,space.id,choice,current)).publication;
+      }else if(active&&pub&&link){
+        publication=await getPublication(link.projectId);
+        if(!publication||publication.token!==pub.token)throw Error('Le lien permanent a changé.');
+      }else{
+        if(!space||!masterId)throw Error('Sélectionne un espace enregistré.');
+        const found=await verifyExistingSpaceLink(integrationUrl,masterId,space.id,project);
+        publication=await getPublication(found.projectId);
+        if(!publication||shareUrl(publication.token)!==integrationUrl.trim())throw Error('Le lien permanent a changé.');
+      }
+      if(!publication||!publicationActive(publication)||!current())throw Error('Lien actif non vérifié. Aucun fichier créé.');
+      await downloadZipForPublication(publication,current);
+    }catch(e){if(current())setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy('');}
+  };
+  const deactivateDuplicate=async(choice:ScopedPublicationChoice)=>{
+    if(!space||!masterId||busy||scopeChoices.length<2)return;
+    const seq=readSeq.current;const current=()=>seq===readSeq.current&&readLink()?.projectId===masterId;
+    if(!await confirmAsk('Désactiver uniquement le lien publié le '+fmt(choice.publication.published_at)+' ? Il ne fonctionnera plus pour les personnes qui l’ont déjà reçu. Les autres liens restent actifs.'))return;
+    if(!current())return;
+    setBusy('Désactivation du lien sélectionné…');setError('');
+    try{
+      const exact=await verifyScopedPublicationChoice(masterId,space.id,choice,current);
+      const others=await listScopedPublicationChoices(masterId,space.id);
+      if(!current()||!others.some(x=>x.link.projectId!==exact.link.projectId))throw Error('Aucun autre lien actif confirmé : rien n’a été désactivé.');
+      await unpublish(exact.link.projectId);
+      const after=await getPublication(exact.link.projectId);
+      if(!after?.revoked_at||after.token!==exact.publication.token)throw Error('La désactivation n’a pas été confirmée.');
+      if(current()){onStatus('Lien désactivé. Choisis le lien actif restant pour les futures mises à jour.');retryRead.current();}
+    }catch(e){if(current())setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy('');}
   };
   /** Fichier stable (le seul proposé en principal) : seulement la visite ; l'intro est affichée par la visite elle-même. */
   const downloadStableWrapper=()=>{
@@ -366,7 +416,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
               <strong>Publié le {fmt(choice.publication.published_at)} · révision {choice.publication.published_revision}</strong>
               <div className="nv-share-url" role="textbox" aria-readonly="true" tabIndex={0} onClick={selectLinkText} onFocus={selectLinkText}>{shareUrl(choice.publication.token)}</div>
               <div className="nv-share-actions"><button type="button" className="quiet" onClick={()=>void copy(shareUrl(choice.publication.token)).then(ok=>onStatus(ok?'Lien permanent copié':'Copie impossible : sélectionne le lien'))}>Copier le lien</button>
-              <button type="button" className="primary" disabled={!!busy} onClick={()=>void chooseExisting(choice)}>Utiliser ce lien</button></div>
+              <button type="button" className="primary" disabled={!!busy} onClick={()=>void chooseExisting(choice)}>Utiliser ce lien</button><button type="button" className="quiet" disabled={!!busy} onClick={()=>void downloadOutputZip(choice)}>Dossier output ZIP</button>{scopeChoices.length>1&&<button type="button" className="nv-share-stop" disabled={!!busy} onClick={()=>void deactivateDuplicate(choice)}>Désactiver ce lien</button>}</div>
             </article>)}
           </div>}
           {pubCheck==='error'&&<button type="button" className="quiet" disabled={!!busy} onClick={()=>retryRead.current()}>Réessayer la vérification</button>}
@@ -463,14 +513,25 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
         <section className="nv-share-card" ref={setBlockRef('integrate')} aria-label="Intégrer la visite">
           <h3>Intégrer la visite</h3>
           <div className="nv-share-actions">
-            <button type="button" className="primary" disabled={!active} title="Fichier à envoyer UNE seule fois à NovaTour : la visite affiche elle-même l’intro enregistrée, donc plus rien à renvoyer quand tu changes l’intro" onClick={downloadStableWrapper}>Télécharger index.html (NovaTour)</button>
+            <button type="button" className="primary" disabled={!active||!!busy} onClick={()=>void downloadOutputZip()}>Télécharger dossier output (ZIP)</button>
+            <button type="button" className="quiet" disabled={!active} title="Fichier à envoyer UNE seule fois à NovaTour : la visite affiche elle-même l’intro enregistrée, donc plus rien à renvoyer quand tu changes l’intro" onClick={downloadStableWrapper}>Télécharger index.html (NovaTour)</button>
             <button type="button" className="quiet" disabled={!active} onClick={()=>void copyIntegration('iframe')}>{iframeCopied?'Code copié ✓':'Copier le code iFrame'}</button>
           </div>
-          <p className="nv-share-text">Un seul fichier, à envoyer une seule fois à NovaTour. Ensuite, « Mettre à jour » suffit.</p>
+          <p className="nv-share-text">Décompresse le ZIP et sélectionne le dossier output dans NovaTour. Le fichier index.html pointe toujours vers le même lien permanent.</p>
           <div className="nv-share-actions">
             <button type="button" className="quiet" disabled={!active} title="Le même fichier index.html, avec l’intro préchargée dedans : à renvoyer à NovaTour quand l’adresse ou la durée de l’intro change" onClick={downloadWrapper}>Télécharger index.html avec intro intégrée</button>
           </div>
-          {!active&&<p className="nv-share-text">{verified?'Publie d’abord la visite : l’intégration pointe sur le lien permanent.':'Le lien permanent doit être vérifié avant de télécharger le fichier.'}</p>}
+          {!active&&<div className="nv-share-text">
+            <p>{verified?'Publie d’abord la visite si elle ne possède aucun lien actif.':'Le lien permanent doit être vérifié. Aucun ancien lien n’est remplacé.'}</p>
+            {pubNote&&<p className="warning-inline">{pubNote}</p>}
+            {scopeChoices.map(choice=><div key={choice.link.projectId} className="nv-share-actions"><button type="button" className="quiet" disabled={!!busy} onClick={()=>void downloadOutputZip(choice)}>Dossier output · {fmt(choice.publication.published_at)}</button><button type="button" className="quiet" disabled={!!busy} onClick={()=>void chooseExisting(choice)}>Utiliser ce lien</button></div>)}
+            {pubCheck==='error'&&<button type="button" className="quiet" disabled={!!busy} onClick={()=>retryRead.current()}>Réessayer la vérification</button>}
+            {space&&masterId&&userEmail&&<div className="nv-share-actions" style={{display:'grid',gap:6,marginTop:8}}>
+              <label htmlFor="nv-integration-url">Ou vérifier une adresse permanente existante, pour télécharger son HTML sans republier</label>
+              <input id="nv-integration-url" type="url" value={integrationUrl} onChange={e=>setIntegrationUrl(e.target.value)} placeholder="Coller le lien NovaStudio…" />
+              <button type="button" className="quiet" disabled={!!busy||!integrationUrl.trim()} onClick={()=>void downloadOutputZip()}>Vérifier et télécharger le dossier output</button>
+            </div>}
+          </div>}
         </section>
 
         {busy&&<div className="nv-progress-zone" role="status">
