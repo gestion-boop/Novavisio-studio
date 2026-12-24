@@ -148,6 +148,7 @@ import {PointGlyphIcon,PointStyleControls,ProjectPointPalette} from './PointStyl
 import {addPointGlyph,adoptPointPalette,defaultPointGlyphs,pointPalette,pointPaletteFromBar,setPointPalette,type PointGlyph,type PointIconPalette} from './pointIconPalette';
 import './pointsPanel.css';
 import {cloudConfigured,supabase,confirmEmailLink,readLink,writeLink,listCloudProjects,getWriteState,friendlyNetworkMessage,cloudProjectName,sameProjectName,missingCloudMedia,recoverCloudVideo,type CloudLink} from './cloud';
+import {resolvePostSaveTarget,savedPublicationWarning} from './savePublicationOutcome';
 import {autoPublishOn,refreshActivePublication,publishPermanent,getPublication,publicationActive,shareUrl} from './share';
 import {resolvePublicSpaceLink,rememberPublicSpaceLink,scopeSnapshot} from './publicSpaceLink';
 import {ShareScreen,type ShareScreenFocus} from './ShareScreen';
@@ -2163,6 +2164,7 @@ function App(){
       return false;
     }
     setSavingManually(true);
+    let cloudSaveConfirmed=false,publicationFailed=false;
     try{
       if(cloud.signedIn||await cloud.ensureSignedIn()){
         const link=readLink();
@@ -2198,6 +2200,7 @@ function App(){
           setStatus(message);setSaveWarning(message);
           return false;
         }
+        cloudSaveConfirmed=true;
         savedRef.current=snapshot;
         recoveryOwner.current??=cloud.getUserId();
         recovery.confirmSaved(snapshot,recoveryDocument,projectRef.current===snapshot);
@@ -2214,16 +2217,19 @@ function App(){
         const report:{ok:boolean;text:string}[]=[];
         const master=readLink();
         const selectedSpace=activeSpaceId?(snapshot.spaces??[]).find(sp=>sp.id===activeSpaceId):undefined;
-        if(activeSpaceId&&!selectedSpace){setStatus('Espace introuvable : aucune publication effectuée.');return false;}
-        // Update just the selected scope, never all links or a fallback to the master.
-        const scopeLink=selectedSpace&&master?await resolvePublicSpaceLink(master.projectId,selectedSpace.id):null;
-        const targets=[selectedSpace?{name:selectedSpace.name,space:selectedSpace,link:scopeLink}:{name:'Projet complet',space:null as StudioSpace|null,link:master}];
-        const runTarget=async(target:typeof targets[number])=>{
-          if(!target.link&&target.space){
-            if(publishing)report.push({ok:false,text:'Espace « '+target.name+' » : ignoré, aucun lien public enregistré sur cet appareil (publie-le une fois depuis l’écran « Partage » avec cet espace ouvert).'});
-            return;
-          }
+        // The working copy is already saved. An invalid scope or ambiguous
+        // permalink must block publication alone, never the successful save.
+        const targets=activeSpaceId&&!selectedSpace?[]:[selectedSpace?{name:selectedSpace.name,space:selectedSpace,link:null as typeof master}:{name:'Projet complet',space:null as StudioSpace|null,link:master}];
+        if(activeSpaceId&&!selectedSpace){const message='Espace introuvable : aucune publication effectuée.';errors.push(message);report.push({ok:false,text:message});}
+        const runTarget=async(candidate:typeof targets[number])=>{
+          let target=candidate;
           try{
+            if(readLink()?.projectId!==master?.projectId)throw Error('Le projet actif a changé : aucune publication.');
+            target=await resolvePostSaveTarget(candidate,master,resolvePublicSpaceLink);
+            if(!target.link&&target.space){
+              if(publishing)report.push({ok:false,text:'Espace « '+target.name+' » : ignoré, aucun lien public associé (vérifie dans l’écran « Partage »).'});
+              return;
+            }
             if(readLink()?.projectId!==master?.projectId)throw Error('Le projet actif a changé : aucune publication.');
             const isolated=projectForSpaceExport(snapshot,target.space,true);
             const scoped=target.space&&master?scopeSnapshot(isolated,master.projectId,target.space.id):isolated;
@@ -2262,7 +2268,8 @@ function App(){
         }
         if(publishing)setPublishReport(report);
         if(errors.length){
-          setStatus('Sauvegardé · Publication partielle/échouée : '+errors.join(' | '));
+          publicationFailed=true;
+          setStatus('Enregistré dans Supabase · publication non actualisée : '+errors.join(' | '));
         }else{
           setStatus((synced?'Enregistré dans Supabase':'Enregistré localement · Cloud non synchronisé')+
             (updated?' · '+updated+' lien'+(updated>1?'s':'')+' public'+(updated>1?'s':'')+' actualisé'+(updated>1?'s':''):''));
@@ -2280,10 +2287,13 @@ function App(){
         }
         return false;
       }
-      if(silent)setStatus('Enregistrement automatique effectué');
+      if(silent&&!publicationFailed)setStatus('Enregistrement automatique effectué');
       histRef.current.ops=0;setHistTick(t=>t+1);
       return true;
     }catch(error){
+      // A failure after confirmed sync may concern publication or local
+      // bookkeeping. Never display the false "Sauvegarde impossible" warning.
+      if(cloudSaveConfirmed){setStatus(savedPublicationWarning(error));histRef.current.ops=0;setHistTick(t=>t+1);return true;}
       const message='Échec de sauvegarde : '+(error instanceof Error?error.message:String(error))+'. Les modifications locales ne sont pas supprimées.';
       setStatus(message);setSaveWarning(message);return false;
     }finally{setSavingManually(false);}
