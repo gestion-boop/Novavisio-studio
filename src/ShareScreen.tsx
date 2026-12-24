@@ -8,7 +8,7 @@ import {SHARE_DAYS,autoPublishOn,setAutoPublish,createShareLink,getPublication,l
 import type {StudioProject} from './storage';
 import {LoginBox} from './LoginBox';
 import type {StudioSpace} from './spaces';
-import {resolvePublicSpaceLink,rememberPublicSpaceLink,hasLegacyPublicSpaceLink,scopeSnapshot,verifyExistingSpaceLink,UnverifiedCachedScopeError,localPublicSpaceLink} from './publicSpaceLink';
+import {resolvePublicSpaceLink,rememberPublicSpaceLink,hasLegacyPublicSpaceLink,scopeSnapshot,verifyExistingSpaceLink,UnverifiedCachedScopeError,localPublicSpaceLink,AmbiguousPublicScopeError,listScopedPublicationChoices,chooseScopedPublication,type ScopedPublicationChoice} from './publicSpaceLink';
 import {XMark} from './XMark';
 import {ProgressBar} from './ProgressBar';
 import type {ProgressCounts} from './progress';
@@ -89,6 +89,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   const [shares,setShares]=useState<ShareRow[]>([]);
   const [pub,setPub]=useState<Publication|null>(null);
   const [pubNote,setPubNote]=useState('');
+  const [scopeChoices,setScopeChoices]=useState<ScopedPublicationChoice[]>([]);
   const [pubCopied,setPubCopied]=useState(false);
   const [iframeCopied,setIframeCopied]=useState(false);
   const [created,setCreated]=useState<{url:string;expires:string;copied:boolean}|null>(null);
@@ -127,20 +128,26 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
     let closed=false,authSeen=false,lastUser:string|null|undefined;
     const load=async()=>{
       const seq=++readSeq.current;
-      setScopeReady(false);setRecoverCached(false);legacyProof.current=null;setPubCheck('loading');setPubNote('');setPub(null);setLink(null);setShares([]);setError('');
+      setScopeReady(false);setScopeChoices([]);setRecoverCached(false);legacyProof.current=null;setPubCheck('loading');setPubNote('');setPub(null);setLink(null);setShares([]);setError('');
       try{
         if(space&&!masterId)throw Error('Enregistre d’abord le projet principal dans le Cloud pour vérifier le lien de cet espace.');
         const resolved=space?await resolvePublicSpaceLink(masterId!,space.id):readLink();
         if(closed||seq!==readSeq.current)return;
         setLink(resolved);await refresh(resolved?.projectId,seq);
-      }catch(e){if(!closed&&seq===readSeq.current){setRecoverCached(e instanceof UnverifiedCachedScopeError);setPubCheck('error');setPubNote(e instanceof Error?e.message:String(e));}}
+      }catch(e){if(!closed&&seq===readSeq.current){
+        setRecoverCached(e instanceof UnverifiedCachedScopeError);setPubCheck('error');setPubNote(e instanceof Error?e.message:String(e));
+        if(e instanceof AmbiguousPublicScopeError&&space&&masterId){
+          try{const choices=await listScopedPublicationChoices(masterId,space.id);if(!closed&&seq===readSeq.current)setScopeChoices(choices);}
+          catch(err){if(!closed&&seq===readSeq.current)setError(err instanceof Error?err.message:String(err));}
+        }
+      }}
     };
     const auth=(session:Session|null)=>{
       if(closed)return;
       const id=session?.user.id??null;
       setUserEmail(session?.user.email??null);
       if(lastUser===id)return;
-      lastUser=id;++readSeq.current;setRecoverCached(false);legacyProof.current=null;
+      lastUser=id;++readSeq.current;setScopeChoices([]);setRecoverCached(false);legacyProof.current=null;
       setScopeReady(false);setPubCheck('loading');setPub(null);setShares([]);setLink(null);setCreated(null);setExistingUrl('');setPubNote('');
       // Supabase's auth callback holds an internal lock; make no awaited client calls inside it.
       if(id)window.setTimeout(()=>{if(!closed&&lastUser===id)void load();},0);
@@ -187,6 +194,28 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
   const retainLink=(saved:CloudLink)=>{
     if(space&&masterId)rememberPublicSpaceLink(masterId,space.id,saved);else writeLink(saved);
     setLink(saved);
+  };
+  const chooseExisting=async(choice:ScopedPublicationChoice)=>{
+    if(!space||!masterId||busy||readLink()?.projectId!==masterId)return;
+    const seq=readSeq.current;
+    if(!await confirmAsk('Utiliser ce lien existant pour cet espace ? Les futures mises à jour (y compris les sauvegardes avec republication automatique activée) cibleront uniquement ce lien sur cet appareil. Les autres liens resteront actifs et inchangés.'))return;
+    if(seq!==readSeq.current||readLink()?.projectId!==masterId)return;
+    setBusy('Vérification du lien sélectionné…');setError('');
+    try{
+      const selected=await chooseScopedPublication(masterId,space.id,choice,()=>seq===readSeq.current);
+      if(seq!==readSeq.current||readLink()?.projectId!==masterId)return;
+      setLink(selected);setScopeChoices([]);await refresh(selected.projectId);
+      onStatus('Lien choisi, aucune republication ni suppression effectuée.');
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy('');}
+  };
+  const showOtherLinks=async()=>{
+    if(!space||!masterId||busy||readLink()?.projectId!==masterId)return;
+    const seq=readSeq.current;setBusy('Recherche des autres liens…');setError('');
+    try{const choices=await listScopedPublicationChoices(masterId,space.id);
+      if(seq===readSeq.current){setScopeChoices(choices);if(choices.length<2)onStatus('Aucun autre lien actif.');}}
+    catch(e){if(seq===readSeq.current)setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy('');}
   };
   const attachExisting=()=>run('Vérification du lien…',async()=>{
     if(!space||!masterId||(!scopeReady&&!recoverCached)||link)throw Error('Cet espace a déjà un lien ou n’est pas enregistré.');
@@ -329,7 +358,17 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
             {active&&<span className="nv-share-online"><span className="nv-share-dot is-on" aria-hidden="true"/> En ligne</span>}
           </div>
           <p className="nv-share-text">{space?'Lien permanent réservé à cet espace. Les autres espaces ont leur propre lien.':'Le même lien pour NovaTour, le site du client et NovaCRM. Il ne change jamais.'}</p>
+          {space&&active&&!scopeChoices.length&&<button type="button" className="quiet" disabled={!!busy} onClick={()=>void showOtherLinks()}>Voir les autres liens associés</button>}
           {pubNote&&<p className="warning-inline" role="alert">{pubNote}</p>}
+          {scopeChoices.length>0&&<div className="nv-share-link-choices" style={{display:'grid',gap:12,margin:'12px 0'}}>
+            <p className="nv-share-text"><strong>{scopeChoices.length} liens actifs retrouvés.</strong> Tu peux les copier immédiatement. Sélectionne celui déjà diffusé pour les prochaines mises à jour ; les autres restent inchangés.</p>
+            {scopeChoices.map(choice=><article key={choice.link.projectId} style={{padding:12,border:'1px solid #cbdce7',borderRadius:12}}>
+              <strong>Publié le {fmt(choice.publication.published_at)} · révision {choice.publication.published_revision}</strong>
+              <div className="nv-share-url" role="textbox" aria-readonly="true" tabIndex={0} onClick={selectLinkText} onFocus={selectLinkText}>{shareUrl(choice.publication.token)}</div>
+              <div className="nv-share-actions"><button type="button" className="quiet" onClick={()=>void copy(shareUrl(choice.publication.token)).then(ok=>onStatus(ok?'Lien permanent copié':'Copie impossible : sélectionne le lien'))}>Copier le lien</button>
+              <button type="button" className="primary" disabled={!!busy} onClick={()=>void chooseExisting(choice)}>Utiliser ce lien</button></div>
+            </article>)}
+          </div>}
           {pubCheck==='error'&&<button type="button" className="quiet" disabled={!!busy} onClick={()=>retryRead.current()}>Réessayer la vérification</button>}
           {active&&pub?<>
             <div className="nv-share-url" role="textbox" aria-readonly="true" aria-label="Lien permanent (cliquer pour tout sélectionner)" tabIndex={0} onClick={selectLinkText} onFocus={selectLinkText} title="Cliquer pour sélectionner tout le lien">{permanentUrl}</div>
@@ -371,7 +410,7 @@ export function ShareScreen({project,space,focus,accessKey,explicitHomePublicati
           <p className="nv-share-text">{active&&pub
             ?behind
               ?'Version en ligne : révision '+pub.published_revision+' — des modifications plus récentes ne sont pas publiées. Les visiteurs voient encore l’ancienne version.'
-              :'Version en ligne : révision '+pub.published_revision+' — aucune modification en attente. Les visiteurs voient la visite à jour.'
+              :space?'Version en ligne : révision '+pub.published_revision+' — mets à jour ce lien pour rendre les changements du brouillon visibles.':'Version en ligne : révision '+pub.published_revision+' — aucune modification en attente. Les visiteurs voient la visite à jour.'
             :!verified?'Vérification du lien avant toute publication. La visite existante reste inchangée.':'Aucune publication active trouvée pour cette visite.'}</p>
           <div className="nv-share-actions">
             {active

@@ -1,6 +1,6 @@
 import {cloudLatestRevision,readLink,supabase,type CloudLink} from './cloud';
 import type {StudioProject} from './storage';
-import {getPublication,publicationActive} from './share';
+import {getPublication,publicationActive,type Publication} from './share';
 
 /** The scope is bound to the master Cloud UUID, not a copied space UUID or display name. */
 export type PublicScope={masterId:string;spaceId:string};
@@ -45,17 +45,63 @@ async function latestScope(projectId:string,revision:number):Promise<unknown>{
 /** Find the scoped child using the revision metadata (works on another browser).
  * A legacy local ID alone is never sufficient. Multiple children fail closed. */
 export class UnverifiedCachedScopeError extends Error{constructor(){super('Une association locale existe sans périmètre Cloud vérifié. Réassocie explicitement le lien avant de publier.');this.name='UnverifiedCachedScopeError';}}
-export async function resolvePublicSpaceLink(masterId:string,spaceId:string):Promise<CloudLink|null>{
-  if(!masterId)return null;
+export class AmbiguousPublicScopeError extends Error{
+  constructor(public readonly links:CloudLink[]){super('Plusieurs liens sont associés à cet espace. Choisis explicitement le lien à utiliser ; aucun ne sera modifié automatiquement.');this.name='AmbiguousPublicScopeError';}
+}
+const choiceKey=(masterId:string,spaceId:string)=>'nvstudio-public-space-choice-v1:'+encodeURIComponent(masterId)+':'+encodeURIComponent(spaceId);
+export type ScopedPublicationChoice={link:CloudLink;publication:Publication};
+async function scopedChildren(masterId:string,spaceId:string):Promise<CloudLink[]>{
   const {data,error}=await supabase().rpc('nvstudio_find_public_scope',{p_master:masterId,p_space:spaceId});
   if(error||!Array.isArray(data))throw Error('Impossible de vérifier le lien public propre à cet espace. Réessaie avant de publier.');
-  if(data.length>1)throw Error('Plusieurs liens sont associés à cet espace. Aucun ne sera modifié automatiquement.');
-  const cached=localPublicSpaceLink(masterId,spaceId),row=data[0];
-  if(!row){if(cached)throw new UnverifiedCachedScopeError();return null;}
-  if(typeof row.child_project_id!=='string'||row.child_project_id===masterId||!Number.isInteger(row.latest_revision)||row.latest_revision<1||row.latest_master_id!==masterId||row.latest_space_id!==spaceId)throw Error('Ce lien appartient à un autre projet ou espace.');
-  if(cached&&cached.projectId!==row.child_project_id)throw Error('Deux associations de lien différentes ont été trouvées. Aucune publication automatique.');
-  const link={projectId:row.child_project_id,revision:row.latest_revision};rememberPublicSpaceLink(masterId,spaceId,link);return link;
+  const ids=new Set<string>();
+  return data.map(row=>{
+    if(typeof row.child_project_id!=='string'||row.child_project_id===masterId||ids.has(row.child_project_id)||!Number.isInteger(row.latest_revision)||row.latest_revision<1||row.latest_master_id!==masterId||row.latest_space_id!==spaceId)throw Error('Ce lien appartient à un autre projet ou espace.');
+    ids.add(row.child_project_id);return {projectId:row.child_project_id,revision:row.latest_revision};
+  });
 }
+function readExplicitChoice(masterId:string,spaceId:string):{projectId:string;token:string}|null{
+  try{const c=JSON.parse(localStorage.getItem(choiceKey(masterId,spaceId))||'null');return c&&typeof c.projectId==='string'&&typeof c.token==='string'&&/^[a-f0-9]{64}$/i.test(c.token)?c:null;}catch{return null;}
+}
+export async function resolvePublicSpaceLink(masterId:string,spaceId:string):Promise<CloudLink|null>{
+  if(!masterId)return null;
+  const children=await scopedChildren(masterId,spaceId),cached=localPublicSpaceLink(masterId,spaceId);
+  let link:CloudLink|undefined;
+  const chosen=readExplicitChoice(masterId,spaceId);
+  if(children.length>1){
+    link=chosen?children.find(row=>row.projectId===chosen.projectId):undefined;
+    if(!link)throw new AmbiguousPublicScopeError(children);
+    // A stored explicit choice must still be active and scoped on every read;
+    // never reactivate a stopped link, select a different candidate, or fall back.
+    const pub=await getPublication(link.projectId);
+    if(!publicationActive(pub)||pub?.token!==chosen?.token)throw new AmbiguousPublicScopeError(children);
+  }else{
+    link=children[0];
+    if(chosen&&link?.projectId!==chosen.projectId)throw Error('Le lien choisi a changé ou n’existe plus. Aucune publication automatique.');
+    if(chosen&&link){const pub=await getPublication(link.projectId);if(!publicationActive(pub)||pub?.token!==chosen.token)throw new AmbiguousPublicScopeError(children);}
+  }
+  if(!link){if(cached)throw new UnverifiedCachedScopeError();return null;}
+  if(cached&&cached.projectId!==link.projectId)throw Error('Deux associations de lien différentes ont été trouvées. Aucune publication automatique.');
+  rememberPublicSpaceLink(masterId,spaceId,link);return link;
+}
+/** Read active permanent addresses only after the server verified the space identity. */
+export async function listScopedPublicationChoices(masterId:string,spaceId:string):Promise<ScopedPublicationChoice[]>{
+  const links=await scopedChildren(masterId,spaceId);
+  const items=await Promise.all(links.map(async link=>({link,publication:await getPublication(link.projectId)})));
+  return items.filter((x):x is ScopedPublicationChoice=>!!x.publication&&publicationActive(x.publication)&&/^[a-f0-9]{64}$/i.test(x.publication.token)&&Number.isInteger(x.publication.published_revision)&&x.publication.published_revision>0&&x.publication.published_revision<=x.link.revision);
+}
+/** Only call after a human selects an exact address and accepts that future
+ * auto-updates can target it. Persists an editor-device choice, never changes
+ * a Cloud row, revokes a token or creates/publishes anything. */
+export async function chooseScopedPublication(masterId:string,spaceId:string,expected:ScopedPublicationChoice,stillCurrent:()=>boolean=()=>true):Promise<CloudLink>{
+  if(readLink()?.projectId!==masterId)throw Error('Le projet actif a changé.');
+  const choices=await listScopedPublicationChoices(masterId,spaceId);
+  const chosen=choices.find(x=>x.link.projectId===expected.link.projectId&&x.publication.token===expected.publication.token&&x.publication.published_revision===expected.publication.published_revision&&x.link.revision===expected.link.revision);
+  if(!chosen||!stillCurrent()||readLink()?.projectId!==masterId)throw Error('Ce lien a changé : aucun choix enregistré. Réessaie.');
+  rememberPublicSpaceLink(masterId,spaceId,chosen.link);
+  localStorage.setItem(choiceKey(masterId,spaceId),JSON.stringify({projectId:chosen.link.projectId,token:chosen.publication.token}));
+  return chosen.link;
+}
+
 /** Explicitly recover a pre-existing permalink without modifying its content.
  * Reject foreign scope markers, master links, and a different set of panoramas. */
 export async function verifyExistingSpaceLink(url:string,masterId:string,spaceId:string,project:StudioProject):Promise<CloudLink>{
