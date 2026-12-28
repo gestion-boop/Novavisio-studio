@@ -7,6 +7,9 @@
 export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
+  {date:'2026-12-28',items:[
+    'Nouvelles pages publiques Ô Juste (Narbonne) : la carte et les informations pratiques, à intégrer dans la visite.',
+  ]},
   {date:'2026-12-21',items:[
     'Galerie Figurotta · Prestige : nouvelle page galerie photo (6 photos, quatre langues, visionneuse) avec l’en-tête des autres logements.',
     'Galerie Figurotta · Méditerranée : nouvelle page galerie photo (5 photos, quatre langues, visionneuse) avec l’en-tête des autres logements.',
