@@ -92,7 +92,7 @@ import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {ErrorBoundary,installErrorLog} from './ErrorBoundary';
-import {glyphs} from './glyphSet';
+import {glyphs,GLYPH_LABELS} from './glyphSet';
 const BrandKitDialog=lazyNamed(()=>import('./BrandKitDialog'),'BrandKitDialog');
 const NovaStudioAIAssistant=lazyNamed(()=>import('./NovaStudioAIAssistant'),'NovaStudioAIAssistant');
 import {NativeIntro} from './nativeIntro';
@@ -4837,7 +4837,7 @@ function App(){
                 {iconStateEditor('bar-hover','PNG au survol',selectedBar.hoverIconId,id=>patchBar({hoverIconId:id}),'Identique au normal')}
                 {iconStateEditor('bar-pressed','PNG au clic',selectedBar.pressedIconId,id=>patchBar({pressedIconId:id}),'Identique au survol')}
                 {(!selectedBar.iconId||!barUsesIconImage(project.barStyle,selectedBar)) && <label>Icône de base<select value={selectedBar.builtinIcon??'info'} onChange={e=>patchBar({builtinIcon:e.target.value})}>
-                  {Object.keys(glyphs).map(key=><option value={key} key={key}>{key}</option>)}
+                  {Object.keys(glyphs).map(key=><option value={key} key={key}>{GLYPH_LABELS[key as keyof typeof GLYPH_LABELS]??key}</option>)}
                 </select></label>}
               </div>
             </details>
