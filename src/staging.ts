@@ -1,5 +1,6 @@
 export const STAGING_STYLES = ['scandinavian','modern','industrial','japandi','mediterranean'] as const;
-export type StagingStyle = typeof STAGING_STYLES[number];
+export const ARTISAN_STYLES = ['cosy','artisan-industrial','vintage','contemporary'] as const;
+export type StagingStyle = typeof STAGING_STYLES[number] | typeof ARTISAN_STYLES[number];
 export type StagingViews = Partial<Record<StagingStyle,string>>;
 const labels:Record<string,readonly string[]> = {
   fr:['Ambiance','Vue d’origine','Scandinave','Moderne','Industriel','Japandi','Méditerranéen contemporain','Projection d’aménagement','Chargement…','Impossible de charger cette ambiance. Réessayer.','Fermer'],
@@ -10,4 +11,8 @@ const labels:Record<string,readonly string[]> = {
   it:['Stile','Vista originale','Scandinavo','Moderno','Industriale','Japandi','Mediterraneo contemporaneo','Allestimento virtuale','Caricamento…','Impossibile caricare lo stile. Riprova.','Chiudi'],
 };
 export function stagingLabels(lang='fr'){return labels[lang]??labels.fr;}
-export function stagingStyles(views?:StagingViews){return STAGING_STYLES.filter(id=>Object.prototype.hasOwnProperty.call(views??{},id));}
+export function stagingStyleOrder(afterOnly=false):readonly StagingStyle[]{return afterOnly?ARTISAN_STYLES:STAGING_STYLES;}
+export function stagingStyleLabel(id:StagingStyle,lang='fr'){const legacy=STAGING_STYLES.indexOf(id as typeof STAGING_STYLES[number]);if(legacy>=0)return stagingLabels(lang)[2+legacy];return ({cosy:'Cosy','artisan-industrial':'Industrielle',vintage:'Vintage',contemporary:'Contemporaine'} as Record<string,string>)[id]??id;}
+export function stagingStyles(views?:StagingViews,afterOnly=false){return stagingStyleOrder(afterOnly).filter(id=>Object.prototype.hasOwnProperty.call(views??{},id));}
+/** An artisan style is a texture of the After state, never a Day/Night replacement. */
+export function stagingTextureFor(scene:{dataUrl:string;stagingMode?:'after'},after:boolean,afterTexture?:string,style?:string,base?:string):string{if(after&&afterTexture)return scene.stagingMode==='after'&&style?style:afterTexture;return (scene.stagingMode==='after'?undefined:style)||base||scene.dataUrl;}

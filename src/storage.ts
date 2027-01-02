@@ -307,7 +307,7 @@ export type Scene = {
   flightZones?:FlightZones;
   /** Nom du panorama dans les autres langues de la visite (le français reste dans « name »). */
   nameTranslations?:Partial<Record<'en'|'es'|'de'|'nl',string>>;
-  dataUrl:string;comparison?:PanoramaComparison;stagingViews?:import('./staging').StagingViews;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). Attention : nightZoom est exprimé dans les unités internes du lecteur (contrairement à arrivalZoom, en unités « projet » de panoramaLens) et consommé tel quel par l'effet jour/nuit. */nightYaw?:number;nightPitch?:number;nightZoom?:number;pairMode?:'daynight'|'beforeafter';/** Texte du bouton de bascule Avant/Après affiché dans la vue Avant (défaut « Après ») et dans la vue Après (défaut « Avant »). */pairToLabel?:string;pairBackLabel?:string;hotspots:Hotspot[];
+  dataUrl:string;comparison?:PanoramaComparison;stagingMode?:'after';stagingViews?:import('./staging').StagingViews;nightDataUrl?:string;nightSourceSceneId?:string;/** Vue enregistrée pour le mode nuit (le panorama de nuit s'ouvre dessus). Attention : nightZoom est exprimé dans les unités internes du lecteur (contrairement à arrivalZoom, en unités « projet » de panoramaLens) et consommé tel quel par l'effet jour/nuit. */nightYaw?:number;nightPitch?:number;nightZoom?:number;pairMode?:'daynight'|'beforeafter';/** Texte du bouton de bascule Avant/Après affiché dans la vue Avant (défaut « Après ») et dans la vue Après (défaut « Avant »). */pairToLabel?:string;pairBackLabel?:string;hotspots:Hotspot[];
   arrivalYaw?:number;arrivalPitch?:number;arrivalZoom?:number;arrivalZoomModel?:'wide';
   /** Retouche de la photo du panorama (−100 à +100) : exposition, contraste, saturation, vibrance, température, points forts. Les incrustations (logos, photos, télés) ne sont pas touchées. */
   grade?:{exposure:number;contrast:number;saturation:number;vibrance:number;temperature:number;highlights:number};
@@ -641,8 +641,9 @@ export function validateProject(value:unknown):StudioProject {
     if(scene.surfaceM2!==undefined && (!Number.isFinite(scene.surfaceM2)||scene.surfaceM2<=0||scene.surfaceM2>100000))throw new Error('Superficie de la pièce invalide');
     if((scene.showRoomName!==undefined && typeof scene.showRoomName!=='boolean')||(scene.showRoomNameVr!==undefined && typeof scene.showRoomNameVr!=='boolean'))throw new Error('Réglage du nom de la pièce invalide');
     if(scene.stagingViews!==undefined && (!scene.stagingViews || typeof scene.stagingViews!=='object' || Array.isArray(scene.stagingViews) ||
-      !Object.entries(scene.stagingViews).every(([style,url])=>['scandinavian','modern','industrial','japandi','mediterranean'].includes(style) &&
+      !Object.entries(scene.stagingViews).every(([style,url])=>['scandinavian','modern','industrial','japandi','mediterranean','cosy','artisan-industrial','vintage','contemporary'].includes(style) &&
         typeof url==='string' && url.length<=56_000_000 && (isCloudMediaRef(url) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url))))) throw Error('Panorama d’ambiance invalide');
+    if(scene.stagingMode!==undefined&&scene.stagingMode!=='after')throw new Error('Mode d’ambiance invalide');
     if(scene.comparison!==undefined&&!validPanoramaComparison(scene.comparison))throw new Error('Réglage Avant / Après invalide');
     if(scene.nightDataUrl!==undefined && ((!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(scene.nightDataUrl) && !isCloudMediaRef(scene.nightDataUrl)) || scene.nightDataUrl.length>85_000_000)) throw new Error('Panorama de nuit invalide');
     if(scene.nightSourceSceneId!==undefined && (typeof scene.nightSourceSceneId!=='string'||scene.nightSourceSceneId===scene.id||!p.scenes.some(other=>other.id===scene.nightSourceSceneId))) throw new Error('Panorama de nuit sélectionné introuvable');
