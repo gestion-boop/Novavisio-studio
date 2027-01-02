@@ -1,5 +1,6 @@
 import {ensurePanoramaPreview} from './panoPreview';
 import {variantView} from './panoramaComparison';
+import {stagingTextureFor} from './staging';
 import {drawFlightZone,showFlightGuides,type FlightKind,type FlightZone} from './flightZone';
 import {cleanNavigationTitle} from './sceneDisplayName';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
@@ -253,7 +254,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
   },[]);
   useEffect(()=>{
     if (!box.current) return;
-    const initialTexture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
+    const initialTexture=stagingTextureFor(scene,night,nightTexture,stagingTexture);
     const initialArrival=arrival?.sceneId===scene.id?arrival:null;
     const viewer = new Viewer({
       container:box.current,
@@ -377,7 +378,7 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     const arrivalFor=arrival?.sceneId===scene.id?arrival:null;
     const position=returning?viewer.getPosition():{yaw:arrivalFor?.yaw??scene.arrivalYaw??0,pitch:arrivalFor?.pitch??scene.arrivalPitch??0};
     const zoom=returning?viewer.getZoomLevel():panoramaViewerZoomLevel(arrivalFor?.zoom??panoramaArrivalZoom(scene));
-    const texture=returning?currentTextureRef.current:night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
+    const texture=returning?currentTextureRef.current:stagingTextureFor(scene,night,nightTexture,stagingTexture);
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?actions.current.sphereImage(h.target):undefined));
     const {transitionMs,transitionStyle}=getSceneTransition(scene);
     void controller.change({texture,position,zoom},transitionMs,()=>{
@@ -407,13 +408,14 @@ export function Panorama({flightDraw,showZones,onFlightDraw,photoGrade,maskDraft
     // Jour/Nuit : on change seulement la texture, sans toucher à la caméra ni aux points.
     const viewer=viewerRef.current;
     if(!viewer||loadedSceneRef.current!==scene.id)return;
-    const texture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
+    const texture=stagingTextureFor(scene,night,nightTexture,stagingTexture);
     if(currentTextureRef.current===texture)return;
     let disposed=false;
     const here=viewer.getPosition(),hereZoom=viewer.getZoomLevel();
     const goingNight=!!(night&&nightTexture);
     let position=here,zoom=hereZoom;
-    if(goingNight){
+    if(scene.stagingMode==='after'){dayViewRef.current=null;}
+    else if(goingNight){
       const target=variantView(scene);
       if(!scene.comparison||target)dayViewRef.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
       if(target){position={yaw:target.yaw,pitch:target.pitch};zoom=target.zoom??zoom;}
