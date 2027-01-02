@@ -4,7 +4,7 @@ import {PanoramaComparisonControl} from './PanoramaComparisonControl';
 import {comparisonScene,legacyComparison,variantView} from './panoramaComparison';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
 import {StagingPicker} from './StagingPicker';
-import type {StagingStyle} from './staging';
+import {stagingTextureFor,type StagingStyle} from './staging';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
 import {directionArrowFor,directionArrowHtml} from './directionArrow';
 import {PointPdfDialog} from './PointPdfDialog';
@@ -44,7 +44,8 @@ import {hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignaturePanoramaLayout
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
-import {X,ArrowRight,Globe,Home,Phone,CalendarDays,Info,Images,LayoutGrid,Utensils,MapPin,Menu,Star,Settings,Map} from 'lucide-react';
+import {X,Info,Menu,Settings,Map} from 'lucide-react';
+import {glyphs} from './glyphSet';
 import {barIconSize,barHeightFor,defaultBarStyle,defaultFrameCorners,STUDIO_LANGUAGES,type StudioProject,type Scene,type Hotspot,type BottomBarItem,type WindowAnimation,type CustomIcon} from './storage';
 import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,IconStateVisual,videoMarkerHtml,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
@@ -82,9 +83,8 @@ initWindowAnimOrigin();
 import {createSunFlare,type SunFlareHandle} from './sunFlare';
 import './media.css';
 
-const symbols={home:Home,info:Info,calendar:CalendarDays,map:MapPin,phone:Phone,web:Globe,arrow:ArrowRight,menu:Menu,star:Star,utensils:Utensils,images:Images,grid:LayoutGrid};
 function Symbol({name}:{name:string}) {
-  const Icon = symbols[name as keyof typeof symbols]??Info;
+  const Icon = Object.prototype.hasOwnProperty.call(glyphs,name) ? glyphs[name as keyof typeof glyphs] : Info;
   return <Icon size={28} strokeWidth={2}/>;
 }
 function checkedLink(raw:string):string|null {
@@ -209,7 +209,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     if(loadedScene.current!==current.scene.id||transition.current?.pending||comparisonLoad.current)return;
     const isNight=nightOnly();
     if((current.scene.comparison||legacyComparison(current.scene))&&
-      currentTexture.current!==(isNight?current.nightTexture:current.stagingTexture||current.scene.dataUrl))return;
+      currentTexture.current!==stagingTextureFor(current.scene,isNight,current.nightTexture,current.stagingTexture))return;
     syncMarkers(instance,visibleVideoFrames(current.scene.hotspots).filter(h=>publicMediaReady(h)&&inPhase(h,isNight)).flatMap(h=>[
       publicMarker(h,current.icons,container.current?.clientHeight||550,instance.getZoomLevel(),langRef.current,current.scene.hotspots),
       ...occluderMarkers(h,isNight?undefined:current.scene.dataUrl),...(haloMarkers(h) as unknown as MarkerConfig[]),
@@ -217,7 +217,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
   };
   useEffect(()=>{
     if(!container.current)return;
-    const initialTexture=night&&nightTexture?nightTexture:stagingTexture||initialPreview||scene.dataUrl;
+    const initialTexture=stagingTextureFor(scene,night,nightTexture,stagingTexture,initialPreview);
     const initialArrival=arrival?.sceneId===scene.id?arrival:null;
     const instance=new Viewer({
       container:container.current,
@@ -357,7 +357,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     const arrivalFor=arrival?.sceneId===scene.id?arrival:null;
     const position=returning?instance.getPosition():{yaw:arrivalFor?.yaw??scene.arrivalYaw??0,pitch:arrivalFor?.pitch??scene.arrivalPitch??0};
     const zoom=returning?instance.getZoomLevel():panoramaViewerZoomLevel(arrivalFor?.zoom??panoramaArrivalZoom(scene));
-    const texture=returning?currentTexture.current:night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
+    const texture=returning?currentTexture.current:stagingTextureFor(scene,night,nightTexture,stagingTexture);
     warmPanoramas(scene.hotspots.filter(h=>h.type==='navigation').map(h=>h.target?handlers.current.sphereImage(h.target):undefined));
     const {transitionMs,transitionStyle}=getSceneTransition(scene);
     void controller.change({texture,position,zoom},transitionMs,()=>{
@@ -385,7 +385,7 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     if(!instance||loadedScene.current!==scene.id)return;
     if(previewStart.current.texture&&previewStart.current.sceneId===scene.id&&transition.current?.pending)return;
     if(previewStart.current.texture&&previewStart.current.sceneId===scene.id&&!initialPreviewReady)return;
-    const texture=night&&nightTexture?nightTexture:stagingTexture||scene.dataUrl;
+    const texture=stagingTextureFor(scene,night,nightTexture,stagingTexture);
     const comparing=!!(scene.comparison||legacyComparison(scene));
     const interrupted=comparisonLoad.current;
     if(currentTexture.current===texture&&!interrupted){reportViewRef.current?.();return;}
@@ -403,7 +403,8 @@ function Pano({sphereImage,sphereNames,scene,icons,night,nightTexture,stagingTex
     const goingNight=!!(night&&nightTexture);
     // Vue enregistrée pour la nuit (si elle existe) ; au retour du jour, on retrouve la vue qu'on avait avant.
     let position=here,zoom=hereZoom;
-    if(goingNight){
+    if(scene.stagingMode==='after'){dayView.current=null;}
+    else if(goingNight){
       const target=variantView(scene);
       if((!scene.comparison||target)&&!interrupted)dayView.current={yaw:here.yaw,pitch:here.pitch,zoom:hereZoom};
       if(target){position={yaw:target.yaw,pitch:target.pitch};zoom=target.zoom??zoom;}
@@ -732,11 +733,12 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const nightActive=nightSceneId===current.id&&!!nightTexture;
   const stagingId=staging?.sceneId===current.id?staging.id:undefined;
   const chooseStaging=async(id?:StagingStyle)=>{
+    if(current.stagingMode==='after'&&!nightActive)return false;
     const request=++stagingRequest.current;
     if(id&&!current.stagingViews?.[id]&&!(await onNeedStaging?.(current.id,id)))return false;
     if(stagingRequest.current!==request)return false;
     setStaging(id?{sceneId:current.id,id}:undefined);
-    setNightSceneId(null);
+    if(current.stagingMode!=='after')setNightSceneId(null);
     return true;
   };
   const infoEntry=project.bottomBar?.find(infoSettingsBarItem);
@@ -820,21 +822,21 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   };
   const beforeAfterActive=!!((panoScene?.comparison||legacyComparison(panoScene))&&nightSceneId===panoScene?.id&&panoNightTexture);
   const sceneRender=panoScene?comparisonScene(panoScene,beforeAfterActive):null;
-  return <main className={'tour-app'+(theme.boutonsRelief3D===true?' nv-relief-3d':'')+(theme.barrePilule===true?' nv-barre-pilule':'')+(popupCloseIcon?' nv-custom-close':'')+(window.parent!==window?' nv-tour-embedded':'')} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id} lang={lang}>
+  return <main className={'tour-app'+(theme.boutonsRelief3D===true?' nv-relief-3d':'')+(theme.barrePilule===true?' nv-barre-pilule':'')+(popupCloseIcon?' nv-custom-close':'')+(window.parent!==window?' nv-tour-embedded':'')} style={{...cssVars,...popupThemeVars(viewTheme)}} data-scene={vrSceneId||current.id} data-artisan={current.stagingMode==='after'?'true':undefined} lang={lang}>
     {!showIntro&&firstPanoramaReady&&roomNameVisible(project,current,'visit')&&<div className="nv-tour-room-heading" aria-label={ui('currentArea',lang)}>
       <strong title={displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}>{displaySceneName(visitLabel(current.name,current.nameTranslations,lang))}</strong>
       {current.surfaceM2!==undefined&&<span>{current.surfaceM2.toLocaleString(lang,{maximumFractionDigits:2})} m²</span>}
     </div>}
-    {panoScene&&sceneRender&&!entryBlocked?<Pano key={studioPreview?startupAttempt:undefined} initialPreview={studioPreview&&!startupAttempt&&!firstPanoramaReady&&studioInitialPreview?.sceneId===panoScene.id&&studioInitialPreview.source===sceneRender.dataUrl?studioInitialPreview.url:undefined} onInitialError={studioPreview?()=>{if(studioInitialPreview&&!startupAttempt){setStartupAttempt(1);}else setStartupError(true);}:undefined} lang={lang} sphereNames={sphereNames} sphereImage={sphereImageOf} scene={entryTex&&panoScene.id===entryTex.sceneId?{...sceneRender,dataUrl:entryTex.url}:sceneRender} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onView={onPreviewView?view=>onPreviewView({...view,spaceId:gallerySpace,via:previewArrivalLink.current?.sceneId===view.sceneId?previewArrivalLink.current.via:undefined}):undefined} onPickPosition={studioPreview&&previewPickRequest&&onPreviewPick&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
+    {panoScene&&sceneRender&&!entryBlocked?<Pano key={studioPreview?startupAttempt:undefined} initialPreview={studioPreview&&!startupAttempt&&!firstPanoramaReady&&studioInitialPreview?.sceneId===panoScene.id&&studioInitialPreview.source===sceneRender.dataUrl?studioInitialPreview.url:undefined} onInitialError={studioPreview?()=>{if(studioInitialPreview&&!startupAttempt){setStartupAttempt(1);}else setStartupError(true);}:undefined} lang={lang} sphereNames={sphereNames} sphereImage={sphereImageOf} scene={entryTex&&panoScene.id===entryTex.sceneId?{...sceneRender,dataUrl:entryTex.url}:sceneRender} icons={project.icons??[]} night={nightSceneId===panoScene.id&&!!panoNightTexture} nightTexture={panoNightTexture} stagingTexture={panoScene.id===current.id&&stagingId&&(current.stagingMode!=='after'||nightActive)?current.stagingViews?.[stagingId]:undefined} arrival={arrival} navigate={move} info={information} linked={(title,url,mode,full,playback)=>openLink(title,url,mode,full,playback,gtAuto?(playback as Hotspot|undefined)?.titleTranslations:undefined)} image={(h,from)=>{openWith(h.openAnimation);if(h.pdf){setOpenPdfId(h.id);setPhoto(null);return;}setZoomFrom(from??null);setPhoto(h);}} video={(h,from)=>{openWith(h.openAnimation);setZoomFrom(from??null);setVideo(h);}} onReady={reportPanoramaReady} onDisplayed={setDisplayedSceneId} onView={onPreviewView?view=>onPreviewView({...view,spaceId:gallerySpace,via:previewArrivalLink.current?.sceneId===view.sceneId?previewArrivalLink.current.via:undefined}):undefined} onPickPosition={studioPreview&&previewPickRequest&&onPreviewPick&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
       ({yaw,pitch})=>onPreviewPick({request:previewPickRequest,sceneId:panoScene.id,spaceId:gallerySpace,yaw,pitch,night:nightSceneId===panoScene.id&&!!panoNightTexture}):undefined}
     dragRequest={studioPreview&&previewDragRequest&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?previewDragRequest:undefined} onDropScene={studioPreview&&previewDragRequest&&onPreviewPick&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
       (targetId,{yaw,pitch})=>onPreviewPick({request:previewDragRequest,targetId,sceneId:panoScene.id,spaceId:gallerySpace,yaw,pitch,night:nightSceneId===panoScene.id&&!!panoNightTexture}):undefined}
     onSelectHotspot={studioPreview&&onPreviewSelect&&pointSelect===true&&!previewPickRequest&&panoScene.id===current.id&&!beforeAfterActive&&!vrActive&&!showIntro?
       (h)=>onPreviewSelect({sceneId:panoScene.id,hotspotId:h.id,spaceId:gallerySpace,night:nightSceneId===panoScene.id&&!!panoNightTexture}):undefined} onSceneError={id=>{previewArrivalLink.current=undefined;setSceneId(id);setArrival(null);}}/>:<div className="tour-loading">{ui('loadingPanorama',lang)}</div>}
-    {!showIntro&&!vrActive&&current.kind!=='video360'&&<StagingPicker key={current.id} views={current.stagingViews} current={stagingId} night={nightActive} belowNight={!!nightTexture} lang={lang} choose={chooseStaging}/>}
+    {!showIntro&&!vrActive&&current.kind!=='video360'&&(current.stagingMode!=='after'||nightActive)&&<StagingPicker key={current.id} views={current.stagingViews} current={stagingId} night={nightActive} belowNight={!!nightTexture} afterOnly={current.stagingMode==='after'} lang={lang} choose={chooseStaging}/>}
     {current.comparison&&nightTexture&&!showIntro&&!vrActive&&firstPanoramaReady&&<PanoramaComparisonControl
       settings={current.comparison} after={nightActive} lang={lang}
-      onChange={after=>{stagingRequest.current++;setStaging(undefined);setNightSceneId(after?current.id:null);}}/>}
+      onChange={after=>{stagingRequest.current++;if(current.stagingMode!=='after')setStaging(undefined);setNightSceneId(after?current.id:null);}}/>}
     {nightTexture&&legacyComparison(current)&&!showIntro&&!vrActive&&firstPanoramaReady&&
       <button type="button" className="nv-pair-toggle" aria-pressed={nightActive} onClick={()=>{stagingRequest.current++;setStaging(undefined);setNightSceneId(nightActive?null:current.id);}}>{nightActive?(current.pairBackLabel?.trim()||'Avant'):(current.pairToLabel?.trim()||'Après')}</button>}
     {nightTexture&&!current.comparison&&!legacyComparison(current)&&<div className="nv-daynight-switch" role="group" aria-label={ui('dayNight',lang)}>
@@ -859,8 +861,8 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
     </div>}
 
     {vrError&&<div className="tour-vr-error" role="alert" onClick={()=>setVrError('')}>{vrError}</div>}
-    {project.bottomBar?.length>0&&(!nightActive||infoSettingsAvailable||legacyComparison(current))&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")+(theme.logoPalette?' nv-logo-palette':'')} style={project.iconPaletteSource==='project'&&!theme.logoPalette?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label={ui('visitNavigation',lang)}>
-      {project.bottomBar.filter(item=>!nightActive||infoSettingsBarItem(item)||legacyComparison(current)).map(item=>{
+    {project.bottomBar?.length>0&&(!nightActive||infoSettingsAvailable||legacyComparison(current)||current.stagingMode==='after')&&<nav className={"tour-bottom-bar"+(project.iconPaletteSource==='project'?" nv-master-bar":"")+(theme.logoPalette?' nv-logo-palette':'')} style={project.iconPaletteSource==='project'&&!theme.logoPalette?{...cssVars,'--nv-bar-outline':theme.buttonOutline,'--nv-button-outline':theme.buttonOutline,'--nv-button-border-width':(theme.glossyOutlineWidth??0.8)+'px'} as CSSProperties:cssVars} aria-label={ui('visitNavigation',lang)}>
+      {project.bottomBar.filter(item=>!nightActive||infoSettingsBarItem(item)||legacyComparison(current)||current.stagingMode==='after').map(item=>{
         const icon=barUsesIconImage(theme,item)&&project.icons?.find(i=>i.id===item.iconId);
         // État « actif/pressé » : le panneau correspondant au bouton est ouvert (plan, galerie, photos, fenêtre d'info du bouton).
         const itemActive=(item.type==='plan'&&floorPlanOpen)||(item.type==='gallery'&&galleryId===item.id)||(item.type==='photos'&&photosId===item.id)||(item.type==='information'&&!!modal?.barInfo&&modal.barInfo.id===item.id);
