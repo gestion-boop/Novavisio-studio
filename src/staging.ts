@@ -14,5 +14,17 @@ export function stagingLabels(lang='fr'){return labels[lang]??labels.fr;}
 export function stagingStyleOrder(afterOnly=false):readonly StagingStyle[]{return afterOnly?ARTISAN_STYLES:STAGING_STYLES;}
 export function stagingStyleLabel(id:StagingStyle,lang='fr'){const legacy=STAGING_STYLES.indexOf(id as typeof STAGING_STYLES[number]);if(legacy>=0)return stagingLabels(lang)[2+legacy];return ({cosy:'Cosy','artisan-industrial':'Industrielle',vintage:'Vintage',contemporary:'Contemporaine'} as Record<string,string>)[id]??id;}
 export function stagingStyles(views?:StagingViews,afterOnly=false){return stagingStyleOrder(afterOnly).filter(id=>Object.prototype.hasOwnProperty.call(views??{},id));}
+/** Resolve every recognized style slot, regardless of the scene's currently selected mode.
+ * Keep empty slots for lazy loading, but never pass an unresolved cloud reference to the viewer. */
+export function hydrateStagingViews(views:StagingViews,resolve:(value?:string)=>string|undefined):StagingViews{
+  const result:StagingViews={};
+  for(const id of [...STAGING_STYLES,...ARTISAN_STYLES]){
+    if(Object.prototype.hasOwnProperty.call(views,id))result[id]=resolve(views[id])??'';
+  }
+  return result;
+}
+export function readyStagingTexture(value?:string):string|undefined{
+  return value&&!value.startsWith('nvmedia:')?value:undefined;
+}
 /** An artisan style is a texture of the After state, never a Day/Night replacement. */
-export function stagingTextureFor(scene:{dataUrl:string;stagingMode?:'after'},after:boolean,afterTexture?:string,style?:string,base?:string):string{if(after&&afterTexture)return scene.stagingMode==='after'&&style?style:afterTexture;return (scene.stagingMode==='after'?undefined:style)||base||scene.dataUrl;}
+export function stagingTextureFor(scene:{dataUrl:string;stagingMode?:'after'},after:boolean,afterTexture?:string,style?:string,base?:string):string{const ready=readyStagingTexture(style);if(after&&afterTexture)return scene.stagingMode==='after'&&ready?ready:afterTexture;return (scene.stagingMode==='after'?undefined:ready)||base||scene.dataUrl;}

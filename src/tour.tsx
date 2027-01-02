@@ -4,7 +4,7 @@ import {PanoramaComparisonControl} from './PanoramaComparisonControl';
 import {comparisonScene,legacyComparison,variantView} from './panoramaComparison';
 import {tipiPanoramaThumbs} from './tipiPanoramaThumbs';
 import {StagingPicker} from './StagingPicker';
-import {stagingTextureFor,type StagingStyle} from './staging';
+import {readyStagingTexture,stagingTextureFor,type StagingStyle} from './staging';
 import {createPanoramaBirds,createPanoramaButterflies,type PanoramaButterflies} from './panoramaButterflies';
 import {directionArrowFor,directionArrowHtml} from './directionArrow';
 import {PointPdfDialog} from './PointPdfDialog';
@@ -735,7 +735,7 @@ export function Tour({project:given,onNeedScene,onNeedStaging,onPreviewScenes,on
   const chooseStaging=async(id?:StagingStyle)=>{
     if(current.stagingMode==='after'&&!nightActive)return false;
     const request=++stagingRequest.current;
-    if(id&&!current.stagingViews?.[id]&&!(await onNeedStaging?.(current.id,id)))return false;
+    if(id&&!readyStagingTexture(current.stagingViews?.[id])&&!(await onNeedStaging?.(current.id,id)))return false;
     if(stagingRequest.current!==request)return false;
     setStaging(id?{sceneId:current.id,id}:undefined);
     if(current.stagingMode!=='after')setNightSceneId(null);

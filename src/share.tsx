@@ -1,4 +1,4 @@
-import {stagingStyles,type StagingStyle} from './staging';
+import {hydrateStagingViews,type StagingStyle} from './staging';
 import {pdfPlaceholder} from './pdfMedia';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -106,7 +106,7 @@ function hydrate(snapshot:StudioProject,loaded:Map<string,string>):StudioProject
     scene.dataUrl=swap(scene.dataUrl)??'';
     // Photo de nuit : sans ce téléchargement, le bouton Nuit affichait « The panorama cannot be loaded » (référence non résolue).
     scene.nightDataUrl=swap(scene.nightDataUrl);
-    if(scene.stagingViews)for(const style of stagingStyles(scene.stagingViews))scene.stagingViews[style]=swap(scene.stagingViews[style])??'';
+    if(scene.stagingViews)scene.stagingViews=hydrateStagingViews(scene.stagingViews,swap);
     scene.audioDataUrl=swap(scene.audioDataUrl);
     scene.video360DataUrl=swap(scene.video360DataUrl);
     scene.hotspots.forEach(h=>{h.imageDataUrl=swap(h.imageDataUrl);h.videoDataUrl=swap(h.videoDataUrl);if(h.pdf)h.pdf.data=swap(h.pdf.data)??'';});

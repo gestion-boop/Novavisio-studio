@@ -17,12 +17,30 @@
 .nv-staging-upload{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px;min-width:0}
 .nv-staging-upload input{width:100%;min-width:0;grid-column:1/-1}
 
-.nv-staging.nv-staging-artisan{left:max(12px,env(safe-area-inset-left));right:auto;transform:none;align-items:flex-start;color:var(--nv-icon-color,#fff)}
+
+/* Marius artisan : une rangée centrale indépendante, puis sur écran étroit
+   une deuxième rangée à gauche. Le coin droit reste libre pour NovaTour. */
+.tour-app[data-artisan=true]{--nv-artisan-top:max(18px,env(safe-area-inset-top,0px))}
+.tour-app[data-artisan=true]:has(>.nv-tour-room-heading){--nv-artisan-top:max(68px,calc(env(safe-area-inset-top,0px) + 56px))}
+.tour-app[data-artisan=true]:has(>.tour-plan-pill){--nv-artisan-top:var(--nv-plan-content-row,68px)}
+.nv-staging.nv-staging-artisan{left:max(12px,env(safe-area-inset-left,0px));right:auto;transform:none;align-items:flex-start;color:var(--nv-icon-color,#fff);max-width:calc(100% - 24px)}
 .nv-staging-artisan .nv-staging-trigger{border-radius:999px;background:var(--nv-button-bg,#c0a060);border-color:var(--nv-button-outline,#867043);color:var(--nv-icon-color,#fff);min-height:44px}
 .nv-staging-artisan .nv-staging-panel,.nv-staging-artisan .nv-staging-label{background:var(--nv-bar-bg,#f9f6ef);color:#332a19;border-color:var(--nv-bar-outline,#e0d0b0)}
+.nv-staging-artisan .nv-staging-label{white-space:normal;max-width:min(315px,100%);overflow-wrap:anywhere}
+.nv-staging-artisan .nv-staging-panel{max-width:100%;width:min(315px,calc(100vw - 24px))}
 .nv-staging-artisan .nv-staging-panel button{background:var(--nv-button-bg,#c0a060);color:var(--nv-icon-color,#fff);border-color:var(--nv-button-outline,#867043);min-height:44px}
-@media(max-width:600px){.nv-staging.nv-staging-artisan{top:max(70px,calc(env(safe-area-inset-top) + 52px));left:max(8px,env(safe-area-inset-left))}.nv-staging-artisan .nv-staging-trigger{padding:7px 10px}}
-
-.tour-app[data-artisan=true] .nv-comparison-switch{left:50%!important;right:auto!important;transform:translateX(-50%)!important;max-width:calc(100% - 24px)}
-.tour-app[data-artisan=true] .nv-staging-artisan{top:max(18px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:auto;transform:none}
-@media(max-width:600px){.tour-app[data-artisan=true] .nv-staging-artisan{top:max(70px,calc(env(safe-area-inset-top) + 52px));left:max(8px,env(safe-area-inset-left))}}
+.tour-app[data-artisan=true] .nv-comparison-switch{left:50%!important;right:auto!important;top:var(--nv-artisan-top)!important;transform:translateX(-50%)!important;width:max-content;max-width:calc(100% - 24px)}
+.tour-app[data-artisan=true] .nv-staging-artisan{top:var(--nv-artisan-top)!important;left:max(12px,env(safe-area-inset-left,0px));right:auto;transform:none}
+:root:not(#nv-x) .tour-app[data-artisan=true] .nv-comparison-switch>button[aria-pressed=false]{
+  background:color-mix(in srgb,var(--nv-button-bg,#c0a060) 14%,#fff)!important;
+  color:#332a19!important;border-color:var(--nv-bar-outline,#e0d0b0)!important;box-shadow:none!important;
+}
+:root:not(#nv-x) .tour-app[data-artisan=true] .nv-comparison-switch>button[aria-pressed=true]{
+  background:var(--nv-button-bg,#c0a060)!important;color:var(--nv-icon-color,#fff)!important;
+  border-color:var(--nv-button-outline,#867043)!important;transform:none!important;
+}
+@media(max-width:900px){
+  .tour-app[data-artisan=true] .nv-staging-artisan{top:calc(var(--nv-artisan-top) + 64px)!important;left:max(8px,env(safe-area-inset-left,0px))}
+  .nv-staging-artisan .nv-staging-trigger{padding:7px 10px}
+  .nv-staging-artisan .nv-staging-panel{max-height:calc(100dvh - var(--nv-artisan-top,68px) - 155px)}
+}
