@@ -3191,7 +3191,7 @@ function App(){
     return <details className="nv-staging-uploads" open={expanded||undefined}><summary>Styles · {ids.filter(id=>scene.stagingViews?.[id]).length}/{ids.length}</summary>
       <p className="hint">Ajoute une variante 360° (2:1) prise du même point de vue. Seules les ambiances importées s’affichent aux visiteurs. L’original et les points sont conservés.</p>
       <label><input type="checkbox" checked={afterOnly} disabled={!scene.comparison&&!afterOnly} onChange={event=>{const enabled=event.target.checked;setProject(p=>({...p,scenes:p.scenes.map(sc=>sc.id===scene.id?{...sc,stagingMode:enabled?'after':undefined}:sc)}));setStaging(undefined);setNightSceneId(null);}}/> Styles artisan sur l’Après uniquement</label>
-      {afterOnly&&<p className="hint">Simulation IA illustrative : configure d’abord Avant / Après. La bascule conserve le regard et le zoom.</p>
+      {afterOnly&&<p className="hint">Simulation IA illustrative : configure d’abord Avant / Après. La bascule conserve le regard et le zoom.</p>}
       {ids.map(id=><div className="nv-staging-upload" key={id}>
         <strong>{stagingStyleLabel(id)}{scene.stagingViews?.[id]?' · ✓':''}</strong>
         {scene.stagingViews?.[id]&&<button type="button" aria-label={'Retirer '+stagingStyleLabel(id)} onClick={()=>setProject(p=>({...p,scenes:p.scenes.map(sc=>{
