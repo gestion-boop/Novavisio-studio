@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-28',items:[
+    'Barre du bas de l’éditeur : le réglage Disposition (Classique / Pilule) s’applique maintenant aussi à la barre de l’éditeur, comme dans la visite.',
     'Nouvelles pages publiques Ô Juste (Narbonne) : la carte et les informations pratiques, à intégrer dans la visite.',
   ]},
   {date:'2026-12-21',items:[
