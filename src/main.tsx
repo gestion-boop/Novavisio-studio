@@ -7001,6 +7001,7 @@ function App(){
             buttonList={barButtonList} buttonEditor={barButtonEditor}
             generalLibrary={fusedGeneralLibrary} packsLibrary={fusedPacksLibrary} dimensions={barDimensionsBlock}
             colorsFull={barColorsFullBlock} uniform={barUniformBlock}
+            onPickGlyph={name=>patchBar({builtinIcon:name,iconId:undefined,hoverIconId:undefined,pressedIconId:undefined,useCustomIcon:false})}
             onChangeBarStyle={changeBarStyle} onPatchProject={patch=>setProject(p=>({...p,...patch}))}
             onOpenSkins={()=>setSkinsOpen(true)}
             onSaveProject={()=>void manualSave()}/>

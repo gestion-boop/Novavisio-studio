@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-28',items:[
+    'Panneau Barre et icônes : nouvelle grille « Pictogrammes en traits » dans « Choisir un pictogramme » (clé, téléphone, info…), un clic l’applique au bouton sélectionné.',
     'Icône de base d’un bouton de la barre : le menu affiche des noms français (« clé » pour la clé à molette) au lieu des noms techniques.',
     'Icônes de la barre : nouvelle icône intégrée « clé à molette » (wrench), qui prend seule les couleurs des barres Pilule et Classique. Toutes les icônes intégrées sont désormais déclarées en un seul endroit.',
     'Barre du bas : noms de disposition remis dans le bon sens. « Pilule » = boutons ronds en relief avec icônes seules ; « Classique » = barre à plat avec libellés sous les icônes. Les projets existants ne changent pas d’aspect.',

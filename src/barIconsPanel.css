@@ -271,3 +271,12 @@
    (.nv-sp-screen). Rien à surcharger ici. */
 /* Blocs intégrés des anciens écrans séparés (lot P1) : couleurs complètes, harmoniser. */
 .nv-fused-extra{margin-top:12px;border-top:1px solid var(--nv-editor-line,#cadbe0);padding-top:12px;min-width:0}
+
+/* Pictogrammes en traits : liste unique de glyphSet.ts, choix direct sur le bouton sélectionné. */
+.nv-glyph-block{display:grid;gap:6px;margin-bottom:12px}
+.nv-glyph-block small{opacity:.7}
+.nv-glyph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.nv-glyph-grid button{display:grid;justify-items:center;gap:4px;padding:8px 4px;border-radius:10px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit;cursor:pointer;font-size:11px;line-height:1.1}
+.nv-glyph-grid button svg{width:24px;height:24px}
+.nv-glyph-grid button:hover{border-color:currentColor}
+.nv-glyph-grid button.is-on{outline:2px solid #e8b130;outline-offset:1px}

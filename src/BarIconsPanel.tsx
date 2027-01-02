@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {barUsesIconImage,type BarStyle,type BottomBarItem,type CustomIcon,type StudioProject} from './storage';
 import {BarGlyph} from './EditorPanorama';
+import {glyphs,GLYPH_LABELS} from './glyphSet';
 import {paletteSwatchesFromLogo} from './svgIcons';
 import './barIconsPanel.css';
 
@@ -129,7 +130,7 @@ function LogoPalette({logo,onChangeBarStyle}:{logo?:string;onChangeBarStyle:(pat
   </div>;
 }
 
-export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,generalLibrary,packsLibrary,dimensions,colorsFull,uniform,onChangeBarStyle,onPatchProject,onOpenSkins,onSaveProject}:{
+export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,generalLibrary,packsLibrary,dimensions,colorsFull,uniform,onChangeBarStyle,onPatchProject,onOpenSkins,onSaveProject,onPickGlyph}:{
   project:StudioProject;
   selectedBar:BottomBarItem|null;
   /** Liste existante des boutons (tri par poignées, sélection, suppression, ajout, modèle) — bloc JSX de main.tsx. */
@@ -146,6 +147,8 @@ export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,gener
   colorsFull:ReactNode;
   /** Bloc « Harmoniser les boutons » (BarUniformPanel) des anciens écrans séparés — bloc JSX de main.tsx, intégré ici (lot P1). */
   uniform:ReactNode;
+  /** Choix d'un pictogramme en traits (liste unique de glyphSet.ts) pour le bouton sélectionné. */
+  onPickGlyph:(name:string)=>void;
   onChangeBarStyle:(patch:Partial<BarStyle>)=>void;
   onPatchProject:(patch:Partial<StudioProject>)=>void;
   onOpenSkins:()=>void;
@@ -195,6 +198,18 @@ export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,gener
           </section>
           <section className="nv-fused-card">
             <h4>Choisir un pictogramme</h4>
+            <div className="nv-glyph-block">
+              <strong>Pictogrammes en traits</strong>
+              <small>Ils prennent seuls les couleurs de la barre, en Pilule comme en Classique.</small>
+              <div className="nv-glyph-grid" role="group" aria-label="Pictogrammes en traits">
+                {(Object.keys(glyphs) as (keyof typeof glyphs)[]).map(key=>{
+                  const on=(selectedBar.builtinIcon??'info')===key&&!(selectedBar.iconId&&barUsesIconImage(style,selectedBar));
+                  return <button type="button" key={key} className={on?'is-on':''} aria-pressed={on} title={GLYPH_LABELS[key]} onClick={()=>onPickGlyph(key)}>
+                    <BarGlyph name={key}/><span>{GLYPH_LABELS[key]}</span>
+                  </button>;
+                })}
+              </div>
+            </div>
             {generalLibrary}
             {packsLibrary}
           </section>
