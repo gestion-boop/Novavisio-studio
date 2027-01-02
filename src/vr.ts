@@ -113,7 +113,7 @@ function wrapText(c:CanvasRenderingContext2D,text:string,maxW:number):string[]{
   }
   return out;
 }
-const GLYPH:Record<string,string>={home:'⌂',info:'i',calendar:'▦',map:'⌖',phone:'☎',web:'⊕',arrow:'➜',menu:'☰',star:'★',utensils:'✂',images:'▣',grid:'▦'};
+const GLYPH:Record<string,string>={home:'⌂',info:'i',calendar:'▦',map:'⌖',phone:'☎',web:'⊕',arrow:'➜',menu:'☰',star:'★',utensils:'✂',images:'▣',grid:'▦',wrench:'🔧'};
 
 export async function startVr(opts:VrOptions):Promise<()=>void>{
   const xr=(navigator as Navigator&{xr:{requestSession:(m:string,o?:object)=>Promise<any>}}).xr;
