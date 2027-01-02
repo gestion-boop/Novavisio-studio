@@ -169,8 +169,8 @@ export function BarIconsPanel({project,selectedBar,buttonList,buttonEditor,gener
           <label className="nv-fused-field">
             <span>Disposition</span>
             <select value={style.barrePilule?'pilule':'classique'} onChange={e=>onChangeBarStyle({barrePilule:e.target.value==='pilule'})}>
-              <option value="classique">Classique</option>
-              <option value="pilule">Pilule</option>
+              <option value="classique">Pilule — boutons ronds en relief, icônes seules</option>
+              <option value="pilule">Classique — à plat, libellés sous les icônes</option>
             </select>
           </label>
           <label className="toggle-row"><input type="checkbox" checked={style.boutonsRelief3D===true} onChange={e=>onChangeBarStyle({boutonsRelief3D:e.target.checked})}/> Boutons en relief 3D</label>

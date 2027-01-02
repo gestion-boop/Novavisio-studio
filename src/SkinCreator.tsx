@@ -172,7 +172,7 @@ export function SkinCreator({project,onSave,onClose}:{project:StudioProject;onSa
 
       <div className="nv-sc-layout">
         <div className="nv-sc-label">Disposition de la barre</div>
-        <label className="nv-sc-toggle"><input type="checkbox" checked={style.barrePilule===true} onChange={e=>setStyle(s=>({...s,barrePilule:e.target.checked}))}/> Barre pilule : barre du bas blanche en pilule, libellés sous les boutons, bouton actif rempli de la couleur du skin</label>
+        <label className="nv-sc-toggle"><input type="checkbox" checked={style.barrePilule===true} onChange={e=>setStyle(s=>({...s,barrePilule:e.target.checked}))}/> Barre classique à plat : barre du bas blanche, libellés sous les boutons, bouton actif rempli de la couleur du skin (décochée = barre pilule, boutons ronds en relief)</label>
         <label className="nv-sc-toggle"><input type="checkbox" checked={style.planHautDroite===true} onChange={e=>setStyle(s=>({...s,planHautDroite:e.target.checked}))}/> Bouton Plan centré en haut : le plan s’affiche en grand au clic et se referme au second clic</label>
       </div>
 

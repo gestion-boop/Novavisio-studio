@@ -102,7 +102,7 @@ describe('formulaire de création de skin : les deux cases de disposition',()=>{
     const creator=read('SkinCreator.tsx');
     expect(creator).toContain('checked={style.barrePilule===true}');
     expect(creator).toContain('checked={style.planHautDroite===true}');
-    expect(creator).toContain('Barre pilule : barre du bas blanche en pilule');
+    expect(creator).toContain('Barre classique à plat : barre du bas blanche');
     expect(creator).toContain('Bouton Plan en haut à droite');
   });
 
