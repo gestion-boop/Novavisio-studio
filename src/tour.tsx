@@ -44,7 +44,8 @@ import {hasCabanePanoramaLayout,hasKotaPanoramaLayout,hasSignaturePanoramaLayout
 import {resolveVrGalleryItem,resolveVrPhotosItem} from './vrMenu';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/markers-plugin/index.css';
-import {X,ArrowRight,Globe,Home,Phone,CalendarDays,Info,Images,LayoutGrid,Utensils,MapPin,Menu,Star,Settings,Map} from 'lucide-react';
+import {X,Info,Menu,Settings,Map} from 'lucide-react';
+import {glyphs} from './glyphSet';
 import {barIconSize,barHeightFor,defaultBarStyle,defaultFrameCorners,STUDIO_LANGUAGES,type StudioProject,type Scene,type Hotspot,type BottomBarItem,type WindowAnimation,type CustomIcon} from './storage';
 import {imageMarkerHtml,responsiveFrameSize} from './imageFrame';
 import {iconStateHtml,IconStateVisual,videoMarkerHtml,VideoPopup,ZoomImage,type ZoomOrigin} from './media';
@@ -82,9 +83,8 @@ initWindowAnimOrigin();
 import {createSunFlare,type SunFlareHandle} from './sunFlare';
 import './media.css';
 
-const symbols={home:Home,info:Info,calendar:CalendarDays,map:MapPin,phone:Phone,web:Globe,arrow:ArrowRight,menu:Menu,star:Star,utensils:Utensils,images:Images,grid:LayoutGrid};
 function Symbol({name}:{name:string}) {
-  const Icon = symbols[name as keyof typeof symbols]??Info;
+  const Icon = Object.prototype.hasOwnProperty.call(glyphs,name) ? glyphs[name as keyof typeof glyphs] : Info;
   return <Icon size={28} strokeWidth={2}/>;
 }
 function checkedLink(raw:string):string|null {
