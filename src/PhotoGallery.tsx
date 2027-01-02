@@ -18,7 +18,15 @@ const pad=(n:number)=>String(n).padStart(2,'0');
 
 /** Galerie de photos / vidéos ouverte par un bouton de la barre : mosaïque éditoriale aux couleurs du skin,
  *  puis visionneuse plein écran (flèches, clavier, balayage, bandeau de vignettes). */
-export function PhotoGallery({title,items,categories,onClose}:{title:string;items:MediaLinkItem[];categories?:PhotoCategory[];onClose:()=>void}){
+/** Initiales du monogramme de secours (2 lettres max). */
+export function galleryInitials(name:string):string{
+  const sigle=name.trim().match(/^([A-Z0-9]{2,3})(?=[\s'’-]|$)/);
+  if(sigle)return sigle[1];
+  const words=name.replace(/[^\p{L}\p{N}\s'’-]/gu,' ').split(/[\s'’-]+/).filter(w=>w.length>1||/\d/.test(w)).filter(w=>!/^(et|de|du|des|la|le|les|d|l|and|the)$/i.test(w));
+  return (words.slice(0,2).map(w=>w[0]).join('')||name.trim().slice(0,2)||'•').toUpperCase();
+}
+export function PhotoGallery({title,items,categories,onClose,light,logoUrl,brandName}:{title:string;items:MediaLinkItem[];categories?:PhotoCategory[];onClose:()=>void;
+  /** Design clair : fond crème, logo (ou monogramme) en haut à gauche. */light?:boolean;logoUrl?:string;brandName?:string}){
   const [index,setIndex]=useState<number|null>(null);
   const [tab,setTab]=useState<string|null>(null);
   const touch=useRef<number|null>(null);
@@ -47,8 +55,9 @@ export function PhotoGallery({title,items,categories,onClose}:{title:string;item
   },[index]);
   const current=index!==null?resolved[index]:null;
   // On ne sort de la galerie et de la visionneuse que par la croix du haut (jamais en touchant le fond ou l'extérieur).
-  return <div className="nv-photo-gallery nv-pg-lux" role="dialog" aria-modal="true" aria-label={title}>
+  return <div className={"nv-photo-gallery nv-pg-lux"+(light?" nv-pg-light":"")} role="dialog" aria-modal="true" aria-label={title}>
     <header>
+      {light&&<span className="nv-pg-brand" title={brandName||undefined}>{logoUrl?<img src={logoUrl} alt={brandName||''} referrerPolicy="no-referrer"/>:<b aria-hidden="true">{galleryInitials(brandName||title)}</b>}</span>}
       <div className="nv-pg-heading">
         <small>Galerie</small>
         <strong>{title}</strong>

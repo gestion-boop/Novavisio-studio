@@ -8,6 +8,7 @@ export type ChangelogEntry = {date:string;items:string[]};
 
 export const CHANGELOG:ChangelogEntry[] = [
   {date:'2026-12-28',items:[
+    'Galerie photo : nouveau design clair en option (réglage « Galerie photo claire » dans Médiathèque) — fond crème aux couleurs de la charte, cartes blanches arrondies, logo du projet (ou monogramme) en haut à gauche, visionneuse claire. Les galeries existantes restent sombres.',
     'Panneau Barre et icônes : nouvelle grille « Pictogrammes en traits » dans « Choisir un pictogramme » (clé, téléphone, info…), un clic l’applique au bouton sélectionné.',
     'Icône de base d’un bouton de la barre : le menu affiche des noms français (« clé » pour la clé à molette) au lieu des noms techniques.',
     'Icônes de la barre : nouvelle icône intégrée « clé à molette » (wrench), qui prend seule les couleurs des barres Pilule et Classique. Toutes les icônes intégrées sont désormais déclarées en un seul endroit.',

@@ -6651,7 +6651,7 @@ function App(){
           {preview&&photoGalleryId&&(()=>{
             const item=project.bottomBar.find(b=>b.id===photoGalleryId&&b.type==='photos');
             const items=item?.photos?.length?item.photos:(resolveVrPhotosItem(project)?.photos??[]);
-            return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,visitorLang)||ui('photos',visitorLang)} items={items} categories={project.photoCategories} onClose={()=>setPhotoGalleryId(null)}/>:null;
+            return item?<PhotoGallery title={visitLabel(item.title,item.titleTranslations,visitorLang)||ui('photos',visitorLang)} items={items} categories={project.photoCategories} light={project.galerieClaire===true} logoUrl={project.clientProfile?.logoUrl||undefined} brandName={project.clientProfile?.name||project.name} onClose={()=>setPhotoGalleryId(null)}/>:null;
           })()}
           {preview&&galleryOpen&&(()=>{
             const raw=project.bottomBar.find(b=>b.id===galleryOpen&&b.type==='gallery');
@@ -7008,6 +7008,7 @@ function App(){
         </div>}
         {panel==='medialib' && <div className="properties">
           <InspectorSection title="Photos, vidéos et PDF de cette visite" initiallyOpen>
+            <label className="nv-check"><input type="checkbox" checked={project.galerieClaire===true} onChange={e=>{const on=e.target.checked;setProject(p=>({...p,galerieClaire:on?true:undefined}));}}/> Galerie photo claire : fond crème, logo du projet en haut à gauche</label>
             <MediaLibraryPanel key={mediaVisitAtRender+':'+(currentSpace?.id??'all')} items={libraryForVisitSpace(project,currentSpace)} placedVideos={placedVideosOutsideLibrary(project,currentSpace)} onRetryVideo={ref=>void retryMissingVideo(ref)} retryingVideo={retryingVideo} onReferenceVideo={source=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:referencePlacedVideo(p,currentSpace,source))} capacity={300-(project.mediaLibrary?.length??0)+libraryForVisitSpace(project,currentSpace).length} onChange={items=>setProject(p=>mediaVisitAtRender!==mediaVisit.current?p:syncBarPhotoCategories({...p,mediaLibrary:replaceVisitSpaceLibrary(p,currentSpace,items)}))} selected={selected}
               categories={project.photoCategories??[]} onCategoriesChange={photoCategories=>setProject(p=>{
                 if(mediaVisitAtRender!==mediaVisit.current)return p;
