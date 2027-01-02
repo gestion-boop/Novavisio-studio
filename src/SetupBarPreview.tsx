@@ -1,10 +1,10 @@
 import {barUsesIconImage} from './storage';
 import type {CSSProperties} from 'react';
-import {Home,Info,CalendarDays,MapPin,Phone,Globe,ArrowRight,Menu,Star,Utensils,Images,LayoutGrid} from 'lucide-react';
+import {Info} from 'lucide-react';
+import {glyphs} from './glyphSet';
 import {barIconSize,barHeightFor,type StudioProject} from './storage';
 import {IconStateVisual} from './media';
 
-const glyphs={home:Home,info:Info,calendar:CalendarDays,map:MapPin,phone:Phone,web:Globe,arrow:ArrowRight,menu:Menu,star:Star,utensils:Utensils,images:Images,grid:LayoutGrid};
 export function SetupBarPreview({project}:{project:StudioProject}){
   const theme=project.barStyle;
   const vars={'--nv-bar-bg':theme.background,'--nv-bar-outline':theme.outline,'--nv-button-bg':theme.button,
