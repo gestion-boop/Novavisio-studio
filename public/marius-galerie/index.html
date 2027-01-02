@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Galerie photo — BP Entreprises et Services</title>
+<style>
+:root{color-scheme:light;--gold:#c0a060;--gold-deep:#89650f;--navy:#17304c;--ink:#2a241c;--soft:#7a7061;--cream:#fbf8f2}
+*{box-sizing:border-box}html,body{margin:0}
+body{min-height:100vh;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:radial-gradient(ellipse 60% 45% at 8% -8%,#c0a06038,transparent 70%),radial-gradient(ellipse 50% 40% at 100% 100%,#c0a06024,transparent 70%),linear-gradient(180deg,#fbf8f2,#f3ede2);background-attachment:fixed}
+header{display:flex;align-items:center;gap:18px;padding:22px clamp(18px,4vw,56px) 18px;position:relative}
+header:after{content:"";position:absolute;left:clamp(18px,4vw,56px);right:clamp(18px,4vw,56px);bottom:0;height:1px;background:linear-gradient(90deg,var(--gold),#c0a06018 70%)}
+.brand{flex:none;width:93px;height:76px;position:relative;overflow:hidden;border-radius:16px;background:#fff;box-shadow:0 8px 24px #2a241c24,0 0 0 1px #c0a06059}
+.brand img{position:absolute;width:464px;height:580px;max-width:none;left:-355px;top:-7px}
+.heading{display:grid;gap:4px;margin-right:auto;min-width:0}
+.heading small{font:600 11px/1 system-ui;letter-spacing:.32em;text-transform:uppercase;color:var(--gold-deep)}
+.heading h1{margin:0;font:400 clamp(26px,3.4vw,40px)/1.1 "Cormorant Garamond","Playfair Display",Georgia,serif;color:var(--ink)}
+.count{padding:8px 14px;border-radius:999px;background:#fff;color:var(--soft);font:500 12px/1 system-ui;letter-spacing:.18em;text-transform:uppercase;box-shadow:0 2px 10px #2a241c1a;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;padding:30px clamp(18px,4vw,56px) 56px}
+.tile{position:relative;border:0;padding:7px;background:#fff;border-radius:20px;cursor:pointer;aspect-ratio:4/5;box-shadow:0 10px 28px #2a241c21,0 1px 3px #2a241c1f;transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s;animation:in .6s cubic-bezier(.2,.7,.2,1) both}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;border-radius:14px}
+.tile:hover{transform:translateY(-5px);box-shadow:0 22px 46px #2a241c3d}
+.tile:focus-visible{outline:2px solid var(--gold-deep);outline-offset:3px}
+.tile b{position:absolute;left:20px;bottom:16px;font:400 20px/1 Georgia,serif;color:#fff;text-shadow:0 1px 8px #000a;opacity:0;transition:opacity .35s}
+.tile:hover b{opacity:1}
+@keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.foot{padding:0 clamp(18px,4vw,56px) 40px;color:var(--soft);font-size:.8rem}
+/* Visionneuse claire */
+.viewer{position:fixed;inset:0;z-index:10;background:#fbf8f2;display:none;flex-direction:column}
+.viewer.on{display:flex}
+.top{display:flex;align-items:baseline;gap:14px;padding:18px clamp(18px,4vw,56px) 6px;font:400 15px/1 system-ui;letter-spacing:.2em;color:var(--soft)}
+.top b{font:400 30px/1 Georgia,serif;color:var(--gold-deep)}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,28px);padding:0 clamp(8px,2vw,28px)}
+.stage figure{flex:1;min-width:0;height:100%;margin:0;display:flex;align-items:center;justify-content:center}
+.stage img{max-width:100%;max-height:calc(100vh - 190px);border-radius:18px;border:8px solid #fff;box-shadow:0 26px 70px #2a241c47;background:#fff}
+.nav,.close{display:grid;place-items:center;border-radius:50%;border:1px solid #c0a06073;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 6px 18px #2a241c24;font:300 26px/1 system-ui}
+.nav{width:54px;height:54px;flex:none}.nav:hover,.close:hover{background:#f1e7d2}
+/* La croix est toujours en haut, au milieu de la fenêtre. */
+.close{position:absolute;top:10px;left:50%;translate:-50% 0;width:44px;height:44px;z-index:2}
+.strip{display:flex;gap:8px;padding:12px clamp(18px,4vw,56px) 20px;overflow-x:auto;justify-content:safe center;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:none;width:52px;height:65px;padding:0;border:0;border-radius:10px;overflow:hidden;background:#fff;cursor:pointer;opacity:.55;outline:2px solid transparent;outline-offset:2px}
+.strip button[aria-current="true"]{opacity:1;outline-color:var(--gold-deep)}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+@media(max-width:640px){.brand{width:72px;height:61px;border-radius:12px}.brand img{width:365px;height:456px;left:-280px;top:-5px}.count{display:none}.grid{grid-template-columns:1fr 1fr;gap:10px;padding:18px 12px 32px}.tile{padding:5px;border-radius:14px}.tile img{border-radius:10px}.nav{width:40px;height:40px}.stage img{border-width:5px;border-radius:12px}.top{padding-top:62px}}
+@media(prefers-reduced-motion:reduce){.tile{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<span class="brand" aria-label="BP Entreprises et Services"><img src="img/13.jpg" alt="" width="800" height="1000"></span>
+<div class="heading"><small>Galerie</small><h1>BP Entreprises et Services</h1></div>
+<span class="count" id="count"></span>
+</header>
+<main class="grid" id="grid" aria-label="Galerie photo"></main>
+<p class="foot">Visuels BP Entreprises et Services · Pascal Brevot · Narbonne — page de test.</p>
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Visionneuse">
+<button class="close" id="close" aria-label="Fermer">×</button>
+<div class="top"><b id="cur">01</b><span id="tot"></span></div>
+<div class="stage"><button class="nav" id="prev" aria-label="Précédent">‹</button><figure><img id="big" alt=""></figure><button class="nav" id="next" aria-label="Suivant">›</button></div>
+<div class="strip" id="strip"></div>
+</div>
+<script>
+(function(){
+var N=22,pad=function(n){return String(n).padStart(2,'0')},i=0;
+var grid=document.getElementById('grid'),strip=document.getElementById('strip'),v=document.getElementById('viewer'),big=document.getElementById('big');
+document.getElementById('count').textContent=pad(N)+' photos';document.getElementById('tot').textContent='/ '+pad(N);
+for(var k=1;k<=N;k++){(function(k){
+  var b=document.createElement('button');b.className='tile';b.style.animationDelay=Math.min(k,14)*45+'ms';b.setAttribute('aria-label','Visuel '+k);
+  b.innerHTML='<img src="img/'+pad(k)+'.jpg" alt="Visuel BP n°'+k+'" loading="lazy" width="800" height="1000"><b>'+pad(k)+'</b>';
+  b.onclick=function(){open(k-1)};grid.appendChild(b);
+  var t=document.createElement('button');t.setAttribute('aria-label','Visuel '+k);t.innerHTML='<img src="img/'+pad(k)+'.jpg" alt="" loading="lazy">';t.onclick=function(){show(k-1)};strip.appendChild(t);
+})(k)}
+function show(n){i=(n+N)%N;big.src='img/'+pad(i+1)+'.jpg';big.alt='Visuel BP n°'+(i+1);document.getElementById('cur').textContent=pad(i+1);
+  [].forEach.call(strip.children,function(c,j){c.setAttribute('aria-current',j===i?'true':'false')});
+  var c=strip.children[i];if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})}
+function open(n){v.classList.add('on');show(n);document.body.style.overflow='hidden'}
+function shut(){v.classList.remove('on');document.body.style.overflow=''}
+document.getElementById('close').onclick=shut;document.getElementById('prev').onclick=function(){show(i-1)};document.getElementById('next').onclick=function(){show(i+1)};
+addEventListener('keydown',function(e){if(!v.classList.contains('on'))return;if(e.key==='Escape')shut();else if(e.key==='ArrowRight')show(i+1);else if(e.key==='ArrowLeft')show(i-1)});
+var x0=null;v.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
+v.addEventListener('touchend',function(e){if(x0===null)return;var d=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(d)>50)show(i+(d<0?1:-1))});
+})();
+</script>
+</body></html>
